@@ -99,24 +99,24 @@ internal static class ToolTabsTests
         {
             check("Rates: none before the first fetch", rates.Codes.Count == 0 && rates.Convert(1, "EUR", "USD") is null && rates.IsStale("EUR"));
             bool changed = await rates.RefreshAsync("EUR");
-            check("Rates: a fetch lands the currencies, crypto left out", changed && rates.Codes.SequenceEqual(["EUR", "GBP", "JPY", "USD"]) && rates.NameOf("GBP") == "British Pound");
+            check("Rates: a fetch lands the currencies, per-100 codes per unit", changed && rates.Codes.SequenceEqual(["EUR", "GBP", "JPY", "RON", "USD"]) && rates.NameOf("GBP") == "British Pound"
+                && rates.Convert(100, "JPY", "RON") is { } lei && Math.Abs(lei - 3m) < 0.0001m && rates.Convert(1, "EUR", "RON") == 5.5m);
             check("Rates: the base converts at 1", rates.Convert(10, "EUR", "USD") == 11m && rates.Convert(11, "USD", "EUR") == 10m);
             check("Rates: two other currencies convert through the base", rates.Convert(100, "GBP", "USD") is { } usd && Math.Abs(usd - 100m / 0.8m * 1.1m) < 0.0001m);
-            check("Rates: a pair is dated by the older of its rates",
-                rates.DateFor("GBP", "JPY") == new DateOnly(2026, 11, 19) && rates.DateFor("EUR", "USD") == new DateOnly(2026, 11, 20));
+            check("Rates: a pair is dated by the BNR publication day", rates.DateFor("GBP", "JPY") == new DateOnly(2026, 11, 20));
             check("Rates: an unknown currency has no conversion", rates.Convert(1, "EUR", "XYZ") is null);
-            check("Rates: fresh rates are not fetched again", !await rates.RefreshAsync("EUR") && handler.Requests == 2);
+            check("Rates: fresh rates are not fetched again", !await rates.RefreshAsync("EUR") && handler.Requests == 1);
         }
         using (var cached = new ExchangeRates(folder, new HttpClient(new RatesHandler { Fail = true }), () => now.AddHours(1)))
         {
-            check("Rates: the cache is read at start", cached.Base == "EUR" && cached.Convert(10, "EUR", "USD") == 11m && cached.NameOf("USD") == "US Dollar");
+            check("Rates: the cache is read at start", cached.Base == "EUR" && cached.Convert(10, "EUR", "USD") == 11m && cached.NameOf("USD") is { Length: > 0 });
             bool changed = await cached.RefreshAsync("USD");
             check("Rates: a failed fetch keeps the rates there were and says so", !changed && cached.Base == "EUR" && cached.LastError is not null && cached.Convert(10, "EUR", "USD") == 11m);
             check("Rates: a failed fetch is not retried at once", !await cached.RefreshAsync("USD"));
         }
         using (var changedBase = new ExchangeRates(folder, new HttpClient(handler), () => now.AddHours(1)))
         {
-            check("Rates: a new base is fetched although the rates are fresh", await changedBase.RefreshAsync("USD") && handler.LastBase == "USD");
+            check("Rates: a new base is fetched although the rates are fresh", await changedBase.RefreshAsync("USD") && handler.Requests == 2 && changedBase.Convert(11, "USD", "EUR") == 10m);
         }
         check("Rates: codes are three letters", ExchangeRates.NormalizeCode(" gbp ") == "GBP" && ExchangeRates.NormalizeCode("USDT") is null && ExchangeRates.NormalizeCode(null) is null);
     }
@@ -125,29 +125,12 @@ internal static class ToolTabsTests
     {
         public bool Fail { get; init; }
         public int Requests { get; private set; }
-        public string? LastBase { get; private set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests++;
             if (Fail) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
-            var uri = request.RequestUri!;
-            string body;
-            if (uri.AbsolutePath.EndsWith("/currencies", StringComparison.Ordinal))
-                body = """
-                    [{"iso_code":"EUR","name":"Euro","type":"currency"},{"iso_code":"GBP","name":"British Pound","type":"currency"},
-                     {"iso_code":"USD","name":"US Dollar","type":"currency"},{"iso_code":"JPY","name":"Japanese Yen","type":"currency"},
-                     {"iso_code":"ADA","name":"Cardano","type":"crypto"}]
-                    """;
-            else
-            {
-                LastBase = System.Web.HttpUtility.ParseQueryString(uri.Query)["base"];
-                body = """
-                    [{"date":"2026-11-20","base":"EUR","quote":"USD","rate":1.1},{"date":"2026-11-21","base":"EUR","quote":"GBP","rate":0.8},
-                     {"date":"2026-11-19","base":"EUR","quote":"JPY","rate":170.5},{"date":"2026-11-20","base":"EUR","quote":"ADA","rate":7.6},
-                     {"date":"bad","base":"EUR","quote":"CHF","rate":0.9}]
-                    """;
-            }
+            var body = """{"date":"2026-11-20","quote":"RON","rates":{"EUR":5.5,"USD":5,"GBP":6.875,"100JPY":3,"XX":1,"CHF":null}}""";
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) });
         }
     }
