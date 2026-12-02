@@ -9,6 +9,10 @@ internal static class WorldClocksTests
         check("World clocks drop unknown cities in place", cities[0] == "Tokyo" && cities[1] == "" && cities[2] == "");
         check("World clocks resolve every listed zone", WorldClocks.Cities.All(item => WorldClocks.Zone(item.City) is not null));
         check("World clocks reject unknown city", WorldClocks.Zone("Atlantis") is null);
+        // Normalize answers without building Cities; it must keep exactly the names Cities lists.
+        string[] probes = [.. WorldClocks.Cities.Select(c => c.City), .. WorldClocks.Cities.Select(c => c.City.ToUpperInvariant()), "Atlantis", " Tokyo"];
+        check("World clocks keep exactly the names the city list holds", probes.All(name =>
+            (WorldClocks.Normalize([name])[0] == name) == WorldClocks.Cities.Any(c => c.City == name)));
     }
 }
 

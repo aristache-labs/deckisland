@@ -149,10 +149,23 @@ public static class WorldClocks
 
     // Alphabetical, the way the pickers list them: the curated cities, then every other place the IANA database names
     // (WorldZones) that this machine can resolve, with its IANA zone.
-    public static readonly IReadOnlyList<(string City, string Zone)> Cities = Curated
+    // Built on first use: resolving every zone reads the registry (~100 ms), which a start that only checks saved cities skips (Known).
+    public static IReadOnlyList<(string City, string Zone)> Cities => LazyCities.Value;
+    private static readonly Lazy<(string City, string Zone)[]> LazyCities = new(() => Curated
         .Concat(WorldZones.Ids.Select(id => (City: WorldZones.City(id), Zone: id)).Where(item => Resolves(item.Zone)))
         .DistinctBy(item => item.City, StringComparer.OrdinalIgnoreCase)
-        .OrderBy(item => item.City, StringComparer.Create(System.Globalization.CultureInfo.InvariantCulture, ignoreCase: true)).ToArray();
+        .OrderBy(item => item.City, StringComparer.Create(System.Globalization.CultureInfo.InvariantCulture, ignoreCase: true)).ToArray());
+
+    // Whether Cities holds this exact name, resolving only the zones named like it. Same pick as Cities: the first entry whose
+    // name matches ignoring case (curated ones need no resolving) decides, and its spelling must match exactly.
+    private static bool Known(string? city)
+    {
+        if (city is null) return false;
+        var first = Curated.Concat(WorldZones.Ids.Select(id => (City: WorldZones.City(id), Zone: id)))
+            .FirstOrDefault(item => string.Equals(item.City, city, StringComparison.OrdinalIgnoreCase)
+                && (Curated.Contains(item) || Resolves(item.Zone)));
+        return first.City == city;
+    }
 
     private static bool Resolves(string zone)
     {
@@ -171,5 +184,5 @@ public static class WorldClocks
 
     // Known cities only, at most three; an empty entry keeps its position so the second and third pickers stay put.
     public static List<string> Normalize(IEnumerable<string>? cities)
-        => [.. (cities ?? []).Take(Maximum).Select(city => Cities.Any(known => known.City == city) ? city : "")];
+        => [.. (cities ?? []).Take(Maximum).Select(city => Known(city) ? city : "")];
 }

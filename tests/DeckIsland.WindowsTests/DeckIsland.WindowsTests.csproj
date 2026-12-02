@@ -21,6 +21,7 @@
     <Compile Include="..\..\src\DeckIsland\Native\SensorGuard.cs" Link="SensorGuard.cs" />
     <Compile Include="..\..\src\DeckIsland\Native\SettingsChrome.cs" Link="SettingsChrome.cs" />
     <Compile Include="..\..\src\DeckIsland\Native\WindowsHost.cs" Link="WindowsHost.cs" />
+    <Compile Include="..\..\src\DeckIsland\Native\TabStrip.cs" Link="TabStrip.cs" />
     <Compile Include="..\..\src\DeckIsland\Native\PasteInput.cs" Link="PasteInput.cs" />
     <Compile Include="..\..\src\DeckIsland\Native\RightFileDrag.cs" Link="RightFileDrag.cs" />
     <Compile Include="..\..\src\DeckIsland\Native\PointerPressObserver.cs" Link="PointerPressObserver.cs" />
