@@ -20,9 +20,24 @@ public partial class MainWindow
     // moment (TickCount64) its timer was lengthened to for its scrolling lines.
     private long _hudShownAt, _hudScrollUntil;
 
+    // How an open panel collapsed for a notification comes back when it ends: pinned (the pin or the expand hotkey) opens again
+    // as it was; opened by hovering opens again only if the pointer is still on the island.
+    private enum HudReturn { None, Hover, ToolPin, HotkeyPin }
+    private HudReturn _hudReturn;
+
+    // A notification or alert, not the readout of something just done (volume, copy, a lock key) or the call timer: only those
+    // close an open panel to show in the island.
+    private static bool CollapsesPanel(HudMessage message) => message.Key != "call" && !App.EverywhereKind(message.Key);
+
     // False when this panel cannot show it in place (open, hidden, or a line); the caller then floats it.
     internal bool ShowHudInline(HudMessage message)
     {
+        if (_expanded && !_preview && ReminderAlertId is null && !Resizing && CollapsesPanel(message) && IsVisible && !IsSuppressed && !DisplayPower.Off
+            && !_poweringOff && EffectiveStyle != CompactStyle.Line)
+        {
+            if (_hudReturn == HudReturn.None) _hudReturn = _toolPinned ? HudReturn.ToolPin : IsHotkeyPinned ? HudReturn.HotkeyPin : HudReturn.Hover;
+            SetExpanded(false);
+        }
         if (_expanded || !IsVisible || IsSuppressed || DisplayPower.Off || _poweringOff || EffectiveStyle == CompactStyle.Line) return false;
         if (_hudMessage is null) _normalSurface = Collapsed.Surface.Width;
         _hudMessage = message; _hudShownAt = Environment.TickCount64; _hudScrollUntil = 0;
@@ -56,6 +71,18 @@ public partial class MainWindow
         RenderCompact();
         PlaceSensorIndicator();
         if (CompactColumnMode) Dispatcher.BeginInvoke(DispatcherPriority.Background, FitCompactToContent);
+        ReturnAfterHud();
+    }
+
+    private void ReturnAfterHud()
+    {
+        var back = _hudReturn; _hudReturn = HudReturn.None;
+        if (back == HudReturn.None || _expanded || IsSuppressed) return;
+        if (back == HudReturn.Hover && !(_cursorInCompact || Island.IsMouseOver)) return;
+        if (back == HudReturn.HotkeyPin) _hotkeyPinned = true;
+        SetExpanded(true);
+        if (!_expanded) { _hotkeyPinned = false; return; }
+        if (back == HudReturn.ToolPin) SetToolPin(true);
     }
 
     // The readout as one horizontal row of one width, with or without text: the icon (in the accent when something was switched on) at

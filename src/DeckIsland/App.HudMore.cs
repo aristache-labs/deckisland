@@ -249,5 +249,5 @@ public partial class App
 
     // The readouts "Show everywhere" governs: the ones a key or a quick change raises, which are left out over full-screen apps and
     // while the island is hidden unless it is on.
-    private static bool EverywhereKind(string key) => key is "volume" or "brightness" or "mic" or "copy" or "insert" || key.StartsWith("lock:", StringComparison.Ordinal);
+    internal static bool EverywhereKind(string key) => key is "volume" or "brightness" or "mic" or "copy" or "insert" || key.StartsWith("lock:", StringComparison.Ordinal);
 }
