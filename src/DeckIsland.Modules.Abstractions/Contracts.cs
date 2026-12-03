@@ -48,6 +48,7 @@ public sealed record ModuleManifest
     public string[] Permissions { get; init; } = [];
     public string Id { get; init; } = "";
     public string Name { get; init; } = "";
+    public string NameEn { get; init; } = "";
     public string Version { get; init; } = "1.0.0";
     public string Description { get; init; } = "";
     public string DescriptionEn { get; init; } = "";
