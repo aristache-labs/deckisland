@@ -981,28 +981,46 @@ public partial class MainWindow
         var asideText = UI.Fixed(aside, 11.5, 20, UI.Tertiary); asideText.HorizontalAlignment = HorizontalAlignment.Right;
         meta.Children.Add(asideText);
 
-        // The hero: the icon as the cover, the application and when, the title, and where it came from.
-        var hero = new Grid { Margin = new Thickness(0, 12, 0, 0) };
-        hero.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        hero.ColumnDefinitions.Add(new ColumnDefinition());
-        DockPanel.SetDock(hero, System.Windows.Controls.Dock.Top); stack.Children.Add(hero);
-        // The cover is drawn at 56 and shown smaller on a narrow column (HeroNarrow), leaving the words more room.
-        var plate = NoticePlate(notice, 56);
-        var cover = new Viewbox { Width = 56, Height = 56, Stretch = Stretch.Uniform, Child = plate };
-        var coverBox = new Border { Child = cover, VerticalAlignment = VerticalAlignment.Center };
-        hero.Children.Add(coverBox);
-        // Only the icon opens what the main button opens: the application, or else the mailbox ("打开邮箱"). The words beside it are
-        // for selecting and copying, and a press between them does nothing. The hero takes a right click anywhere (OfferCopy).
-        hero.Background = Brushes.Transparent;
+        bool mailNotice = asSession is null && notice.TimeKind == NoticeTimeKind.Mail;
+        string? alert = asSession is null && !Look.HighContrast ? AlertKey(notice) : null;
+        var shown = NoticeCodes.Words(notice, Settings.CodesHidden);
+        if (mailNotice) meta.Visibility = Visibility.Collapsed;
         Func<Task>? openFromIcon = center.CanOpen(notice) ? () => OpenFromPage(notice)
             : !AgendaReminders.Owns(notice) && PageMainAction(notice, center) is { Kind: NoticeActionKind.Open } mailbox ? async () => { await center.RunAsync(notice, mailbox); RenderNotices(); } : null;
+
+        // Mail reads as a card: source and time, then the sender, the subject, and the rest of the letter.
+        // A warning or an error reads as a tinted card in the theme's caution or danger color.
+        FrameworkElement hero;
+        if (mailNotice) hero = MailFocus(notice, now, shown, openFromIcon);
+        else
+        {
+        var sheet = new Grid();
+        sheet.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        sheet.ColumnDefinitions.Add(new ColumnDefinition());
+        var heroCard = new Border { Margin = new Thickness(0, 12, 0, 0), Child = sheet, Background = Brushes.Transparent };
+        if (alert is not null)
+        {
+            heroCard.Padding = new Thickness(12, 10, 12, 10);
+            heroCard.CornerRadius = new CornerRadius(PanelTheme.Corner(14));
+            heroCard.Background = UI.Brush(ToneWash(alert));
+            heroCard.BorderBrush = UI.Brush(Look.Hex(alert));
+            heroCard.BorderThickness = new Thickness(3, 0, 0, 0);
+        }
+        double coverSize = alert is not null ? 40 : 56;
+        var plate = alert is not null ? AlertPlate(alert) : NoticePlate(notice, coverSize);
+        var cover = new Viewbox { Width = coverSize, Height = coverSize, Stretch = Stretch.Uniform, Child = plate };
+        var coverBox = new Border { Child = cover, VerticalAlignment = VerticalAlignment.Center };
+        sheet.Children.Add(coverBox);
+        // Only the icon opens what the main button opens: the application, or else the mailbox ("打开邮箱"). The words beside it are
+        // for selecting and copying, and a press between them does nothing. The hero takes a right click anywhere (OfferCopy).
+        sheet.Background = Brushes.Transparent;
         if (openFromIcon is not null)
         {
             coverBox.Background = Brushes.Transparent; coverBox.Cursor = Cursors.Hand;
             coverBox.MouseLeftButtonUp += (_, e) => { e.Handled = true; _ = openFromIcon(); };
         }
         var who = new StackPanel { Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetColumn(who, 1); hero.Children.Add(who);
+        Grid.SetColumn(who, 1); sheet.Children.Add(who);
         // The sender's second line (a project, a branch, a session) stands between the source and the time.
         // A session's approval or question names the session; what it asks ("请求运行命令") is the third line.
         string SourceWords(DateTimeOffset at) => notice.AppName + (notice.Context.Length > 0 ? " · " + notice.Context : "") + " · " + NoticeText.Relative(notice.ReceivedAt, at);
@@ -1011,22 +1029,22 @@ public partial class MainWindow
         // A selection in the line is kept while its time has not moved on: setting its text clears it.
         if (asSession is null) _focusTimes.Add(at => { if (SourceWords(at) is var words && source.Text != words) source.Text = words; });
         // A verification code is hidden wherever the notice shows its words, and a screen reader is told so instead of hearing dots.
-        var shown = NoticeCodes.Words(notice, Settings.CodesHidden);
-        var title = SelectableWords(asSession?.Shown ?? (shown.Title.Length > 0 ? shown.Title : notice.AppName), 19, 25, UI.Primary, line: true, FontWeights.SemiBold);
+        string titleColor = alert is not null ? Look.Hex(alert) : UI.Primary;
+        var title = SelectableWords(asSession?.Shown ?? (shown.Title.Length > 0 ? shown.Title : notice.AppName), 19, 25, titleColor, line: true, FontWeights.SemiBold);
         title.Margin = new Thickness(0, 2, 0, 0);
         if (asSession is null && shown.HasCode && notice.Title.Length > 0) AutomationProperties.SetName(title, shown.SpokenTitle);
         who.Children.Add(TrimmedLine(title));
         string context = asSession is not null ? shown.Title
             : NoticeFormOpen(notice) && NoticeText.Summary(shown.Body) is { Length: > 0 } summary ? summary : ShownPresent(notice) ? NoticeText.CategoryName(notice.Category) : Loc.T("来源已关闭这条通知", "Closed at the source");
         Grid? contextLine = null;
-        if (context.Length > 0) { var ctx = SelectableWords(context, 12, 17, UI.Tertiary, line: true); ctx.Margin = new Thickness(0, 2, 0, 0); contextLine = TrimmedLine(ctx); who.Children.Add(contextLine); }
+        if (context.Length > 0) { var ctx = SelectableWords(context, 12, 17, alert is not null ? UI.Secondary : UI.Tertiary, line: true); ctx.Margin = new Thickness(0, 2, 0, 0); contextLine = TrimmedLine(ctx); who.Children.Add(contextLine); }
         // On a narrow column the cover is smaller, and the third line is left out where it does not fit whole: cut, it says too
         // little to keep. The title and the line above it end in "…" (TrimmedLine).
-        hero.SizeChanged += (_, e) =>
+        sheet.SizeChanged += (_, e) =>
         {
             if (!e.WidthChanged) return;
             bool narrow = e.NewSize.Width < HeroNarrow;
-            cover.Width = cover.Height = narrow ? 40 : 56;
+            cover.Width = cover.Height = narrow ? Math.Min(40, coverSize) : coverSize;
             who.Margin = new Thickness(narrow ? 10 : 14, 0, 0, 0);
         };
         // The line's whole width is kept (FitLineBox): measuring it again at each new width of a drag cost a layout of its words per frame.
@@ -1035,6 +1053,9 @@ public partial class MainWindow
             {
                 if (e.WidthChanged) contextLine.Visibility = whole.Natural <= e.NewSize.Width ? Visibility.Visible : Visibility.Collapsed;
             };
+        hero = heroCard;
+        }
+        DockPanel.SetDock(hero, System.Windows.Controls.Dock.Top); stack.Children.Add(hero);
 
         // The buttons, at the foot of the column.
         var buttons = FocusButtons(notice, center, asSession);
@@ -1053,9 +1074,10 @@ public partial class MainWindow
         // the messages in view are laid out again for each width of a drag (ViewportStack).
         var words = new ViewportStack { Margin = new Thickness(0, 0, 0, WordsFadeHeight) };
         if (NoticeTimeLine(notice, now) is { } timeLine) { timeLine.FontSize = 13; timeLine.FontWeight = FontWeights.SemiBold; timeLine.Margin = new Thickness(0, 0, 0, 4); words.Children.Add(timeLine); }
-        if (notice.Body.Length > 0)
+        string bodyText = mailNotice ? MailBody(shown.Body).More : shown.Body;
+        if (bodyText.Length > 0)
         {
-            var body = SelectableWords(shown.Body, group.Count > 1 ? 14 : 13, group.Count > 1 ? 22 : 21, UI.Primary, line: false);
+            var body = SelectableWords(bodyText, group.Count > 1 ? 14 : 13, group.Count > 1 ? 22 : 21, mailNotice ? UI.Secondary : UI.Primary, line: false);
             if (shown.HasCode) AutomationProperties.SetName(body, shown.SpokenBody);
             if (group.Count > 1)
             {
@@ -1238,6 +1260,79 @@ public partial class MainWindow
     // (NoticeKeys.NeverClosed: a taskbar flash, a Feishu banner, a DingTalk message popup), are never "closed at the source".
     private static bool ShownPresent(Notice notice) => notice.SourcePresent || notice.Origin == NoticeOrigin.Test || NoticeKeys.NeverClosed(notice.InstanceKey);
 
+    // "caution" or "danger" when the notice is a warning or an error; null otherwise.
+    private static string? AlertKey(Notice notice) => notice.Category switch
+    {
+        NoticeCategory.Warning => "caution", NoticeCategory.Error => "danger", _ => null
+    };
+
+    // The theme surface pulled a little toward the status color: a warm card on a dark theme, a pale one on a light theme.
+    private static string ToneWash(string key)
+    {
+        var surface = PanelTheme.ColorOf("surface");
+        var tone = PanelTheme.ColorOf(key);
+        bool night = new ThemeColor(255, surface.R, surface.G, surface.B).Luminance < .35;
+        return ThemeColor.Mix(new(255, surface.R, surface.G, surface.B), new(255, tone.R, tone.G, tone.B), night ? .22 : .14).ToString();
+    }
+
+    // The warning or error mark in a rounded square of the theme's status color.
+    private static FrameworkElement AlertPlate(string key)
+    {
+        const double size = 40;
+        var glyph = NoticeBadges.Glyph(key == "danger" ? NoticeGlyph.Error : NoticeGlyph.Warning, 20, PanelTheme.ColorOf("surface"),
+            NoticeText.CategoryName(key == "danger" ? NoticeCategory.Error : NoticeCategory.Warning));
+        glyph.HorizontalAlignment = HorizontalAlignment.Center;
+        glyph.VerticalAlignment = VerticalAlignment.Center;
+        return new Border
+        {
+            Width = size, Height = size, CornerRadius = new CornerRadius(12), Background = new SolidColorBrush(PanelTheme.ColorOf(key)), Child = glyph
+        };
+    }
+
+    // A mail's subject is the first line of the body; the rest is the preview.
+    private static (string Subject, string More) MailBody(string body)
+    {
+        int cut = body.IndexOf('\n');
+        if (cut < 0) return (body.Trim(), "");
+        return (body[..cut].Trim(), body[(cut + 1)..].Trim());
+    }
+
+    // The mail card's head: the mailbox and when, the sender, then the subject.
+    private FrameworkElement MailFocus(Notice notice, DateTimeOffset now, NoticeWords shown, Func<Task>? open)
+    {
+        var stack = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+        var head = new DockPanel();
+        var when = UI.Fixed(NoticeText.Relative(notice.ReceivedAt, now), 12, 22, UI.Tertiary);
+        when.VerticalAlignment = VerticalAlignment.Center;
+        when.Margin = new Thickness(8, 0, 0, 0);
+        DockPanel.SetDock(when, System.Windows.Controls.Dock.Right);
+        head.Children.Add(when);
+        _focusTimes.Add(at => SetTime(when, notice, at));
+        var brand = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var icon = new Border { Background = Brushes.Transparent, Child = NoticePlate(notice, 22), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+        if (open is not null)
+        {
+            icon.Cursor = Cursors.Hand;
+            icon.MouseLeftButtonUp += (_, e) => { e.Handled = true; _ = open(); };
+        }
+        brand.Children.Add(icon);
+        brand.Children.Add(UI.Fixed(notice.AppName, 13, 22, UI.Secondary, FontWeights.SemiBold));
+        head.Children.Add(brand);
+        stack.Children.Add(head);
+        var sender = SelectableWords(shown.Title.Length > 0 ? shown.Title : notice.AppName, 18, 24, UI.Primary, line: true, FontWeights.SemiBold);
+        sender.Margin = new Thickness(0, 10, 0, 0);
+        if (shown.HasCode && notice.Title.Length > 0) AutomationProperties.SetName(sender, shown.SpokenTitle);
+        stack.Children.Add(TrimmedLine(sender));
+        var (subject, _) = MailBody(shown.Body);
+        if (subject.Length > 0)
+        {
+            var line = SelectableWords(subject, 13.5, 20, UI.Primary, line: true);
+            line.Margin = new Thickness(0, 2, 0, 0);
+            stack.Children.Add(TrimmedLine(line));
+        }
+        return stack;
+    }
+
     // The status line's words and its dot's color (null for no dot).
     private static (string Text, string? Color) StatusOf(Notice notice, NoticeCenter center)
     {
@@ -1277,6 +1372,9 @@ public partial class MainWindow
         // where even that does not fit (NoticeButtons).
         var row = new NoticeButtons { Margin = new Thickness(0, 12, 0, 0) };
         var flow = row.Children;
+        bool card = !Look.HighContrast && (notice.TimeKind == NoticeTimeKind.Mail || AlertKey(notice) is not null);
+        string? accentFill = card ? Look.Hex("accent") : null;
+        string? accentInk = card ? PanelTheme.Hex("onAccent") : null;
         if (asSession is not null)
         {
             flow.Add(SessionDeleteButton(asSession, center));
@@ -1288,7 +1386,7 @@ public partial class MainWindow
             string conversation = Conversation(notice);
             var members = center.Hub.Notices.Where(n => Conversation(n) == conversation).ToList();
             string deleteName = members.Count > 1 ? Loc.T($"删除这个会话的 {members.Count} 条记录", $"Delete this conversation's {members.Count} notices") : Loc.T("删除这条记录", "Delete this notice");
-            var delete = PillButton("", deleteName, () => { foreach (var member in members) center.Delete(member); _noticeFocus = null; RenderNotices(); });
+            var delete = PillButton("", deleteName, () => { foreach (var member in members) center.Delete(member); _noticeFocus = null; RenderNotices(); }, outline: card);
             ((Border)delete.Content).Child = new TextBlock { Text = "", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 13, Foreground = UI.Brush(UI.Primary), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             ((Border)delete.Content).Padding = new Thickness(0); delete.Width = 32; delete.ToolTip = deleteName;
             flow.Add(delete);
@@ -1296,7 +1394,7 @@ public partial class MainWindow
             {
                 string copyName = Loc.T("复制内容", "Copy text");
                 Button? copyAll = null;
-                copyAll = GlyphPill("", copyName, () => SayCopied(copyAll!, CopyWords(text), copyName));
+                copyAll = GlyphPill("", copyName, () => SayCopied(copyAll!, CopyWords(text), copyName), outline: card);
                 flow.Add(copyAll);
                 row.Optional = copyAll;
             }
@@ -1318,11 +1416,11 @@ public partial class MainWindow
             bool main = ReferenceEquals(action, mainAction);
             if (main && choices.Count > 0) flow.Add(MoreChoices(notice, center, choices));
             if (AgendaReminders.Owns(notice)) { flow.Add(ReminderButton(notice, action, main)); if (main) row.MainLast = true; continue; }
-            var button = PillButton(action.Label, action.Label, async () => { await center.RunAsync(notice, action); RenderNotices(); }, primary: main);
+            var button = PillButton(action.Label, action.Label, async () => { await center.RunAsync(notice, action); RenderNotices(); }, primary: main, fill: main ? accentFill : null, ink: main ? accentInk : null, outline: !main && card);
             flow.Add(button);
             if (!main) continue;
             row.MainLast = true;
-            if (action.Kind == NoticeActionKind.Open) CompactToOpenIcon(row, button, action.Label);
+            if (action.Kind == NoticeActionKind.Open) CompactToOpenIcon(row, button, action.Label, accentInk);
         }
         foreach (var action in center.TimeActions(notice).Take(2))
             flow.Add(PillButton(action.Label, action.Label, () => { center.TimeAction(notice, action.Key); RenderNotices(); }));
@@ -1330,9 +1428,9 @@ public partial class MainWindow
         if (center.CanOpen(notice))
         {
             string open = Loc.T("打开应用", "Open app");
-            var main = PillButton(open, open, () => _ = OpenFromPage(notice), primary: true);
+            var main = PillButton(open, open, () => _ = OpenFromPage(notice), primary: true, fill: accentFill, ink: accentInk);
             row.MainLast = true;
-            CompactToOpenIcon(row, main, open);
+            CompactToOpenIcon(row, main, open, accentInk);
             flow.Add(main);
         }
         // The row sets the space between its buttons itself (NoticeButtons.Gap).
@@ -1364,18 +1462,19 @@ public partial class MainWindow
     }
 
     // Lets the row turn its main button, one that opens something, into a round open icon where its words do not fit.
-    private static void CompactToOpenIcon(NoticeButtons row, Button main, string name)
+    private static void CompactToOpenIcon(NoticeButtons row, Button main, string name, string? iconInk = null)
     {
         var face = (Border)main.Content;
-        // A radius above half the height stretches the ends instead of keeping them semicircular.
-        face.CornerRadius = new CornerRadius(Math.Min(face.Height / 2, PanelTheme.Corner(face.Height / 2)));
+        var wide = face.CornerRadius;
+        var round = new CornerRadius(Math.Min(face.Height / 2, PanelTheme.Corner(face.Height / 2)));
         var words = face.Child;
-        var icon = AgendaDraw.Icon(OpenIcon, 14, PanelTheme.Hex("surface"));
+        var icon = AgendaDraw.Icon(OpenIcon, 14, iconInk ?? PanelTheme.Hex("surface"));
         icon.HorizontalAlignment = HorizontalAlignment.Center; icon.VerticalAlignment = VerticalAlignment.Center;
         row.CompactMain = compact =>
         {
             face.Child = compact ? icon : words;
             face.Padding = compact ? new Thickness(0) : new Thickness(16, 0, 16, 0);
+            face.CornerRadius = compact ? round : wide;
             main.Width = compact ? 32 : double.NaN;
             main.ToolTip = compact ? name : null;
         };
@@ -1406,9 +1505,9 @@ public partial class MainWindow
     }
 
     // A round button that shows only a glyph of the system's icon font.
-    private static Button GlyphPill(string glyph, string name, Action click)
+    private static Button GlyphPill(string glyph, string name, Action click, bool outline = false)
     {
-        var button = PillButton("", name, click);
+        var button = PillButton("", name, click, outline: outline);
         var face = (Border)button.Content;
         face.Child = new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 13, Foreground = UI.Brush(UI.Primary), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         face.Padding = new Thickness(0); button.Width = 32; button.ToolTip = name;
@@ -1469,15 +1568,23 @@ public partial class MainWindow
         button.PreviewMouseLeftButtonUp += (_, _) => paint(over, down = false);
     }
 
-    // A capsule button of the design: 32 high, the main one in the text color with the surface's color on it. Its words are centred
-    // by their letters as drawn and on whole device pixels (AgendaDraw.Label), as the planner's buttons are.
+    // A stadium button of the notices page: 32 high, corners rounded but not a full capsule. The main one is the text color
+    // with the surface's color on it, unless ink names the words (a theme accent button). outline draws a hairline and no fill.
     // fill: a color of its own (the red of "挂断"), with the words in the panel's surface color as on the main button.
-    private static Button PillButton(string text, string name, Action click, bool primary = false, string? fill = null)
+    private static Button PillButton(string text, string name, Action click, bool primary = false, string? fill = null, bool outline = false, string? ink = null)
     {
-        string rest = fill ?? (primary ? UI.Primary : UI.Fill);
-        bool solid = primary || fill is not null;
-        var face = new Border { CornerRadius = new CornerRadius(PanelTheme.Corner(16)), Background = UI.Brush(rest), Padding = new Thickness(16, 0, 16, 0), Height = 32 };
-        var label = AgendaDraw.Label(text, 12.5, solid ? PanelTheme.Hex("surface") : UI.Primary, FontWeights.SemiBold);
+        string rest = outline ? "Transparent" : fill ?? (primary ? UI.Primary : UI.Fill);
+        bool solid = !outline && (primary || fill is not null);
+        // Text buttons share one face with "Open app": 32 high, ends rounded at 8. The theme's corner scale can turn a larger
+        // radius into a semicircle, and a short label ("Remind later", "View event") then reads as an oval. An icon button is round.
+        double radius = PanelTheme.Corner(text.Length == 0 ? 16 : 8);
+        if (text.Length > 0) radius = Math.Min(radius, 8);
+        var face = new Border
+        {
+            CornerRadius = new CornerRadius(radius), Background = UI.Brush(rest), Padding = new Thickness(16, 0, 16, 0), Height = 32,
+            BorderBrush = outline ? UI.Brush(UI.Hairline) : Brushes.Transparent, BorderThickness = new Thickness(outline ? 1 : 0)
+        };
+        var label = AgendaDraw.Label(text, 12.5, ink ?? (solid ? PanelTheme.Hex("surface") : UI.Primary), FontWeights.SemiBold);
         label.HorizontalAlignment = HorizontalAlignment.Center;
         face.Child = label;
         label.FitHeight(face, 32);
@@ -1873,7 +1980,14 @@ public partial class MainWindow
     // Returns the row and what gives it the selected fill or takes it away.
     private (FrameworkElement Row, Action<bool> Select, Action<DateTimeOffset> Retime) Row(Notice notice, DateTimeOffset now, bool selected)
     {
-        var row = new Border { CornerRadius = new CornerRadius(PanelTheme.Corner(10)), Padding = new Thickness(8, 7, 8, 7), Background = UI.Brush(selected ? UI.FillSelected : "Transparent"), Cursor = Cursors.Hand };
+        string? alert = !Look.HighContrast ? AlertKey(notice) : null;
+        string wash = alert is null ? "Transparent" : ToneWash(alert);
+        var row = new Border
+        {
+            CornerRadius = new CornerRadius(PanelTheme.Corner(alert is null ? 10 : 12)), Padding = new Thickness(alert is null ? 8 : 10, 7, 8, 7),
+            Background = UI.Brush(selected ? UI.FillSelected : wash), BorderBrush = UI.Brush(alert is null ? "Transparent" : Look.Hex(alert)),
+            BorderThickness = new Thickness(alert is null ? 0 : 3, 0, 0, 0), Cursor = Cursors.Hand
+        };
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
@@ -1916,7 +2030,7 @@ public partial class MainWindow
         var second = new TextBlock { FontFamily = UI.PanelFont, FontSize = 12, LineHeight = NoticeLines.RowPreviewLine, Foreground = UI.Brush(UI.Secondary), TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
         var (status, color) = session is not null ? SessionWord(session) : notice.Call ? (Loc.T("来电", "Call"), CallColor) : notice.Category == NoticeCategory.Error ? (NoticeText.CategoryName(notice.Category), PanelTheme.Hex("danger"))
             : notice.Category == NoticeCategory.Warning ? (NoticeText.CategoryName(notice.Category), Look.Hex("caution")) : ("", "");
-        if (status.Length > 0) second.Inlines.Add(new System.Windows.Documents.Run(status + " · ") { Foreground = UI.Brush(color) });
+        if (status.Length > 0 && alert is null) second.Inlines.Add(new System.Windows.Documents.Run(status + " · ") { Foreground = UI.Brush(color) });
         if (NoticeClock.Live(notice.Timing, now, TimeZoneInfo.Local) is { } live) second.Inlines.Add(new System.Windows.Documents.Run(live + " · ") { Foreground = UI.Brush(UI.Reminder) });
         AddNoticeAgendaMark(second, notice, now);
         if (hit is not null) AddMarked(second.Inlines, hit.Preview, hit.PreviewMarks);
@@ -1930,9 +2044,9 @@ public partial class MainWindow
         void Paint()
         {
             string? fill = down ? "pressed" : selected ? "fillSelected" : over ? "hover" : null;
-            row.Background = UI.Brush(fill is null ? "Transparent" : Look.Hex(fill));
+            row.Background = UI.Brush(fill is null ? wash : Look.Hex(fill));
             when.Foreground = UI.Brush(fill is null ? UI.Tertiary : UI.Secondary);
-            dot?.Stroke = UI.Brush(RowGround(fill));
+            dot?.Stroke = UI.Brush(fill is null && alert is not null ? wash : RowGround(fill));
         }
         Paint();
         row.MouseEnter += (_, _) => { over = true; Paint(); };
@@ -1948,7 +2062,7 @@ public partial class MainWindow
             if (e.Key is not (Key.Enter or Key.Space) || e.OriginalSource != row) return;
             PickNotice(notice); e.Handled = true;
         };
-        void Name(DateTimeOffset at) => AutomationProperties.SetName(row, notice.AppName + ", " + codeWords.SpokenTitle + ", " + NoticeText.Relative(notice.ReceivedAt, at));
+        void Name(DateTimeOffset at) => AutomationProperties.SetName(row, (alert is null ? "" : NoticeText.CategoryName(notice.Category) + ", ") + notice.AppName + ", " + codeWords.SpokenTitle + ", " + NoticeText.Relative(notice.ReceivedAt, at));
         Name(now);
         return (row, on => { if (selected == on) return; selected = on; Paint(); }, at => { when.Text = When(at); Name(at); });
     }

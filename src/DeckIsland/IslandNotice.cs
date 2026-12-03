@@ -1094,6 +1094,8 @@ internal sealed partial class IslandNotice : Window
             return (NoticeText.Count(count), Loc.T("在 DeckIsland 安静期间收到", "Arrived while DeckIsland kept quiet"));
         if (Track is { } track) return (track.Title, track.Artist);
         if (Notice is not { } notice) return ("", "");
+        // A planner reminder shows the same line as the collapsed strip (the time, "In 5 minutes"), not its page buttons.
+        if (AgendaReminders.Owns(notice)) return AgendaIslandText(notice, spoken);
         var (title, summary) = NoticeText.Presented(notice, !Settings.CodesHidden ? CodeMask.Off : spoken ? CodeMask.Spoken : CodeMask.Dots);
         if (NoticeClock.Live(notice.Timing, DateTimeOffset.UtcNow, TimeZoneInfo.Local) is { } live) summary = live;
         if (title.Length == 0) title = notice.AppName;
@@ -1101,14 +1103,56 @@ internal sealed partial class IslandNotice : Window
         return (title, summary);
     }
 
+    // The collapsed strip's line for this reminder: the time ("In 5 minutes"), and the title after it only when the strip shows titles.
+    // A screen reader still hears the event's name.
+    private (string Title, string Summary) AgendaIslandText(Notice notice, bool spoken)
+    {
+        string name = notice.Title.Length > 0 ? notice.Title : notice.AppName;
+        string when = IslandEventWhen(notice);
+        if (spoken) return (name, when);
+        if (Settings.AgendaStripEventForm == AgendaStripEventForm.Title && name.Length > 0)
+            return (when.Length > 0 ? when : name, when.Length > 0 ? name : "");
+        return (when.Length > 0 ? when : name, "");
+    }
+
+    // The same words the collapsed planner strip uses for this event (AgendaStrip.Time).
+    private static string IslandEventWhen(Notice notice)
+    {
+        if (notice.Timing?.StartsAt is not { } start) return Loc.T("全天", "All day");
+        var now = DateTimeOffset.Now;
+        var until = start - now;
+        if (until >= TimeSpan.FromHours(1))
+            return NoticeClock.Live(notice.Timing, DateTimeOffset.UtcNow, TimeZoneInfo.Local) ?? notice.Context;
+        if (until > TimeSpan.Zero)
+            return Loc.T($"{AgendaText.Length(until)}后", $"In {AgendaText.Length(until)}");
+        if (notice.Timing.EndsAt is { } end && now < end)
+        {
+            if (DateOnly.FromDateTime(end.LocalDateTime) == DateOnly.FromDateTime(now.LocalDateTime))
+                return Loc.T($"还剩 {AgendaText.Length(end - now)}", $"{AgendaText.Length(end - now)} left");
+            return Loc.T("进行中", "In progress");
+        }
+        return NoticeClock.Live(notice.Timing, DateTimeOffset.UtcNow, TimeZoneInfo.Local) ?? notice.Context;
+    }
+
     private TextBlock? _announced;
 
     // The title's color: a notice of DeckIsland's own may name one (NoticeInput.Ink), as a theme key or a color made readable.
     private string TitleInk()
     {
-        if (_look.HighContrast || Notice is not { Origin: NoticeOrigin.Internal, Ink: { Length: > 0 } ink }) return _look.Primary;
-        if (ink.StartsWith('#')) return PanelTheme.Readable(ink, PanelThemes.TextContrast);
-        try { return PanelTheme.Hex(ink); } catch (KeyNotFoundException) { return _look.Primary; }
+        if (!_look.HighContrast && Notice is { Origin: NoticeOrigin.Internal, Ink: { Length: > 0 } ink })
+        {
+            if (ink.StartsWith('#')) return PanelTheme.Readable(ink, PanelThemes.TextContrast);
+            try { return PanelTheme.Hex(ink); } catch (KeyNotFoundException) { }
+        }
+        if (_look.HighContrast || Notice is null) return _look.Primary;
+        if (AgendaReminders.Owns(Notice) && Notice.Timing?.StartsAt is { } start && start - DateTimeOffset.UtcNow is var until && until > TimeSpan.Zero && until < TimeSpan.FromHours(1))
+            return PanelTheme.Hex("reminder");
+        return Notice.Category switch
+        {
+            NoticeCategory.Warning => PanelTheme.Hex("caution"),
+            NoticeCategory.Error => PanelTheme.Hex("danger"),
+            _ => _look.Primary
+        };
     }
 
     // Where the icon and the words sit when they fit: the sender's choice for this notice, else in the middle.
@@ -1216,6 +1260,8 @@ internal sealed partial class IslandNotice : Window
     private double BuildButtons(double scale, double inset, double available)
     {
         if (_item is not { Kind: AttentionKind.Notice } || Notice is not { } notice || !NoticeActions.OnIsland(Settings.ClickToExpand, Settings.OpenDelay, Form, _part is not null, Settings.NoticeHoverStays)) return 0;
+        // "View event" and "Remind in 5 min" stay on the notices page, as on the collapsed strip.
+        if (AgendaReminders.Owns(notice)) return 0;
         bool hasCode = NoticeCodes.Code(notice, Settings.NoticeCodeCopy) is not null;
         var picked = NoticeActions.Pick(Center.Buttons(notice), hasCode);
         if (picked.Count == 0) return 0;
