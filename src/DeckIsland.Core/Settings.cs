@@ -645,17 +645,7 @@ public sealed class DeckSettings
     // surface and its theme layers are see-through; text, icons and the rim are drawn as before.
     public int SurfaceTransparency { get; set; }
     public const int MaxSurfaceTransparency = 90;
-    // Glass (MainWindow.Glass.cs): the screen behind shows through the open panel, blurred; its transparency (0 to 40 %, readable up to
-    // 13 %), refraction, frost and rim light (0 to 100); also on the closed notch and capsule, and under the status alerts; and how many
-    // times a second the screen behind is read.
-    public bool Glass { get; set; }
-    public int GlassTransparency { get; set; } = 9;
-    public int GlassRefraction { get; set; } = 40;
-    public int GlassFrost { get; set; } = 60;
-    public int GlassRim { get; set; } = 70;
-    public bool GlassCollapsed { get; set; }
-    public bool GlassAlerts { get; set; } = true;
-    public int GlassFps { get; set; } = 10;
+    public int GlassTransparency { get; set; } = GlassMaterial.DefaultTransparency;
     public int OpenDelay { get; set; } = 0;
     // The collapsed panel opens on a click instead of on hover; OpenDelay then does not apply.
     public bool ClickToExpand { get; set; }
@@ -1249,8 +1239,7 @@ public sealed class DeckSettings
         ClipboardExcluded = ClipboardExclusions.Normalize(ClipboardExcluded);
         PanelScale = PanelScales.Fit(PanelScale);
         SurfaceTransparency = Math.Clamp(SurfaceTransparency, 0, MaxSurfaceTransparency);
-        GlassTransparency = Math.Clamp(GlassTransparency, 0, 40); GlassRefraction = Math.Clamp(GlassRefraction, 0, 100);
-        GlassFrost = Math.Clamp(GlassFrost, 0, 100); GlassRim = Math.Clamp(GlassRim, 0, 100); GlassFps = Math.Clamp(GlassFps, 5, 30);
+        GlassTransparency = GlassMaterial.NormalizeTransparency(GlassTransparency);
         if (!Enum.IsDefined(MonitorPalette)) MonitorPalette = MonitorPalette.Theme;
         MonitorCustomColors ??= new();
         MonitorCustomColors.Normalize();
@@ -1326,7 +1315,16 @@ public sealed class DeckSettings
         CloseDelay = Math.Clamp(CloseDelay, 0, 2000);
         AnimationDuration = Math.Clamp(AnimationDuration, 100, 1000);
         if (!Enum.IsDefined(Theme)) Theme = SettingsTheme.System;
-        PanelTheme = PanelThemes.NormalizeId(PanelTheme) is { Length: > 0 } panelTheme ? panelTheme : PanelThemes.Dark;
+        var previousTheme = PanelThemes.NormalizeId(PanelTheme);
+        PanelTheme = previousTheme switch
+        {
+            PanelThemes.GlassLight or PanelThemes.GlassDark => PanelThemes.GlassAuto,
+            "" => PanelThemes.Dark,
+            _ => previousTheme
+        };
+        if (PanelTheme != previousTheme && PanelTheme == PanelThemes.GlassAuto
+            && !ThemeChoices.ContainsKey(PanelTheme) && ThemeChoices.TryGetValue(previousTheme, out var legacyGlass))
+            ThemeChoices[PanelTheme] = legacyGlass.Copy();
         // "system" or two valid, different times; anything else keeps the theme's own choice.
         ThemeDaylight = PanelThemes.NormalizeDaylightSetting(ThemeDaylight);
         Language = Loc.Normalize(Language);
