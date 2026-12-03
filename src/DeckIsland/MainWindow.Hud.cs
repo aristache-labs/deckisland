@@ -16,13 +16,16 @@ public partial class MainWindow
     // The length of the island along its edge when a readout started: one without text on a side edge is 80 % of it.
     private double _normalSurface = double.NaN;
     private DispatcherTimer? _hudEnd;
+    // When the shown message appeared, so a card built again (a new shape or theme) carries its scrolling on where it was; and the
+    // moment (TickCount64) its timer was lengthened to for its scrolling lines.
+    private long _hudShownAt, _hudScrollUntil;
 
     // False when this panel cannot show it in place (open, hidden, or a line); the caller then floats it.
     internal bool ShowHudInline(HudMessage message)
     {
         if (_expanded || !IsVisible || IsSuppressed || DisplayPower.Off || _poweringOff || EffectiveStyle == CompactStyle.Line) return false;
         if (_hudMessage is null) _normalSurface = Collapsed.Surface.Width;
-        _hudMessage = message;
+        _hudMessage = message; _hudShownAt = Environment.TickCount64; _hudScrollUntil = 0;
         _hudEnd ??= new DispatcherTimer();
         _hudEnd.Stop();
         if (message.Hold is { } hold && hold > TimeSpan.Zero)
@@ -34,6 +37,7 @@ public partial class MainWindow
         }
         RenderCompact();
         if (CompactColumnMode) Dispatcher.BeginInvoke(DispatcherPriority.Background, FitCompactToContent);
+        PlaceSensorIndicator();
         return true;
     }
 
@@ -50,6 +54,7 @@ public partial class MainWindow
         if (_hudMessage is null) return;
         _hudMessage = null;
         RenderCompact();
+        PlaceSensorIndicator();
         if (CompactColumnMode) Dispatcher.BeginInvoke(DispatcherPriority.Background, FitCompactToContent);
     }
 
@@ -80,14 +85,34 @@ public partial class MainWindow
         right.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         // Both sides are as wide as the wider one, so the text stands in the middle of the row.
         double side = textless ? glyph + gap : Math.Max(glyph, Math.Ceiling(right.DesiredSize.Width)) + gap;
+        // A text longer than the usual width widens the row (to the room there is), so a device's whole name shows.
+        if (!textless)
+        {
+            var natural = UI.Fixed(hud.Text, font, line, Look.Primary, FontWeights.SemiBold);
+            natural.ClearValue(FrameworkElement.WidthProperty);
+            natural.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            total = Math.Min(maxWidth, Math.Max(total, Math.Ceiling(natural.DesiredSize.Width) + 2 * side + 2));
+            grid.Width = total;
+        }
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(side) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(textless ? 0 : side) });
+        // A device's name stands next to its icon instead, so a long one has the room; the right keeps only what its figure needs.
+        // Only when it would not fit in the middle: a short one stays centred like every readout.
+        bool leftText = false;
+        if (!textless && hud.Key.StartsWith("bluetooth:", StringComparison.Ordinal))
+        {
+            var probe = UI.Fixed(hud.Text, font, line, Look.Primary, FontWeights.SemiBold);
+            probe.ClearValue(FrameworkElement.WidthProperty);
+            probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            leftText = probe.DesiredSize.Width > total - 2 * side;
+        }
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(textless ? 0 : leftText ? Math.Ceiling(right.DesiredSize.Width) + (right.DesiredSize.Width > 0 ? gap : 0) : side) });
+        if (leftText) grid.ColumnDefinitions[0].Width = new GridLength(glyph + gap);
         grid.Children.Add(mark);
         if (!textless)
         {
             var text = UI.Fixed(hud.Text, font, line, Look.Primary, FontWeights.SemiBold);
-            text.TextTrimming = TextTrimming.CharacterEllipsis; text.ToolTip = hud.Text; text.TextAlignment = TextAlignment.Center;
+            text.TextTrimming = TextTrimming.CharacterEllipsis; text.ToolTip = hud.Text; text.TextAlignment = leftText ? TextAlignment.Left : TextAlignment.Center;
             text.ClearValue(FrameworkElement.WidthProperty); text.HorizontalAlignment = HorizontalAlignment.Stretch;
             Grid.SetColumn(text, 1); grid.Children.Add(text);
             Grid.SetColumn(right, 2); grid.Children.Add(right);
@@ -178,7 +203,7 @@ public partial class MainWindow
     private (FrameworkElement Parts, double Natural) BuildHudCard(HudMessage hud, double scale, double maxWidth)
     {
         double font = Math.Max(1, CompactMusicLayout.Half(12.5 * scale)), small = Math.Max(1, CompactMusicLayout.Half(11 * scale));
-        double picture = Math.Round(34 * scale), gap = Math.Round(12 * scale), total = Math.Min(Math.Round(360 * scale), maxWidth);
+        double picture = Math.Round(38 * scale), gap = Math.Round(12 * scale), total = Math.Min(Math.Round(360 * scale), maxWidth);
         var grid = new Grid { Width = total, VerticalAlignment = VerticalAlignment.Center, ToolTip = hud.Label ?? hud.Text };
         System.Windows.Automation.AutomationProperties.SetName(grid, hud.Label ?? hud.Text);
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -197,7 +222,7 @@ public partial class MainWindow
                 image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
                 image.EndInit();
                 image.Freeze();
-                mark = new Border { Width = picture, Height = picture, CornerRadius = new CornerRadius(Corner(8)), Background = UI.Brush(Look.Hex("fillSelected")), Padding = new Thickness(Math.Round(4 * scale)),
+                mark = new Border { Width = picture, Height = picture, CornerRadius = new CornerRadius(Corner(8)), Background = UI.Brush(Look.Hex("fillSelected")), Padding = new Thickness(Math.Round(2 * scale)),
                     Child = new Image { Source = image, Stretch = System.Windows.Media.Stretch.Uniform } };
             }
             catch (Exception error) when (error is NotSupportedException or System.IO.IOException or InvalidOperationException) { mark = Fallback(); }
@@ -208,10 +233,25 @@ public partial class MainWindow
         var title = UI.Fixed(hud.Text, font, Math.Max(1, CompactMusicLayout.Whole(17 * scale)), Look.Primary, FontWeights.SemiBold);
         var body = UI.Fixed(hud.Body ?? "", small, Math.Max(1, CompactMusicLayout.Whole(15 * scale)), Look.Secondary);
         foreach (var line in new[] { title, body }) { line.ClearValue(FrameworkElement.WidthProperty); line.TextTrimming = TextTrimming.CharacterEllipsis; line.HorizontalAlignment = HorizontalAlignment.Stretch; }
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, body } };
+        double room = Math.Max(1, total - picture - gap);
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { HudScrolling(title, room, scale, hud), HudScrolling(body, room, scale, hud) } };
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);
         return (grid, total);
+    }
+
+    // A card's line, cut or scrolling (HudLines); the first card built for a message lengthens its timer for its longest line.
+    private FrameworkElement HudScrolling(TextBlock line, double room, double scale, HudMessage hud)
+    {
+        double hold = hud.Hold?.TotalSeconds ?? 0;
+        var (view, total) = HudLines.Fit(line, room, scale, hold, Settings.NotificationScrollSeconds, (Environment.TickCount64 - _hudShownAt) / 1000.0);
+        long until = _hudShownAt + (long)(total * 1000);
+        if (total > hold && until > _hudScrollUntil && _hudEnd is { IsEnabled: true } && ReferenceEquals(_hudMessage, hud))
+        {
+            _hudScrollUntil = until;
+            _hudEnd.Stop(); _hudEnd.Interval = TimeSpan.FromMilliseconds(Math.Max(1, until - Environment.TickCount64)); _hudEnd.Start();
+        }
+        return view;
     }
 
     private void RenderCompactHud(HudMessage hud, double scale, double contentWidth)

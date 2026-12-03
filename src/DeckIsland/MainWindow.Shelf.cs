@@ -48,7 +48,7 @@ public partial class MainWindow
     private int _transferShown = -1;
 
     // The details replace the page switch and the clock with their own header.
-    internal bool ShelfHidesSwitch => _shelfDetail is not null;
+    internal bool ShelfHidesSwitch => _shelfSearching || _shelfDetail is not null;
     // The panel stays open while a menu of the page is open, while the user types in it, and while files are dragged over it.
     // Typing needs the foreground. Window.IsActive is false when Deactivated runs, but WPF clears the keyboard focus only on
     // WM_KILLFOCUS, which can come later: the search box still held it there and kept the panel open after a press elsewhere.
@@ -318,7 +318,7 @@ public partial class MainWindow
     }
     // A list or text with nothing to scroll lets the wheel through to the panel (PanelWheel: the volume or the pages); one that
     // scrolls keeps it. A scroll viewer marks every wheel handled, so this takes the mark back when there is nothing to scroll.
-    private static T PassWheel<T>(T viewer) where T : ScrollViewer
+    internal static T PassWheel<T>(T viewer) where T : ScrollViewer
     {
         viewer.AddHandler(MouseWheelEvent, new MouseWheelEventHandler((_, e) => { if (viewer.ScrollableHeight < 1) e.Handled = false; }), true);
         return viewer;

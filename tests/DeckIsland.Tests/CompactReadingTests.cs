@@ -303,28 +303,27 @@ internal static class CompactReadingTests
             QuotaAgentProcesses.IsRunning(new AppEntry { QuotaSource = ProviderId.Codex }, name => name == "codex-x86_64-pc-windows-msvc.exe")
             && QuotaAgentProcesses.IsRunning(new AppEntry { QuotaSource = ProviderId.Custom, DisplayName = "Hermes" }, name => name == "Hermes.exe")
             && !QuotaAgentProcesses.IsRunning(new AppEntry { QuotaSource = ProviderId.Claude }, _ => false));
-        check("HUD: speeds, program names from the privacy store, ignored apps and the 24-notice log",
+        check("HUD: speeds, program names from the privacy store and ignored apps",
             HudFormat.Speed(821 * 1024) == "821 KB/s" && HudFormat.Speed(1.5 * 1024 * 1024) == "1.5 MB/s" && HudFormat.Speed(12) == "12 B/s"
             && HudFormat.AppName("C:#Program Files#Zoom#zoom.exe") == "zoom" && HudFormat.AppName("Microsoft.WindowsCamera_8wekyb3d8bbwe") == "Microsoft.WindowsCamera_8wekyb3d8bbwe"
-            && HudFormat.Ignored(["Zoom.exe"], "zoom") && !HudFormat.Ignored(["teams"], "zoom")
-            && Enumerable.Range(0, 30).Aggregate(new NoticeLog(), (log, i) => { log.Add(new NoticeItem("a", $"t{i}", "", DateTimeOffset.Now)); return log; }) is { Items: { Count: 24 } items } && items[0].Title == "t29");
+            && HudFormat.Ignored(["Zoom.exe"], "zoom") && !HudFormat.Ignored(["teams"], "zoom"));
         check("Notifications and HUDs: old files get every readout on and a 5 second notice; the time is kept in range",
             Read("{}") is { HudVolume: true, HudLocks: true, SensorIndicator: true, MirrorNotifications: true, NotificationSeconds: 5 }
             && Read("""{"NotificationSeconds":99}""").NotificationSeconds == 15);
         check("Calls: a call's length reads as 0:06, 12:34 and 1:02:03", HudFormat.Duration(TimeSpan.FromSeconds(6)) == "0:06"
             && HudFormat.Duration(TimeSpan.FromSeconds(754)) == "12:34" && HudFormat.Duration(TimeSpan.FromSeconds(3723)) == "1:02:03" && HudFormat.Duration(TimeSpan.FromSeconds(-5)) == "0:00");
-        CompactPart[] standard = [CompactPart.Rings, CompactPart.Music, CompactPart.Monitor, CompactPart.Transfer, CompactPart.Devices, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Weather, CompactPart.Focus];
+        CompactPart[] standard = [CompactPart.Rings, CompactPart.Music, CompactPart.Monitor, CompactPart.Transfer, CompactPart.Devices, CompactPart.Notices, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Weather, CompactPart.ScreenTime, CompactPart.NextEvent, CompactPart.Focus];
         check("Compact order: the default order appends Weather after the clock", new DeckSettings().NotchOrder.SequenceEqual(standard)
             && CompactParts.Default.SequenceEqual(standard));
         var odd = Read("""{"AppVersion":"0.1.0","NotchOrder":[2,999,9,2,0]}""");
-        check("Compact order: retired reminders, unknown and repeated parts are dropped and missing ones added", odd.NotchOrder.SequenceEqual([CompactPart.Monitor, CompactPart.Rings, CompactPart.Music, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Transfer, CompactPart.Devices, CompactPart.Weather, CompactPart.Focus])
+        check("Compact order: retired reminders, unknown and repeated parts are dropped and missing ones added", odd.NotchOrder.SequenceEqual([CompactPart.Monitor, CompactPart.Rings, CompactPart.Music, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Transfer, CompactPart.Devices, CompactPart.Weather, CompactPart.Focus, CompactPart.ScreenTime, CompactPart.NextEvent, CompactPart.Notices])
             && odd.CapsuleOrder.SequenceEqual(standard));
         var older = Read("""{"AppVersion":"1.2.2","NotchOrder":[1,2,0]}""");
         check("Compact order: an order saved before the equalizer and the clock had a place puts the equalizer before the clock",
-            older.NotchOrder.SequenceEqual([CompactPart.Music, CompactPart.Monitor, CompactPart.Rings, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Transfer, CompactPart.Devices, CompactPart.Weather, CompactPart.Focus]));
+            older.NotchOrder.SequenceEqual([CompactPart.Music, CompactPart.Monitor, CompactPart.Rings, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Transfer, CompactPart.Devices, CompactPart.Weather, CompactPart.Focus, CompactPart.ScreenTime, CompactPart.NextEvent, CompactPart.Notices]));
         var moved = Read("""{"AppVersion":"1.2.3","NotchOrder":[4,0,3,1,2]}""");
         check("Compact order: the equalizer and the clock keep a place chosen for them",
-            moved.NotchOrder.SequenceEqual([CompactPart.Clock, CompactPart.Rings, CompactPart.Equalizer, CompactPart.Music, CompactPart.Monitor, CompactPart.Transfer, CompactPart.Devices, CompactPart.Weather, CompactPart.Focus]));
+            moved.NotchOrder.SequenceEqual([CompactPart.Clock, CompactPart.Rings, CompactPart.Equalizer, CompactPart.Music, CompactPart.Monitor, CompactPart.Transfer, CompactPart.Devices, CompactPart.Weather, CompactPart.Focus, CompactPart.ScreenTime, CompactPart.NextEvent, CompactPart.Notices]));
         var musicOff = Upgraded("""{"AppVersion":"1.2.2","NotchMusic":false}""");
         check("Compact equalizer: a file from before its own switch shows it as the music was shown",
             !musicOff.NotchEqualizer && musicOff.CapsuleEqualizer && !musicOff.EqualizerAlways && Upgraded("""{"AppVersion":"1.2.2"}""").NotchEqualizer);
@@ -347,6 +346,6 @@ internal static class CompactReadingTests
         check("Compact order: each style keeps its own and Copy is deep", settings.CompactOrder(CompactStyle.Capsule)[0] == CompactPart.Music
             && settings.CompactOrder(CompactStyle.Notch).SequenceEqual(standard));
         var read = SettingsMigrations.Read(JsonSerializer.Serialize(settings));
-        check("Compact order: survives saving and reading", read.CapsuleOrder.SequenceEqual([CompactPart.Music, CompactPart.Monitor, CompactPart.Rings, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Transfer, CompactPart.Devices, CompactPart.Weather, CompactPart.Focus]));
+        check("Compact order: survives saving and reading", read.CapsuleOrder.SequenceEqual([CompactPart.Music, CompactPart.Monitor, CompactPart.Rings, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Transfer, CompactPart.Devices, CompactPart.Weather, CompactPart.Focus, CompactPart.ScreenTime, CompactPart.NextEvent, CompactPart.Notices]));
     }
 }

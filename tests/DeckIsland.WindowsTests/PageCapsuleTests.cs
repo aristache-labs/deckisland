@@ -27,11 +27,15 @@ public partial class MainWindow
     private readonly Button CallsPageButton = new() { Content = "Calls", Width = 60, Height = 24 };
     private readonly Button ScratchpadPageButton = new() { Content = "Scratchpad", Width = 60, Height = 24 };
     private readonly Button ConverterPageButton = new() { Content = "Converter", Width = 60, Height = 24 };
+    private readonly Button ColourPageButton = new() { Content = "Colour", Width = 60, Height = 24 };
+    private readonly Button VaultPageButton = new() { Content = "Vault", Width = 60, Height = 24 };
+    private readonly Button ScreenTimePageButton = new() { Content = "Screen Time", Width = 60, Height = 24 };
+    private readonly Button CalendarPageButton = new() { Content = "Calendar", Width = 60, Height = 24 };
+    private readonly Button CapturePageButton = new() { Content = "Capture", Width = 60, Height = 24 };
     private readonly Button TerminalPageButton = new() { Content = "Terminal", Width = 60, Height = 24 };
     private readonly Button NotificationsPageButton = new() { Content = "Notifications", Width = 60, Height = 24 };
     private readonly Button WidgetsPageButton = new() { Content = "Widgets", Width = 60, Height = 24 };
     private readonly Button RemindersPageButton = new() { Content = "Reminders", Width = 60, Height = 24 };
-    private readonly Button FocusPageButton = new() { Content = "Focus", Width = 60, Height = 24 };
     private readonly Button WeatherPageButton = new() { Content = "Weather", Width = 60, Height = 24 };
     private readonly Button DevicesPageButton = new() { Content = "Devices", Width = 60, Height = 24 };
     private readonly Grid PageSwitch = new();
@@ -73,8 +77,20 @@ public partial class MainWindow
             check("pending production placement uses the current page after reorder", !window._capsulePending &&
                 (double)window.PageCapsule.GetAnimationBaseValue(WidthProperty) == window.MonitorPageButton.ActualWidth && Math.Abs((double)window.PageCapsuleShift.GetAnimationBaseValue(TranslateTransform.XProperty) - at) < .5);
 
+            window.CurrentPage = DeckPage.Colour;
+            window.Settings.PageOrder = [DeckPage.Usage, DeckPage.Colour];
+            window.OrderPageButtons();
+            window.UpdateLayout();
+            window.PlacePageCapsule();
+            check("Colour has its own reorderable page button",
+                buttons.Children[1] == window.ColourPageButton && window.PageButton(DeckPage.Clipboard) == window.ShelfPageButton);
+            check("Colour receives the active page capsule",
+                window.PageCapsule.Width == window.ColourPageButton.ActualWidth
+                && Math.Abs((double)window.PageCapsuleShift.GetAnimationBaseValue(TranslateTransform.XProperty)
+                    - window.ColourPageButton.TranslatePoint(new Point(), window.PageSwitch).X) < .5);
+
             // An invisible/retired panel must yield too, even though its controls keep their previous size.
-            window.Hide(); window.MonitorPageButton.Width = 95;
+            window.Hide(); window.ColourPageButton.Width = 95;
             PumpCapsule(() => window.PlacePageCapsule(), check);
             check("hidden production window does not spin while waiting for layout", window._capsulePending);
         }

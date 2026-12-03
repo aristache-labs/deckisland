@@ -33,8 +33,21 @@ internal sealed class HudWindow : Window
         [HudIcon.ScrollLock] = "M10,3 V17 M6.5,6.5 L10,3 L13.5,6.5 M6.5,13.5 L10,17 L13.5,13.5",
         [HudIcon.Mic] = "M10,2.5 A2.5,2.5 0 0 1 12.5,5 V10 A2.5,2.5 0 0 1 7.5,10 V5 A2.5,2.5 0 0 1 10,2.5 Z M5,9.5 A5,5 0 0 0 15,9.5 M10,14.5 V17.5",
         [HudIcon.MicOff] = "M10,2.5 A2.5,2.5 0 0 1 12.5,5 V10 A2.5,2.5 0 0 1 7.5,10 V5 A2.5,2.5 0 0 1 10,2.5 Z M5,9.5 A5,5 0 0 0 15,9.5 M10,14.5 V17.5 M3,3 L17,17",
+        [HudIcon.Camera] = "M2.5,5.5 H12.5 V14.5 H2.5 Z M12.5,8.5 L17.5,6 V14 L12.5,11.5",
+        [HudIcon.CameraOff] = "M2.5,5.5 H12.5 V14.5 H2.5 Z M12.5,8.5 L17.5,6 V14 L12.5,11.5 M3,3 L17,17",
         [HudIcon.Cancel] = "M5,5 L15,15 M15,5 L5,15",
         [HudIcon.Done] = "M4,10 L8.5,14.5 L16,6",
+        [HudIcon.PowerMode] = "M3,13 A7,7 0 0 1 17,13 M10,13 L13.5,8.5 M5,13 H6.5 M13.5,13 H15",
+        [HudIcon.Network] = "M2.5,8 A11,11 0 0 1 17.5,8 M5,11 A7.5,7.5 0 0 1 15,11 M7.5,14 A4,4 0 0 1 12.5,14 M10,16.5 V16.6",
+        [HudIcon.NetworkOff] = "M2.5,8 A11,11 0 0 1 17.5,8 M5,11 A7.5,7.5 0 0 1 15,11 M7.5,14 A4,4 0 0 1 12.5,14 M3,3 L17,17",
+        [HudIcon.Airplane] = "M10,2 V8 L17,12 V13.5 L10,11.5 V15.5 L12.5,17 V18 L10,17.3 L7.5,18 V17 L10,15.5 V11.5 L3,13.5 V12 L10,8 Z",
+        [HudIcon.Speaker] = "M5,2.5 H15 V17.5 H5 Z M10,12 A2.5,2.5 0 1 0 10.01,12 M10,5.5 V5.6",
+        [HudIcon.Display] = "M2,3.5 H18 V13.5 H2 Z M7,17 H13 M10,13.5 V17",
+        [HudIcon.Insert] = "M3,5 H17 V15 H3 Z M7,8 V12 M10,8 V12 M13,8 V12",
+        [HudIcon.DoNotDisturb] = "M15.5,12.5 A6.5,6.5 0 1 1 7.5,4.5 A5,5 0 0 0 15.5,12.5 Z",
+        [HudIcon.Copy] = "M7,7 H16 V17 H7 Z M4,13 V3.5 H13",
+        [HudIcon.Phone] = "M6.5,2 H13.5 A1.5,1.5 0 0 1 15,3.5 V16.5 A1.5,1.5 0 0 1 13.5,18 H6.5 A1.5,1.5 0 0 1 5,16.5 V3.5 A1.5,1.5 0 0 1 6.5,2 Z M9,15.5 H11",
+        [HudIcon.Headphones] = "M3,13 V10 A7,7 0 0 1 17,10 V13 M3,12 H5.5 V17 H4 A1,1 0 0 1 3,16 Z M17,12 H14.5 V17 H16 A1,1 0 0 1 17,16 Z",
         [HudIcon.Notice] = "M3.5,14.5 C6,12.5 5.5,11.5 5.5,8.5 A4.5,4.5 0 0 1 14.5,8.5 C14.5,11.5 14,12.5 16.5,14.5 Z M8,17 A2,2 0 0 0 12,17"
     };
 
@@ -52,10 +65,11 @@ internal sealed class HudWindow : Window
     private string _key = "";
     private readonly DockPanel _row;
     // A notification: the app's picture, the title and the message under it, in place of the row.
-    private readonly Image _picture = new() { Width = 28, Height = 28, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+    private readonly Image _picture = new() { Width = 36, Height = 36, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
     private readonly TextBlock _title = new() { FontSize = 13.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _body = new() { FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly DockPanel _card = new() { LastChildFill = true, Visibility = Visibility.Collapsed };
+    private readonly StackPanel _lines = new() { VerticalAlignment = VerticalAlignment.Center };
 
     internal HudWindow()
     {
@@ -75,7 +89,7 @@ internal sealed class HudWindow : Window
         row.Children.Add(_figure); row.Children.Add(_dot); row.Children.Add(_bar); row.Children.Add(_text);
         DockPanel.SetDock(_picture, Dock.Left);
         _card.Children.Add(_picture);
-        _card.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _title, _body } });
+        _card.Children.Add(_lines);
         var both = new Grid();
         both.Children.Add(row); both.Children.Add(_card);
         _pill.Child = both;
@@ -92,7 +106,8 @@ internal sealed class HudWindow : Window
 
     private double _level;
 
-    internal void Present(HudMessage message, PanelLook look)
+    // limitSeconds: the most a card whose text scrolls stays (DeckSettings.NotificationScrollSeconds).
+    internal void Present(HudMessage message, PanelLook look, int limitSeconds = 10)
     {
         _pill.Background = UI.Brush(look.Hex("surface"));
         var ink = UI.Brush(look.Primary);
@@ -126,6 +141,14 @@ internal sealed class HudWindow : Window
                 catch (Exception error) when (error is NotSupportedException or System.IO.IOException or InvalidOperationException) { }
             }
             _picture.Visibility = _picture.Source is null ? Visibility.Collapsed : Visibility.Visible;
+            // The room the lines have: the card less its padding and the picture.
+            double room = Width - _pill.Padding.Left - _pill.Padding.Right - (_picture.Visibility == Visibility.Visible ? _picture.Width + _picture.Margin.Right : 0);
+            double held = message.Hold?.TotalSeconds ?? 0;
+            _lines.Children.Clear();
+            var (titleView, titleHold) = HudLines.Fit(_title, room, 1, held, limitSeconds, 0);
+            var (bodyView, bodyHold) = HudLines.Fit(_body, room, 1, held, limitSeconds, 0);
+            _lines.Children.Add(titleView); _lines.Children.Add(bodyView);
+            if (Math.Max(titleHold, bodyHold) > held) message = message with { Hold = TimeSpan.FromSeconds(Math.Max(titleHold, bodyHold)) };
         }
         _text.Text = message.Text;
         _bar.Visibility = message.Level is null ? Visibility.Collapsed : Visibility.Visible;

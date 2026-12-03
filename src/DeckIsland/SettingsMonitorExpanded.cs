@@ -11,7 +11,7 @@ using DeckIsland.Core;
 namespace DeckIsland;
 
 // The expanded monitor page's choices ("展开时"): switches for what the page shows, the quick sets, and under them a sketch of the
-// page with a block for each part it keeps together (ExpandedMonitor.Blocks: CPU and GPU, memory with the network, the frame rate,
+// page with a block for each part it keeps together (ExpandedMonitor.Blocks: the CPU, the GPU, memory, the network, the frame rate,
 // the drives, power), stacked as the page stacks them. Dragging a block, or Alt+Up/Down on it, moves that part on the page. The
 // process list is drawn beside them and does not move: the page's size places it.
 public sealed partial class SettingsWindow
@@ -123,8 +123,8 @@ public sealed partial class SettingsWindow
     private static string BlockName(IReadOnlyList<ExpandedItem> block, IReadOnlyList<ExpandedReading> readings)
         => string.Join(" + ", readings.Where(reading => reading.Visible && ExpandedMonitor.BlockOf(reading.Item) == block).Select(reading => ExpandedName(reading.Item)));
 
-    // Each block's height in the sketch: the gauges are the tallest part of the page, memory and the network next.
-    private static double BlockHeight(IReadOnlyList<ExpandedItem> block) => block[0] switch { ExpandedItem.Cpu => 64, ExpandedItem.Memory => 52, _ => 32 };
+    // Each block's height in the sketch: every part is one row of the page.
+    private const double BlockHeight = 32;
 
     // The text of a block or a row of the sketch, in the accent.
     private static TextBlock SketchText(string name)
@@ -249,28 +249,13 @@ public sealed partial class SettingsWindow
         return pair;
     }
 
-    // The inside of the memory and network block when it shows more than one thing, as the page shows it at its usual sizes: memory
-    // on a row and the network on the next (a very short page puts the two on one line, in the same order), the two rates halves of
-    // the network's row. Every part is a whole row's height to take hold of. Dragged across, the two rates change sides; dragged up or
-    // down, a rate takes the network's row along. Either row dragged up or down changes places with the other inside the block, and
-    // dragged on out of it takes the whole block (grip), the change kept. swap: Memory to change memory and the network round,
-    // Download the rates.
-    private FrameworkElement MetricsInside(IReadOnlyList<ExpandedReading> readings, Action<ExpandedItem> swap, SketchGrip grip)
+    // The inside of the network block when it shows both rates: the two halves of its row. Dragged across, the two rates change
+    // sides; dragged up or down out of it, they take the whole block (grip).
+    private FrameworkElement RatesInside(IReadOnlyList<ExpandedReading> readings, Action swap, SketchGrip grip)
     {
-        var shown = readings.Where(reading => reading.Visible && ExpandedMonitor.BlockOf(reading.Item)[0] == ExpandedItem.Memory).Select(reading => reading.Item).ToList();
-        var rates = shown.Where(item => item != ExpandedItem.Memory).ToList();
-        // A rate dragged up or down takes the network's row, which changes places with memory inside the block and, dragged on out
-        // of it, takes the whole block; without memory, the rate takes the block at once.
-        Action<MouseEventArgs>? row = null;
-        FrameworkElement network = rates.Count == 1 ? SketchRow(SketchText(ExpandedName(rates[0])))
-            : SketchPair(SketchRow(SketchText(ExpandedName(rates[0]))), SketchRow(SketchText(ExpandedName(rates[1]))), () => swap(ExpandedItem.Download),
-                escape: (e, _) => { if (row is not null) row(e); else grip.Start?.Invoke(e, null); });
-        if (!shown.Contains(ExpandedItem.Memory)) return network;
-        var memory = SketchRow(SketchText(ExpandedName(ExpandedItem.Memory)));
-        void Starters(FrameworkElement part, Action<MouseEventArgs> begin) { if (part == network) row = begin; }
-        return shown[0] == ExpandedItem.Memory
-            ? SketchPair(memory, network, () => swap(ExpandedItem.Memory), vertical: true, escape: (e, pending) => grip.Start?.Invoke(e, pending), starters: Starters)
-            : SketchPair(network, memory, () => swap(ExpandedItem.Memory), vertical: true, escape: (e, pending) => grip.Start?.Invoke(e, pending), starters: Starters);
+        var rates = readings.Where(reading => reading.Visible && reading.Item is ExpandedItem.Download or ExpandedItem.Upload).Select(reading => reading.Item).ToList();
+        return SketchPair(SketchRow(SketchText(ExpandedName(rates[0]))), SketchRow(SketchText(ExpandedName(rates[1]))), swap,
+            escape: (e, pending) => grip.Start?.Invoke(e, pending));
     }
 
     // The sketch of the page: the shown blocks in the page's order, the process list beside them. Built again when what it shows
@@ -288,9 +273,12 @@ public sealed partial class SettingsWindow
         void Build()
         {
             var readings = ExpandedMonitor.Normalize(S.ExpandedReadings);
-            var blocks = ExpandedMonitor.BlocksIn(readings).Where(block => block[0] != ExpandedItem.Processes && BlockName(block, readings).Length > 0).ToList();
+            var shown = ExpandedMonitor.BlocksIn(readings).Where(block => block[0] != ExpandedItem.Processes && BlockName(block, readings).Length > 0).ToList();
             bool processes = ExpandedOf(S, ExpandedItem.Processes).Visible;
-            string key = string.Join("|", blocks.Select(block => BlockName(block, readings))) + "|" + processes + "|" + Loc.Language;
+            // The block chosen for under the process list stands there in the sketch, not in the left column.
+            var underBlock = processes && S.ExpandedUnderList is { } chosen ? shown.FirstOrDefault(block => block.Contains(chosen)) : null;
+            var blocks = shown.Where(block => block != underBlock).ToList();
+            string key = string.Join("|", blocks.Select(block => BlockName(block, readings))) + "|" + processes + "|" + (underBlock is null ? "" : BlockName(underBlock, readings)) + "|" + Loc.Language;
             if (key == built) return;
             built = key;
             var grid = new Grid();
@@ -303,14 +291,41 @@ public sealed partial class SettingsWindow
                 return;
             }
             var stack = new StackPanel();
-            void Swap(ExpandedItem item) { Change(s => s.ExpandedReadings = ExpandedMonitor.Swap(s.ExpandedReadings, item)); Build(); Restorable(); }
+            // The slot under the process list: the chosen block, or a dashed place to drop one on.
+            Border? slot = null;
+            if (processes && blocks.Count + (underBlock is null ? 0 : 1) > 0)
+            {
+                var slotText = TextLine(underBlock is null ? Loc.T("拖动一项到这里", "Drag a section here") : BlockName(underBlock, readings), 12.5, underBlock is null ? TextTertiary : _palette.Accent);
+                slotText.HorizontalAlignment = HorizontalAlignment.Center; slotText.VerticalAlignment = VerticalAlignment.Center; slotText.TextAlignment = TextAlignment.Center;
+                slot = new Border { Height = BlockHeight, CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(1), Margin = new Thickness(0, SketchGap, 0, 0), Child = slotText,
+                    Background = underBlock is null ? Brushes.Transparent : (Brush)FindResource("SettingsAccentTint"), BorderBrush = UI.Brush(underBlock is null ? TextTertiary : _palette.Accent),
+                    ToolTip = Loc.T("进程列表下方：拖动一项到这里，拖回左侧即可移出", "Under the process list: drag a section here, drag it back to the left to take it out"), Opacity = .9 };
+                AutomationProperties.SetName(slot, Loc.T("进程列表下方", "Under the process list"));
+                if (underBlock is not null)
+                {
+                    // The block in the slot, dragged out over the left column, goes back there.
+                    slot.Cursor = Cursors.SizeAll;
+                    slot.MouseLeftButtonDown += (_, e) => { e.Handled = slot.CaptureMouse(); };
+                    slot.MouseLeftButtonUp += (_, e) =>
+                    {
+                        if (!slot.IsMouseCaptured) return;
+                        slot.ReleaseMouseCapture(); e.Handled = true;
+                        var at = e.GetPosition(stack);
+                        if (at.X >= 0 && at.X <= Math.Max(stack.ActualWidth, 1) && stack.ActualWidth > 0 || blocks.Count == 0 && e.GetPosition(slot).Y < -6)
+                        { Change(s => s.ExpandedUnderList = null); built = ""; Build(); }
+                    };
+                }
+            }
+            void ToSlot(ExpandedItem item) { Change(s => s.ExpandedUnderList = ExpandedMonitor.BlockOf(item)[0]); built = ""; Build(); }
+            void SwapRates() { Change(s => s.ExpandedReadings = ExpandedMonitor.SwapRates(s.ExpandedReadings)); Build(); Restorable(); }
             foreach (var block in blocks)
             {
-                // Memory and the network show their parts when there is more than one, to be changed round by dragging.
+                // The network shows its two rates when both are shown, to be changed round by dragging.
                 var grip = new SketchGrip();
-                var inside = block[0] == ExpandedItem.Memory && BlockName(block, readings).Contains('+') ? MetricsInside(readings, Swap, grip) : null;
+                var inside = block[0] == ExpandedItem.Download && BlockName(block, readings).Contains('+') ? RatesInside(readings, SwapRates, grip) : null;
                 stack.Children.Add(SketchBlock(block, BlockName(block, readings), inside, grip, stack,
-                    order => { built = SketchKey(order, readings, processes); Change(s => s.ExpandedReadings = ExpandedMonitor.Arrange(s.ExpandedReadings, order)); Restorable(); }));
+                    order => { built = SketchKey(order, readings, processes); Change(s => s.ExpandedReadings = ExpandedMonitor.Arrange(s.ExpandedReadings, order)); Restorable(); },
+                    slot, ToSlot));
             }
             if (blocks.Count > 0) { grid.ColumnDefinitions.Add(new ColumnDefinition()); grid.Children.Add(stack); }
             if (processes)
@@ -322,12 +337,24 @@ public sealed partial class SettingsWindow
                 var name = TextLine(ExpandedName(ExpandedItem.Processes), 12.5, TextSecondary);
                 name.HorizontalAlignment = HorizontalAlignment.Center; name.VerticalAlignment = VerticalAlignment.Center;
                 list.Children.Add(outline); list.Children.Add(name);
+                if (slot is not null)
+                {
+                    // The list's column: the list, then the slot under it.
+                    var column = new Grid { Margin = list.Margin };
+                    list.Margin = new Thickness(0);
+                    column.RowDefinitions.Add(new RowDefinition()); column.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                    slot.Margin = new Thickness(0, SketchGap, 0, SketchGap);
+                    Grid.SetRow(slot, 1);
+                    column.Children.Add(list); column.Children.Add(slot);
+                    list = column;
+                }
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = blocks.Count > 0 ? new GridLength(Loc.IsEnglish ? 140 : 120) : new GridLength(1, GridUnitType.Star) });
                 Grid.SetColumn(list, grid.ColumnDefinitions.Count - 1); grid.Children.Add(list);
             }
             host.Child = grid;
         }
         refresh.Add(Build);
+
 
         var title = new Grid { Margin = new Thickness(0, 12, 0, 0) };
         title.ColumnDefinitions.Add(new ColumnDefinition()); title.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -336,6 +363,21 @@ public sealed partial class SettingsWindow
         var panel = new StackPanel();
         panel.Children.Add(title); panel.Children.Add(host);
         return KeepPreview(panel);
+    }
+
+    // Whether the pointer is over the slot under the process list.
+    private static bool OverSlot(FrameworkElement? slot, MouseEventArgs e)
+    {
+        if (slot is null || !slot.IsVisible) return false;
+        var at = e.GetPosition(slot);
+        return at.X >= 0 && at.Y >= -6 && at.X <= slot.ActualWidth && at.Y <= slot.ActualHeight + 6;
+    }
+    // The slot lit while a block is held over it.
+    private void SlotHover(Border? slot, bool over)
+    {
+        if (slot is null) return;
+        slot.BorderThickness = new Thickness(over ? 2 : 1);
+        slot.Opacity = over ? 1 : .9;
     }
 
     private static string SketchKey(IEnumerable<ExpandedItem> order, IReadOnlyList<ExpandedReading> readings, bool processes)
@@ -347,13 +389,15 @@ public sealed partial class SettingsWindow
 
     // A block of the sketch, in the accent's tint and outline, named by what it shows (or showing its parts: inside). moved: the shown
     // blocks' new order (each named by its first item), after a drag or Alt+Up/Down.
-    private Border SketchBlock(IReadOnlyList<ExpandedItem> block, string name, FrameworkElement? inside, SketchGrip? grip, StackPanel stack, Action<List<ExpandedItem>> moved)
+    // slot: the place under the process list a block can be dropped on (toSlot then puts it there); none without the list.
+    private Border SketchBlock(IReadOnlyList<ExpandedItem> block, string name, FrameworkElement? inside, SketchGrip? grip, StackPanel stack, Action<List<ExpandedItem>> moved,
+        Border? slot = null, Action<ExpandedItem>? toSlot = null)
     {
         var label = new TextBlock { Text = name, FontSize = 12.5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         label.SetResourceReference(TextBlock.ForegroundProperty, "SettingsAccentText");
         var view = new GripHandle
         {
-            Height = inside is null ? BlockHeight(block) : double.NaN, CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(1), Padding = new Thickness(inside is null ? 0 : 5),
+            Height = inside is null ? BlockHeight : double.NaN, CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(1), Padding = new Thickness(inside is null ? 0 : 5),
             Margin = new Thickness(0, 0, 0, SketchGap), Child = inside ?? label, Tag = block[0], Cursor = Cursors.SizeAll, Focusable = true,
             FocusVisualStyle = (Style)FindResource("SettingsFocus"), RenderTransform = new TranslateTransform()
         };
@@ -414,12 +458,13 @@ public sealed partial class SettingsWindow
         // Takes the whole block, pressed on it or carried on from a part inside it (grip). Held where it was pressed: a part that hands
         // its drag on after the pointer has moved, the block jumps to the pointer and follows it, rather than trailing behind.
         double press = 0;
-        view.PreviewMouseLeftButtonDown += (_, e) => press = e.GetPosition(stack).Y;
+        double pressX = 0;
+        view.PreviewMouseLeftButtonDown += (_, e) => { press = e.GetPosition(stack).Y; pressX = e.GetPosition(stack).X; };
         void Begin(MouseEventArgs e)
         {
             Measure();
             from = target = Array.IndexOf(blocks, view);
-            if (from < 0 || blocks.Length < 2) { from = -1; return; }
+            if (from < 0 || blocks.Length < 2 && slot is null) { from = -1; return; }
             grab = press - tops[from] - RowTransform(view).Y;
             view.Focus(); Panel.SetZIndex(view, 2);
             if (!view.CaptureMouse()) { from = -1; Panel.SetZIndex(view, 0); }
@@ -435,9 +480,21 @@ public sealed partial class SettingsWindow
             // block's bottom passes its middle. (Their middles alone kept a tall block from ever passing a short last one.)
             int to = Enumerable.Range(0, blocks.Length).Count(i => i < from ? top >= tops[i] + heights[i] / 2 : i > from && top + heights[from] > tops[i] + heights[i] / 2);
             if (to != target) { target = to; Arrange(to); }
+            // With a slot to reach, the block follows the pointer sideways too.
+            if (slot is not null) RowTransform(view).X = e.GetPosition(stack).X - pressX;
+            SlotHover(slot, OverSlot(slot, e));
         }
         view.MouseMove += (_, e) => Follow(e);
-        view.MouseLeftButtonUp += (_, e) => { if (from >= 0) { End(true); e.Handled = true; } };
+        view.MouseLeftButtonUp += (_, e) =>
+        {
+            if (from < 0) return;
+            e.Handled = true;
+            bool dropped = OverSlot(slot, e) && toSlot is not null;
+            SlotHover(slot, false);
+            RowTransform(view).X = 0;
+            End(!dropped);
+            if (dropped) toSlot!(block[0]);
+        };
         // LostMouseCapture bubbles: a part inside handing its drag on to the block loses the capture to it, and that must not end the
         // block's drag that has just begun. Only the block's own loss ends it.
         view.LostMouseCapture += (_, e) => { if (e.OriginalSource == view) End(false); };

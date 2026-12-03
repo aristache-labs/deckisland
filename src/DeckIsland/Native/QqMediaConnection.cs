@@ -46,7 +46,10 @@ internal sealed class QqMediaConnection : IMediaPlayerConnection
     {
         while (!_stop.IsCancellationRequested)
         {
-            try { await ConnectAsync().ConfigureAwait(false); }
+            try
+            {
+                if (PipeAvailable(PipeName)) await ConnectAsync().ConfigureAwait(false);
+            }
             catch (OperationCanceledException) when (_stop.IsCancellationRequested) { break; }
             catch (Exception ex) { Error = ex.Message; }
             finally
@@ -78,8 +81,7 @@ internal sealed class QqMediaConnection : IMediaPlayerConnection
             System.Security.Principal.TokenImpersonationLevel.Identification);
         using var connecting = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
         connecting.CancelAfter(1500);
-        // One attempt only: without a timeout the runtime spins on a missing pipe until cancellation.
-        // The supervisor already retries every five seconds while QQ Music is closed.
+        // The pipe can disappear after the availability check, so still make only one attempt.
         await pipe.ConnectAsync(0, connecting.Token).ConfigureAwait(false);
         if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out uint pid) || pid > int.MaxValue)
             throw new InvalidDataException("QQ Music pipe has no identifiable owner.");
@@ -330,6 +332,8 @@ internal sealed class QqMediaConnection : IMediaPlayerConnection
 
     private void Notify() { try { Changed?.Invoke(); } catch { } }
 
+    internal static bool PipeAvailable(string name) => WaitNamedPipe(@"\\.\pipe\" + name, 1);
+
     public void Dispose()
     {
         lock (_lifecycle)
@@ -344,4 +348,8 @@ internal sealed class QqMediaConnection : IMediaPlayerConnection
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint serverProcessId);
+
+    [DllImport("kernel32.dll", EntryPoint = "WaitNamedPipeW", CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool WaitNamedPipe(string name, uint timeout);
 }

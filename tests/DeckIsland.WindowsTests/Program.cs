@@ -25,10 +25,14 @@ internal static class Program
             if (args is ["--only", "ringletter", ..]) { RingLetterChecks.Run(Check, args.Length > 2 ? args[2] : null); return Finish(); }
             if (args is ["--only", "drawn"]) { DrawnAutomationTests.Run(Check); return Finish(); }
             if (args is ["--only", "paste"]) { PasteInputChecks.Run(Check); return Finish(); }
+            if (args is ["--only", "notices"]) { NoticePanelTests.Run(Check); return Finish(); }
+            if (args is ["--only", "vault"]) { VaultChecks.Run(Check); return Finish(); }
             if (args is ["--only", "settings"]) { SettingsFocusTests.Run(Check); DeckIsland.MainWindow.CheckPageCapsuleFit(Check); return Finish(); }
             if (args is ["--only", "popup"]) { PopupGhostChecks.Run(Check); return Finish(); }
             if (args is ["--only", "callmic"]) { CallMicMeterChecks.Run(Check); return Finish(); }
             if (args is ["--only", "themecards"]) { ThemeCardChecks.Run(Check); return Finish(); }
+            if (args is ["--only", "glass"]) { GlassChecks.Run(Check); AcrylicProbeChecks.Run(Check); return Finish(); }
+            if (args is ["--only", "edge"]) { EdgeRingChecks.Run(Check); return Finish(); }
             if (args is ["--only", "fonts"]) { FontFollowTests.Run(Check); return Finish(); }
             // "--hosted": only the checks that hold on a CI runner (a virtual machine with a session but no display output, GPU,
             // battery or devices, and no promise about speed). Everything left out reads this machine's hardware, so its outcome
@@ -46,10 +50,14 @@ internal static class Program
             DrawnAutomationTests.Run(Check);
             RingLetterChecks.Run(Check);
             SettingsFocusTests.Run(Check);
+            VaultChecks.Run(Check);
             ThemeCardChecks.Run(Check);
             PopupGhostChecks.Run(Check);
+            GlassChecks.Run(Check);
+            EdgeRingChecks.Run(Check);
             CallMicMeterChecks.Run(Check);
             PanelKeyboardTests.Run(Check);
+            NoticePanelTests.Run(Check);
             DeckIsland.MainWindow.CheckPageCapsule(Check);
             DeckIsland.MainWindow.CheckPageCapsuleFit(Check);
             DeckIsland.MainWindow.CheckPageCapsuleStretch(Check);
@@ -61,6 +69,7 @@ internal static class Program
                 var (bounds, work, scale) = WindowsHost.PrimaryScreen();
                 Check("primary display has usable bounds and DPI", bounds.Width > 0 && bounds.Height > 0
                     && work.Width > 0 && work.Height > 0 && scale > 0);
+                AcrylicProbeChecks.Run(Check);
                 AppIdentityChecks.Run(Check);
                 FrameRateChecks.Run(Check);
                 TemperatureChecks.Run(Check);

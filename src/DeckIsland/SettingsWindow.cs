@@ -30,11 +30,11 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     private ScrollViewer _scroll = null!;
     private static string[] _pages => [Loc.T("常规", "General"), Loc.T("收起外观", "Collapsed view"), Loc.T("展开外观", "Expanded view"),
         Loc.T("配额与统计", "Quotas and usage"), Loc.T("模型价格", "Model prices"), Loc.T("样式", "Style"), Loc.T("播放器", "Players"), Loc.T("关于 DeckIsland", "About DeckIsland"), Loc.T("面板主题", "Panel theme"), Loc.T("显示与读数", "Display and readings"), Loc.T("增强传感器", "Enhanced sensors"), Loc.T("快捷键", "Shortcuts"), Loc.T("显示与设备", "Display and devices"),
-        Loc.T("剪贴板", "Clipboard"), Loc.T("文件中转", "File transfer"), Loc.T("快捷操作", "Quick actions"), Loc.T("显示器与配置", "Displays and profiles"), Loc.T("页面布局", "Page layout"), Loc.T("剪贴板同步", "Clipboard sync"), Loc.T("天气", "Weather"), Loc.T("专注计时器", "Focus timer"), Loc.T("提醒", "Reminders"), Loc.T("小组件与标签页", "Widgets & Tabs"), Loc.T("通知与状态提示", "Notifications and HUDs"), Loc.T("通话", "Calls"), Loc.T("代码草稿", "Scratchpad"), Loc.T("换算", "Converter"), Loc.T("终端", "Terminal")];
+        Loc.T("剪贴板", "Clipboard"), Loc.T("文件中转", "File transfer"), Loc.T("快捷操作", "Quick actions"), Loc.T("显示器与配置", "Displays and profiles"), Loc.T("页面布局", "Page layout"), Loc.T("剪贴板同步", "Clipboard sync"), Loc.T("天气", "Weather"), Loc.T("专注计时器", "Focus timer"), Loc.T("提醒", "Reminders"), Loc.T("小组件与标签页", "Widgets & Tabs"), Loc.T("状态提示与实时活动", "HUDs and live activities"), Loc.T("通话", "Calls"), Loc.T("代码草稿", "Scratchpad"), Loc.T("换算", "Converter"), Loc.T("终端", "Terminal"), Loc.T("连接", "Connections"), "DeckIsland Dock", Loc.T("通用", "General"), Loc.T("Agent", "Agents"), Loc.T("邮箱", "Mailboxes"), Loc.T("日程与待办", "Events and to-dos")];
     // The order of the pages in the navigation; the theme page (ThemePage) and the shortcuts (HotkeysPage) are listed with the
     // basic pages, and the system monitor's page (MonitorSettingsPage) has its own group after music, then the clipboard's
     // pages (the layout first), before About. The profiles page (ProfilesPage) closes the basic pages.
-    private static readonly int[] PageOrder = [0, 1, 2, WidgetsSettingsPage, NotificationsSettingsPage, CallsSettingsPage, ThemePage, HotkeysPage, ProfilesPage, 3, 4, 5, 6, MusicGesturesPage, MonitorSettingsPage, SensorsPage, ShelfLayoutSettingsPage, ClipboardSettingsPage, TransferSettingsPage, ClipboardSyncSettingsPage, DevicesSettingsPage, 7];
+    private static readonly int[] PageOrder = [0, 1, 2, WidgetsSettingsPage, HudSettingsPage, CallsSettingsPage, ThemePage, HotkeysPage, ProfilesPage, 3, 4, 5, 6, MusicGesturesPage, MonitorSettingsPage, SensorsPage, ShelfLayoutSettingsPage, ClipboardSettingsPage, TransferSettingsPage, ClipboardSyncSettingsPage, DevicesSettingsPage, NoticesSettingsPage, AgentsSettingsPage, MailSettingsPage, AgendaSettingsPage, DockSettingsPage, 7];
     private int _page;
     private bool _preview;
     private StackPanel? _appRows;
@@ -44,7 +44,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     private event Action? PaletteChanged;
 
     public static string StyleName(CompactStyle style) => style switch { CompactStyle.Notch => Loc.T("刘海", "Notch"), CompactStyle.Capsule => Loc.T("胶囊", "Capsule"), _ => Loc.T("指示条", "Indicator") };
-    public static string BehaviorName(WindowBehavior behavior) => behavior switch { WindowBehavior.Normal => Loc.T("保持原有样式", "Keep style"), WindowBehavior.Line => Loc.T("显示为指示条", "As indicator"), _ => Loc.T("隐藏", "Hide") };
+    public static string BehaviorName(WindowBehavior behavior) => behavior switch { WindowBehavior.Normal => Loc.T("保持原有样式", "Keep style"), WindowBehavior.Line => Loc.T("显示为指示条", "As indicator"), WindowBehavior.LineOverTabs => Loc.T("标签页在下方时为指示条", "Indicator over tabs"), _ => Loc.T("隐藏", "Hide") };
 
     private const double DefaultWidth = 960, DefaultHeight = 780;
     // The minimum size is 840 x 640, reduced where the screen's work area (less a 24 margin) is smaller. Returns the
@@ -337,14 +337,14 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         _page = page; _cardTitle = null; _cardBody = null; _navigation.Children.Clear(); _content.Children.Clear(); _optionCards.Clear(); _aboutUpdateView = null; _scroll.ScrollToTop();
         foreach (int i in PageOrder)
         {
-            if (i is 0 or 3 or 5 or 7 or MonitorSettingsPage or ShelfLayoutSettingsPage or DevicesSettingsPage)
+            if (i is 0 or 3 or 5 or 7 or MonitorSettingsPage or ShelfLayoutSettingsPage or DevicesSettingsPage or NoticesSettingsPage or DockSettingsPage)
             {
-                var group = TextLine(i switch { 0 => Loc.T("基础设置", "Basics"), 3 => Loc.T("AI 用量", "AI usage"), MonitorSettingsPage => Loc.T("系统监控", "System monitor"), ShelfLayoutSettingsPage => Loc.T("中转站", "Shelf"), DevicesSettingsPage => Loc.T("设备电量", "Device batteries"), WeatherSettingsPage => Loc.T("天气", "Weather"), RemindersSettingsPage => Loc.T("效率工具", "Productivity"), 5 => Loc.T("音乐", "Music"), _ => Loc.T("关于", "About") },10.5,TextTertiary);
+                var group = TextLine(i switch { 0 => Loc.T("基础设置", "Basics"), 3 => Loc.T("AI 用量", "AI usage"), MonitorSettingsPage => Loc.T("系统监控", "System monitor"), ShelfLayoutSettingsPage => Loc.T("中转站", "Shelf"), DevicesSettingsPage => Loc.T("设备电量", "Device batteries"), NoticesSettingsPage => Loc.T("通知", "Notices"), DockSettingsPage => "Dock", WeatherSettingsPage => Loc.T("天气", "Weather"), RemindersSettingsPage => Loc.T("效率工具", "Productivity"), 5 => Loc.T("音乐", "Music"), _ => Loc.T("关于", "About") },10.5,TextTertiary);
                 group.Margin = new Thickness(12, i == 0 ? 0 : 24, 0, 8); _navigation.Children.Add(group);
             }
             int target=i; bool selected=page==i;
             var row = new StackPanel { Orientation = Orientation.Horizontal };
-            var icon = NavigationIcon(i, selected ? TextPrimary : TextSecondary); icon.Margin = new Thickness(0,0,10,0); row.Children.Add(icon);
+            var icon = NavigationIcon(i, S.ColouredIcons ? NavigationColor(i) : selected ? TextPrimary : TextSecondary); icon.Margin = new Thickness(0,0,10,0); row.Children.Add(icon);
             row.Children.Add(TextLine(i == 7 ? "DeckIsland" : _pages[i],12.5,selected ? TextPrimary : TextSecondary,selected ? FontWeights.Medium : FontWeights.Normal));
             if (i == 7) { _updateBadge = UpdateBadge(); row.Children.Add(_updateBadge); }
             var button=new Button { Style=(Style)FindResource("SettingsNav"),Content=row,Margin=new Thickness(0,0,0,4),Tag=selected ? "Selected" : null };
@@ -354,7 +354,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         }
         // The About page is titled by the wordmark itself, so the name does not appear twice.
         var head = new DockPanel { Margin = new Thickness(0,0,0,page == 7 ? 10 : 20) };
-        if (page is < 4 or 5 or 6 or ThemePage or MonitorSettingsPage or HotkeysPage or DevicesSettingsPage or ClipboardSettingsPage or ShelfLayoutSettingsPage or MusicGesturesPage)
+        if (page is < 4 or 5 or 6 or ThemePage or MonitorSettingsPage or HotkeysPage or DevicesSettingsPage or ClipboardSettingsPage or ShelfLayoutSettingsPage or MusicGesturesPage or NoticesSettingsPage)
         {
             // Resets every setting on the page, so it asks first (SW-09, S-03); it keeps the look of the other "restore defaults" links.
             var reset=ActionButton(Loc.T("恢复默认", "Restore defaults"),()=>{ if(Confirm(Loc.T("恢复默认", "Restore defaults"),ResetConfirmText(page),Loc.T("恢复默认", "Restore defaults")))ResetPage(); }); reset.FontSize=11; DockPanel.SetDock(reset,Dock.Right); head.Children.Add(reset);
@@ -377,14 +377,17 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         if (page == ScratchpadSettingsPage) PageHeader(head, Loc.T("带语法着色、按语言分别保存的代码草稿。", "A code pad that keeps a draft per language."));
         if (page == ConverterSettingsPage) PageHeader(head, Loc.T("单位换算，以及按央行参考汇率的货币换算。", "Unit conversion, and currencies at the central banks' reference rates."));
         if (page == TerminalSettingsPage) PageHeader(head, Loc.T("在灵动岛里运行的命令行及其外观。", "The shell that runs inside the notch, and how it looks."));
+        if (page == DockSettingsPage) PageHeader(head, Loc.T("Dock 的开关、布局和任务栏。它的设置单独保存。", "The dock's switch, layout and taskbar. Its settings are kept apart from the island's."));
+        if (page == ConnectionsSettingsPage) PageHeader(head, Loc.T("DeckIsland 读取的外部服务。", "Outside services DeckIsland reads."));
         if (page == CallsSettingsPage) PageHeader(head, Loc.T("通话时灵动岛显示的计时、静音和设备检查。", "The timer, mute and device check the island offers during calls."));
         if (page == ThemePage) PageHeader(head, Loc.T("刘海、胶囊和展开面板的配色与外观。", "The colors and look of the notch, capsule and open panel."));
         if (page == HotkeysPage) PageHeader(head, Loc.T("在任何地方都能使用的快捷键。", "Keyboard shortcuts that work from anywhere."));
         if (page == ProfilesPage) PageHeader(head, Loc.T("保存多套设置，按显示器或应用自动切换。", "Keep sets of settings and switch between them by display or app."));
-        if (page == NotificationsSettingsPage) PageHeader(head, Loc.T("灵动岛显示的通知、状态提示和实时活动。", "What the island tells you: notifications, readouts and things in progress."));
+        if (page == HudSettingsPage) PageHeader(head, Loc.T("电脑上有变化时的简短提示，以及进行中的事情。", "Short readouts when something on your PC changes, and things in progress."));
+        if (page == NoticesSettingsPage) PageHeader(head, Loc.T("通知在灵动岛上的样子、提示音、免打扰和历史。", "How notices look on the island, their sounds, quiet times and history."));
         if (page == WidgetsSettingsPage) PageHeader(head, Loc.T("选择小组件页显示哪些小组件并逐一设置，以及代码草稿、换算和终端标签页。", "Choose what the widget page shows, set each widget up, and the Scratchpad, Converter and Terminal tabs."));
         if (page == 2) PageHeader(head, Loc.T("展开面板显示哪些页面、它们的尺寸以及如何响应。", "Which pages the open island shows, how big they are and how it responds."));
-        switch(page) { case WidgetsSettingsPage: WidgetsSettings(); break; case NotificationsSettingsPage: NotificationsSettings(); break; case CallsSettingsPage: CallsSettings(); break; case ScratchpadSettingsPage: ScratchpadSettings(); break; case ConverterSettingsPage: ConverterSettings(); break; case TerminalSettingsPage: TerminalSettings(); break; case 0: General(); break; case 1: Compact(); break; case 2: Expanded(); break; case 3: Pages(); break; case 4: ModelPrices(); break; case 5: MusicStyle(); break; case 6: Players(); break; case 7: About(); break; case ThemePage: ThemesPage(); break; case MonitorSettingsPage: MonitorSettings(); break; case SensorsPage: SensorsSettings(); break; case HotkeysPage: HotkeysSettings(); break; case DevicesSettingsPage: DevicesSettings(); break; case ClipboardSettingsPage: ClipboardSettings(); break; case TransferSettingsPage: TransferSettings(); break; case ClipboardSyncSettingsPage: ClipboardSyncSettings(); break; case ShelfLayoutSettingsPage: ShelfLayoutSettings(); break; case MusicGesturesPage: MusicGesturesSettings(); break; case ProfilesPage: ProfilesSettings(); break; }
+        switch(page) { case WidgetsSettingsPage: WidgetsSettings(); break; case HudSettingsPage: HudSettings(); break; case NoticesSettingsPage: NoticesPage(); break; case AgentsSettingsPage: AgentsSettings(); break; case MailSettingsPage: MailSettings(); break; case AgendaSettingsPage: AgendaSettings(); break; case CallsSettingsPage: CallsSettings(); break; case ConnectionsSettingsPage: ConnectionsSettings(); break; case ConverterSettingsPage: ConverterSettings(); break; case TerminalSettingsPage: TerminalSettings(); break; case 0: General(); break; case 1: Compact(); break; case 2: Expanded(); break; case 3: Pages(); break; case 4: ModelPrices(); break; case 5: MusicStyle(); break; case 6: Players(); break; case 7: About(); break; case ThemePage: ThemesPage(); break; case MonitorSettingsPage: MonitorSettings(); break; case SensorsPage: SensorsSettings(); break; case HotkeysPage: HotkeysSettings(); break; case DevicesSettingsPage: DevicesSettings(); break; case ClipboardSettingsPage: ClipboardSettings(); break; case TransferSettingsPage: TransferSettings(); break; case ClipboardSyncSettingsPage: ClipboardSyncSettings(); break; case ShelfLayoutSettingsPage: ShelfLayoutSettings(); break; case MusicGesturesPage: MusicGesturesSettings(); break; case ProfilesPage: ProfilesSettings(); break; case DockSettingsPage: DockSettings(); break; }
         if (_content.Children[^1] is Border lastGroup) lastGroup.Margin = new Thickness(lastGroup.Margin.Left, lastGroup.Margin.Top, lastGroup.Margin.Right, 0);
         // Apply the offset before the frame is drawn, so the rebuilt page never shows its top for a frame.
         if (keep > 0) { _scroll.UpdateLayout(); _scroll.ScrollToVerticalOffset(keep); _scroll.UpdateLayout(); }
@@ -394,6 +397,18 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     }
     // The scroll position of the page being rebuilt by a theme change, whose scroll viewer is replaced.
     private double _keptOffset;
+    // Each settings page's icon colour with Coloured icons on, after Crest's sidebar; the pages of a part of the island take its page's.
+    private static string NavigationColor(int page) => page switch
+    {
+        0 => "#94A3B8", 1 => "#60A5FA", 2 => "#818CF8", 3 => DeckPages.IconColor(DeckPage.Usage), 4 => "#34D399", 5 or 6 or MusicGesturesPage => DeckPages.IconColor(DeckPage.Music),
+        7 => "#A78BFA", ThemePage => "#F472B6", MonitorSettingsPage or SensorsPage => DeckPages.IconColor(DeckPage.Monitor), HotkeysPage => "#FBBF24",
+        DevicesSettingsPage => DeckPages.IconColor(DeckPage.Devices), ClipboardSettingsPage or TransferSettingsPage or ShelfLayoutSettingsPage or ClipboardSyncSettingsPage => DeckPages.IconColor(DeckPage.Clipboard),
+        ProfilesPage => "#FB923C", WeatherSettingsPage => DeckPages.IconColor(DeckPage.Weather), FocusSettingsPage => "#F97316", RemindersSettingsPage => DeckPages.IconColor(DeckPage.Reminders),
+        WidgetsSettingsPage => DeckPages.IconColor(DeckPage.Widgets), HudSettingsPage => "#22D3EE", NoticesSettingsPage or AgentsSettingsPage or MailSettingsPage => DeckPages.IconColor(DeckPage.Notifications), CallsSettingsPage => DeckPages.IconColor(DeckPage.Calls),
+        ScratchpadSettingsPage => DeckPages.IconColor(DeckPage.Scratchpad), ConverterSettingsPage => DeckPages.IconColor(DeckPage.Converter), TerminalSettingsPage => DeckPages.IconColor(DeckPage.Terminal),
+        ConnectionsSettingsPage => "#2DD4BF", DockSettingsPage => "#38BDF8", _ => "#94A3B8"
+    };
+
     private static Path NavigationIcon(int page, string color) => Stroke(page switch
     {
         0 => "M 1,4 H 15 M 1,12 H 15 M 5,1 V 7 M 11,9 V 15",
@@ -407,8 +422,15 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         ScratchpadSettingsPage => "M 5,4 L 1,8 L 5,12 M 11,4 L 15,8 L 11,12 M 9.5,2 L 6.5,14",
         ConverterSettingsPage => "M 2,5 H 13 M 10,2 L 13,5 L 10,8 M 14,11 H 3 M 6,8 L 3,11 L 6,14",
         TerminalSettingsPage => "M 2,2.5 H 14 A 1,1 0 0 1 15,3.5 V 12.5 A 1,1 0 0 1 14,13.5 H 2 A 1,1 0 0 1 1,12.5 V 3.5 A 1,1 0 0 1 2,2.5 Z M 4,6 L 6,8 L 4,10 M 8,10 H 11",
+        // A dock bar with three apps.
+        DockSettingsPage => "M 1,11 H 15 V 15 H 1 Z M 3.5,7 H 6 V 9.5 H 3.5 Z M 6.75,7 H 9.25 V 9.5 H 6.75 Z M 10,7 H 12.5 V 9.5 H 10 Z",
+        ConnectionsSettingsPage => "M 6,10 L 10,6 M 4.5,7.5 L 3,9 A 2.8,2.8 0 0 0 7,13 L 8.5,11.5 M 7.5,4.5 L 9,3 A 2.8,2.8 0 0 1 13,7 L 11.5,8.5",
         CallsSettingsPage => "M 8,2 A2,2 0 0 1 10,4 V8 A2,2 0 0 1 6,8 V4 A2,2 0 0 1 8,2 Z M3.5,7.5 A4.5,4.5 0 0 0 12.5,7.5 M8,12 V14.5",
-        NotificationsSettingsPage => "M 3,3 H13 A1,1 0 0 1 14,4 V10 A1,1 0 0 1 13,11 H7 L4,14 V11 H3 A1,1 0 0 1 2,10 V4 A1,1 0 0 1 3,3 Z",
+        HudSettingsPage => "M 3,3 H13 A1,1 0 0 1 14,4 V10 A1,1 0 0 1 13,11 H7 L4,14 V11 H3 A1,1 0 0 1 2,10 V4 A1,1 0 0 1 3,3 Z",
+        AgendaSettingsPage => "M 3,4 H 13 V 13 H 3 Z M 5,2 V 6 M 11,2 V 6 M 3,7 H 13",
+        MailSettingsPage => "M 2,4 H 14 V 12 H 2 Z M 2,5 L 8,9 L 14,5",
+        AgentsSettingsPage => "M 3,4 H 13 V 12 H 3 Z M 5,7 L 7,9 L 5,11 M 9,10 H 11",
+        NoticesSettingsPage => "M 2.3,12.3 H 13.7 M 3.5,12.3 V 6 A 4.5,4.5 0 0 1 12.5,6 V 12.3 M 6.4,13 A 1.6,1.6 0 0 0 9.6,13",
         RemindersSettingsPage => "M 2,11 C 4,9 4,8 4,6 A 4,4 0 0 1 12,6 C 12,8 12,9 14,11 Z M 6,14 A 2,2 0 0 0 10,14",
         FocusSettingsPage => "M 8,4 A 5.5,5.5 0 1 0 8,15 A 5.5,5.5 0 1 0 8,4 M 6,1 H 10 M 8,6.5 V 9.5 L 10,11",
         DevicesSettingsPage => "M 3,4.5 H 11.5 A 1.5,1.5 0 0 1 13,6 V 10 A 1.5,1.5 0 0 1 11.5,11.5 H 3 A 1.5,1.5 0 0 1 1.5,10 V 6 A 1.5,1.5 0 0 1 3,4.5 Z M 14.8,7 V 9 M 4.5,7 V 9 M 7,7 V 9",
@@ -443,6 +465,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             Loc.T("在内存占用和流畅之间取舍。", "Trade memory for smoothness."));
         GeneralCard(Loc.T("启动与资源占用", "Startup and resources"), Loc.T("DeckIsland 如何启动，以及保留多少内存。", "How DeckIsland starts and how much memory it keeps."), startup, tray, memory);
 
+
         // Each language is named in itself. Choosing one rebuilds the window in it, as a theme change does.
         (string Value, string Name)[] languages = [(Loc.Chinese, "简体中文"), (Loc.English, "English")];
         var language = new ComboBox { Width=GeneralCombo,Style=(Style)FindResource("SettingsCombo"),ItemsSource=languages.Select(l=>l.Name).ToList(),
@@ -463,11 +486,16 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             Describe(Row(Loc.T("主题", "Theme"), ThemeCards()), Loc.T("跟随 Windows，或选择一种。", "Follow Windows or pick one.")),
             Describe(Row(Loc.T("语言", "Language"), language), Loc.T("DeckIsland 各处使用的语言。", "Used everywhere in DeckIsland.")),
             Describe(Row(Loc.T("缩放", "Scale"), scale), Loc.T("面板收起和展开时的大小。", "The island's size, collapsed and expanded.")),
+            Describe(InlineSlider(Loc.T("顶部菜单大小", "Tab bar size"), S.TabBarScale, TabBarScales.Min, TabBarScales.Max, 5, "%", v => { Change(s => s.TabBarScale = (int)v); _preview = true; _app.PreviewDeck.Preview(true); }, keepPreview: true),
+                Loc.T("展开面板顶部页面切换的大小。", "The size of the page switch at the top of the open panel.")),
             Describe(InlineSlider(Loc.T("圆角", "Corner roundness"), S.CornerPercent, 0, 100, 5, "%", v => Change(s => s.CornerPercent = (int)v), keepPreview: true),
                 Loc.T("面板圆角的程度。", "How round the island's corners are.")),
             // The surface's transparency (DeckSettings.SurfaceTransparency).
             Describe(InlineSlider(Loc.T("背景透明度", "Background transparency"), S.SurfaceTransparency, 0, DeckSettings.MaxSurfaceTransparency, 5, "%",
-                value => Change(s => s.SurfaceTransparency = (int)value)), Loc.T("面板背后透出多少。", "How much shows through the panel.")));
+                value => Change(s => s.SurfaceTransparency = (int)value)), Loc.T("面板背后透出多少。", "How much shows through the panel.")),
+            Describe(Toggle(Loc.T("在屏幕共享和录屏中隐藏 DeckIsland", "Hide DeckIsland from screen sharing and recordings"), S.HideFromCapture,
+                value => { Change(s => s.HideFromCapture = value); _app.ApplyCaptureExclusion(); }),
+                Loc.T("截图、录屏和共享屏幕时不显示它的窗口（Windows 10 2004 及以上）。", "Its windows are left out of screenshots, recordings and shared screens (Windows 10 2004 or later).")));
 
         // The interface font (UiFonts, Fonts): "Default" keeps the app's own fonts. The installed families are listed when the list is
         // opened and not before, and the choice reaches every window at once (Fonts.Use) without a restart; this window is built again,
@@ -527,6 +555,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         _cardBody = null;
         SectionTitle(Loc.T("快捷操作", "Shortcuts"), description: Loc.T("收起面板两端的快捷操作。", "Quick actions at the ends of the collapsed island."));
         Group(Describe(GripDoubleClickRow(), Loc.T("双击面板两端的把手时执行的操作。", "What a double click on a handle at either end does.")));
+        NoticeIslandSection();
         // The grid clips at its own bounds, so each card keeps 3 DIP or more of its cell free on every side of the
         // keyboard focus ring: 6 DIP left and right (the grid overhangs the card's padding by the same amount) and 3 DIP above.
         var styles=new UniformGrid { Columns=3,Margin=new Thickness(-6,13,-6,18) };
@@ -570,7 +599,11 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
                     DeckPage.Scratchpad => (DefaultDeckPage.Scratchpad, Loc.T("代码草稿", "Scratchpad")),
                     DeckPage.Converter => (DefaultDeckPage.Converter, Loc.T("换算", "Converter")),
                     DeckPage.Terminal => (DefaultDeckPage.Terminal, Loc.T("终端", "Terminal")),
-                    DeckPage.Focus => (DefaultDeckPage.Focus, Loc.T("专注计时器", "Focus timer")),
+                    DeckPage.Colour => (DefaultDeckPage.Colour, Loc.T("颜色", "Colour")),
+                    DeckPage.Vault => (DefaultDeckPage.Vault, "Vault"),
+                    DeckPage.ScreenTime => (DefaultDeckPage.ScreenTime, Loc.T("屏幕使用时间", "Screen Time")),
+                    DeckPage.Calendar => (DefaultDeckPage.Calendar, Loc.T("日历", "Calendar")),
+                    DeckPage.Capture => (DefaultDeckPage.Capture, Loc.T("截图与录屏", "Capture")),
                     DeckPage.Weather => (DefaultDeckPage.Weather, Loc.T("天气", "Weather")),
                     DeckPage.Devices => (DefaultDeckPage.Devices, Loc.T("设备电量", "Device batteries")),
                     _ => (DefaultDeckPage.Usage, Loc.T("AI 用量", "AI usage"))
@@ -600,8 +633,17 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
                 DeckPage.Calls => SizeRow(Loc.T("显示通话", "Show Calls"), Loc.T("通话", "Calls"), page, S.CallsPage, value => { Change(s => s.CallsPage = value); FillStarts(); }, Collect(CallSizeControls), pages, FillStarts),
                 DeckPage.Scratchpad => SizeRow(Loc.T("显示代码草稿", "Show Scratchpad"), Loc.T("代码草稿", "Scratchpad"), page, S.ScratchpadPage, value => { Change(s => s.ScratchpadPage = value); FillStarts(); }, Collect(ScratchpadSizeControls), pages, FillStarts),
                 DeckPage.Converter => SizeRow(Loc.T("显示换算", "Show Converter"), Loc.T("换算", "Converter"), page, S.ConverterPage, value => { Change(s => s.ConverterPage = value); FillStarts(); }, Collect(ConverterSizeControls), pages, FillStarts),
+                DeckPage.Colour => SizeRow(Loc.T("显示颜色", "Show Colour"), Loc.T("颜色", "Colour"), page, S.ColourTool,
+                    value => { Change(s => s.ColourTool = value); FillStarts(); }, Collect(() => PageSizeControls(DeckPage.Colour, Loc.T("颜色", "Colour"))), pages, FillStarts),
+                DeckPage.Vault => SizeRow(Loc.T("显示保险库", "Show Vault"), "Vault", page, S.VaultPage,
+                    value => { Change(s => s.VaultPage = value); FillStarts(); }, Collect(() => PageSizeControls(DeckPage.Vault, "Vault")), pages, FillStarts),
+                DeckPage.Calendar => SizeRow(Loc.T("显示日程与待办", "Show Events and to-dos"), MainWindow.CalendarTitle, page, S.CalendarPage,
+                    value => { Change(s => s.CalendarPage = value); FillStarts(); }, Collect(() => PageSizeControls(DeckPage.Calendar, MainWindow.CalendarTitle)), pages, FillStarts),
+                DeckPage.ScreenTime => SizeRow(Loc.T("显示屏幕使用时间", "Show Screen Time"), Loc.T("屏幕使用时间", "Screen Time"), page, S.ScreenTimePage,
+                    value => { Change(s => s.ScreenTimePage = value); FillStarts(); }, Collect(() => PageSizeControls(DeckPage.ScreenTime, Loc.T("屏幕使用时间", "Screen Time"))), pages, FillStarts),
+                DeckPage.Capture => SizeRow(Loc.T("显示截图与录屏", "Show Capture"), Loc.T("截图与录屏", "Capture"), page, S.CapturePage,
+                    value => { Change(s => s.CapturePage = value); FillStarts(); }, Collect(() => PageSizeControls(DeckPage.Capture, Loc.T("截图与录屏", "Capture"))), pages, FillStarts),
                 DeckPage.Terminal => SizeRow(Loc.T("显示终端", "Show Terminal"), Loc.T("终端", "Terminal"), page, S.TerminalPage, value => { Change(s => s.TerminalPage = value); FillStarts(); }, Collect(TerminalSizeControls), pages, FillStarts),
-                DeckPage.Focus => SizeRow(Loc.T("显示专注计时器", "Show Focus timer"), Loc.T("专注计时器", "Focus timer"), page, S.FocusPage, value => { Change(s => s.FocusPage = value); FillStarts(); }, Collect(FocusSizeControls), pages, FillStarts),
                 DeckPage.Weather => SizeRow(Loc.T("显示天气", "Show weather"), Loc.T("天气", "weather"), page, S.WeatherPage, value => { Change(s => s.WeatherPage = value); FillStarts(); }, Collect(WeatherSizeControls), pages, FillStarts),
                 DeckPage.Devices => SizeRow(Loc.T("显示设备电量", "Show device batteries"), Loc.T("设备电量", "device batteries"), page, S.DevicesPage, value => { Change(s => s.DevicesPage = value); FillStarts(); }, Collect(DeviceSizeControls), pages, FillStarts),
                 _ => SizeRow(Loc.T("显示 AI 用量", "Show AI usage"), Loc.T("AI 用量", "AI usage"), page, S.UsagePage, value => { Change(s => s.UsagePage = value); FillStarts(); }, Collect(UsageSizes), pages, FillStarts)
@@ -680,13 +722,19 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         var sizes = KeepPreview(new UniformGrid { Columns = 3, Width = 292 });
         foreach (var size in Enum.GetValues<PanelSize>())
         {
-            var (presetWidth, presetHeight) = DeckPages.QuickSize(page, size);
+            var (presetWidth, presetHeight) = Quick(page, size);
             var choice = new RadioButton { Style = (Style)FindResource("SettingsSegment"), Content = PanelSizes.Name(size), GroupName = "QuickSize" + page, IsChecked = (width, height) == (presetWidth, presetHeight) };
             AutomationProperties.SetName(choice, Loc.T(name + "快捷尺寸 ", name + " quick size ") + PanelSizes.Name(size));
             choice.Checked += (_, _) => { Resize(s => DeckPages.SetSize(s, page, presetWidth, presetHeight), page); ShowPage(2); };
             sizes.Children.Add(choice);
         }
         QuickSizeRow(sizes);
+    }
+    // A page's quick size on the monitor the panel is on, at the panel's scale.
+    private (double Width, double Height) Quick(DeckPage page, PanelSize size)
+    {
+        var work = _app.PreviewDeck.WorkDip;
+        return DeckPages.QuickSize(S, page, size, work.Width, work.Height, PanelScales.Factor(S));
     }
     private void QuickSizeRow(UniformGrid sizes)
     {
@@ -711,9 +759,9 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         var sizes = KeepPreview(new UniformGrid { Columns = 3, Width = 292 });
         foreach (var size in Enum.GetValues<PanelSize>())
         {
-            var (presetWidth, presetHeight) = S.PresetSize(size);
+            var (presetWidth, presetHeight) = Quick(DeckPage.Usage, size);
             var choice = new RadioButton { Style = (Style)FindResource("SettingsSegment"), Content = PanelSizes.Name(size), GroupName = "PanelSize",
-                IsChecked = (S.QuickSize ?? S.CurrentPreset) == size };
+                IsChecked = S.QuickSize is { } quick ? quick == size : (S.Width, S.Height) == (presetWidth, presetHeight) };
             AutomationProperties.SetName(choice, Loc.T("快捷尺寸 ", "Quick size ") + PanelSizes.Name(size));
             // The chosen size is written once; removing or adding applications later leaves it untouched.
             choice.Checked += (_, _) => { Resize(s => { s.Width = presetWidth; s.Height = presetHeight; s.QuickSize = size; }); ShowPage(2); };
@@ -738,12 +786,12 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         {
             switch(_page)
             {
-                case 0:s.LaunchAtStartup=false;s.ShowTrayIcon=defaults.ShowTrayIcon;s.MemoryMode=defaults.MemoryMode;s.Theme=defaults.Theme;s.TimeFormat=defaults.TimeFormat;s.Language=Loc.SystemLanguage();s.OpenDelay=defaults.OpenDelay;s.ClickToExpand=defaults.ClickToExpand;s.CloseDelay=defaults.CloseDelay;s.Animations=defaults.Animations;s.AnimationDuration=defaults.AnimationDuration;s.AlwaysOnTop=defaults.AlwaysOnTop;s.ForceTopmost=defaults.ForceTopmost;s.Maximized=defaults.Maximized;s.Borderless=defaults.Borderless;s.Exclusive=defaults.Exclusive;s.Occupied=defaults.Occupied;s.FullscreenRules=[];s.PanelScale=defaults.PanelScale;s.SurfaceTransparency=defaults.SurfaceTransparency;s.UiFont=defaults.UiFont;s.SettingsFollowsFont=defaults.SettingsFollowsFont;
+                case 0:s.LaunchAtStartup=false;s.ShowTrayIcon=defaults.ShowTrayIcon;s.MemoryMode=defaults.MemoryMode;s.Theme=defaults.Theme;s.TimeFormat=defaults.TimeFormat;s.Language=Loc.SystemLanguage();s.OpenDelay=defaults.OpenDelay;s.ClickToExpand=defaults.ClickToExpand;s.CloseDelay=defaults.CloseDelay;s.Animations=defaults.Animations;s.AnimationDuration=defaults.AnimationDuration;s.AlwaysOnTop=defaults.AlwaysOnTop;s.ForceTopmost=defaults.ForceTopmost;s.Maximized=defaults.Maximized;s.Borderless=defaults.Borderless;s.Exclusive=defaults.Exclusive;s.Occupied=defaults.Occupied;s.FullscreenRules=[];s.PanelScale=defaults.PanelScale;s.TabBarScale=defaults.TabBarScale;s.SurfaceTransparency=defaults.SurfaceTransparency;s.UiFont=defaults.UiFont;s.SettingsFollowsFont=defaults.SettingsFollowsFont;
                     s.ClickThrough=defaults.ClickThrough;s.ClickThroughPanel=defaults.ClickThroughPanel;s.ClickThroughKeyboard=defaults.ClickThroughKeyboard;s.WindowCapture=defaults.WindowCapture;break;
                 case HotkeysPage:foreach(var kind in Enum.GetValues<HotkeyKind>())s.SetHotkey(kind,defaults.Hotkey(kind));break;
                 case 1:s.Style=defaults.Style;s.NotchSummary=defaults.NotchSummary;s.NotchMusic=defaults.NotchMusic;s.CapsuleSummary=defaults.CapsuleSummary;s.CapsuleMusic=defaults.CapsuleMusic;s.MusicIndicatorProgress=defaults.MusicIndicatorProgress;
                     s.NotchFocus=defaults.NotchFocus;s.CapsuleFocus=defaults.CapsuleFocus;
-                    s.NotchWeather=defaults.NotchWeather;s.CapsuleWeather=defaults.CapsuleWeather;
+                    s.NotchWeather=defaults.NotchWeather;s.CapsuleWeather=defaults.CapsuleWeather;s.NotchScreenTime=defaults.NotchScreenTime;s.CapsuleScreenTime=defaults.CapsuleScreenTime;s.NotchNextEvent=defaults.NotchNextEvent;s.CapsuleNextEvent=defaults.CapsuleNextEvent;s.NotchNotices=defaults.NotchNotices;s.CapsuleNotices=defaults.CapsuleNotices;
                     s.NotchMinimal=defaults.NotchMinimal;s.CapsuleMinimal=defaults.CapsuleMinimal;s.NotchMinimalFirst=defaults.NotchMinimalFirst;s.NotchMinimalSecond=defaults.NotchMinimalSecond;s.CapsuleMinimalFirst=defaults.CapsuleMinimalFirst;s.CapsuleMinimalSecond=defaults.CapsuleMinimalSecond;s.NotchEqualizer=defaults.NotchEqualizer;s.CapsuleEqualizer=defaults.CapsuleEqualizer;s.NotchClock=defaults.NotchClock;s.CapsuleClock=defaults.CapsuleClock;s.ClockStyle=defaults.ClockStyle;s.ClockColor=defaults.ClockColor;s.ClockCustomColor=defaults.ClockCustomColor;s.ClockGradient=[.. PanelTheme.Current.ClockGradients[0].Stops];s.ClockSeconds=defaults.ClockSeconds;CopyCollapsedSize(s,defaults);s.GripDoubleClick=defaults.GripDoubleClick;
                     s.NotchMonitor=defaults.NotchMonitor;s.CapsuleMonitor=defaults.CapsuleMonitor;s.NotchDevices=defaults.NotchDevices;s.CapsuleDevices=defaults.CapsuleDevices;s.NotchOrder=defaults.NotchOrder;s.CapsuleOrder=defaults.CapsuleOrder;s.NotchTransfer=defaults.NotchTransfer;s.CapsuleTransfer=defaults.CapsuleTransfer;
                     // The clock goes back to the one the panel theme suggests, as choosing the theme gives.
@@ -751,19 +799,23 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
                 case 2:s.UsagePage=true;s.MusicPage=defaults.MusicPage;s.DefaultPage=defaults.DefaultPage;s.RightClickSettings=defaults.RightClickSettings;s.Width=defaults.Width;s.Height=defaults.Height;s.QuickSize=null;s.MusicWidth=defaults.MusicWidth;s.MusicHeight=defaults.MusicHeight;s.MouseWheel=defaults.MouseWheel;s.ExpandAtPointer=defaults.ExpandAtPointer;
                     s.MonitorPage=defaults.MonitorPage;s.MonitorWidth=defaults.MonitorWidth;s.MonitorHeight=defaults.MonitorHeight;s.PageOrder=defaults.PageOrder;
                     s.ClipboardPage=defaults.ClipboardPage;s.ClipboardWidth=defaults.ClipboardWidth;s.ClipboardHeight=defaults.ClipboardHeight;
-                    s.WidgetsPage=defaults.WidgetsPage;s.WidgetsWidth=defaults.WidgetsWidth;s.WidgetsHeight=defaults.WidgetsHeight;s.RemindersPage=defaults.RemindersPage;s.NotificationsPage=defaults.NotificationsPage;s.CallsPage=defaults.CallsPage;s.CallsWidth=defaults.CallsWidth;s.CallsHeight=defaults.CallsHeight;s.ScratchpadPage=defaults.ScratchpadPage;s.ScratchpadWidth=defaults.ScratchpadWidth;s.ScratchpadHeight=defaults.ScratchpadHeight;s.ConverterPage=defaults.ConverterPage;s.ConverterWidth=defaults.ConverterWidth;s.ConverterHeight=defaults.ConverterHeight;s.TerminalPage=defaults.TerminalPage;s.TerminalWidth=defaults.TerminalWidth;s.TerminalHeight=defaults.TerminalHeight;s.NotificationsWidth=defaults.NotificationsWidth;s.NotificationsHeight=defaults.NotificationsHeight;s.RemindersWidth=defaults.RemindersWidth;s.RemindersHeight=defaults.RemindersHeight;
-                    s.FocusPage=defaults.FocusPage;s.FocusWidth=defaults.FocusWidth;s.FocusHeight=defaults.FocusHeight;
+                    s.WidgetsPage=defaults.WidgetsPage;s.WidgetsWidth=defaults.WidgetsWidth;s.WidgetsHeight=defaults.WidgetsHeight;s.RemindersPage=defaults.RemindersPage;s.NotificationsPage=defaults.NotificationsPage;s.CallsPage=defaults.CallsPage;s.CallsWidth=defaults.CallsWidth;s.CallsHeight=defaults.CallsHeight;s.ScratchpadPage=defaults.ScratchpadPage;s.ScratchpadWidth=defaults.ScratchpadWidth;s.ScratchpadHeight=defaults.ScratchpadHeight;s.ConverterPage=defaults.ConverterPage;s.ConverterWidth=defaults.ConverterWidth;s.ConverterHeight=defaults.ConverterHeight;s.ColourTool=defaults.ColourTool;s.ColourWidth=defaults.ColourWidth;s.ColourHeight=defaults.ColourHeight;s.VaultPage=defaults.VaultPage;s.VaultWidth=defaults.VaultWidth;s.VaultHeight=defaults.VaultHeight;s.CapturePage=defaults.CapturePage;s.CaptureWidth=defaults.CaptureWidth;s.CaptureHeight=defaults.CaptureHeight;s.TerminalPage=defaults.TerminalPage;s.TerminalWidth=defaults.TerminalWidth;s.TerminalHeight=defaults.TerminalHeight;s.NotificationsWidth=defaults.NotificationsWidth;s.NotificationsHeight=defaults.NotificationsHeight;s.RemindersWidth=defaults.RemindersWidth;s.RemindersHeight=defaults.RemindersHeight;
                     s.WeatherPage=defaults.WeatherPage;s.WeatherWidth=defaults.WeatherWidth;s.WeatherHeight=defaults.WeatherHeight;
-                    s.DevicesPage=defaults.DevicesPage;s.DevicesWidth=defaults.DevicesWidth;s.DevicesHeight=defaults.DevicesHeight;break;
+                    s.DevicesPage=defaults.DevicesPage;s.DevicesWidth=defaults.DevicesWidth;s.DevicesHeight=defaults.DevicesHeight;
+                    s.ScreenTimePage=defaults.ScreenTimePage;s.ScreenTimeWidth=defaults.ScreenTimeWidth;s.ScreenTimeHeight=defaults.ScreenTimeHeight;
+                    s.CalendarPage=defaults.CalendarPage;s.CalendarWidth=defaults.CalendarWidth;s.CalendarHeight=defaults.CalendarHeight;break;
                 case MonitorSettingsPage:s.MonitorPalette=defaults.MonitorPalette;s.MonitorCustomColors=defaults.MonitorCustomColors;s.CompactWarningColor=null;s.CompactCriticalColor=null;s.CompactSmoothing=defaults.CompactSmoothing;s.CoreDisplay=defaults.CoreDisplay;s.MonitorInterval=defaults.MonitorInterval;s.MonitorProcesses=defaults.MonitorProcesses;s.MonitorSort=defaults.MonitorSort;s.MonitorMain=defaults.MonitorMain;s.MonitorProcessView=defaults.MonitorProcessView;
                     s.CompactMonitor=defaults.CompactMonitor;s.CompactMonitorItems=defaults.CompactMonitorItems;s.CompactReadings=defaults.CompactReadings;s.NotchAutoWidth=defaults.NotchAutoWidth;s.CapsuleAutoWidth=defaults.CapsuleAutoWidth;s.MonitorTemperatures=defaults.MonitorTemperatures;s.MonitorStorage=defaults.MonitorStorage;s.MonitorPower=defaults.MonitorPower;s.MonitorFrames=defaults.MonitorFrames;s.ExpandedTable=null;s.MonitorGpuUsage=defaults.MonitorGpuUsage;s.MonitorTrafficPeriod=defaults.MonitorTrafficPeriod;break;
                 // The devices' order, names and switches stay; the page and its size are Expanded view's (case 2).
                 case DevicesSettingsPage:s.DeviceLowPercent=defaults.DeviceLowPercent;s.DeviceWarningPercent=defaults.DeviceWarningPercent;s.DeviceFigures=defaults.DeviceFigures;break;
+                // The collapsed view's switch (NoticeIsland) stays as it is; the agents' two switches go back with the rest, as BrimDeck's do.
+                case NoticesSettingsPage:s.NoticeStyles=new();s.NoticeStaySeconds=defaults.NoticeStaySeconds;s.NoticeSoundVolume=defaults.NoticeSoundVolume;s.NoticeStripIcons=defaults.NoticeStripIcons;s.NoticeStripAgents=defaults.NoticeStripAgents;s.NoticeAgentsMerged=defaults.NoticeAgentsMerged;s.NoticeHoverStays=defaults.NoticeHoverStays;
+                    s.NoticeRespectFocus=defaults.NoticeRespectFocus;s.NoticesPausedUntil=null;s.NoticeHistory=defaults.NoticeHistory;s.NoticeHistoryHours=defaults.NoticeHistoryHours;break;
                 case ShelfLayoutSettingsPage:s.ShelfShown=defaults.ShelfShown;s.ShelfArrangement=defaults.ShelfArrangement;s.ShelfSameSideStack=defaults.ShelfSameSideStack;s.ShelfFileShare=defaults.ShelfFileShare;s.ShelfHoverSwitch=defaults.ShelfHoverSwitch;s.ShelfMiddleSwitch=defaults.ShelfMiddleSwitch;s.ShelfSwipeSwitch=defaults.ShelfSwipeSwitch;break;
                 // The categories and phrases are the user's own data, not settings; the other page has nothing to restore.
-                case ClipboardSettingsPage:s.ClipboardRecord=defaults.ClipboardRecord;s.ClipboardExcluded=[];s.ClipboardKeepHistory=defaults.ClipboardKeepHistory;s.ClipboardKeepFor=defaults.ClipboardKeepFor;break;
+                case ClipboardSettingsPage:s.ClipboardDecode=defaults.ClipboardDecode;s.ClipboardPresentationMode=defaults.ClipboardPresentationMode;s.ClipboardRecord=defaults.ClipboardRecord;s.ClipboardExcluded=[];s.ClipboardKeepHistory=defaults.ClipboardKeepHistory;s.ClipboardKeepFor=defaults.ClipboardKeepFor;break;
                 // The current theme's application colors go back to its own; the other themes keep what was saved for them.
-                case 3:{var previous=s.Apps;s.QuotaAlerts=defaults.QuotaAlerts;s.IncludeWsl=defaults.IncludeWsl;s.QuotaRingStyle=defaults.QuotaRingStyle;s.QuotaRingRemaining=defaults.QuotaRingRemaining;s.QuotaRingLetters=defaults.QuotaRingLetters;s.Apps=defaults.Apps;PanelThemes.CarryAppChoices(s,previous);break;}
+                case 3:{var previous=s.Apps;s.QuotaAlerts=defaults.QuotaAlerts;s.IncludeWsl=defaults.IncludeWsl;s.QuotaRingStyle=defaults.QuotaRingStyle;s.QuotaRingRemaining=defaults.QuotaRingRemaining;s.QuotaForecast=defaults.QuotaForecast;s.QuotaResetNotify=defaults.QuotaResetNotify;s.QuotaRingLetters=defaults.QuotaRingLetters;s.Apps=defaults.Apps;PanelThemes.CarryAppChoices(s,previous);break;}
                 case 5:s.EqualizerAlways=defaults.EqualizerAlways;s.EqualizerBars=defaults.EqualizerBars;s.EqualizerMode=defaults.EqualizerMode;s.EqualizerColor=defaults.EqualizerColor;s.EqualizerCustomColor=defaults.EqualizerCustomColor;
                     s.MusicText=defaults.MusicText;s.MusicEqualizerBars=defaults.MusicEqualizerBars;s.MusicTrackNotice=defaults.MusicTrackNotice;s.MusicPausedHide=defaults.MusicPausedHide;s.MusicInstrumentalTitle=defaults.MusicInstrumentalTitle;s.MusicLyricAutoWidth=defaults.MusicLyricAutoWidth;s.MusicTitleAutoWidth=defaults.MusicTitleAutoWidth;s.MusicCompactCover=defaults.MusicCompactCover;s.MusicPageCover=defaults.MusicPageCover;s.LyricsEnabled=defaults.LyricsEnabled;s.MusicLyricsLayout=defaults.MusicLyricsLayout;s.MusicLyricsAlign=defaults.MusicLyricsAlign;
                     s.MusicLyricColor=defaults.MusicLyricColor;s.MusicLyricCustomColor=defaults.MusicLyricCustomColor;break;
@@ -772,7 +824,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
                 case 6:s.NeteaseFullControlEntry=defaults.NeteaseFullControlEntry;s.NeteaseAutoFullControl=defaults.NeteaseAutoFullControl;s.AppleMusicFullControl=defaults.AppleMusicFullControl;break;
                 // The default theme, with its own colors and suggested clock, the clock reset as the collapsed page resets it; the
                 // other themes keep what was saved for them.
-                case ThemePage:{ChooseTheme(s,defaults.PanelTheme);var palette=PanelThemes.Resolve(PanelTheme.Find(defaults.PanelTheme));
+                case ThemePage:{s.GlassTransparency=defaults.GlassTransparency;ChooseTheme(s,defaults.PanelTheme);var palette=PanelThemes.Resolve(PanelTheme.Find(defaults.PanelTheme));
                     s.ClockStyle=defaults.ClockStyle;s.ClockColor=defaults.ClockColor;s.ClockCustomColor=defaults.ClockCustomColor;s.ClockGradient=[.. palette.ClockGradients[0].Stops];
                     PanelThemes.ApplyMatching(palette,s);break;}
             }
@@ -817,8 +869,8 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         var rules = new StackPanel();
         foreach (var row in new[]
         {
-            BehaviorRow(Loc.T("有窗口最大化时", "When a window is maximized"), S.Maximized, value => Change(s => s.Maximized = value)),
-            BehaviorRow(Loc.T("有应用处于无边框全屏时", "When an app is in borderless full screen"), S.Borderless, value => Change(s => s.Borderless = value)),
+            BehaviorRow(Loc.T("有窗口最大化时", "When a window is maximized"), S.Maximized, value => Change(s => s.Maximized = value), tabs: true),
+            BehaviorRow(Loc.T("有应用处于无边框全屏时", "When an app is in borderless full screen"), S.Borderless, value => Change(s => s.Borderless = value), tabs: true),
             BehaviorRow(Loc.T("有应用处于独占全屏时", "When an app is in exclusive full screen"), S.Exclusive, value => Change(s => s.Exclusive = value)),
             BehaviorRow(Loc.T("有窗口与 DeckIsland 重叠时", "When a window overlaps DeckIsland"), S.Occupied, value => Change(s => s.Occupied = value),
                 Loc.T("DeckIsland 收起时，有窗口移到它所在的位置就生效，移开后恢复。最大化和全屏窗口按上面的规则处理。",
@@ -873,10 +925,20 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         Group(Toggle(Loc.T("预警和告警提示", "Warning and critical notices"), S.QuotaAlerts, v => Change(s => s.QuotaAlerts = v), help:
             Loc.T($"开启后，某个应用的已用比例升到预警（{AppPresets.WarningPercent:0}%）或告警（{AppPresets.CriticalPercent:0}%）时，收起的刘海或胶囊会短暂显示该应用的名称、比例和重置时间，约 5 秒后恢复。比例按“配额显示”中的设置显示已用或剩余。",
                 $"When on, and an app's used share rises to the warning ({AppPresets.WarningPercent:0}%) or critical ({AppPresets.CriticalPercent:0}%) level, the collapsed notch or capsule briefly shows the app's name, used share and reset time, then returns after about 5 seconds.")));
+        SectionTitle(Loc.T("配额预测", "Quota forecast"));
+        Group(Describe(Toggle(Loc.T("在进度条下方预测", "Forecast under the bars"), S.QuotaForecast, v => Change(s => s.QuotaForecast = v)),
+            Loc.T("按当前速度，显示重置时的用量或何时达到上限。", "Shows when you would reach the limit at your current pace.")),
+            Describe(Toggle(Loc.T("额度重置时提醒", "Notify when a limit resets"), S.QuotaResetNotify, v => Change(s => s.QuotaResetNotify = v)),
+                Loc.T("勿扰时不提醒。", "Not during Do not disturb.")));
         SectionTitle(Loc.T("数据来源", "Data sources"), description: Loc.T("用量统计从哪里读取。", "Where usage is read from."));
         Group(Toggle(Loc.T("同步 WSL 中的用量统计", "Include usage from WSL"), S.IncludeWsl, v => Change(s => s.IncludeWsl = v), help:
             Loc.T("开启后，会读取已安装的 WSL 子系统中 Claude Code 和 Codex CLI 的会话记录，并计入 Token 用量与费用统计。读取时会唤醒尚未运行的 WSL 子系统，默认关闭。",
                 "When on, the Claude Code and Codex CLI session records inside installed WSL distributions are read and counted in token usage and cost. Reading wakes a distribution that is not running, so this is off by default.")));
+        SectionTitle(Loc.T("同步", "Sync"), description: Loc.T("额度和用量多久读取一次。", "How often quotas and usage are read."));
+        var syncNow = ActionButton(Loc.T("立即同步", "Sync now"), () => _app.Deck.SyncNow());
+        syncNow.HorizontalAlignment = HorizontalAlignment.Left;
+        syncNow.Margin = new Thickness(0, 8, 0, 0);
+        Group(Toggle(Loc.T("每 60 秒自动同步", "Sync automatically every 60 seconds"), S.UsageAutoSync, v => Change(s => s.UsageAutoSync = v)), syncNow);
         QuotaRingSection();
         SectionTitle(Loc.T("应用", "Apps"), description: Loc.T("看板上的每一列：配额来源、统计应用、名称和颜色。", "Each column of the panel: its quota source, usage app, name and colors."));
         _appRows = new StackPanel();
@@ -1314,7 +1376,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     // The Collapsed view page is laid out in General's cards (Card): there a section title heads the card its next group
     // opens, and a group with no title of its own joins the card above it.
     private bool CardPage => _page is 1 or 2 or 3 or 5 or 6 or 7 or MusicGesturesPage or MonitorSettingsPage or SensorsPage or ShelfLayoutSettingsPage or ClipboardSettingsPage
-        or TransferSettingsPage or ClipboardSyncSettingsPage or DevicesSettingsPage or WidgetsSettingsPage or NotificationsSettingsPage or CallsSettingsPage or ScratchpadSettingsPage or ConverterSettingsPage or TerminalSettingsPage or ThemePage or HotkeysPage or ProfilesPage;
+        or TransferSettingsPage or ClipboardSyncSettingsPage or DevicesSettingsPage or WidgetsSettingsPage or HudSettingsPage or NoticesSettingsPage or AgentsSettingsPage or MailSettingsPage or AgendaSettingsPage or CallsSettingsPage or ConnectionsSettingsPage or ScratchpadSettingsPage or ConverterSettingsPage or TerminalSettingsPage or ThemePage or HotkeysPage or ProfilesPage or DockSettingsPage;
     private (string Title, string Description, FrameworkElement? Action, Func<string>? Help)? _cardTitle;
     private StackPanel? _cardBody;
 
@@ -1443,15 +1505,21 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             "Where the panel opens when hovered, if the notch or capsule is wider than the expanded panel."));
     }
 
-    private FrameworkElement BehaviorRow(string title, WindowBehavior selected, Action<WindowBehavior> changed, string? help = null)
+    // tabs offers LineOverTabs too, for the contexts whose window has a tab strip at the top.
+    private FrameworkElement BehaviorRow(string title, WindowBehavior selected, Action<WindowBehavior> changed, string? help = null, bool tabs = false)
     {
         // 270 leaves the long rule names room in the General card at the window's narrowest.
-        var options = new UniformGrid { Columns = 3, Width = 270 };
+        // Each option 90 wide; Indicator over tabs takes the width its one line needs.
+        var options = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var behavior in Enum.GetValues<WindowBehavior>())
         {
-            var option = new RadioButton { Content = BehaviorName(behavior), Style = (Style)FindResource("SettingsSegment"), GroupName = "Behavior" + title, IsChecked = selected == behavior };
+            if (behavior == WindowBehavior.LineOverTabs && !tabs) continue;
+            var option = new RadioButton { Content = SegmentText(BehaviorName(behavior)), Style = (Style)FindResource("SettingsSegment"), GroupName = "Behavior" + title, IsChecked = selected == behavior };
+            if (behavior != WindowBehavior.LineOverTabs) option.Width = 90;
             AutomationProperties.SetName(option, title + " · " + BehaviorName(behavior)); option.Checked += (_, _) => changed(behavior); options.Children.Add(option);
         }
         return help is null ? Row(title, SegmentBorder(options)) : Row(title, SegmentBorder(options), help: () => help);
     }
+    // A segment's label on one line.
+    private static TextBlock SegmentText(string text) => new() { Text = text, TextWrapping = TextWrapping.NoWrap };
 }

@@ -32,6 +32,10 @@ public partial class App : Application
     public AppUpdates Updates { get; internal set; } = null!;
     // The main panel. It owns the tray icon, reads the usage data and takes the settings preview; every other chosen
     // monitor gets a panel that shows the same data.
+    internal AgendaCenter Agenda { get; private set; } = null!;
+    internal MailCenter Mail { get; private set; } = null!;
+    internal NoticeCenter Notices { get; private set; } = null!;
+    internal AgentCenter Agents { get; private set; } = null!;
     public MainWindow Deck { get; private set; } = null!;
     private readonly Dictionary<string, MainWindow> _otherDecks = [];
     public IEnumerable<MainWindow> Decks => _otherDecks.Values.Prepend(Deck);
@@ -137,13 +141,22 @@ public partial class App : Application
         WindowDrags = new WindowDrags();
         Shelf = new ShelfService(folder, Dispatcher); Shelf.Apply(Settings);
         ClipboardSync = new ClipboardSyncService(this, folder); ClipboardSync.Apply();
+        InitializeCapture();
+        Notices = new NoticeCenter(this);
+        Agents = new AgentCenter(Notices);
+        Mail = new MailCenter(this);
+        Agenda = new AgendaCenter(Store.DirectoryPath, Dispatcher, Settings);
+        Agenda.Changed += AgendaRemindersChanged;
         Deck = new MainWindow(this); MainWindow = Deck;
         Displays = Native.Displays.Current(); AssignDisplays();
         // From here each step is on its own (Step): the app keeps running after an error at the start, and one step failing
         // used to skip every later one, which left a panel with no tray icon, no saving and no answer to a second start.
         Step(Deck.Show);
-        Step(InitializeReminders);
+        Step(Notices.ApplySettings);
+        Step(Mail.ApplySettings);
+        Step(() => Agenda.Notices = Notices);
         Step(InitializeScreenTime);
+        Step(InitializeCalendar);
         Step(InitializeHud);
         Step(InitializeHotkeys);
         Step(() => _dataKey = DataKey());
@@ -156,6 +169,7 @@ public partial class App : Application
         Step(() => { DisplayPower.Install(Dispatcher); DisplayPower.Changed += UpdateDeviceDemand; });
         _save.Tick += (_, _) => FlushSettings();
         Step(ApplyTray);
+        Step(ApplyDock);
         Step(() =>
         {
             _settingsEvent = new EventWaitHandle(false, EventResetMode.AutoReset, eventName);
@@ -260,12 +274,22 @@ public partial class App : Application
                 { _settingsWindow?.SaveStatus(Loc.T("密钥文件无法更新，请检查本机设置目录后重试。", "The key file could not be updated. Check the local settings folder and try again."), true); return; }
             }
         }
+        settings.Normalize();
+        foreach (var removed in Settings.MailAccounts.Where(account => settings.MailAccounts.All(next => next.Id != account.Id)))
+        {
+            try { Secrets.Delete(removed.Id); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+            {
+                _settingsWindow?.SaveStatus(Loc.T("无法删除本机保存的邮箱凭据。", "The saved mailbox credential could not be deleted."), true);
+                return;
+            }
+        }
         bool syncEnabled = settings.UsageAutoSync && !Settings.UsageAutoSync;
         // A panel whose collapsed style changes morphs its surface into the new form (MainWindow.MorphShape).
         var styles = Decks.ToDictionary(deck => deck, deck => deck.PanelSettings.Style);
         bool memoryChanged = settings.MemoryMode != Settings.MemoryMode;
         bool profileChanged = settings.CurrentProfile != Settings.CurrentProfile || settings.ReturnProfile != Settings.ReturnProfile || !settings.Profiles.Select(p => (p.Id, p.Name)).SequenceEqual(Settings.Profiles.Select(p => (p.Id, p.Name)));
-        settings.Normalize(); Profiles.Keep(settings);
+        Profiles.Keep(settings);
         // A device's reading turned on again may be tried afresh, what went wrong on it forgotten (DeviceReadBook.Resume).
         var readOff = DeviceLists.ReadOff(settings.DeviceChoices).ToList();
         var resumed = DeviceReadSwitches.Off.Except(readOff, StringComparer.OrdinalIgnoreCase).ToList();
@@ -288,6 +312,7 @@ public partial class App : Application
         UseFont();
         ApplyHotkeys();
         ApplyTray();
+        ApplyDock();
         UpdateDeviceDemand();
         // Statuses and notes are worded when the data is read, so a new language reads the data again.
         bool languageChanged = Loc.Normalize(settings.Language) != Loc.Language;
@@ -301,6 +326,9 @@ public partial class App : Application
         // A panel whose collapsed row changes asks again as it is built (PresentMonitor).
         UpdateMonitorExtras();
         ApplyToDecks(styles);
+        Notices.ApplySettings();
+        Mail.ApplySettings();
+        Agenda.ApplySettings();
         var dataKey = DataKey(); bool dataChanged = dataKey != _dataKey; _dataKey = dataKey;
         QueueSave();
         CollapsedChanged();
@@ -319,13 +347,14 @@ public partial class App : Application
         {
             if (Exiting) return;
             // High contrast turned on or off, or its scheme changed, shows the system's colors on the panel (PanelLook.HighContrast).
-            if (ShownSettings.Append(Settings).Any(settings => PanelThemes.NormalizeId(settings.PanelTheme) == PanelThemes.SystemId)
+            if (ShownSettings.Append(Settings).Any(settings => PanelThemes.NormalizeId(settings.PanelTheme) is PanelThemes.SystemId or PanelThemes.GlassAuto)
                 || SystemParameters.HighContrast || Decks.Any(deck => deck.Look.HighContrast)
                 // A theme whose day and night looks follow Windows' mode changes over like the dusk does (PanelThemes.LookAt).
                 || PanelTheme.FollowsWindowsMode(Settings) || Decks.Any(deck => deck is not null && deck.Profile is not null && deck.Look.FollowsWindowsMode(deck.PanelSettings)))
                 ApplyPanelTheme(systemChanged: true);
             // The theme page's "System" card shows the Windows mode whichever theme is chosen.
             else _settingsWindow?.PanelThemeChanged(onlyThemePage: true);
+            foreach (var deck in Decks.ToList()) deck.UpdateGlassTheme();
         });
     }
     // Makes the chosen panel theme current (reading the theme folder again when asked) and repaints every panel if it changed.
@@ -338,11 +367,16 @@ public partial class App : Application
         // A panel that shows another profile has a look of its own, which changes on its own.
         var own = Decks.Where(deck => deck.UseLook(reload, systemChanged)).ToList();
         ScheduleDaylight();
-        if (!changed && own.Count == 0) return;
+        if (!changed && own.Count == 0)
+        {
+            if (systemChanged) _settingsWindow?.PanelThemeChanged(onlyThemePage: true);
+            return;
+        }
         // Into or out of high contrast the theme itself has not changed, so the clock's gradient stays as the user left it.
         if (changed && systemChanged && !wasHigh && !PanelTheme.HighContrast && PanelThemes.CarryGradient(previous, PanelTheme.Current, Settings)) QueueSave();
         foreach (var deck in Decks.ToList()) if (changed || own.Contains(deck)) deck.ApplySettings();
         if (changed && !reload) _settingsWindow?.PanelThemeChanged();
+        else if (systemChanged) _settingsWindow?.PanelThemeChanged(onlyThemePage: true);
     }
     // A theme with a night look changes look at its hours (PanelThemes.LookAt): the timer is set for the next change, and at
     // most ten minutes ahead, so a clock changed by hand or a machine that slept past the hour catches up soon after. The switch
@@ -406,7 +440,7 @@ public partial class App : Application
     }
     internal void StartMedia()
     {
-        bool wanted = ShownSettings.Any(settings => settings.MediaWanted);
+        bool wanted = ShownSettings.Any(settings => settings.MediaWanted) || DockWantsMedia;
         if (wanted && Media is null)
         {
             // Switched off a moment ago and still kept: the players, the song and its cover are as they were, and the panels take
@@ -470,8 +504,8 @@ public partial class App : Application
         // A page that closed a moment ago is still read for, processes included, while its extras linger: opened again, it shows
         // the current list at once instead of "Reading processes…" until the first list comes.
         var pageDemand = PageDemand();
-        bool listing = (pageDemand & ExpandedDemand.Processes) != 0;
-        bool wanted = pageDemand != ExpandedDemand.None || _stripMonitor.Count > 0;
+        bool listing = (pageDemand & ExpandedDemand.Processes) != 0 || DockWantsProcesses;
+        bool wanted = pageDemand != ExpandedDemand.None || _stripMonitor.Count > 0 || DockWantsMonitor;
         if (Exiting || Monitor is null && !wanted) return;
         // The sampler reads the choice of graphics adapter on its own thread, where each part is read whole.
         Monitor ??= CreateMonitor();
@@ -552,9 +586,9 @@ public partial class App : Application
         bool strip = _stripMonitor.Count > 0;
         // Each panel's collapsed row shows its own profile's readings; what any of them shows is read.
         var rows = _heldStrip.Select(deck => deck.PanelSettings).Distinct().ToList();
-        var held = rows.Aggregate(CompactMonitorItems.None, (items, settings) => items | Core.CompactMonitor.Shown(settings.CompactReadings));
+        var held = _heldStrip.Aggregate(CompactMonitorItems.None, (items, deck) => items | Core.CompactMonitor.Shown(deck.StripReadings));
         // A row that shows its readings is among the held ones (PresentMonitor).
-        var shown = strip ? _stripMonitor.Select(deck => deck.PanelSettings).Distinct().Aggregate(CompactMonitorItems.None, (items, settings) => items | Core.CompactMonitor.Shown(settings.CompactReadings)) : CompactMonitorItems.None;
+        var shown = strip ? _stripMonitor.Aggregate(CompactMonitorItems.None, (items, deck) => items | Core.CompactMonitor.Shown(deck.StripReadings)) : CompactMonitorItems.None;
         bool Heat(CompactMonitorItems item, CompactMonitorItems among) => (among & item) != 0 && rows.Any(settings => settings.CompactReadings.FirstOrDefault(reading => reading.Item == item) is { } reading
             && (item == CompactMonitorItems.Storage || reading.ShowValue) && CompactFigures.Shows(reading, CompactFigures.Temperature));
         bool stripDrives = (shown & CompactMonitorItems.Storage) != 0;
@@ -563,8 +597,11 @@ public partial class App : Application
         bool Page(ExpandedDemand what) => page && (pageDemand & what) != 0;
         // The cpu, memory and network are read for what an open page shows and for a collapsed row; with a row, all as before.
         bool stripActive = _stripMonitor.Count > 0 || _heldStrip.Count > 0;
-        Monitor?.SetReads(stripActive || Page(ExpandedDemand.Cpu), stripActive || Page(ExpandedDemand.Memory), stripActive || Page(ExpandedDemand.Network));
-        Monitor?.SetExtras(Page(ExpandedDemand.Temperatures) || Heat(CompactMonitorItems.Cpu, held) || Heat(CompactMonitorItems.Gpu, held),
+        bool dockTemperatures = DockShows(DockWidgetKind.Temperature);
+        Monitor?.SetReads(stripActive || Page(ExpandedDemand.Cpu) || DockShows(DockWidgetKind.Cpu) || dockTemperatures,
+            stripActive || Page(ExpandedDemand.Memory) || DockShows(DockWidgetKind.Memory),
+            stripActive || Page(ExpandedDemand.Network) || DockShows(DockWidgetKind.Network));
+        Monitor?.SetExtras(Page(ExpandedDemand.Temperatures) || Heat(CompactMonitorItems.Cpu, held) || Heat(CompactMonitorItems.Gpu, held) || dockTemperatures,
             Page(ExpandedDemand.Storage) || stripDrives,
             Page(ExpandedDemand.Storage) && Page(ExpandedDemand.Temperatures) || Heat(CompactMonitorItems.Storage, shown),
             // The watts (the counters, NVIDIA's helper) only for a page that shows the power line or a row that chose the reading; the battery
@@ -574,7 +611,7 @@ public partial class App : Application
             // The frame rate for a row that shows it, or an open page with room for its line.
             (shown & CompactMonitorItems.Frames) != 0 || Page(ExpandedDemand.Frames) && (_presentingMonitor.Any(deck => deck.PageShowsFrames) || _pageExtras && _pageFrames),
             // The graphics adapters for the page and the row's GPU reading (the power asks for them itself).
-            Page(ExpandedDemand.Gpu) || (shown & CompactMonitorItems.Gpu) != 0);
+            Page(ExpandedDemand.Gpu) || (shown & CompactMonitorItems.Gpu) != 0 || dockTemperatures);
     }
     // The page reads the machine's power only where there may be something to read: not once the sampler knows there is neither a power
     // source nor a battery (a desktop with nothing), so such a page does not keep asking.
@@ -628,7 +665,9 @@ public partial class App : Application
     public void ExitApplication()
     {
         if (Exiting) return;
-        Exiting = true; Lifetime.Cancel(); _settingsWindow?.RememberSize(); FlushSettings();
+        Exiting = true; Lifetime.Cancel(); _settingsWindow?.RememberSize(); FlushSettings(); Notices?.Flush();
+        // A recording is finished so its file plays (the encoder writes the index at the end).
+        if (Recording is not null) _ = StopRecording();
         _settingsWindow?.Hide();
         var decks = Decks.ToList();
         int waiting = decks.Count;
@@ -646,13 +685,13 @@ public partial class App : Application
     }
     protected override void OnExit(ExitEventArgs e)
     {
-        _reminderTimer.Stop();
+        StopDock();
+        EndVaultSession();
         StopHud();
-        StopReminderAlarm();
         _focusTick.Stop();
         _weatherTimer.Stop();
         CancelWeather();
-        Exiting = true; Lifetime.Cancel(); _save.Stop(); _trim?.Stop(); _release?.Stop(); FinishWriting(); StopBackgroundUpdates(); DisplayPower.Uninstall(); Microsoft.Win32.SystemEvents.UserPreferenceChanged -= SystemThemeChanged; _tray?.Dispose(); DisposeHotkeys(); WindowDrags?.Dispose(); _listener?.Unregister(null); _settingsEvent?.Dispose();
+        Exiting = true; Lifetime.Cancel(); Mail?.Dispose(); Agenda?.Dispose(); Notices?.Dispose(); _save.Stop(); _trim?.Stop(); _release?.Stop(); FinishWriting(); StopBackgroundUpdates(); DisplayPower.Uninstall(); Microsoft.Win32.SystemEvents.UserPreferenceChanged -= SystemThemeChanged; _tray?.Dispose(); DisposeHotkeys(); WindowDrags?.Dispose(); _listener?.Unregister(null); _settingsEvent?.Dispose();
         ClipboardSync?.Dispose();
         if (Shelf is not null) { Shelf.Exit(); Shelf.Dispose(); }
         Media?.Dispose(); _restingMedia?.Dispose(); Monitor?.Dispose(); SensorGuard.Finish(); Devices?.Dispose(); DeviceReadStore.Finish(); Lyrics?.Dispose(); Prices?.Dispose(); Rates?.Dispose(); _mutex?.Dispose(); base.OnExit(e);

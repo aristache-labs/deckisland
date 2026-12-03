@@ -120,9 +120,16 @@ public partial class MainWindow
     }
     private void ApplyDefaultMusicPage()
     {
+        // Opened for a page of its own (the recent notices from a notice on the island), the panel keeps that page.
+        if (_keepPageOnOpen) return;
         // A page hotkey opens on its page and remembers it, as choosing it on the page switch does (MainWindow.Hotkeys.cs).
         // Opened from the file transfer's count on the island, the panel opens on the clipboard and file transfer page.
-        var wanted = _hotkeyPage ?? (DeckPages.Shown(Settings, DeckPage.Clipboard) && OpensOnTransfer() ? DeckPage.Clipboard : (DeckPage?)null) ?? DeckPages.Opening(Settings.DefaultPage) ?? _page;
+        var wanted = _hotkeyPage ?? (DeckPages.Shown(Settings, DeckPage.Clipboard) && OpensOnTransfer() ? DeckPage.Clipboard : (DeckPage?)null)
+            ?? (DeckPages.Shown(Settings, DeckPage.ScreenTime) && PointerOnScreenTime() ? DeckPage.ScreenTime : (DeckPage?)null)
+            // From the unread notices' count, on the page that lists them.
+            ?? (DeckPages.Shown(Settings, DeckPage.Notifications) && (PointerOnNotices() || PointerOnAgents()) ? DeckPage.Notifications : (DeckPage?)null)
+            ?? (DeckPages.Shown(Settings, DeckPage.Calendar) && (OpensOnCalendarNotice() || PointerAgendaView() is not null) ? DeckPage.Calendar : (DeckPage?)null) ?? DeckPages.Opening(Settings.DefaultPage) ?? _page;
+        if (wanted == DeckPage.Calendar && PointerAgendaView() is { } view) OpenAgendaFromStrip(view);
         if (wanted != _page && DeckPages.Shown(Settings, wanted)) SelectPage(wanted, remember: _hotkeyPage is not null);
         // The clipboard page builds nothing while the panel is closed (RenderShelf), the page switch just above included: it is
         // built now, as the panel opens on it.
@@ -134,25 +141,36 @@ public partial class MainWindow
     {
         if (!DeckPages.Shown(Settings, page)) return;
         bool changed = CurrentPage != page;
-        if (changed) { CloseSourceMenu(); PageToolTips.CloseWithin(PageContent(CurrentPage)); }
+        if (changed)
+        {
+            CloseSourceMenu();
+            PageToolTips.CloseWithin(PageContent(CurrentPage));
+            if (CurrentPage == DeckPage.Calendar) LeaveAgenda();
+            if (CurrentPage == DeckPage.Notifications) CloseNoticeForm();
+        }
         if (changed && _expanded && !_preview)
         {
             // Start before resizing: the shrinking surface can immediately fire MouseLeave.
             _hover.Stop(); _leave.Stop(); _pageSwitchHold.Stop(); _pageSwitchHold.Start();
         }
         if (remember) { Settings.LastPage = page; _app.PanelSettingsEdited(this); _app.PageChosen(this, page); }
-        bool animate = changed && _expanded && !_preview && Animates;
+        bool animate = changed && _expanded && !_preview && Animates && CurrentPage != DeckPage.Vault && page != DeckPage.Vault;
         var before = CurrentPage;
         var from = PageContent(before);
         var picture = animate ? PageHandover.Capture(from) : null;
         var place = PageHandover.Place(from);
+        // The notice the page puts in front counts as read before the page is built (ShowPage builds it): marked after, the whole
+        // page was built a second time in the middle of the switch.
+        if (page == DeckPage.Notifications && changed && _expanded) NoticesPageShown();
         ShowPage(page, animatePage: changed && _expanded && !_preview);
         bool back = Settings.PageOrder.IndexOf(page) < Settings.PageOrder.IndexOf(before);
         _handover.Send(picture, place, PageContent(page), back ? Handover.Back : Handover.Forward);
+        // Chosen again while it shows (a notice opened on an open panel): the page starts again from what is unread now.
+        if (page == DeckPage.Notifications && !changed && _expanded) NoticesPageShown();
     }
     // The page chosen on another display's panel (App.PageChosen).
     internal void FollowPage(DeckPage page) { if (CurrentPage != page) SelectPage(page, remember: false); }
-    private FrameworkElement PageContent(DeckPage page) => page switch { DeckPage.Music => MusicContent, DeckPage.Monitor => MonitorContent, DeckPage.Clipboard => ShelfContent, DeckPage.Devices => DevicesContent, DeckPage.Weather => WeatherContent, DeckPage.Focus => FocusContent, DeckPage.Widgets => WidgetsContent, DeckPage.Reminders => RemindersContent, DeckPage.Notifications => NotificationsContent, DeckPage.Calls => CallsContent, DeckPage.Scratchpad => ScratchpadContent, DeckPage.Converter => ConverterContent, DeckPage.Terminal => TerminalContent, _ => UsageContent };
+    private FrameworkElement PageContent(DeckPage page) => page switch { DeckPage.Music => MusicContent, DeckPage.Monitor => MonitorContent, DeckPage.Clipboard => ShelfContent, DeckPage.Devices => DevicesContent, DeckPage.Weather => WeatherContent, DeckPage.Widgets => WidgetsContent, DeckPage.Reminders => RemindersContent, DeckPage.Notifications => NotificationsContent, DeckPage.Calls => CallsContent, DeckPage.Scratchpad => ScratchpadContent, DeckPage.Converter => ConverterContent, DeckPage.Terminal => TerminalContent, DeckPage.Colour => ColourContent, DeckPage.Capture => CaptureContent, DeckPage.Vault => VaultContent, DeckPage.ScreenTime => ScreenTimeContent, DeckPage.Calendar => CalendarContent, _ => UsageContent };
     private void ShowPage(DeckPage page, bool animatePage)
     {
         // The music page keeps what it built while another page shows (RenderMusic's key), so switching back does not build it again.
@@ -164,7 +182,7 @@ public partial class MainWindow
     // an open menu or the detail popup keeps the wheel to itself as well.
     private void PanelWheel(object sender, MouseWheelEventArgs e)
     {
-        if (Settings.MouseWheel == MouseWheelAction.None || !_expanded || _preview || _detailPopup is not null || MediaSourceButton.ContextMenu?.IsOpen == true) return;
+        if (Settings.MouseWheel == MouseWheelAction.None || !_expanded || _preview || _detailPopup is not null || AnchorMenu?.IsOpen == true) return;
         if (Settings.MouseWheel == MouseWheelAction.Volume) { WheelVolume(e.Delta); e.Handled = true; return; }
         var shown = DeckPages.Visible(Settings);
         if (shown.Count < 2) return;
@@ -200,7 +218,9 @@ public partial class MainWindow
     }
     private void DevicesPage_Click(object sender, RoutedEventArgs e) => SelectPage(DeckPage.Devices);
     // Where the usage page's application tabs start: after the page switch, which holds one 28 DIP button per shown page.
-    private double ApplicationPagesLeft(double side) { int pages = DeckPages.Visible(Settings).Count; return side + (pages <= 1 ? 36 : 72 + 29 * (pages - 2)); }
+    private double ApplicationPagesLeft() { int pages = DeckPages.Visible(Settings).Count; return HeaderEdge + (pages <= 1 ? 36 : 72 + 29 * (pages - 2)) * TabBarScales.Factor(Settings); }
+    // From either edge of the header to the page switch: the gear (left) or the pin (right), at the tab bar's size, their margin and a gap.
+    private double HeaderEdge => PanelHeader.RightButtonsMargin + PanelHeader.SettingsWidth * TabBarScales.Factor(Settings) + HeaderGap;
     // The header shared by both pages (see PanelHeader). Its row holds the page's top margin, so the clock, the switch and the
     // right group are centred on one line, and the switch and the gear line up with the page's content edges. Toolbar's own
     // height replaces its binding to the row: the music page takes the usage page's controls (PanelHeader.WithControlsOf), so
@@ -213,45 +233,93 @@ public partial class MainWindow
         _header = header;
         ToolbarRow.Height = new GridLength(header.Row);
         Toolbar.Height = header.Height;
+        _headerSide = header.Side;
         PageSwitch.Margin = new Thickness(header.Side, 0, header.Side, 0);
         FitPageButtons(header);
-        foreach (var button in new[] { AIUsageButton, MonitorPageButton, MusicPageButton, ShelfPageButton, DevicesPageButton, WeatherPageButton, FocusPageButton, WidgetsPageButton, RemindersPageButton, NotificationsPageButton, CallsPageButton, ScratchpadPageButton, ConverterPageButton, TerminalPageButton })
+        KeepHeaderGap();
+        foreach (var button in new[] { AIUsageButton, MonitorPageButton, MusicPageButton, ShelfPageButton, DevicesPageButton, WeatherPageButton, WidgetsPageButton, RemindersPageButton, NotificationsPageButton, CallsPageButton, ScratchpadPageButton, ConverterPageButton, TerminalPageButton, ColourPageButton })
         {
             // A local corner for these two buttons only; PanelIconButton keeps its 5 DIP corner elsewhere.
             button.ApplyTemplate();
             if (button.Template?.FindName("Chrome", button) is Border chrome) chrome.CornerRadius = new CornerRadius(Look.Corner(PanelHeader.ButtonRadius));
         }
         PageCapsule.CornerRadius = new CornerRadius(Look.Corner(PanelHeader.ButtonRadius));
-        SettingsButton.Height = header.SettingsHeight;
-        if (SettingsButton.Parent is FrameworkElement right) right.Margin = new Thickness(0, 0, header.RightMargin, 0);
-        ApplicationPages.Margin = new Thickness(ApplicationPagesLeft(header.Side), 0, 0, 0);
+        SettingsButton.Height = 24;
+        SettingsButton.Margin = new Thickness(PanelHeader.RightButtonsMargin, PanelHeader.RightButtonsTop, 0, 0);
+        if (ToolPinSlot.Parent is FrameworkElement right)
+        {
+            right.VerticalAlignment = VerticalAlignment.Top;
+            right.Margin = new Thickness(0, PanelHeader.RightButtonsTop, PanelHeader.RightButtonsMargin, 0);
+        }
+        // The pin on every page, at the right, as big as the gear at the left.
+        ShowHeaderPin(header);
+        ApplicationPages.Margin = new Thickness(ApplicationPagesLeft(), 0, 0, 0);
+    }
+    // The page switch never runs under the buttons at the right of the header (the pin and the gear, or the gear alone): it stays
+    // centred while that leaves a gap, moves left of centre when it would not, and shrinks as a whole when even that is too narrow.
+    private double _headerSide;
+    private bool _headerGapWatched;
+    private const double HeaderGap = 10;
+
+    private void KeepHeaderGap()
+    {
+        if (!_headerGapWatched)
+        {
+            _headerGapWatched = true;
+            SizeChangedEventHandler again = (_, _) => KeepHeaderGap();
+            Toolbar.SizeChanged += again; PageSwitch.SizeChanged += again;
+            if (ToolPinSlot.Parent is FrameworkElement watched) watched.SizeChanged += again;
+        }
+        // The gear (left) and the pin (right) follow the tab bar's size setting too.
+        double factor = TabBarScales.Factor(Settings);
+        Transform scaled = factor != 1 ? new ScaleTransform(factor, factor) : Transform.Identity;
+        SettingsButton.LayoutTransform = scaled;
+        if (ToolPinSlot.Parent is FrameworkElement right) right.LayoutTransform = scaled;
+        if (Toolbar.ActualWidth <= 0 || PageSwitch.ActualWidth <= 0) return;
+        // The same room on both sides, so the switch stays centred on every page; it shrinks only on a panel narrower than the
+        // header, which no page's size allows (DeckPages.Limits).
+        // The right group also holds the clipboard's search button beside the pin; both sides keep the wider room.
+        double rightEdge = ToolPinSlot.Parent is FrameworkElement group && group.ActualWidth > 0
+            ? group.ActualWidth * factor + PanelHeader.RightButtonsMargin + HeaderGap : 0;
+        double edge = Math.Max(HeaderEdge, rightEdge), width = Toolbar.ActualWidth, natural = PageSwitch.ActualWidth;
+        double scale = Math.Min(factor, Math.Max(1, width - 2 * edge) / natural);
+        PageSwitch.LayoutTransform = scale != 1 ? new ScaleTransform(scale, scale) : Transform.Identity;
+        PageSwitch.VerticalAlignment = VerticalAlignment.Top;
+        PageSwitch.Margin = new Thickness(edge, PanelHeader.ControlsTop, edge, 0);
+        ModelToolbar.Margin = new Thickness(edge, 0, edge, 0);
     }
     private void RenderPageSwitch()
     {
         SetValue(SuppressMusicToolTipsProperty, IsMusicPage);
-        foreach (var control in new FrameworkElement[] { AIUsageButton, MonitorPageButton, MusicPageButton, ShelfPageButton, DevicesPageButton, WeatherPageButton, FocusPageButton, WidgetsPageButton, RemindersPageButton, NotificationsPageButton, CallsPageButton, ScratchpadPageButton, ConverterPageButton, TerminalPageButton, MediaSourceButton })
+        foreach (var control in new FrameworkElement[] { AIUsageButton, MonitorPageButton, MusicPageButton, ShelfPageButton, DevicesPageButton, WeatherPageButton, WidgetsPageButton, RemindersPageButton, NotificationsPageButton, CallsPageButton, ScratchpadPageButton, ConverterPageButton, TerminalPageButton, ColourPageButton, MediaSourceButton })
             ToolTipService.SetIsEnabled(control, !IsMusicPage);
         PageSwitch.Visibility = _details && IsUsagePage || IsShelfPage && ShelfHidesSwitch ? Visibility.Collapsed : Visibility.Visible;
         // The music and clipboard pages keep their menu in the middle; the usage page, with its application tabs, keeps it at the left.
         PageSwitch.HorizontalAlignment = IsUsagePage && ApplicationPages.Visibility == Visibility.Visible
             ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        KeepHeaderGap();
         OrderPageButtons();
         if (!IsShelfPage) { ShelfToolbar.Visibility = Visibility.Collapsed; ShelfSearchButton.Visibility = Visibility.Collapsed; }
-        foreach (var (button, page) in new[] { (AIUsageButton, DeckPage.Usage), (MusicPageButton, DeckPage.Music), (MonitorPageButton, DeckPage.Monitor), (ShelfPageButton, DeckPage.Clipboard), (DevicesPageButton, DeckPage.Devices), (WeatherPageButton, DeckPage.Weather), (FocusPageButton, DeckPage.Focus), (WidgetsPageButton, DeckPage.Widgets), (RemindersPageButton, DeckPage.Reminders), (NotificationsPageButton, DeckPage.Notifications), (CallsPageButton, DeckPage.Calls), (ScratchpadPageButton, DeckPage.Scratchpad), (ConverterPageButton, DeckPage.Converter), (TerminalPageButton, DeckPage.Terminal) })
+        UpdateNoticeBadge();
+        PortsButton.Visibility = IsMonitorPage ? Visibility.Visible : Visibility.Collapsed;
+        PortsButton.ToolTip = Loc.T("监听端口", "Listening ports"); AutomationProperties.SetName(PortsButton, Loc.T("监听端口", "Listening ports"));
+        if (!IsMonitorPage) ShowPorts(false);
+        foreach (var (button, page) in new[] { (AIUsageButton, DeckPage.Usage), (MusicPageButton, DeckPage.Music), (MonitorPageButton, DeckPage.Monitor), (ShelfPageButton, DeckPage.Clipboard), (DevicesPageButton, DeckPage.Devices), (WeatherPageButton, DeckPage.Weather), (WidgetsPageButton, DeckPage.Widgets), (RemindersPageButton, DeckPage.Reminders), (NotificationsPageButton, DeckPage.Notifications), (CallsPageButton, DeckPage.Calls), (ScratchpadPageButton, DeckPage.Scratchpad), (ConverterPageButton, DeckPage.Converter), (TerminalPageButton, DeckPage.Terminal), (ColourPageButton, DeckPage.Colour), (CapturePageButton, DeckPage.Capture), (VaultPageButton, DeckPage.Vault), (ScreenTimePageButton, DeckPage.ScreenTime), (CalendarPageButton, DeckPage.Calendar) })
         {
             bool current = CurrentPage == page || page == DeckPage.Widgets && CurrentPage == DeckPage.Reminders;
             button.Visibility = DeckPages.Shown(Settings, page) && (page != DeckPage.Reminders || !Settings.WidgetsPage) ? Visibility.Visible : Visibility.Collapsed;
-            button.Foreground = UI.Brush(current ? Look.Primary : Look.Secondary);
+            // With Coloured icons each page keeps its own colour, kept readable on the theme; the chosen one is marked by the capsule.
+            button.Foreground = UI.Brush(Settings.ColouredIcons ? Look.Readable(DeckPages.IconColor(page), 3) : current ? Look.Primary : Look.Secondary);
         }
         PlacePageCapsule();
         UpdateShelfPageButton();
-        ApplicationPages.Margin = new Thickness(ApplicationPagesLeft(_header.Side), 0, 0, 0);
+        ApplicationPages.Margin = new Thickness(ApplicationPagesLeft(), 0, 0, 0);
         // With the entry switched on the source menu has one more row. Without a source that row stands alone in the button.
         bool entry = FullControlEntryShown, alone = entry && _mediaTrack is null;
         MediaSourceButton.Visibility = IsMusicPage && (_mediaTrack is not null || entry) ? Visibility.Visible : Visibility.Collapsed;
         MediaSourceButton.IsEnabled = !alone || _media?.RestartingNetease != true;
         // An open menu keeps its rows; only the entry's availability follows the restart.
-        if (MediaSourceButton.ContextMenu is { IsOpen: true } open)
+        if (AnchorMenu is { IsOpen: true } open)
             foreach (var item in open.Items.OfType<MenuItem>().Where(item => Equals(item.Tag, "action"))) item.IsEnabled = _media?.RestartingNetease != true;
         AutomationProperties.SetName(MediaSourceButton, alone ? FullControlButtonLabel : Loc.T("切换播放来源", "Switch playback source"));
         MediaSourceLabel.Text = _mediaTrack is { } playing ? Loc.Label(playing.Source) : alone ? FullControlButtonLabel : "";
@@ -385,7 +453,7 @@ public partial class MainWindow
     }
     private void MediaSource_Click(object sender, RoutedEventArgs e)
     {
-        if (MediaSourceButton.ContextMenu?.IsOpen == true) { CloseSourceMenu(); return; }
+        if (AnchorMenu?.IsOpen == true) { CloseSourceMenu(); return; }
         if (_mediaTrack is null) { if (FullControlEntryShown) _ = StartNeteaseFullControl(); return; }
         var menu = new ContextMenu { Style = (Style)FindResource("MediaSourceMenu") };
         menu.SetValue(SuppressMusicToolTipsProperty, true);
@@ -423,7 +491,7 @@ public partial class MainWindow
             entry.Click += (_, _) => { CloseSourceMenu(); _ = StartNeteaseFullControl(); }; menu.Items.Add(entry);
         }
         WatchSourceMenu(menu);
-        MediaSourceButton.ContextMenu = menu; menu.PlacementTarget = MediaSourceButton; menu.Placement = PlacementMode.Bottom;
+        _menuAnchor = MediaSourceButton; _menuPage = DeckPage.Music; AnchorMenu = menu; menu.PlacementTarget = MediaSourceButton; menu.Placement = PlacementMode.Bottom;
         // A pop-up is not part of the panel's visual tree, so it takes the panel's scale itself.
         UI.Scale(menu, _scale); menu.VerticalOffset = 6 * _scale; ResizeSourceMenu(menu); menu.IsOpen = true;
     }
@@ -1237,7 +1305,7 @@ public partial class MainWindow
         double contentWidth = CompactContentWidth(shape);
         if (_hudMessage is { } hud) { RenderCompactHud(hud, scale, contentWidth); return; }
         var minimal = MinimalParts();
-        bool Show(CompactPart part) => minimal is null || minimal.Contains(part);
+        bool Show(CompactPart part) => _app.Recording is null && (minimal is null || minimal.Contains(part));
         bool media = !FocusCompactOnly && Show(CompactPart.Music) && Settings.ShowsMusic(EffectiveStyle) && _mediaTrack is { State: not MediaState.Stopped };
         bool showCover = Settings.MusicCompactCover && !PausedHides(PausedMusicHide.Cover), hideText = PausedHides(PausedMusicHide.Text);
         bool equalizer = Show(CompactPart.Equalizer) && CompactEqualizerShown;
@@ -1257,22 +1325,26 @@ public partial class MainWindow
         var apps = notice ? [] : liveApps;
         var steadyItems = QuotaRings(liveApps);
         // The clock keeps its own width; shown alone, it is centred.
-        var clock = Show(CompactPart.Clock) && Settings.ShowsClock(EffectiveStyle) ? new ClockFace(Settings.ClockStyle, Settings.Uses24HourClock, Settings.ClockSeconds, ClockFace.Palette(Settings, CoverColor, Look), DateTime.Now, scale, Look) : null;
+        var clock = Show(CompactPart.Clock) && Settings.ShowsClock(EffectiveStyle) ? new ClockFace(Settings.ClockStyle, Settings.Uses24HourClock, Settings.ClockSeconds, ClockFace.Palette(Settings, CoverColor, Look), DateTime.Now, CompactClockScale(scale), Look) : null;
         // The file transfer's count keeps one width, as the clock does; with both, they are counted as one fixed part with a gap between.
         var transfer = TransferBadge(scale, Show(CompactPart.Transfer));
         double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
         // The devices' batteries keep one width too (as many devices as show, each with the room of its widest figure), counted with them.
         var devices = Show(CompactPart.Devices) ? CompactDevices(scale) : null;
         var weather = Show(CompactPart.Weather) ? CompactWeather(scale) : null;
+        var screenTime = Show(CompactPart.ScreenTime) ? CompactScreenTime(scale) : null;
+        var nextEvent = Show(CompactPart.NextEvent) ? CompactAgenda(scale) : null;
+        // The unread notices' icons and count (MainWindow.NoticeStrip.cs); with no width of their own they shrink a step at a time.
+        var notices = Show(CompactPart.Notices) ? CompactAttention(scale, 0) : null;
         // The date (Minimal only) takes the focus slot: a running session leaves Minimal showing only the session.
-        var focus = Show(CompactPart.Focus) ? CompactFocus(scale) : CompactDate(scale);
+        var focus = CaptureBadge(scale) ?? (Show(CompactPart.Focus) ? CompactFocus(scale) : CompactDate(scale));
         int spacing = Settings.CompactPartSpacing(EffectiveStyle);
         double unit = CompactMusicLayout.PartGap(scale, spacing);
         double devicesWidth = devices is null ? 0 : DevicePixels.Up(devices.PreferredWidth, dpi);
         double transferWidth = transfer?.Width ?? 0;
-        double fixedFace = FixedFace(unit, clock?.ReservedWidth ?? 0, transferWidth, devicesWidth, focus?.Width ?? 0, weather?.Width ?? 0);
+        double fixedFace = FixedFace(unit, clock?.ReservedWidth ?? 0, transferWidth, devicesWidth, focus?.Width ?? 0, weather?.Width ?? 0, screenTime?.Width ?? 0, nextEvent?.Width ?? 0, notices?.Width ?? 0);
         // The system readings ask for the width of everything chosen, on whole device pixels; the whole ones that fit their region show.
-        var strip = !FocusCompactOnly && Show(CompactPart.Monitor) && Settings.ShowsMonitor(EffectiveStyle) ? new MonitorStrip(Settings.CompactReadings, MonitorThemeColors.Strip(Settings, Look), scale,
+        var strip = !FocusCompactOnly && Show(CompactPart.Monitor) && ShowsStrip ? new MonitorStrip(StripReadings, MonitorThemeColors.Strip(Settings, Look), scale,
             !(media && showCover) && !equalizer && apps.Count == 0 && text.Length == 0 && clock is null && transfer is null && devices is null, _stripPresence, dpi, _stripUnavailable = _stripAdmission.Hidden, _stripAdmission,
             coreDisplay: Settings.CoreDisplay, quotaStyle: Settings.QuotaRingStyle) : null;
         _stripLayout = _stripAdmission.Layout;
@@ -1330,10 +1402,10 @@ public partial class MainWindow
         double titleFloor = hasText ? Math.Min(shortest, titleWanted) : 0;
         var ringWidths = apps.Select(_ => layout.RingSize).ToList();
         bool hasRings = ringWidths.Count > 0, hasReadings = readingWidths.Count > 0;
-        bool hasWeather = weather is not null && hasFixed;
+        bool hasWeather = weather is not null && hasFixed, hasScreenTime = screenTime is not null && hasFixed, hasNextEvent = nextEvent is not null && hasFixed, hasNotices = notices is not null && hasFixed;
         bool hasFocus = focus is not null && hasFixed;
-        int parts = (hasFocus ? 1 : 0) + (hasWeather ? 1 : 0) + (hasCover ? 1 : 0) + (hasEqualizer ? 1 : 0) + (hasClock ? 1 : 0) + (hasTransfer ? 1 : 0) + (hasDevices ? 1 : 0) + (hasText ? 1 : 0) + (hasRings ? 1 : 0) + (hasReadings ? 1 : 0);
-        double others = (hasFocus ? focus!.Width : 0) + (hasWeather ? weather!.Width : 0) + (hasCover ? layout.CoverSize : 0) + (hasEqualizer ? layout.EqualizerSize : 0) + (hasClock ? clock!.ReservedWidth : 0) + (hasTransfer ? transferWidth : 0) + (hasDevices ? devicesWidth : 0) + Math.Max(0, parts - 1) * unit;
+        int parts = (hasFocus ? 1 : 0) + (hasWeather ? 1 : 0) + (hasScreenTime ? 1 : 0) + (hasNextEvent ? 1 : 0) + (hasNotices ? 1 : 0) + (hasCover ? 1 : 0) + (hasEqualizer ? 1 : 0) + (hasClock ? 1 : 0) + (hasTransfer ? 1 : 0) + (hasDevices ? 1 : 0) + (hasText ? 1 : 0) + (hasRings ? 1 : 0) + (hasReadings ? 1 : 0);
+        double others = (hasFocus ? focus!.Width : 0) + (hasWeather ? weather!.Width : 0) + (hasScreenTime ? screenTime!.Width : 0) + (hasNextEvent ? nextEvent!.Width : 0) + (hasNotices ? notices!.Width : 0) + (hasCover ? layout.CoverSize : 0) + (hasEqualizer ? layout.EqualizerSize : 0) + (hasClock ? clock!.ReservedWidth : 0) + (hasTransfer ? transferWidth : 0) + (hasDevices ? devicesWidth : 0) + Math.Max(0, parts - 1) * unit;
         double pool = SnapDown(contentWidth, dpi) - others - titleShare;
         // Too short for both narrowest windows, the title gives way down to its shortest.
         double needed = CompactSpacing.Minimum(ringWidths, layout.RingGap) + CompactSpacing.Minimum(readingWidths, strip?.Gap ?? 0);
@@ -1369,6 +1441,9 @@ public partial class MainWindow
             else if (part == CompactPart.Transfer && hasTransfer) shown.Add((part, new(transferWidth)));
             else if (part is CompactPart.Focus or CompactPart.Date && hasFocus) shown.Add((part, new(focus!.Width)));
             else if (part == CompactPart.Weather && hasWeather) shown.Add((part, new(weather!.Width)));
+            else if (part == CompactPart.ScreenTime && hasScreenTime) shown.Add((part, new(screenTime!.Width)));
+            else if (part == CompactPart.NextEvent && hasNextEvent) shown.Add((part, new(nextEvent!.Width)));
+            else if (part == CompactPart.Notices && hasNotices) shown.Add((part, new(notices!.Width)));
             else if (part == CompactPart.Devices && hasDevices) shown.Add((part, new(devicesWidth)));
         }
         int title = shown.FindIndex(entry => entry.Part is CompactPart.Music);
@@ -1398,6 +1473,15 @@ public partial class MainWindow
                 case CompactPart.Weather:
                     if (room < weather!.Width || left + weather.Width > grid.Width + .01) continue;
                     element = CompactRegion(weather, room, weather.Width, weather.Height, row, RegionAnchor.Left, dpi); break;
+                case CompactPart.ScreenTime:
+                    if (room < screenTime!.Width || left + screenTime.Width > grid.Width + .01) continue;
+                    element = CompactRegion(screenTime, room, screenTime.Width, screenTime.Height, row, RegionAnchor.Left, dpi); break;
+                case CompactPart.NextEvent:
+                    if (room < nextEvent!.Width || left + nextEvent.Width > grid.Width + .01) continue;
+                    element = CompactRegion(nextEvent, room, nextEvent.Width, nextEvent.Height, row, RegionAnchor.Left, dpi); break;
+                case CompactPart.Notices:
+                    if (room < notices!.Width || left + notices.Width > grid.Width + .01) continue;
+                    element = CompactRegion(notices, room, notices.Width, notices.Height, row, RegionAnchor.Left, dpi); break;
                 case CompactPart.Devices:
                     devices!.Width = devicesWidth;
                     element = CompactRegion(devices, room, devicesWidth, devices.Height, row, RegionAnchor.Left, dpi); break;

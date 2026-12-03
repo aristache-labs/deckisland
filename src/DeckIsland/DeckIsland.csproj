@@ -1,20 +1,27 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\DeckIsland.Core\DeckIsland.Core.csproj" />
+    <ProjectReference Include="..\DeckIsland.Cli\DeckIsland.Cli.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="BrimOutput" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
     <PackageReference Include="EasyWindowsTerminalControl" Version="1.0.38" />
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <!-- Hosts the system tray icons for DeckIsland Dock's Tray widget (Apache-2.0, as RetroBar uses it). -->
+    <PackageReference Include="ManagedShell" Version="0.0.374" />
     <PackageReference Include="QRCoder" Version="1.6.0" />
     <PackageReference Include="System.IO.Ports" Version="10.0.0" />
     <PackageReference Include="System.Management" Version="10.0.0" />
     <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.0" />
+    <PackageReference Include="ZXing.Net" Version="0.16.11" />
     <Resource Include="Assets\Fonts\*.ttf" />
     <Resource Include="Assets\Weather\*.png" />
     <Resource Include="Assets\QuotaAgents\*.png" />
+    <EmbeddedResource Include="Assets\Mail\*.png" LogicalName="DeckIsland.Mail.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Assets\Agents\*.png" LogicalName="DeckIsland.Agents.%(Filename)%(Extension)" />
     <Resource Include="Assets\DeckIsland.ico" />
     <Content Include="ThirdPartyNotices.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
@@ -46,6 +53,20 @@
   </ItemGroup>
 
   <Import Project="ReleaseVersion.targets" />
+
+  <!-- The release script publishes brim separately. Local builds also need its app host and runtime files beside DeckIsland. -->
+  <Target Name="CopyBrimToBuildOutput" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(UseAppHost)' != 'false'">
+    <ItemGroup>
+      <BrimBuildFile Include="@(BrimOutput->'%(RootDir)%(Directory)%(Filename).exe')" />
+      <BrimBuildFile Include="@(BrimOutput)" />
+      <BrimBuildFile Include="@(BrimOutput->'%(RootDir)%(Directory)%(Filename).deps.json')" />
+      <BrimBuildFile Include="@(BrimOutput->'%(RootDir)%(Directory)%(Filename).runtimeconfig.json')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(BrimBuildFile)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <FileWrites Include="@(BrimBuildFile->'$(OutDir)%(Filename)%(Extension)')" />
+    </ItemGroup>
+  </Target>
 
   <!-- The release build publishes the sensor service first and passes its SHA-256 here: the copy downloaded when the user turns
        enhanced sensors on must match it (Native.SensorSetup). A build without it uses DeckIsland.Sensors.exe beside DeckIsland.exe. -->

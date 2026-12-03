@@ -45,7 +45,7 @@ public partial class MainWindow
         // only hidden for now (the panel open, or a notice in its place, which leaves no row built: RenderCompact) keeps its
         // temperatures read while the sampler runs (App.UpdateMonitorExtras). A row whose only chosen reading is the battery reads the
         // devices (UpdateDevicesDemand), not the system.
-        bool heldStrip = !FocusCompactOnly && StripNeedsSystem && (_compactStrip is not null || StripAwaits() || _alert is not null && Settings.ShowsMonitor(EffectiveStyle)) && IsVisible && !IsSuppressed && !DisplayPower.Off && EffectiveStyle != CompactStyle.Line;
+        bool heldStrip = !FocusCompactOnly && StripNeedsSystem && (_compactStrip is not null || StripAwaits() || _alert is not null && ShowsStrip) && IsVisible && !IsSuppressed && !DisplayPower.Off && EffectiveStyle != CompactStyle.Line;
         bool strip = heldStrip && !_expanded && _alert is null;
         if (!shown)
         {
@@ -85,8 +85,8 @@ public partial class MainWindow
     // Whether this surface shows the system readings and waits for the first figures of one it does not show yet.
     private bool StripAwaits()
     {
-        if (!Settings.ShowsMonitor(EffectiveStyle)) return false;
-        return _stripAdmission.Awaits(Settings.CompactReadings, _app.Monitor?.Latest, StripSensors);
+        if (!ShowsStrip) return false;
+        return _stripAdmission.Awaits(StripReadings, _app.Monitor?.Latest, StripSensors);
     }
     // animate: the page is built for the first time, not for a new size, so its power rows come in (PowerOptions.Animate).
     private PowerOptions PowerBlockFor(bool animate) => Native.BatteryProvider.SystemHasBattery
@@ -129,14 +129,23 @@ public partial class MainWindow
     {
         var (hidden, arriving) = UpdateStripAdmission(snapshot);
         // Open, the row is not on screen; it is built with the new readings when the panel collapses.
-        if (_expanded || !(_compactStrip is not null || Settings.ShowsMonitor(EffectiveStyle)) || hidden == _stripUnavailable && _stripAdmission.Layout == _stripLayout) return false;
+        if (_expanded || !(_compactStrip is not null || ShowsStrip) || hidden == _stripUnavailable && _stripAdmission.Layout == _stripLayout) return false;
         _stripPresence.Arrive(arriving); RenderCompact();
         return true;
     }
     private (CompactMonitorItems Hidden, CompactMonitorItems Arriving) UpdateStripAdmission(MonitorSnapshot? snapshot)
-        => _stripAdmission.Update(snapshot, Settings.CompactReadings, StripSensors);
+        => _stripAdmission.Update(snapshot, StripReadings, StripSensors);
+    // Over a full-screen app (borderless or exclusive), for gaming mode and "Show everywhere".
+    internal bool OverFullScreen => _context is ScreenContext.Borderless or ScreenContext.Exclusive;
+    // Gaming mode on now: always, or while an app is full screen.
+    private bool GamingActive => Settings.GamingMode == GamingMode.Always || Settings.GamingMode == GamingMode.FullScreen && OverFullScreen;
+    private static readonly List<CompactReading> GamingReadings =
+        [new() { Item = CompactMonitorItems.Frames }, new() { Item = CompactMonitorItems.Cpu }, new() { Item = CompactMonitorItems.Gpu }];
+    // The collapsed row's readings: the chosen ones, or FPS and usage in gaming mode; and whether the row shows them at all.
+    internal List<CompactReading> StripReadings => GamingActive ? GamingReadings : Settings.CompactReadings;
+    private bool ShowsStrip => GamingActive && EffectiveStyle is CompactStyle.Notch or CompactStyle.Capsule || Settings.ShowsMonitor(EffectiveStyle);
     // Whether the collapsed row's chosen readings need the system sampler.
-    private bool StripNeedsSystem => CompactMonitor.Shown(Settings.CompactReadings) != 0;
+    private bool StripNeedsSystem => CompactMonitor.Shown(StripReadings) != 0;
 
     // The page's bottom margin for a page of this height; its sides are the header's inset.
     private static double MonitorBottom(double height) => height < 170 ? 10 : 16;
@@ -146,7 +155,8 @@ public partial class MainWindow
     private ExpandedPlan CurrentMonitorPlan((int Drives, bool Small, int Power) sensors)
     {
         double height = ContentCanvas.Height;
-        return ExpandedLayout.For(ExpandedMonitor.Shown(Settings.ExpandedReadings), ContentCanvas.Width - 2 * _header.Side, height - _header.Row - MonitorBottom(height),
+        return ExpandedLayout.For(ExpandedMonitor.Shown(Settings.ExpandedReadings), ContentCanvas.Width - 2 * _header.Side - MonitorView.CardChromeWidth,
+            height - _header.Row - MonitorBottom(height) - MonitorView.CardChromeHeight,
             new ExpandedContent(sensors.Drives, sensors.Power), null, Settings.MonitorMain, _monitorView is not null ? _monitorPlan : null);
     }
     // What the open page reads: what its layout kept, before the first one is made what the table chooses.
@@ -159,7 +169,7 @@ public partial class MainWindow
     // that room change: when the volumes are first counted, a sensor turns out to have none or first shows, or a volume comes or
     // goes past the room.
     private string MonitorKey(ExpandedPlan plan, bool small) => string.Join("|", plan.Signature, Settings.MonitorPalette, Settings.MonitorPalette == MonitorPalette.Custom ? Settings.MonitorCustomColors.Key : "",
-        Settings.MonitorMain, Settings.MonitorProcessView, Loc.Language, Look.Generation, Settings.MonitorTemperatures, Settings.WeatherFahrenheit, Settings.NetworkMegabits, small, Native.BatteryProvider.SystemHasBattery, Settings.CoreDisplay);
+        Settings.MonitorMain, Settings.MonitorProcessView, Settings.ExpandedUnderList, Loc.Language, Look.Generation, Settings.MonitorTemperatures, Settings.WeatherFahrenheit, Settings.NetworkMegabits, small, Native.BatteryProvider.SystemHasBattery, Settings.CoreDisplay);
     // What the shown page was built for: its volumes' places, the small gauge's room and the lines for power and the battery.
     private (int Lines, int Columns, bool Small, int Power) _monitorSensors;
     private static (int Lines, int Columns, bool Small, int Power) BuiltSensors(ExpandedPlan plan, bool small)
@@ -199,6 +209,16 @@ public partial class MainWindow
         return panel;
     }
 
+    // The listening ports page over the monitor page (PortsView), opened from the header; the monitor page keeps running under it.
+    private void Ports_Click(object sender, RoutedEventArgs e) => ShowPorts(PortsContent.Visibility != Visibility.Visible);
+    private void ShowPorts(bool show)
+    {
+        if (show) PortsContent.Child ??= new PortsView(() => ShowPorts(false));
+        PortsContent.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        MonitorContent.Opacity = show ? 0 : 1; MonitorContent.IsHitTestVisible = !show;
+        PortsButton.Foreground = UI.Brush(show ? Look.Primary : Look.Secondary);
+    }
+
     private void RenderMonitor()
     {
         // A page on screen that is built again (a resize across a step, a sensor found or missing, a new main gauge) gives way to
@@ -214,6 +234,7 @@ public partial class MainWindow
         var header = PanelHeader.For(ToolbarFor(height), height < 170 ? 14 : 20);
         ApplyHeader(Settings.UsagePage ? header.WithControlsOf(CachedUsageHeader()) : header);
         MonitorContent.Margin = new Thickness(_header.Side, 0, _header.Side, MonitorBottom(height));
+        PortsContent.Margin = MonitorContent.Margin;
         Motion.Enabled = MonitorMotion;
         // Worked out once for each render: a drag renders the page many times a second.
         var sensors = MonitorSensors();
@@ -228,7 +249,7 @@ public partial class MainWindow
         old?.CloseCard();
         _monitorView = new MonitorView(layout, MonitorThemeColors.For(Settings, Look), Settings.MonitorMain, Settings.MonitorSort,
             Settings.MonitorProcessView, SwitchMonitorMain, SortProcesses, hold => { if (_app.Monitor is { } sampler) sampler.HoldProcesses = hold; }, SwitchMonitorGpu,
-            Settings.MonitorTemperatures, _monitorSensors.Small, PowerBlockFor(old is null && MonitorMotion && !Resizing), MonitorMessage(layout), Settings.CoreDisplay);
+            Settings.MonitorTemperatures, _monitorSensors.Small, PowerBlockFor(old is null && MonitorMotion && !Resizing), MonitorMessage(layout), Settings.CoreDisplay, ShowAnchoredMenu, [.. ExpandedMonitor.Normalize(Settings.ExpandedReadings).Select(reading => reading.Item)], Settings.ExpandedUnderList);
         _monitorView.Update(_app.Monitor?.Latest ?? WaitingSnapshot, motion: false);
         // The new page may show the power line where the old one did not, or the other way round: what is read follows
         // (UpdateMonitorDemand, which asks for the extras as well). And the frame rate's line: the frame rate is read only while a

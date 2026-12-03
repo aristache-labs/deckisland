@@ -32,7 +32,7 @@ public partial class MainWindow
         double column = SnapDown(ColumnWidth(shape), dpi), room = SnapDown(CompactContentWidth(shape), dpi);
         if (_hudMessage is { } hud) { RenderHudColumn(hud, scale, dpi, column, room); return; }
         var minimal = MinimalParts();
-        bool Show(CompactPart part) => minimal is null || minimal.Contains(part);
+        bool Show(CompactPart part) => _app.Recording is null && (minimal is null || minimal.Contains(part));
         bool media = !FocusCompactOnly && Show(CompactPart.Music) && Settings.ShowsMusic(EffectiveStyle) && _mediaTrack is { State: not MediaState.Stopped };
         bool cover = media && !PausedHides(PausedMusicHide.Cover), hideText = PausedHides(PausedMusicHide.Text);
         bool equalizer = Show(CompactPart.Equalizer) && CompactEqualizerShown;
@@ -50,12 +50,15 @@ public partial class MainWindow
         var liveApps = !FocusCompactOnly && Show(CompactPart.Rings) && Settings.ShowsSummary(EffectiveStyle) ? RunningQuotaApps() : [];
         _visibleQuotaAgentIds = liveApps.Select(entry => entry.InstanceId).ToArray();
         var apps = notice ? [] : liveApps;
-        var clock = Show(CompactPart.Clock) && Settings.ShowsClock(EffectiveStyle) ? new ClockFace(Settings.ClockStyle, Settings.Uses24HourClock, Settings.ClockSeconds, ClockFace.Palette(Settings, CoverColor, Look), DateTime.Now, scale, Look, vertical: true) : null;
+        var clock = Show(CompactPart.Clock) && Settings.ShowsClock(EffectiveStyle) ? new ClockFace(Settings.ClockStyle, Settings.Uses24HourClock, Settings.ClockSeconds, ClockFace.Palette(Settings, CoverColor, Look), DateTime.Now, CompactClockScale(scale), Look, vertical: true) : null;
         var transfer = TransferBadge(scale, Show(CompactPart.Transfer));
         var devices = Show(CompactPart.Devices) ? CompactDevices(scale) : null;
         var weather = Show(CompactPart.Weather) ? CompactWeather(scale, vertical: true) : null;
+        var screenTime = Show(CompactPart.ScreenTime) ? CompactScreenTime(scale, vertical: true) : null;
+        var nextEvent = Show(CompactPart.NextEvent) ? CompactAgendaColumn(scale, column) : null;
+        var notices = Show(CompactPart.Notices) ? CompactAttention(scale, 0) : null;
         // The date (Minimal only) takes the focus slot: a running session leaves Minimal showing only the session.
-        var focus = Show(CompactPart.Focus) ? CompactFocus(scale) : CompactDate(scale);
+        var focus = CaptureBadge(scale) ?? (Show(CompactPart.Focus) ? CompactFocus(scale) : CompactDate(scale));
         var layout = CompactMusicLayout.Calculate(10000, scale, media, apps.Count, text.Length > 0, FixedFace(CompactMusicLayout.Gap(scale), clock?.ReservedWidth ?? 0, transfer?.Width ?? 0, devices?.PreferredWidth ?? 0), 0, equalizer, Settings.EqualizerBars, ring: QuotaRing.Diameter(Settings.QuotaRingStyle));
         // One strip per reading, each alone on its line and centred in it. The drives show no glyph here: each drive has a line with its
         // letter and its figures, stacked or side by side as chosen in the settings, so any number of drives stand one below the other.
@@ -69,7 +72,7 @@ public partial class MainWindow
                 var strip = new MonitorStrip([reading], colors, scale, true, _stripPresence, dpi, _stripUnavailable, _stripAdmission, drives, Settings.CoreDisplay, Settings.QuotaRingStyle, stacked: true);
                 if (strip.PreferredWidth > 0) strips.Add(strip);
             }
-            foreach (var reading in CompactColumn.Readings(Settings.CompactReadings))
+            foreach (var reading in CompactColumn.Readings(StripReadings))
             {
                 if (reading.Item != CompactMonitorItems.Storage) { Line(reading); continue; }
                 foreach (var letter in CompactSources.Of(reading))
@@ -132,6 +135,15 @@ public partial class MainWindow
                 // The devices a line each; should a device's line be wider than the column, they scroll as the readings do.
                 case CompactPart.Focus or CompactPart.Date when focus is not null && focus.Width <= column:
                     Add(focus, focus.Height); break;
+                case CompactPart.NextEvent when nextEvent is not null && nextEvent.Width <= column:
+                    Add(nextEvent, nextEvent.Height); break;
+                case CompactPart.Notices when notices is not null:
+                    // Narrower steps of the count until it fits the column (CompactAttention's levels).
+                    for (int level = 1; level < AttentionLevels && notices.Width > column + .5; level++) notices = CompactAttention(scale, level) ?? notices;
+                    if (notices.Width <= column) Add(notices, notices.Height);
+                    break;
+                case CompactPart.ScreenTime when screenTime is not null && screenTime.Width <= column:
+                    Add(screenTime, screenTime.Height); break;
                 case CompactPart.Weather when weather is not null && weather.Width <= column:
                     weatherLine = lines.Count;
                     Add(weather, weather.Height); break;

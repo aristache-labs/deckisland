@@ -24,6 +24,12 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Sensor service publish failed.' }
     $sensors = Copy-Item -LiteralPath (Join-Path $sensorsPath 'DeckIsland.Sensors.exe') -Destination $outputPath -PassThru
     $sensorsSha256 = (Get-FileHash -LiteralPath $sensors.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    # brim-notify and brim.exe (DeckIsland's command line) share the application's self-contained runtime: published first into
+    # the same folder, so the application's own publish lays its runtime over them.
+    dotnet publish src/DeckIsland.Notify/DeckIsland.Notify.csproj -c Release -r win-x64 --self-contained true -p:Version=$Version -o $publishPath
+    if ($LASTEXITCODE -ne 0) { throw 'brim-notify publish failed.' }
+    dotnet publish src/DeckIsland.Cli/DeckIsland.Cli.csproj -c Release -r win-x64 --self-contained true -p:Version=$Version -o $publishPath
+    if ($LASTEXITCODE -ne 0) { throw 'brim publish failed.' }
     dotnet publish src/DeckIsland/DeckIsland.csproj -c Release -r win-x64 --self-contained true -p:Version=$Version -p:PublishSingleFile=false -p:SensorsSha256=$sensorsSha256 -o $publishPath
     if ($LASTEXITCODE -ne 0) { throw 'Application publish failed.' }
     $iscc = & (Join-Path $PSScriptRoot 'Get-InnoSetup.ps1')

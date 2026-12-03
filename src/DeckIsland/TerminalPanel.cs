@@ -41,12 +41,15 @@ public partial class MainWindow
     {
         RefreshStatus();
         UsageContent.Visibility = MusicContent.Visibility = MonitorContent.Visibility = ShelfContent.Visibility = DevicesContent.Visibility = WeatherContent.Visibility =
-            FocusContent.Visibility = RemindersContent.Visibility = NotificationsContent.Visibility = CallsContent.Visibility = ScratchpadContent.Visibility = ConverterContent.Visibility = Visibility.Collapsed;
+            RemindersContent.Visibility = NotificationsContent.Visibility = CallsContent.Visibility = ScratchpadContent.Visibility = ConverterContent.Visibility = Visibility.Collapsed;
         ModelToolbar.Visibility = ApplicationPages.Visibility = Visibility.Collapsed;
         if (!double.IsFinite(ContentCanvas.Height)) return;
-        var header = PanelHeader.For(30, 18);
+        var header = PanelHeader.For(32, 18);
         ApplyHeader(Settings.UsagePage ? header.WithControlsOf(CachedUsageHeader()) : header);
-        TerminalContent.Margin = new Thickness(header.Side, 0, header.Side, 12);
+        ShowHeaderPin(header);
+        // Equal insets on the sides and bottom let the frame's lower corners share the panel's curve.
+        // A gap under the header, so the title and the restart button do not crowd the page switch.
+        TerminalContent.Margin = new Thickness(header.Side, 8, header.Side, header.Side);
         var appearance = (Look.Generation, Loc.Language);
         if (_terminalAppearance != appearance || _terminalBody is null || !TerminalContent.Children.Contains(_terminalBody))
         {
@@ -54,6 +57,7 @@ public partial class MainWindow
             TerminalContent.Children.Clear();
             BuildTerminalPage();
         }
+        FitTerminalFrame(header.Side);
         EnsureTerminal();
         ApplyTerminalFont();
         PlaceTerminal();
@@ -71,12 +75,11 @@ public partial class MainWindow
         restart.ToolTip = Loc.T("用当前设置重新启动终端", "Restart the terminal with the current settings");
         restart.Click += (_, _) => { CloseTerminal(); RenderTerminal(); };
         restart.HorizontalAlignment = HorizontalAlignment.Left;
-        var pin = ToolPinButton();
-        pin.Margin = new Thickness(8, 0, 0, 0);
-        var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { restart, pin } };
-        var top = new Grid { Margin = new Thickness(0, 0, 0, 8), Children = { title, right } };
+        title.VerticalAlignment = VerticalAlignment.Center;
+        restart.Margin = new Thickness(10, 0, 0, 0);
+        var top = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8), Children = { title, restart } };
         // The frame the terminal's window is laid over; its colour is the terminal's, so the rounded corners show around it.
-        _terminalFrame = new Border { CornerRadius = new CornerRadius(10), Background = UI.Brush(TerminalBackground), Padding = new Thickness(8, 6, 4, 6) };
+        _terminalFrame = new Border { Background = UI.Brush(TerminalBackground) };
         _terminalFrame.SizeChanged += (_, _) => PlaceTerminal();
         var body = new Grid();
         body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -85,6 +88,21 @@ public partial class MainWindow
         body.Children.Add(top); body.Children.Add(_terminalFrame);
         _terminalBody = body;
         TerminalContent.Children.Add(body);
+    }
+
+    private void FitTerminalFrame(double gutter)
+    {
+        if (_terminalFrame is not { } frame) return;
+        double top = Math.Min(Look.Corner(10), PanelRadius / _scale);
+        double bottom = Math.Max(0, PanelRadius / _scale - gutter);
+        const double side = 8, minimumVertical = 6;
+        // The terminal is a rectangular native window. Keep its corners just inside the WPF frame
+        // so the renderer never paints over the curve and its text stays inside the usable viewport.
+        double SafeInset(double radius) => Math.Max(minimumVertical, Math.Ceiling(PanelHeader.SquareCornerInset(radius, side)) + 1);
+        var corners = new CornerRadius(top, top, bottom, bottom);
+        var padding = new Thickness(side, SafeInset(top), side, SafeInset(bottom));
+        if (frame.CornerRadius != corners) frame.CornerRadius = corners;
+        if (frame.Padding != padding) frame.Padding = padding;
     }
 
     private void EnsureTerminal()

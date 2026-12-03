@@ -3,6 +3,7 @@
 [Oo]bj/
 artifacts/
 .artifacts/
+BrimDeck-Example/
 
 # Local environment variables
 .env

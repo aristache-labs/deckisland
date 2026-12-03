@@ -32,7 +32,8 @@ internal sealed partial class PanelThemeJson : JsonSerializerContext;
 // hue, just far enough to reach it (PanelThemes.Build.cs).
 public static partial class PanelThemes
 {
-    public const string SystemId = "system", Dark = "dark", Light = "light", Demo = "cyberpunk-edgerunners", PixelBlocks = "pixel-blocks";
+    public const string GlassAuto = "liquid-glass";
+    public const string SystemId = "system", Dark = "dark", Light = "light", GlassLight = "liquid-glass-light", GlassDark = "liquid-glass-dark", Demo = "cyberpunk-edgerunners", PixelBlocks = "pixel-blocks";
     public const string IslandHoliday = "island-holiday", IslandHoliday2 = "island-holiday-2";
     public const double TextContrast = 4.5, StrongTextContrast = 7, GraphicContrast = 3, IndicatorContrast = 2, ThumbContrast = 2;
     // The warning and critical colors, the theme's and those chosen for an application or the collapsed readings: they color a
@@ -59,6 +60,19 @@ public static partial class PanelThemes
         new("accent", "强调色（键盘焦点、选中日期）", "Accent (keyboard focus, chosen dates)", GraphicContrast, PanelThemeBackdrop.SurfaceAndPopup),
         new("onAccent", "强调色上的文字（选中的日期、通知主按钮）", "Text on the accent (chosen dates, a notice's main button)", TextContrast, PanelThemeBackdrop.Accent),
         new("danger", "错误与暂停同步", "Errors and paused sync", TextContrast, PanelThemeBackdrop.SurfaceAndPopup),
+        // The notices page's state colors: an incoming call and a notice that reports success, and a warning. They are small text
+        // and dots on the surface, so both are held to the body-text minimum. The warning is "caution", not "warning": that name is
+        // already the quota warning color among the application colors, and one key for two colors would mix them up in the template
+        // and in the list of adjustments.
+        new("success", "成功与来电", "Success and incoming calls", TextContrast, PanelThemeBackdrop.SurfaceAndPopup),
+        new("caution", "警告", "Warnings", TextContrast, PanelThemeBackdrop.SurfaceAndPopup),
+        // A coding agent at work: its state on the notices page and the turning ring around its icon when collapsed. A key of its
+        // own, so a theme can set it apart from the accent; the built-in themes give their accent (or, where the accent is too faint
+        // for text, a deeper shade of it).
+        new("working", "Agent 运行中", "Coding agent at work", TextContrast, PanelThemeBackdrop.SurfaceAndPopup),
+        // Reminders and countdowns: an event under way or about to start (the planner page, the collapsed panel and its notices),
+        // a timer's time and a reminder's bell. Apart from the accent, which stays on chosen dates, events and unread dots.
+        new("reminder", "提醒与倒计时", "Reminders and countdowns", TextContrast, PanelThemeBackdrop.SurfaceAndPopup),
         new("liked", "已喜欢", "Liked song", GraphicContrast, PanelThemeBackdrop.Surface),
         new("clock", "时间默认色", "Default clock color", TextContrast, PanelThemeBackdrop.Surface),
         new("equalizer", "律动条默认色", "Default equalizer color", GraphicContrast, PanelThemeBackdrop.Surface),
@@ -128,7 +142,7 @@ public static partial class PanelThemes
     // name, which a test keeps equal to the id inside the file.
     private const string ThemeResources = ".Themes.";
     // Dark and light first, then the ported editor themes, then DeckIsland's own extensions with the custom demo last.
-    private static readonly string[] BuiltInOrder = [Dark, Light, "one-dark-pro", "github-dark", "github-light", "dracula", "night-owl", IslandHoliday, IslandHoliday2, PixelBlocks, Demo];
+    private static readonly string[] BuiltInOrder = [Dark, Light, GlassLight, GlassDark, "one-dark-pro", "github-dark", "github-light", "dracula", "night-owl", "catppuccin-mocha", "catppuccin-latte", "nord", "rose-pine", "rose-pine-dawn", "gruvbox-dark", "solarized-light", "everforest", IslandHoliday, IslandHoliday2, PixelBlocks, Demo];
     private static (string Id, string Resource)[]? _builtInIndex;
     private static (string Id, string Resource)[] BuiltInIndex => _builtInIndex ??= [.. typeof(PanelThemes).Assembly.GetManifestResourceNames()
         .Where(name => name.Contains(ThemeResources, StringComparison.Ordinal) && name.EndsWith(".json", StringComparison.Ordinal))
@@ -143,7 +157,7 @@ public static partial class PanelThemes
         {
             if (key != id) continue;
             // The demo theme sits with the extensions, so the custom section holds only the user's own themes.
-            var kind = id is Dark or Light ? PanelThemeKind.Basic : PanelThemeKind.Extension;
+            var kind = id is Dark or Light or GlassLight or GlassDark ? PanelThemeKind.Basic : PanelThemeKind.Extension;
             return ParsedBuiltIns[id] = new PanelThemeInfo(id, kind, Parse(Resource(resource)), null, null);
         }
         return null;
@@ -170,6 +184,7 @@ public static partial class PanelThemes
     {
         id = NormalizeId(id);
         if (id == SystemId) id = systemDark ? Dark : Light;
+        if (id == GlassAuto) id = systemDark ? GlassDark : GlassLight;
         return BuiltIn(id) ?? user.FirstOrDefault(theme => theme.Usable && theme.Id == id) ?? BuiltIn(Dark)!;
     }
 }

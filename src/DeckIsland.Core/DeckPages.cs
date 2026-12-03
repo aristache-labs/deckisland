@@ -6,15 +6,24 @@ public static class DeckPages
 {
     // The page switch, left to right, until the order is changed in the settings (DeckSettings.PageOrder). The clipboard comes
     // before the devices, as their groups do in the settings' list.
-    public static readonly IReadOnlyList<DeckPage> Order = [DeckPage.Usage, DeckPage.Music, DeckPage.Monitor, DeckPage.Clipboard, DeckPage.Devices, DeckPage.Weather, DeckPage.Focus, DeckPage.Reminders, DeckPage.Widgets, DeckPage.Notifications, DeckPage.Calls, DeckPage.Scratchpad, DeckPage.Converter, DeckPage.Terminal];
+    public static readonly IReadOnlyList<DeckPage> Order = [DeckPage.Usage, DeckPage.Music, DeckPage.Monitor, DeckPage.Clipboard, DeckPage.Devices, DeckPage.Weather, DeckPage.Reminders, DeckPage.Widgets, DeckPage.Notifications, DeckPage.Calls, DeckPage.ScreenTime, DeckPage.Calendar, DeckPage.Scratchpad, DeckPage.Converter, DeckPage.Terminal, DeckPage.Colour, DeckPage.Capture, DeckPage.Vault];
     // Each known page once, in the saved order; a page missing from the file takes its default place after the others.
-    public static List<DeckPage> Normalize(IEnumerable<DeckPage>? order) => [.. (order ?? []).Where(page => Enum.IsDefined(page)).Concat(Order).Distinct()];
+    public static List<DeckPage> Normalize(IEnumerable<DeckPage>? order) => [.. (order ?? []).Where(page => Enum.IsDefined(page) && page != DeckPage.Focus).Concat(Order).Distinct()];
 
     public static bool Shown(DeckSettings settings, DeckPage page) => page switch
     {
         DeckPage.Usage => settings.UsagePage, DeckPage.Music => settings.MusicPage, DeckPage.Monitor => settings.MonitorPage, DeckPage.Devices => settings.DevicesPage,
-        DeckPage.Clipboard => settings.ClipboardPage, DeckPage.Weather => settings.WeatherEnabled && settings.WeatherPage, DeckPage.Focus => settings.FocusPage, DeckPage.Reminders => settings.RemindersPage, DeckPage.Widgets => settings.WidgetsPage, DeckPage.Notifications => settings.NotificationsPage, DeckPage.Calls => settings.CallsPage,
-        DeckPage.Scratchpad => settings.ScratchpadPage, DeckPage.Converter => settings.ConverterPage, DeckPage.Terminal => settings.TerminalPage, _ => false
+        DeckPage.Clipboard => settings.ClipboardPage, DeckPage.Weather => settings.WeatherEnabled && settings.WeatherPage, DeckPage.Reminders => settings.RemindersPage, DeckPage.Widgets => settings.WidgetsPage, DeckPage.Notifications => settings.NotificationsPage, DeckPage.Calls => settings.CallsPage,
+        DeckPage.Scratchpad => settings.ScratchpadPage, DeckPage.Converter => settings.ConverterPage, DeckPage.Terminal => settings.TerminalPage, DeckPage.Colour => settings.ColourTool, DeckPage.Capture => settings.CapturePage, DeckPage.Vault => settings.VaultPage, DeckPage.ScreenTime => settings.ScreenTimePage, DeckPage.Calendar => settings.CalendarPage, _ => false
+    };
+
+    // Each page's icon colour with Coloured icons on, after Crest's.
+    public static string IconColor(DeckPage page) => page switch
+    {
+        DeckPage.Usage => "#A78BFA", DeckPage.Music => "#F472B6", DeckPage.Monitor => "#F87171", DeckPage.Clipboard => "#2DD4BF", DeckPage.Devices => "#4ADE80",
+        DeckPage.Weather => "#60A5FA", DeckPage.Reminders => "#FBBF24", DeckPage.Widgets => "#818CF8", DeckPage.Notifications => "#FACC15", DeckPage.Calls => "#34D399",
+        DeckPage.ScreenTime => "#E879F9", DeckPage.Calendar => "#FB7185", DeckPage.Scratchpad => "#A3E635", DeckPage.Converter => "#F472B6", DeckPage.Terminal => "#CBD5E1",
+        DeckPage.Colour => "#E879F9", DeckPage.Capture => "#38BDF8", DeckPage.Vault => "#F59E0B", _ => "#94A3B8"
     };
 
     public static IReadOnlyList<DeckPage> Visible(DeckSettings settings) => settings.PageOrder.Where(page => Shown(settings, page)).ToList();
@@ -22,14 +31,17 @@ public static class DeckPages
     // The page shown when wanted is asked for: wanted while it is shown, otherwise the first shown page in switch order.
     // With every page switched off it is the usage page, which then says that it is off.
     public static DeckPage Resolve(DeckSettings settings, DeckPage wanted)
-        => Shown(settings, wanted) ? wanted : Visible(settings) is [var first, ..] ? first : DeckPage.Usage;
+    {
+        if (wanted == DeckPage.Focus) wanted = DeckPage.Widgets;
+        return Shown(settings, wanted) ? wanted : Visible(settings) is [var first, ..] ? first : DeckPage.Usage;
+    }
 
     // The page the panel opens on; null keeps the last viewed page.
     public static DeckPage? Opening(DefaultDeckPage choice) => choice switch
     {
         DefaultDeckPage.Usage => DeckPage.Usage, DefaultDeckPage.Music => DeckPage.Music, DefaultDeckPage.Monitor => DeckPage.Monitor, DefaultDeckPage.Devices => DeckPage.Devices,
-        DefaultDeckPage.Clipboard => DeckPage.Clipboard, DefaultDeckPage.Weather => DeckPage.Weather, DefaultDeckPage.Focus => DeckPage.Focus, DefaultDeckPage.Reminders => DeckPage.Reminders, DefaultDeckPage.Widgets => DeckPage.Widgets, DefaultDeckPage.Notifications => DeckPage.Notifications, DefaultDeckPage.Calls => DeckPage.Calls,
-        DefaultDeckPage.Scratchpad => DeckPage.Scratchpad, DefaultDeckPage.Converter => DeckPage.Converter, DefaultDeckPage.Terminal => DeckPage.Terminal, _ => null
+        DefaultDeckPage.Clipboard => DeckPage.Clipboard, DefaultDeckPage.Weather => DeckPage.Weather, DefaultDeckPage.Focus or DefaultDeckPage.Widgets => DeckPage.Widgets, DefaultDeckPage.Reminders => DeckPage.Reminders, DefaultDeckPage.Notifications => DeckPage.Notifications, DefaultDeckPage.Calls => DeckPage.Calls,
+        DefaultDeckPage.Scratchpad => DeckPage.Scratchpad, DefaultDeckPage.Converter => DeckPage.Converter, DefaultDeckPage.Terminal => DeckPage.Terminal, DefaultDeckPage.Colour => DeckPage.Colour, DefaultDeckPage.Capture => DeckPage.Capture, DefaultDeckPage.Vault => DeckPage.Vault, DefaultDeckPage.ScreenTime => DeckPage.ScreenTime, DefaultDeckPage.Calendar => DeckPage.Calendar, _ => null
     };
 
     // Every page's size lies within these; the usage page is also at least as wide as its columns need (MinimumWidth).
@@ -39,7 +51,7 @@ public static class DeckPages
     public static double MaxWidthOn(double workWidth, double scale = 1) => Math.Max(MinWidth, Math.Min(MaxWidth, Math.Floor((workWidth - 24) / scale)));
 
     public static (double MinWidth, double MaxWidth, double MinHeight, double MaxHeight) Limits(DeckSettings settings, DeckPage page)
-        => (page == DeckPage.Usage ? Math.Max(MinWidth, settings.MinimumWidth) : MinWidth, MaxWidth, page == DeckPage.Widgets ? 220 : MinHeight, MaxHeight);
+        => (Math.Max(page == DeckPage.Usage ? Math.Max(MinWidth, settings.MinimumWidth) : MinWidth, Math.Min(MaxWidth, SwitchWidth(settings))), MaxWidth, page == DeckPage.Widgets ? 220 : MinHeight, MaxHeight);
 
     // Sets a page's size, as dragging an edge of the open panel does; the values are kept within the page's limits.
     public static void SetSize(DeckSettings settings, DeckPage page, double width, double height)
@@ -54,10 +66,14 @@ public static class DeckPages
             case DeckPage.Scratchpad: settings.ScratchpadWidth = width; settings.ScratchpadHeight = height; break;
             case DeckPage.Converter: settings.ConverterWidth = width; settings.ConverterHeight = height; break;
             case DeckPage.Terminal: settings.TerminalWidth = width; settings.TerminalHeight = height; break;
+            case DeckPage.Colour: settings.ColourWidth = width; settings.ColourHeight = height; break;
+            case DeckPage.Vault: settings.VaultWidth = width; settings.VaultHeight = height; break;
+            case DeckPage.ScreenTime: settings.ScreenTimeWidth = width; settings.ScreenTimeHeight = height; break;
+            case DeckPage.Calendar: settings.CalendarWidth = width; settings.CalendarHeight = height; break;
+            case DeckPage.Capture: settings.CaptureWidth = width; settings.CaptureHeight = height; break;
             case DeckPage.Music: settings.MusicWidth = width; settings.MusicHeight = height; break;
             case DeckPage.Monitor: settings.MonitorWidth = width; settings.MonitorHeight = height; break;
             case DeckPage.Reminders: settings.RemindersWidth = width; settings.RemindersHeight = height; break;
-            case DeckPage.Focus: settings.FocusWidth = width; settings.FocusHeight = height; break;
             case DeckPage.Weather: settings.WeatherWidth = width; settings.WeatherHeight = height; break;
             case DeckPage.Devices: settings.DevicesWidth = width; settings.DevicesHeight = height; break;
             case DeckPage.Clipboard: settings.ClipboardWidth = width; settings.ClipboardHeight = height; break;
@@ -65,7 +81,14 @@ public static class DeckPages
         }
     }
 
-    public static (double Width, double Height) Size(DeckSettings settings, DeckPage page) => page switch
+    // A page is never narrower than its limits allow (Limits), so a size saved before the page switch grew still holds it.
+    public static (double Width, double Height) Size(DeckSettings settings, DeckPage page)
+    {
+        var (width, height) = Saved(settings, page);
+        return (Math.Max(width, Limits(settings, page).MinWidth), height);
+    }
+
+    private static (double Width, double Height) Saved(DeckSettings settings, DeckPage page) => page switch
     {
         DeckPage.Widgets => (settings.WidgetsWidth, settings.WidgetsHeight),
         DeckPage.Notifications => (settings.NotificationsWidth, settings.NotificationsHeight),
@@ -73,29 +96,64 @@ public static class DeckPages
         DeckPage.Scratchpad => (settings.ScratchpadWidth, settings.ScratchpadHeight),
         DeckPage.Converter => (settings.ConverterWidth, settings.ConverterHeight),
         DeckPage.Terminal => (settings.TerminalWidth, settings.TerminalHeight),
+        DeckPage.Colour => (settings.ColourWidth, settings.ColourHeight),
+        DeckPage.Capture => (settings.CaptureWidth, settings.CaptureHeight),
+        DeckPage.Vault => (settings.VaultWidth, settings.VaultHeight),
+        DeckPage.ScreenTime => (settings.ScreenTimeWidth, settings.ScreenTimeHeight),
+        DeckPage.Calendar => (settings.CalendarWidth, settings.CalendarHeight),
         DeckPage.Music => (settings.MusicWidth, settings.MusicHeight),
         DeckPage.Monitor => (settings.MonitorWidth, settings.MonitorHeight),
         DeckPage.Reminders => (settings.RemindersWidth, settings.RemindersHeight),
-        DeckPage.Focus => (settings.FocusWidth, settings.FocusHeight),
         DeckPage.Weather => (settings.WeatherWidth, settings.WeatherHeight),
         DeckPage.Devices => (settings.DevicesWidth, settings.DevicesHeight),
         DeckPage.Clipboard => (settings.ClipboardWidth, settings.ClipboardHeight),
         _ => (Math.Max(settings.Width, settings.MinimumWidth), settings.Height)
     };
 
-    // The quick sizes of the pages without sizes of their own (MusicSizes, MonitorSizes, ShelfSizes, the usage page's PresetSize):
-    // Standard is the page's default size, Compact smaller and Spacious larger, each within the page's limits.
-    public static (double Width, double Height) QuickSize(DeckPage page, PanelSize size) => (page, size) switch
+    // The quick sizes, as shares of the work area of the panel's monitor so they scale with its resolution and Windows scale.
+    // The shares were taken on the reference work area: there Compact is the page's default size, Standard the old spacious
+    // size, and Spacious about 800 DIP wide and the full height the page allows. Each is kept within the page's limits.
+    // The reference is a 1920 x 1200 monitor at the Windows 125 % scale, less the taskbar, in DIP.
+    public const double ReferenceWorkWidth = 1536, ReferenceWorkHeight = 922, SpaciousWidth = 800;
+    // The header's width: the gear at the left and the pin at the right (each with its margin and a 10 DIP gap) and the page
+    // switch's buttons (28 DIP and a 1 DIP gap each) between them, at the tab bar's size. No page is narrower, so the switch is
+    // never shrunk. shortcut: mirrors MainWindow.xaml's button sizes and MainWindow.HeaderEdge; update it with them.
+    public static double SwitchWidth(DeckSettings settings)
     {
-        (DeckPage.Widgets, PanelSize.Compact) => (460, 220), (DeckPage.Widgets, PanelSize.Spacious) => (700, 360),
-        (DeckPage.Notifications or DeckPage.Reminders, PanelSize.Compact) => (440, 200), (DeckPage.Notifications or DeckPage.Reminders, PanelSize.Spacious) => (620, 380),
-        (DeckPage.Calls, PanelSize.Compact) => (440, 160), (DeckPage.Calls, PanelSize.Spacious) => (560, 260),
-        (DeckPage.Scratchpad or DeckPage.Terminal, PanelSize.Compact) => (480, 200), (DeckPage.Scratchpad or DeckPage.Terminal, PanelSize.Spacious) => (760, 380),
-        (DeckPage.Converter, PanelSize.Compact) => (440, 170), (DeckPage.Converter, PanelSize.Spacious) => (620, 240),
-        (DeckPage.Focus, PanelSize.Compact) => (440, 140), (DeckPage.Focus, PanelSize.Spacious) => (560, 240),
-        (DeckPage.Weather, PanelSize.Compact) => (440, 180), (DeckPage.Weather, PanelSize.Spacious) => (620, 320),
-        (DeckPage.Devices, PanelSize.Compact) => (440, 160), (DeckPage.Devices, PanelSize.Spacious) => (620, 280),
-        _ => Size(new DeckSettings(), page)
+        double factor = TabBarScales.Factor(settings);
+        return Math.Ceiling((Math.Max(1, Visible(settings).Count) * 29 + 4) * factor + 2 * (PanelHeader.RightButtonsMargin + PanelHeader.SettingsWidth * factor + 10));
+    }
+    public static (double Width, double Height) QuickSize(DeckSettings settings, DeckPage page, PanelSize size, double workWidth, double workHeight, double scale = 1)
+    {
+        var (compact, standard) = Reference(settings, page);
+        var (width, height) = size switch
+        {
+            PanelSize.Compact => compact,
+            PanelSize.Standard => standard,
+            _ => (Math.Max(SpaciousWidth, standard.Width), ReferenceWorkHeight)
+        };
+        var (minWidth, maxWidth, minHeight, maxHeight) = Limits(settings, page);
+        maxWidth = Math.Max(minWidth, Math.Min(maxWidth, MaxWidthOn(workWidth, scale)));
+        return (Math.Clamp(Math.Round(width / ReferenceWorkWidth * workWidth / scale), minWidth, maxWidth),
+            Math.Clamp(Math.Round(height / ReferenceWorkHeight * workHeight / scale), minHeight, maxHeight));
+    }
+
+    // Compact and Standard on the reference work area: the page's default size and the larger size the page had before.
+    private static ((double Width, double Height) Compact, (double Width, double Height) Standard) Reference(DeckSettings settings, DeckPage page) => page switch
+    {
+        DeckPage.Usage => (PanelSizes.For(PanelSize.Standard, settings.ConfiguredApps.Count), PanelSizes.For(PanelSize.Spacious, settings.ConfiguredApps.Count)),
+        DeckPage.Music => (MusicSizes.For(PanelSize.Standard), MusicSizes.For(PanelSize.Spacious)),
+        _ => (Size(new DeckSettings(), page), page switch
+        {
+            DeckPage.Monitor or DeckPage.Clipboard => (860, 320),
+            DeckPage.Widgets => (700, 360),
+            DeckPage.Notifications or DeckPage.Reminders => (620, 380),
+            DeckPage.Calls => (560, 260),
+            DeckPage.Scratchpad or DeckPage.Terminal or DeckPage.Colour or DeckPage.Capture or DeckPage.Vault or DeckPage.ScreenTime or DeckPage.Calendar => (760, 380),
+            DeckPage.Converter => (620, 240),
+            DeckPage.Weather => (740, 320),
+            _ => (620, 280)
+        })
     };
 
     // The largest width and height among the shown pages (the usage page when none is): the window holds any of them, so

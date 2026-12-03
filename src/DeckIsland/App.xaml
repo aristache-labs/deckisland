@@ -10,6 +10,7 @@
         <SolidColorBrush x:Key="PanelPrimary" Color="#F5F5F7"/>
         <SolidColorBrush x:Key="PanelSecondary" Color="#9EEBEBF5"/>
         <SolidColorBrush x:Key="PanelTertiary" Color="#8CEBEBF5"/>
+        <SolidColorBrush x:Key="PanelHeaderClock" Color="#8CEBEBF5"/>
         <SolidColorBrush x:Key="PanelAccent" Color="#0A84FF"/>
         <SolidColorBrush x:Key="PanelTrack" Color="#32FFFFFF"/>
         <SolidColorBrush x:Key="PanelRingTrack" Color="#32FFFFFF"/>
@@ -61,6 +62,13 @@
          so the island's rounded clip never cuts it. WPF shows it only while moving focus with the keyboard. -->
     <Style x:Key="PanelKeyboardFocus"><Setter Property="Control.Template"><Setter.Value><ControlTemplate>
       <Border BorderBrush="{DynamicResource PanelAccent}" BorderThickness="1" CornerRadius="{DynamicResource PanelR5}"/>
+    </ControlTemplate></Setter.Value></Setter></Style>
+    <!-- The notices page's capsule buttons and list rows (MainWindow.Notices.cs). -->
+    <Style x:Key="PanelPillKeyboardFocus"><Setter Property="Control.Template"><Setter.Value><ControlTemplate>
+      <Border BorderBrush="{DynamicResource PanelAccent}" BorderThickness="1" CornerRadius="{DynamicResource PanelR16}"/>
+    </ControlTemplate></Setter.Value></Setter></Style>
+    <Style x:Key="PanelRowKeyboardFocus"><Setter Property="Control.Template"><Setter.Value><ControlTemplate>
+      <Border BorderBrush="{DynamicResource PanelAccent}" BorderThickness="1" CornerRadius="{DynamicResource PanelR10}"/>
     </ControlTemplate></Setter.Value></Setter></Style>
     <Style x:Key="PanelWideKeyboardFocus"><Setter Property="Control.Template"><Setter.Value><ControlTemplate>
       <Border BorderBrush="{DynamicResource PanelAccent}" BorderThickness="1" CornerRadius="{DynamicResource PanelR8}"/>

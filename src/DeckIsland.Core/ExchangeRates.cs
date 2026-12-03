@@ -5,13 +5,11 @@ namespace DeckIsland.Core;
 
 public sealed record CurrencyRate(string Code, decimal Rate, DateOnly Date);
 
-// The Converter's currencies: the central banks' reference rates through Frankfurter, against the base currency. The banks publish
-// on different days, so each rate keeps its own date. Rates are fetched at most once a day (or when the base changes), cached in
+// The Converter's currencies: the BNR reference rates (RON per unit) through cursbnr.ro, re-based on the chosen base currency. Rates are fetched at most once a day (or when the base changes), cached in
 // exchange-rates.json, and kept as they were when a fetch fails.
 public sealed class ExchangeRates : IDisposable
 {
-    public const string RatesSource = "https://api.frankfurter.dev/v2/rates";
-    public const string CurrenciesSource = "https://api.frankfurter.dev/v2/currencies";
+    public const string RatesSource = "https://www.cursbnr.ro/api/v1/rates?all";
     public static readonly TimeSpan RefreshInterval = TimeSpan.FromDays(1);
     private readonly HttpClient _http;
     private readonly bool _ownsHttp;
@@ -99,16 +97,9 @@ public sealed class ExchangeRates : IDisposable
             _lastAttempt = now; _lastAttemptBase = baseCode;
             try
             {
-                var rates = ParseRates(await GetAsync($"{RatesSource}?base={baseCode}", cancellation).ConfigureAwait(false), baseCode);
+                var rates = ParseRates(await GetAsync(RatesSource, cancellation).ConfigureAwait(false), baseCode);
                 if (rates.Count == 0) throw new InvalidDataException();
-                Dictionary<string, string> names;
-                try { names = ParseNames(await GetAsync(CurrenciesSource, cancellation).ConfigureAwait(false)); }
-                catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidDataException || ex is TaskCanceledException && !cancellation.IsCancellationRequested)
-                { lock (_sync) names = new(_names, StringComparer.Ordinal); }
-                // Without the names the crypto in the rates list cannot be told from the currencies: no rates rather than wrong ones.
-                if (names.Count == 0) throw new InvalidDataException();
-                // Only real currencies are kept: the names list marks crypto, which the rates list mixes in.
-                if (names.Count > 0) rates = rates.Where(rate => names.ContainsKey(rate.Code)).ToList();
+                var names = NamesFor(rates.Select(rate => rate.Code).Append(baseCode));
                 var updated = _now();
                 Set(baseCode, rates, names, updated);
                 LastError = null;
@@ -136,37 +127,34 @@ public sealed class ExchangeRates : IDisposable
         return await response.Content.ReadAsStringAsync(cancellation).ConfigureAwait(false);
     }
 
-    // [{"date":"2026-11-20","base":"EUR","quote":"USD","rate":1.05}, ...]
+    // {"date":"2026-10-16","quote":"RON","rates":{"EUR":5.3368,"100HUF":1.4695,...}}: lei per unit (per 100 for the "100" codes),
+    // turned into units of each currency per one baseCode.
     internal static List<CurrencyRate> ParseRates(string json, string baseCode)
     {
         using var doc = JsonDocument.Parse(json);
-        if (doc.RootElement.ValueKind != JsonValueKind.Array) throw new InvalidDataException();
-        var rates = new List<CurrencyRate>();
-        foreach (var item in doc.RootElement.EnumerateArray())
+        var root = doc.RootElement;
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("rates", out var rates) || rates.ValueKind != JsonValueKind.Object) throw new InvalidDataException();
+        if (!root.TryGetProperty("date", out var date) || !DateOnly.TryParseExact(date.GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)) throw new InvalidDataException();
+        var lei = new Dictionary<string, decimal>(StringComparer.Ordinal) { ["RON"] = 1m };
+        foreach (var item in rates.EnumerateObject())
         {
-            if (item.ValueKind != JsonValueKind.Object) continue;
-            if (!item.TryGetProperty("quote", out var quote) || NormalizeCode(quote.GetString()) is not { } code || code == baseCode) continue;
-            if (!item.TryGetProperty("rate", out var rate) || rate.ValueKind != JsonValueKind.Number || !rate.TryGetDecimal(out var value) || value <= 0) continue;
-            if (!item.TryGetProperty("date", out var date) || !DateOnly.TryParseExact(date.GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)) continue;
-            rates.Add(new CurrencyRate(code, value, day));
+            if (item.Value.ValueKind != JsonValueKind.Number || !item.Value.TryGetDecimal(out var value) || value <= 0) continue;
+            var per100 = item.Name.StartsWith("100", StringComparison.Ordinal);
+            if (NormalizeCode(per100 ? item.Name[3..] : item.Name) is not { } code) continue;
+            lei[code] = per100 ? value / 100m : value;
         }
-        return rates;
+        if (!lei.TryGetValue(baseCode, out var baseLei)) throw new InvalidDataException();
+        return [.. lei.Where(pair => pair.Key != baseCode).Select(pair => new CurrencyRate(pair.Key, baseLei / pair.Value, day))];
     }
 
-    // [{"iso_code":"USD","name":"United States Dollar","type":"currency"}, ...]: the currencies only, not crypto.
-    internal static Dictionary<string, string> ParseNames(string json)
+    // English names from the OS's culture data; a code it does not know keeps the code.
+    private static Dictionary<string, string> NamesFor(IEnumerable<string> codes)
     {
-        using var doc = JsonDocument.Parse(json);
-        if (doc.RootElement.ValueKind != JsonValueKind.Array) throw new InvalidDataException();
-        var names = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var item in doc.RootElement.EnumerateArray())
-        {
-            if (item.ValueKind != JsonValueKind.Object) continue;
-            if (item.TryGetProperty("type", out var type) && type.GetString() != "currency") continue;
-            if (!item.TryGetProperty("iso_code", out var iso) || NormalizeCode(iso.GetString()) is not { } code) continue;
-            names[code] = item.TryGetProperty("name", out var name) && name.GetString() is { Length: > 0 } text ? text : code;
-        }
-        return names;
+        var known = CultureInfo.GetCultures(CultureTypes.SpecificCultures)
+            .Select(culture => { try { return new RegionInfo(culture.Name); } catch (ArgumentException) { return null; } })
+            .Where(region => region is not null).GroupBy(region => region!.ISOCurrencySymbol)
+            .ToDictionary(group => group.Key, group => group.First()!.CurrencyEnglishName, StringComparer.Ordinal);
+        return codes.Distinct().ToDictionary(code => code, code => known.GetValueOrDefault(code, code), StringComparer.Ordinal);
     }
 
     private void Set(string baseCode, IEnumerable<CurrencyRate> rates, Dictionary<string, string> names, DateTimeOffset updated)

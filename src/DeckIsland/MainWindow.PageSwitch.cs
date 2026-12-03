@@ -38,11 +38,12 @@ public partial class MainWindow
         { EasingFunction = Soft.Follow, FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop });
     }
     private bool _capsulePending;
+
     // The page buttons take the header's button height, and the capsule under the chosen one takes it in the same step: PlacePageCapsule,
     // which RefreshStatus runs before ApplyHeader, would otherwise leave it at the size tier left behind until the next refresh.
     private void FitPageButtons(PanelHeader header)
     {
-        foreach (var button in new[] { AIUsageButton, MonitorPageButton, MusicPageButton, ShelfPageButton, DevicesPageButton, WeatherPageButton, FocusPageButton, WidgetsPageButton, RemindersPageButton, NotificationsPageButton, CallsPageButton, ScratchpadPageButton, ConverterPageButton, TerminalPageButton }) button.Height = header.ButtonHeight;
+        foreach (var button in new[] { AIUsageButton, MonitorPageButton, MusicPageButton, ShelfPageButton, DevicesPageButton, WeatherPageButton, WidgetsPageButton, RemindersPageButton, NotificationsPageButton, CallsPageButton, ScratchpadPageButton, ConverterPageButton, TerminalPageButton, ColourPageButton, CapturePageButton, VaultPageButton, ScreenTimePageButton, CalendarPageButton }) button.Height = header.ButtonHeight;
         PageCapsule.Height = header.ButtonHeight;
     }
     // The buttons stand in the order chosen in the settings; the first has no gap before it.
@@ -57,5 +58,5 @@ public partial class MainWindow
         }
         for (int i = 0; i < order.Count; i++) order[i].Margin = new Thickness(i == 0 ? 0 : 1, 0, 0, 0);
     }
-    private Button PageButton(DeckPage page) => page switch { DeckPage.Music => MusicPageButton, DeckPage.Monitor => MonitorPageButton, DeckPage.Clipboard => ShelfPageButton, DeckPage.Devices => DevicesPageButton, DeckPage.Weather => WeatherPageButton, DeckPage.Focus => FocusPageButton, DeckPage.Widgets => WidgetsPageButton, DeckPage.Reminders => RemindersPageButton, DeckPage.Notifications => NotificationsPageButton, DeckPage.Calls => CallsPageButton, DeckPage.Scratchpad => ScratchpadPageButton, DeckPage.Converter => ConverterPageButton, DeckPage.Terminal => TerminalPageButton, _ => AIUsageButton };
+    private Button PageButton(DeckPage page) => page switch { DeckPage.Music => MusicPageButton, DeckPage.Monitor => MonitorPageButton, DeckPage.Clipboard => ShelfPageButton, DeckPage.Devices => DevicesPageButton, DeckPage.Weather => WeatherPageButton, DeckPage.Widgets => WidgetsPageButton, DeckPage.Reminders => RemindersPageButton, DeckPage.Notifications => NotificationsPageButton, DeckPage.Calls => CallsPageButton, DeckPage.Scratchpad => ScratchpadPageButton, DeckPage.Converter => ConverterPageButton, DeckPage.Terminal => TerminalPageButton, DeckPage.Colour => ColourPageButton, DeckPage.Capture => CapturePageButton, DeckPage.Vault => VaultPageButton, DeckPage.ScreenTime => ScreenTimePageButton, DeckPage.Calendar => CalendarPageButton, _ => AIUsageButton };
 }

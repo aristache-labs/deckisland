@@ -19,16 +19,32 @@ public partial class App
     private readonly List<object> _hudKeep = [];
 
     // The collapsed island shows it in place and takes its width; a panel that cannot (open, hidden, a line) gets the floating one.
+    private string? _hudShownKey;
+    private static bool Follows(string key) => key is "output" || key.StartsWith("monitor:", StringComparison.Ordinal);
     private void ShowHud(HudMessage message)
     {
         message = message with { Hold = message.Hold ?? HudHold };
+        // What follows from another change (the sound moving to the speakers after headphones disconnect, a monitor after a dock) waits
+        // until the readout on show has had its time, so the cause shows first and then its effect.
+        if (Follows(message.Key) && _hudShownKey is { } shown && shown != message.Key && !Follows(shown) && DateTime.UtcNow < _hudTransientUntil)
+        {
+            var wait = new DispatcherTimer { Interval = _hudTransientUntil - DateTime.UtcNow + TimeSpan.FromMilliseconds(250) };
+            var later = message;
+            wait.Tick += (_, _) => { wait.Stop(); _hudShownKey = null; ShowHud(later); };
+            wait.Start();
+            return;
+        }
+        _hudShownKey = message.Key;
+        // The quick readouts stay off full-screen apps and a hidden island unless "Show everywhere" is on.
+        if (!Settings.HudEverywhere && EverywhereKind(message.Key) && !Decks.Any(deck => deck.IsVisible && !deck.IsSuppressed && !deck.OverFullScreen)) return;
         if (message.Key != "call" && message.Hold is { } hold && hold > TimeSpan.Zero) _hudTransientUntil = DateTime.UtcNow + hold;
         bool inline = false;
         foreach (var deck in Decks.ToList()) inline |= deck.ShowHudInline(message);
-        if (inline || message.Key == "call" && Decks.Any(deck => deck.IsVisible && deck.IsExpanded && deck.CurrentPage == DeckPage.Calls))
+        // The running call timer never floats over an open panel (it would cover the page switch); it comes back in the island on collapse.
+        if (inline || message.Key == "call" && Decks.Any(deck => deck.IsVisible && deck.IsExpanded))
         { _hud?.Clear(message.Key); return; }
         _hud ??= new HudWindow();
-        _hud.Present(message, PanelTheme.Main);
+        _hud.Present(message, PanelTheme.Main, Settings.NotificationScrollSeconds);
     }
 
     private void ClearHud(string key)
@@ -47,7 +63,7 @@ public partial class App
         StartDownloads();
         StartCalls();
         StartSensors();
-        StartNotifications();
+        StartMoreHuds();
     }
 
     // ----- Caps, Num and Scroll Lock -----
@@ -67,6 +83,11 @@ public partial class App
                     ShowHud(new($"lock:{key}", key switch { "num" => HudIcon.NumLock, "scroll" => HudIcon.ScrollLock, _ => HudIcon.Lock }, $"{HudFormat.LockName(key)} {(on ? "on" : "off")}", On: on, Lit: on, Reserve: $"{HudFormat.LockName(key)} off"));
                 state[key] = on;
             }
+            // Insert pressed alone: its toggle changed with neither Shift nor Ctrl down (Shift+Insert and Ctrl+Insert paste and copy).
+            bool insert = (GetKeyState(0x2D) & 1) != 0;
+            if (state.TryGetValue("insert", out bool was) && was != insert && Settings.HudInsert && (GetKeyState(0x10) & 0x8000) == 0 && (GetKeyState(0x11) & 0x8000) == 0)
+                ShowHud(new("insert", HudIcon.Insert, insert ? "Insert on" : "Insert off", On: insert, Lit: insert, Reserve: "Insert off"));
+            state["insert"] = insert;
         };
         timer.Start();
         _hudKeep.Add(timer);
@@ -137,6 +158,7 @@ public partial class App
     {
         bool? plugged = null;
         int lowestAlert = 101;
+        int? lastPercent = null;
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         timer.Tick += (_, _) =>
         {
@@ -146,6 +168,10 @@ public partial class App
             if (plugged is { } before && before != nowPlugged && Settings.HudBattery)
                 ShowHud(new("battery", nowPlugged ? HudIcon.Charging : HudIcon.Battery, nowPlugged ? "Charging" : "On battery", Figure: $"{percent}%", Lit: nowPlugged, IconLevel: percent / 100.0, FigureColor: percent <= 20 && !nowPlugged ? null : "#30D158"));
             plugged = nowPlugged;
+            // Finished charging on the charger.
+            if (nowPlugged && percent >= 100 && lastPercent is < 100 && Settings.HudBattery)
+                ShowHud(new("battery", HudIcon.Charging, "Fully charged", Figure: "100%", Lit: true, IconLevel: 1, FigureColor: "#30D158"));
+            lastPercent = percent;
             if (nowPlugged) { lowestAlert = 101; return; }
             foreach (int threshold in new[] { 20, 10, 5 })
                 if (percent <= threshold && lowestAlert > threshold)
@@ -179,8 +205,9 @@ public partial class App
                         if (!listed || !Settings.HudBluetooth) return;
                         bool connected = sender.ConnectionStatus == BluetoothConnectionStatus.Connected;
                         int? percent = Devices?.All.FirstOrDefault(item => string.Equals(item.Name, sender.Name, StringComparison.OrdinalIgnoreCase))?.Percent;
-                        ShowHud(new($"bluetooth:{sender.DeviceId}", HudIcon.Bluetooth, sender.Name,
-                            Figure: connected ? (percent is { } value ? $"{value}%" : "Connected") : "Disconnected", Lit: connected));
+                        var major = sender.ClassOfDevice.MajorClass;
+                        BluetoothHud(sender.DeviceId, sender.Name, connected, percent, HudDevices.ForBluetooth(sender.Name,
+                            major == global::Windows.Devices.Bluetooth.BluetoothMajorClass.Phone, major == global::Windows.Devices.Bluetooth.BluetoothMajorClass.AudioVideo));
                     });
                 }
                 catch (Exception error) when (error is COMException or InvalidOperationException) { }
@@ -192,6 +219,87 @@ public partial class App
             }));
         }
         catch (Exception error) when (error is COMException or InvalidOperationException or UnauthorizedAccessException) { }
+        StartBluetoothLowEnergy();
+        StartBluetoothRadio();
+    }
+
+    // The Bluetooth radio itself: "Bluetooth on" or "off". Turning it on or off makes Windows report every paired device's status as it
+    // finds them, including ones that are switched off, so the devices' readouts wait out a few seconds after the radio changes, and
+    // none shows while it is off.
+    private static readonly TimeSpan BluetoothSettle = TimeSpan.FromSeconds(8);
+    private DateTime _bluetoothRadioChanged = DateTime.MinValue;
+    private bool _bluetoothRadioOn = true;
+    private async void StartBluetoothRadio()
+    {
+        try
+        {
+            var radios = await global::Windows.Devices.Radios.Radio.GetRadiosAsync();
+            foreach (var radio in radios.Where(radio => radio.Kind == global::Windows.Devices.Radios.RadioKind.Bluetooth))
+            {
+                _hudKeep.Add(radio);
+                // The state read at the start is not trusted to silence the devices (without radio access Windows may say Off):
+                // only a change seen here does.
+                var last = radio.State;
+                radio.StateChanged += (sender, _) => Dispatcher.BeginInvoke(() =>
+                {
+                    var state = sender.State;
+                    if (state == last || state is not (global::Windows.Devices.Radios.RadioState.On or global::Windows.Devices.Radios.RadioState.Off)) return;
+                    last = state;
+                    bool on = state == global::Windows.Devices.Radios.RadioState.On;
+                    _bluetoothRadioOn = on; _bluetoothRadioChanged = DateTime.UtcNow;
+                    if (Settings.HudBluetooth) ShowHud(new("bluetooth-radio", HudIcon.Bluetooth, on ? "Bluetooth on" : "Bluetooth off", On: on, Lit: on, Reserve: "Bluetooth off"));
+                });
+            }
+        }
+        catch (Exception error) when (error is COMException or InvalidOperationException or UnauthorizedAccessException) { }
+    }
+
+    // Phones and many newer devices connect over Bluetooth Low Energy, which the classic watcher above does not see.
+    private void StartBluetoothLowEnergy()
+    {
+        try
+        {
+            var watcher = DeviceInformation.CreateWatcher(global::Windows.Devices.Bluetooth.BluetoothLEDevice.GetDeviceSelectorFromPairingState(true));
+            bool listed = false;
+            watcher.EnumerationCompleted += (_, _) => listed = true;
+            watcher.Added += async (_, info) =>
+            {
+                try
+                {
+                    var device = await global::Windows.Devices.Bluetooth.BluetoothLEDevice.FromIdAsync(info.Id);
+                    if (device is null) return;
+                    _hudKeep.Add(device);
+                    device.ConnectionStatusChanged += (sender, _) => Dispatcher.BeginInvoke(() =>
+                    {
+                        if (!listed || !Settings.HudBluetooth) return;
+                        bool connected = sender.ConnectionStatus == BluetoothConnectionStatus.Connected;
+                        int? percent = Devices?.All.FirstOrDefault(item => string.Equals(item.Name, sender.Name, StringComparison.OrdinalIgnoreCase))?.Percent;
+                        var category = sender.Appearance?.Category ?? 0;
+                        BluetoothHud(sender.DeviceId, sender.Name, connected, percent, HudDevices.ForBluetooth(sender.Name,
+                            category == global::Windows.Devices.Bluetooth.BluetoothLEAppearanceCategories.Phone, false));
+                    });
+                }
+                catch (Exception error) when (error is COMException or InvalidOperationException) { }
+            };
+            watcher.Start();
+            _hudSources.Add(new Disposer(() =>
+            {
+                if (watcher.Status is DeviceWatcherStatus.Started or DeviceWatcherStatus.EnumerationCompleted) watcher.Stop();
+            }));
+        }
+        catch (Exception error) when (error is COMException or InvalidOperationException or UnauthorizedAccessException) { }
+    }
+
+    // "AirPods · Connected" at the left next to the icon, so a long name has the room; the battery at the right when it is known. A device
+    // seen by both watchers (classic and Low Energy) shows once: the same name within two seconds is the same change.
+    private (string Name, bool Connected, DateTime At) _bluetoothShown;
+    private void BluetoothHud(string id, string name, bool connected, int? percent, HudIcon icon)
+    {
+        if (!_bluetoothRadioOn || DateTime.UtcNow - _bluetoothRadioChanged < BluetoothSettle) return;
+        if (_bluetoothShown.Name == name && _bluetoothShown.Connected == connected && DateTime.UtcNow - _bluetoothShown.At < TimeSpan.FromSeconds(2)) return;
+        _bluetoothShown = (name, connected, DateTime.UtcNow);
+        ShowHud(new($"bluetooth:{name}", icon, $"{name} · {(connected ? "Connected" : "Disconnected")}",
+            Figure: connected && percent is { } value ? $"{value}%" : null, Lit: connected));
     }
 
     // ----- Downloads: a browser's partial file grows, then takes its final name -----

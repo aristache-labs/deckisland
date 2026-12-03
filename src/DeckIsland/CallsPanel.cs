@@ -60,6 +60,7 @@ public partial class MainWindow
     private void InitializeCalls()
     {
         IslandContent.SizeChanged += (_, _) => PlaceSensorIndicator();
+        Compact.SizeChanged += (_, _) => PlaceSensorIndicator();
         _app.CallsChanged += CallsChanged;
         CallsContent.IsVisibleChanged += (_, _) =>
         {
@@ -80,11 +81,11 @@ public partial class MainWindow
     {
         RefreshStatus();
         UsageContent.Visibility = MusicContent.Visibility = MonitorContent.Visibility = ShelfContent.Visibility =
-            DevicesContent.Visibility = WeatherContent.Visibility = FocusContent.Visibility = RemindersContent.Visibility = NotificationsContent.Visibility = ScratchpadContent.Visibility = ConverterContent.Visibility = TerminalContent.Visibility = Visibility.Collapsed;
+            DevicesContent.Visibility = WeatherContent.Visibility = RemindersContent.Visibility = NotificationsContent.Visibility = ScratchpadContent.Visibility = ConverterContent.Visibility = TerminalContent.Visibility = Visibility.Collapsed;
         ModelToolbar.Visibility = ApplicationPages.Visibility = Visibility.Collapsed;
         double height = ContentCanvas.Height;
         if (!double.IsFinite(height)) return;
-        var header = PanelHeader.For(30, 18);
+        var header = PanelHeader.For(32, 18);
         ApplyHeader(Settings.UsagePage ? header.WithControlsOf(CachedUsageHeader()) : header);
         CallsContent.Margin = new Thickness(header.Side, 0, header.Side, 12);
         double width = Math.Max(0, ContentCanvas.Width - header.Side * 2);

@@ -9,17 +9,72 @@ void Check(string name, bool condition)
 }
 JsonElement Json(string value) { using var doc = JsonDocument.Parse(value); return doc.RootElement.Clone(); }
 DeckSettings Only(params ProviderId[] ids) => new() { Apps = ids.Select(id => new AppEntry { Id = id }).ToList() };
+if (args is ["--clipboard-tools"])
+{
+    ClipboardToolsTests.Run(Check);
+    Console.WriteLine($"Passed {passed} clipboard tool checks.");
+    return;
+}
 var root = Path.Combine(Path.GetTempPath(), "DeckIsland-Tests-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(root);
 try
 {
+    await NoticeProtocolTests.Run(Check);
+    NoticeMomentsTests.Run(Check);
+    NoticeArchTests.Run(Check);
+    NoticeCoreTests.Run(root, Check);
+    NoticeLevelTests.Run(root, Check);
+    NoticeSoundTests.Run(Check);
+    NoticeCodeTests.Run(root, Check);
+    RowBatchesTests.Run(Check);
+    NoticeWindowsAppTests.Run(Check);
+    NoticeFocusTests.Run(Check);
+    NoticePageFocusTests.Run(Check);
+    NoticeFilterTests.Run(Check);
+    NoticeWindowsSyncTests.Run(Check);
+    NoticeTimeTests.Run(Check);
+    AuditWinTests.Run(Check);
+    AuditWin2Tests.Run(Check);
+    NoticeEventLogTests.Run(Check);
+    ToastActivationTests.Run(Check);
+    NoticeLoopFollowupTests.Run(Check);
+    NoticeRobustTests.Run(Check);
+    NoticeBannerTests.Run(root, Check);
+    NoticeOpsTests.Run(Check);
+    NoticeGlyphTests.Run(Check);
+    NoticeGlowTests.Run(Check);
+    NoticeThemeFitTests.Run(Check);
+    IslandLiquidTests.Run(Check);
+    AuditFollowupTests.Run(Check);
     ReminderTests.Run(Check);
     FocusTimerTests.Run(Check);
+    var vaultOtp = VaultOtp.Parse("otpauth://totp/Test:user?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=8");
+    Check("Vault TOTP matches the RFC 6238 SHA-1 vector and reads the account",
+        vaultOtp is { Account: "user" } && vaultOtp.Value.Otp.Code(DateTimeOffset.FromUnixTimeSeconds(59)) == "94287082");
+    Check("Vault rejects malformed or counter-based OTP keys",
+        VaultOtp.Parse("A") is null && VaultOtp.Parse("otpauth://hotp/Test?secret=ABCD") is null);
+    Check("Vault PIN lockout starts at five attempts and doubles",
+        VaultRules.Delay(4) == TimeSpan.Zero && VaultRules.Delay(5).TotalSeconds == 30 && VaultRules.Delay(6).TotalSeconds == 60);
+    Check("Vault enables its page only when requested",
+        !DeckPages.Shown(new DeckSettings(), DeckPage.Vault) && DeckPages.Shown(new DeckSettings { VaultPage = true }, DeckPage.Vault));
     WeatherTests.Run(Check);
     ClipboardSyncTests.Run(Check);
+    ClipboardToolsTests.Run(Check);
     await PiUsageTests.Run(root, Check);
     await CodeAgentUsageTests.Run(root, Check);
     await CommandCodeUsageTests.Run(root, Check);
+    AgentShowTests.Run(Check);
+    AgentHookTests.Run(Check);
+    AgendaTests.Run(root, Check);
+    AgendaMigrationTests.Run(Check);
+    AgendaStripTests.Run(Check);
+    AgendaReminderTests.Run(root, Check);
+    AgendaHabitTests.Run(Check);
+    NoticeAgendaTests.Run(Check);
+    await MailTests.Run(Check);
+    AgentApprovalButtonsTests.Run(Check);
+    AgentConnectTests.Run(Check);
+    CommandPathTests.Run(Check);
     await WorkBuddyUsageTests.Run(root, Check);
     await MiMoUsageTests.Run(root, Check);
     await MiMoApiTests.Run(root, Check);
@@ -27,6 +82,14 @@ try
     ModelUsageTests.Run(Check);
     AntigravityUsageTests.Run(root, Check);
     WorldClocksTests.Run(Check);
+    DockSettingsTests.Run(root, Check);
+    TrayIconTintTests.Run(Check);
+    QuickTogglesTests.Run(Check);
+    WorldZonesTests.Run(Check);
+    ScreenTimeExtrasTests.Run(Check);
+    DockSettingsTests.Geometry(Check);
+    DockSettingsTests.Apps(root, Check);
+    DockSettingsTests.Smart(Check);
     await ToolTabsTests.Run(root, Check);
     CountdownTests.Run(Check);
     TodosTests.Run(Check);
@@ -91,6 +154,9 @@ try
     BrandsMoreTests.Run(Check);
     OfficialDriverTests.Run(Check);
     PowerTests.Run(Check);
+    ListeningPortsTests.Run(Check);
+    CalendarFeedTests.Run(Check);
+    HudScrollTests.Run(Check);
     DevicesPageTests.Run(Check);
     FrameRateTests.Run(Check);
     ResizeMotionTests.Run(Check);
@@ -99,6 +165,23 @@ try
     ExpandStillTests.Run(Check);
     FontTests.Run(root, Check);
     SurfaceTransparencyTests.Run(Check);
+    GlassMaterialTests.Run(Check);
+    GlassClarityTests.Run(Check);
+    GlassLookTests.Run(Check);
+    GlassSampleValidityTests.Run(Check);
+    GlassSampleReadTests.Run(Check);
+    GlassMotionGateTests.Run(Check);
+    GlassReachHistoryTests.Run(Check);
+    GlassLookGroupTests.Run(Check);
+    GlassOpeningSessionTests.Run(Check);
+    FluidMotionTests.Run(Check);
+    GlassGraphTests.Run(Check);
+    GlassHotPathTests.Run(Check);
+    GlassLightTests.Run(Check);
+    GlassBoundaryMathTests.Run(Check);
+    Check("Automatic liquid glass resolves to a built-in variant with the supplied system mode",
+        PanelThemes.Find(PanelThemes.GlassAuto, true, []).Id == PanelThemes.GlassDark
+        && PanelThemes.Find(PanelThemes.GlassAuto, false, []).Id == PanelThemes.GlassLight);
     ExpandSnapTests.Run(Check);
     MotionReviewTests.Run(Check);
     IdleCostTests.Run(Check);
@@ -224,7 +307,7 @@ try
     Check("Width below the per-column minimum is raised", narrow.Width == narrow.MinimumWidth);
     var four = new DeckSettings(); foreach (var app in four.Apps) app.Enabled = true;
     var two = Only(ProviderId.Claude, ProviderId.Codex);
-    Check("Quick sizes never drop below the minimum width", Enum.GetValues<PanelSize>().All(size => four.PresetSize(size).Width >= four.MinimumWidth && two.PresetSize(size).Width >= two.MinimumWidth));
+    Check("Quick sizes never drop below the minimum width", Enum.GetValues<PanelSize>().All(size => DeckPages.QuickSize(four, DeckPage.Usage, size, 1366, 728).Width >= four.MinimumWidth && DeckPages.QuickSize(two, DeckPage.Usage, size, 1366, 728, 1.5).Width >= two.MinimumWidth));
     var chosen = new DeckSettings { QuickSize = PanelSize.Spacious, Width = 1100, Height = 310 };
     chosen.SetEnabled(ProviderId.Cursor, false);
     Check("A chosen quick size keeps its width after the application count changes", chosen.Width == 1100 && chosen.QuickSize == PanelSize.Spacious);

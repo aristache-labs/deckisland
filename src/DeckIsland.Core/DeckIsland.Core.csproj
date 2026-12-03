@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -15,11 +15,14 @@
     <!-- Fixed resource names: a built-in theme's id is its file name (PanelThemes.BuiltInIndex). -->
     <EmbeddedResource Include="Themes\*.json" LogicalName="DeckIsland.Core.Themes.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Templates\theme-template.json" LogicalName="DeckIsland.Core.Templates.theme-template.json" />
+    <ProjectReference Include="..\DeckIsland.Protocol\DeckIsland.Protocol.csproj" />
     <!-- Release notes for the What's new window; see ReleaseHistory. The file name is the version. -->
     <EmbeddedResource Include="..\..\releases\*.md" LogicalName="DeckIsland.Core.Releases.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="MailKit" Version="5.0.0" />
+    <PackageReference Include="Ical.Net" Version="5.2.4" />
     <PackageReference Include="Jint" Version="4.16.3" />
     <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />

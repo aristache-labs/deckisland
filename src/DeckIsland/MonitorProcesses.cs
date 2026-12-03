@@ -26,6 +26,8 @@ internal sealed class ProcessListView : FrameworkElement
     private const double ColumnGap = 18;
     private readonly MonitorLayout _layout;
     private ProcessSort _sort;
+    // High to low by default; clicking the chosen pill again flips it.
+    private bool _ascending;
     private readonly MonitorProcessView _view;
     private readonly Action<ProcessSort> _sortChanged;
     private readonly Action<bool> _hold;
@@ -65,8 +67,8 @@ internal sealed class ProcessListView : FrameworkElement
         for (int i = 0; i < _sortRects.Length && i < sorts.Length; i++)
         {
             var sort = (ProcessSort)i;
-            yield return new DrawnPart("sort " + i, sorts[i] + ((int)_sort == i ? Loc.T("（当前）", " (current)") : ""), _sortRects[i], AutomationControlType.Button,
-                () => { if (sort != _sort) _sortChanged(sort); });
+            yield return new DrawnPart("sort " + i, sorts[i] + ((int)_sort == i ? (_ascending ? Loc.T("（当前，从低到高）", " (current, low to high)") : Loc.T("（当前，从高到低）", " (current, high to low)")) : ""), _sortRects[i], AutomationControlType.Button,
+                () => { if (sort != _sort) { _ascending = false; _sortChanged(sort); } else { _ascending = !_ascending; Set(_reading, _cores, Motion.Enabled); } });
         }
         var (rows, columns) = Grid;
         for (int i = 0; i < _rows.Count && i < rows * columns; i++)
@@ -98,7 +100,9 @@ internal sealed class ProcessListView : FrameworkElement
         var (rows, columns) = Grid;
         int capacity = Math.Max(rows * columns, MonitorLayout.MaximumRows * MonitorLayout.MaximumColumns);
         if (!reading.TryGet(out var list)) { _rows = []; _message = Loc.T("正在读取进程…", "Reading processes…"); _motion.Clear(); InvalidateVisual(); DrawnPeer.Refresh(this); return; }
-        var ranked = list.Ranked(_sort).Take(capacity).ToList();
+        Func<ProcessSample, double> value = _sort == ProcessSort.Memory ? sample => sample.MemoryBytes : sample => sample.CpuPercent;
+        var strict = _ascending ? list.Ranked(_sort).OrderBy(value) : list.Ranked(_sort).OrderByDescending(value);
+        var ranked = strict.Take(capacity).ToList();
         _message = ranked.Count == 0 ? Loc.T("没有进程", "No processes") : "";
         bool moving = false;
         var seen = new HashSet<string>();
@@ -212,7 +216,8 @@ internal sealed class ProcessListView : FrameworkElement
         // The sort pills name the list; the rows speak for themselves.
         double line = MonitorLayout.ListHead - 6, baseline = Math.Round(line / 2 + _layout.Caption * .38);
         // Two pills at the right: CPU and memory, the chosen one filled.
-        string[] names = ["CPU", Loc.T("内存", "Memory")];
+        string arrow = _ascending ? " ↑" : " ↓";
+        string[] names = ["CPU" + (_sort == ProcessSort.Cpu ? arrow : ""), Loc.T("内存", "Memory") + (_sort == ProcessSort.Memory ? arrow : "")];
         var texts = names.Select(name => MonitorDraw.Text(name, _layout.Caption, Look.Secondary, ppd)).ToArray();
         double pad = 8, x = w;
         _sortRects = new Rect[2];
@@ -325,7 +330,7 @@ internal sealed class ProcessListView : FrameworkElement
     {
         base.OnMouseLeftButtonDown(e);
         var point = e.GetPosition(this);
-        if (Array.FindIndex(_sortRects, r => r.Contains(point)) is var sort and >= 0) { e.Handled = true; if (sort != (int)_sort) _sortChanged((ProcessSort)sort); return; }
+        if (Array.FindIndex(_sortRects, r => r.Contains(point)) is var sort and >= 0) { e.Handled = true; if (sort != (int)_sort) { _ascending = false; _sortChanged((ProcessSort)sort); } else { _ascending = !_ascending; Set(_reading, _cores, Motion.Enabled); } return; }
         if (At(point, out _) is { } sample) { _pressed = _pressedShown = sample.Id; _press.Set(1, Motion.Enabled); Motion.Start(this, Step); e.Handled = true; }
     }
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)

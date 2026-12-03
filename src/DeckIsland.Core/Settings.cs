@@ -1,7 +1,9 @@
+using DeckIsland.Core.Agenda;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using DeckIsland.Core.Notices;
 
 namespace DeckIsland.Core;
 
@@ -11,7 +13,8 @@ public enum ScreenEdge { Top, Bottom, Left, Right }
 // What the notch or the line hangs from on its edge where a taskbar is: the screen's edge, over the taskbar, or the taskbar's inner
 // edge. Without a taskbar on that edge the two are the same line. See DeckSettings.Dock.
 public enum EdgeAnchor { Screen, Taskbar }
-public enum WindowBehavior { Normal, Line, Hide }
+// LineOverTabs: Normal, but the indicator while a tab of the window sits under the island (Behavior's tabsUnder).
+public enum WindowBehavior { Normal, Line, Hide, LineOverTabs }
 // BackgroundFullscreen: a full-screen window on the panel's monitor that is not the foreground window.
 // Occupied: a window that neither is maximized nor fills the screen overlaps the place of the collapsed panel.
 public enum ScreenContext { Desktop, Maximized, Borderless, Exclusive, BackgroundFullscreen, Occupied }
@@ -57,8 +60,13 @@ public sealed record IgnoredMediaApp(string AppId = "", string Name = "", string
 public enum ProviderId { Claude, Codex, Antigravity, Cursor, GlmChina, NewApi, Sub2Api, Custom, ZCode = 10, GlmGlobal = 11, Dsh = 12, DeepSeek = 13, GrokBot = 14, Kimi = 15, KimiApi = 16, OpenCode = 17, OpenCodeGo = 18, OpenRouter = 19, Pi = 20, CodeAgent = 21, CommandCode = 22, CommandCodeApi = 23, WorkBuddy = 24, WorkBuddyAi = 25, MiMo = 26, MiMoApi = 27, MiMoTokenPlan = 28, MiMoLinked = 29, KimiPlatform = 30 }
 public enum SettingsTheme { System, Light, Dark }
 // Pages are saved as numbers, so new members go at the end; their order in the page switch is DeckSettings.PageOrder.
-public enum DeckPage { Usage, Music, Monitor, Clipboard, Devices, Weather, Focus, Reminders, Widgets, Notifications, Calls, Scratchpad, Converter, Terminal }
-public enum DefaultDeckPage { Last, Usage, Music, Monitor, Clipboard, Devices, Weather, Focus, Reminders, Widgets, Notifications, Calls, Scratchpad, Converter, Terminal }
+public enum DeckPage { Usage, Music, Monitor, Clipboard, Devices, Weather, Focus, Reminders, Widgets, Notifications, Calls, Scratchpad, Converter, Terminal, Colour, Capture, Vault, ScreenTime, Calendar }
+// How the Capture tab lists past captures, as Explorer's View menu: Grid (small icons), List (one line, in columns), Details (one row each, with columns), Tiles.
+public enum CaptureLayout { Grid, List, Details, Tiles }
+public enum CaptureImageFormat { Png, Jpeg }
+// The bit rate a recording is encoded at, per pixel and frame (CaptureQualities).
+public enum CaptureQuality { Low, Standard, High }
+public enum DefaultDeckPage { Last, Usage, Music, Monitor, Clipboard, Devices, Weather, Focus, Reminders, Widgets, Notifications, Calls, Scratchpad, Converter, Terminal, Colour, Capture, Vault, ScreenTime, Calendar }
 // What the mouse wheel does over the expanded panel. Saved as numbers, so new members go at the end.
 public enum MouseWheelAction { None, Pages, Volume }
 // What a double click on an end of the collapsed notch or capsule does: turn its auto width on or off, or start moving it
@@ -82,14 +90,17 @@ public enum QuotaRingStyle { Nested = 0, Single = 1 }
 // The parts of the collapsed notch and capsule that are put in order, left to right. The cover stays at the left; Music places
 // only the title or lyric. Saved as numbers, so new members go at the end.
 // 9 was the retired Reminders part, still found in saved files, so Date is 10.
-public enum CompactPart { Rings, Music, Monitor, Equalizer, Clock, Transfer, Devices, Weather, Focus, Date = 10 }
+// FPS and usage in the collapsed row: never, while an app is full screen, or always.
+public enum GamingMode { Off, FullScreen, Always }
+// Notices: the unread notices' count (MainWindow.NoticeStrip.cs, ported from BrimDeck).
+public enum CompactPart { Rings, Music, Monitor, Equalizer, Clock, Transfer, Devices, Weather, Focus, Date = 10, ScreenTime = 11, NextEvent = 12, Notices = 13 }
 public static class CompactParts
 {
     // The order of new settings and of restoring the defaults: the equalizer and the clock come last.
-    public static IReadOnlyList<CompactPart> Default { get; } = [CompactPart.Rings, CompactPart.Music, CompactPart.Monitor, CompactPart.Transfer, CompactPart.Devices, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Weather, CompactPart.Focus];
+    public static IReadOnlyList<CompactPart> Default { get; } = [CompactPart.Rings, CompactPart.Music, CompactPart.Monitor, CompactPart.Transfer, CompactPart.Devices, CompactPart.Notices, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Weather, CompactPart.ScreenTime, CompactPart.NextEvent, CompactPart.Focus];
     // The order in which parts missing from a saved file are added after its own. A file saved before the equalizer and the clock
     // were put in order adds them after its parts, the clock last, where they stood; the devices' batteries (1.3.0) join last.
-    private static readonly IReadOnlyList<CompactPart> Missing = [CompactPart.Rings, CompactPart.Music, CompactPart.Monitor, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Transfer, CompactPart.Devices, CompactPart.Weather, CompactPart.Focus];
+    private static readonly IReadOnlyList<CompactPart> Missing = [CompactPart.Rings, CompactPart.Music, CompactPart.Monitor, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Transfer, CompactPart.Devices, CompactPart.Weather, CompactPart.Focus, CompactPart.ScreenTime, CompactPart.NextEvent, CompactPart.Notices];
     // Each known part once, in the saved order; a part missing from the file takes its place after the others.
     public static List<CompactPart> Normalize(IEnumerable<CompactPart>? order) => [.. (order ?? []).Where(part => Enum.IsDefined(part)).Concat(Missing).Distinct()];
 }
@@ -290,6 +301,13 @@ public static class AppPresets
 
 public enum PanelSize { Compact, Standard, Spacious }
 
+// The page switch's size setting (DeckSettings.TabBarScale), in percent. Above Max it would not fit the header band.
+public static class TabBarScales
+{
+    public const int Default = 100, Min = 80, Max = 125;
+    public static double Factor(DeckSettings settings) => Math.Clamp(settings.TabBarScale, Min, Max) / 100d;
+}
+
 // Quick sizes depend on the number of enabled applications at the moment they are chosen; the stored width
 // and height do not move afterwards. One to four applications use the values settled with the user; more
 // applications extend the same pattern per column, capped at the 1200 DIP maximum width.
@@ -314,20 +332,15 @@ public static class PanelSizes
     public static string Name(PanelSize size) => size switch { PanelSize.Compact => Loc.T("紧凑", "Compact"), PanelSize.Spacious => Loc.T("宽敞", "Spacious"), _ => Loc.T("标准", "Standard") };
 }
 
-// The system monitor page's quick sizes. Unlike the usage page's they do not depend on the applications.
-// The clipboard and file transfer page's sizes, the same as the system monitor's.
+// The clipboard and file transfer page's default size, the same as the system monitor's; the quick sizes are DeckPages.QuickSize.
 public static class ShelfSizes
 {
     public static readonly (double Width, double Height) Default = (620, 220);
-    public static (double Width, double Height) For(PanelSize size) => size switch
-    { PanelSize.Compact => (480, 160), PanelSize.Spacious => (860, 320), _ => Default };
 }
 
 public static class MonitorSizes
 {
     public static readonly (double Width, double Height) Default = (620, 220);
-    public static (double Width, double Height) For(PanelSize size) => size switch
-    { PanelSize.Compact => (480, 160), PanelSize.Spacious => (860, 320), _ => Default };
 }
 
 public sealed class DeckSettings
@@ -348,6 +361,8 @@ public sealed class DeckSettings
     // Off, the notification area has no DeckIsland icon. Starting DeckIsland again then shows the panels and the settings
     // (App.ShowFromRelaunch), and the settings window has its own exit button.
     public bool ShowTrayIcon { get; set; } = true;
+    // DeckIsland Dock, the taskbar replacement (App.Dock). Its own settings live apart, in dock.json (DockSettingsStore).
+    public bool DockEnabled { get; set; }
     public SettingsTheme Theme { get; set; } = SettingsTheme.System;
     // The panel's color theme (see PanelThemes): "system", "dark", "light", a built-in theme or a theme file's id.
     // The dark default is the original look. An id whose file is missing is kept and shown as the dark theme meanwhile.
@@ -491,6 +506,12 @@ public sealed class DeckSettings
     private QuotaRingStyle _quotaRingStyle = QuotaRingStyle.Single;
     // The rings' arcs show what is left of each quota instead of what is used. Off by default; a file without it reads as off.
     public bool QuotaRingRemaining { get; set; }
+    // A line under each quota's bar with where it is heading at the current pace (QuotaPace).
+    public bool QuotaForecast { get; set; } = true;
+    // The page switch's icons each in a colour of its own (DeckPages.IconColor) rather than the text's.
+    public bool ColouredIcons { get; set; }
+    // A readout when a quota that had been used reaches its reset, not during Do not disturb.
+    public bool QuotaResetNotify { get; set; } = true;
     public bool CapsuleMusic { get; set; } = true;
     // The notch and the capsule each switch the equalizer on. It shows while a song plays (or is paused), or, with EqualizerAlways,
     // at all times: then it reads the whole system's sound while no song plays.
@@ -519,9 +540,24 @@ public sealed class DeckSettings
     public List<TodoItem> TodoItems { get; set; } = [];
     public const int MaxNoteLength = 2000;
     public string NoteText { get; set; } = "";
-    // Today's time in each app (ScreenTime), counted only while the Screen time widget is on the island; ScreenTimeDate is its day.
+    // Today's time in each app (ScreenTime), counted only while the Screen time widget is on the island or the Screen Time page is
+    // shown; ScreenTimeDate is its day and ScreenTimeHours its seconds in each hour. The days before are in ScreenTimeHistory (30 of
+    // them), and ScreenTimePaths has each app's executable, for its icon.
     public string ScreenTimeDate { get; set; } = "";
     public Dictionary<string, int> ScreenTimeApps { get; set; } = [];
+    public List<int> ScreenTimeHours { get; set; } = [];
+    public Dictionary<string, ScreenTimeDay> ScreenTimeHistory { get; set; } = [];
+    public Dictionary<string, string> ScreenTimePaths { get; set; } = [];
+    // Each day's extras (ScreenTimeExtras): per-app hours, switches, first use, longest stretch and, with ScreenTimeSites, sites.
+    public Dictionary<string, ScreenTimeExtra> ScreenTimeDetails { get; set; } = [];
+    public bool ScreenTimeSites { get; set; }
+    // The daily summary: today's screen time as an alert at ScreenTimeSummaryMinute, and the week's on Mondays.
+    public bool ScreenTimeSummary { get; set; } = true;
+    public int ScreenTimeSummaryMinute { get; set; } = 21 * 60;
+    public string ScreenTimeSummaryShown { get; set; } = "";
+    public bool ScreenTimePage { get; set; } = true;
+    public double ScreenTimeWidth { get; set; } = 700;
+    public double ScreenTimeHeight { get; set; } = 340;
     public ClockTimeFormat TimeFormat { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? Clock24Hour { get; set; }
     [JsonIgnore] public string TimePattern => TimeFormat switch
@@ -612,6 +648,7 @@ public sealed class DeckSettings
     // surface and its theme layers are see-through; text, icons and the rim are drawn as before.
     public int SurfaceTransparency { get; set; }
     public const int MaxSurfaceTransparency = 90;
+    public int GlassTransparency { get; set; } = GlassMaterial.DefaultTransparency;
     public int OpenDelay { get; set; } = 0;
     // The collapsed panel opens on a click instead of on hover; OpenDelay then does not apply.
     public bool ClickToExpand { get; set; }
@@ -656,6 +693,9 @@ public sealed class DeckSettings
     public bool ClipboardPage { get; set; } = true;
     public double ClipboardWidth { get; set; } = ShelfSizes.Default.Width;
     public double ClipboardHeight { get; set; } = ShelfSizes.Default.Height;
+    public bool ClipboardDecode { get; set; } = true;
+    public bool ClipboardPresentationMode { get; set; }
+    public List<string> RecentColours { get; set; } = [];
     public bool ClipboardRecord { get; set; } = true;
     public bool WeTypeClipboardSync { get; set; }
     public bool DoubaoClipboardSync { get; set; }
@@ -733,6 +773,10 @@ public sealed class DeckSettings
     public bool ColourfulWeatherCard { get; set; }
     public WeatherCity? WeatherCity { get; set; }
     public bool WidgetsPage { get; set; }
+    public bool VaultPage { get; set; }
+    public int VaultLockMinutes { get; set; } = VaultSession.DefaultMinutes;
+    public double VaultWidth { get; set; } = 700;
+    public double VaultHeight { get; set; } = 340;
     public double WidgetsWidth { get; set; } = 540;
     public double WidgetsHeight { get; set; } = 292;
     public WidgetKind[] WidgetSlots { get => [.. _widgetSlots]; set => _widgetSlots = WidgetLayout.Normalize(value); }
@@ -749,11 +793,12 @@ public sealed class DeckSettings
     // How round the island, the open panel and the cards are, in percent: 0 is square, 50 the shapes as drawn before the setting
     // existed, 100 as round as the shape allows.
     public int CornerPercent { get; set; } = 50;
+    // The page switch at the top of the open panel, in percent of its own size (TabBarScales).
+    public int TabBarScale { get; set; } = TabBarScales.Default;
     // The Notifications tab of the open panel (the last 24 things the island said) and how it dates them: the time of day or the time since.
     public bool NotificationsPage { get; set; } = true;
     public double NotificationsWidth { get; set; } = 490;
     public double NotificationsHeight { get; set; } = 280;
-    public bool NotificationClockTimes { get; set; }
     // The Calls tab, the call timer (how long the microphone has been open) and the readout when the microphone is muted or unmuted.
     public bool CallsPage { get; set; } = true;
     private const double DefaultCallsWidth = 450, DefaultCallsHeight = 200;
@@ -780,6 +825,29 @@ public sealed class DeckSettings
     public string ConverterUnitTo { get; set; } = "";
     public string ConverterAmount { get; set; } = "100";
     // The Terminal tab: a shell inside the notch, kept running while the notch is closed.
+    public bool ColourTool { get; set; }
+    // The Capture tab: screenshots and screen recordings.
+    public bool CapturePage { get; set; } = true;
+    private const double DefaultCaptureWidth = 600, DefaultCaptureHeight = 300;
+    public double CaptureWidth { get; set; } = DefaultCaptureWidth;
+    public double CaptureHeight { get; set; } = DefaultCaptureHeight;
+    public int CaptureFps { get; set; } = 30;
+    public bool CaptureMic { get; set; }
+    public bool CaptureSystemAudio { get; set; } = true;
+    public bool CaptureToShelf { get; set; }
+    public bool CaptureCopy { get; set; } = true;
+    public CaptureImageFormat CaptureImageFormat { get; set; } = CaptureImageFormat.Png;
+    // The most a recording is encoded at, by height; 0 keeps the screens' own size.
+    public int CaptureMaxHeight { get; set; }
+    public CaptureQuality CaptureQuality { get; set; } = CaptureQuality.Standard;
+    // Windows' yellow border around what is being recorded; turning it off needs Windows 11.
+    public bool CaptureBorder { get; set; } = true;
+    public CaptureLayout CaptureLayout { get; set; } = CaptureLayout.Grid;
+    // Settings → Display: every DeckIsland window is left out of screen sharing and recordings (WDA_EXCLUDEFROMCAPTURE).
+    public bool HideFromCapture { get; set; }
+    private const double DefaultColourWidth = 600, DefaultColourHeight = 310;
+    public double ColourWidth { get; set; } = DefaultColourWidth;
+    public double ColourHeight { get; set; } = DefaultColourHeight;
     public bool TerminalPage { get; set; } = true;
     private const double DefaultTerminalWidth = 620, DefaultTerminalHeight = 300;
     public double TerminalWidth { get; set; } = DefaultTerminalWidth;
@@ -792,38 +860,174 @@ public sealed class DeckSettings
     public bool MicHud { get; set; } = true;
     public bool MirrorNotifications { get; set; } = true;
     public int NotificationSeconds { get; set; } = 5;
+    // The most a notification whose text scrolls (HudScroll) stays, in seconds.
+    public int NotificationScrollSeconds { get; set; } = 10;
     public bool KeepNoticesLonger { get; set; }
+    // Dynamic notices (see Notices/), ported from BrimDeck. MirrorNotifications, NotificationSeconds and KeepNoticesLonger are the
+    // older mirror's switches, which SettingsMigrations.NoticesFromMirror carries over. Arriving notices show on the collapsed
+    // island (NoticeIsland) and the expanded panel has the notices page (NotificationsPage); notices are received while either
+    // switch of any profile is on (NoticesEnabled); each source has its own switch besides.
+    public bool NoticeIsland { get; set; } = true;
+    [JsonIgnore] public bool NoticesEnabled => NoticeIsland || NotificationsPage || (Profiles ?? []).Any(profile => profile.Id != CurrentProfile && profile.Values is { } values
+        && (Switched(values, nameof(NoticeIsland)) || Switched(values, nameof(NotificationsPage))));
+    private static bool Switched(JsonObject values, string name) => values[name] is System.Text.Json.Nodes.JsonValue value && value.TryGetValue(out bool on) && on;
+    // The WSL distributions whose notices are received (by name). None by default: not every PC has WSL, and the agent is
+    // copied into a distribution only once the user chooses it.
+    public List<string> NoticeWslDistros { get; set; } = [];
+    // brim notify list and remove reach every notice, an application's notifications included, and remove takes a Windows one
+    // out of Windows' notification center too. Off by default: any program of the user can run brim (NoticeEntries).
+    public bool NoticeCommandAccess { get; set; }
+    // How each level looks on the island; an application may have its own (NoticeAppRule.Styles).
+    public NoticeLevelStyles NoticeStyles { get; set; } = new();
+    // How long a level-3 notice stays on the island at most, in seconds (its sender may ask for less), MinNoticeStay to MaxNoticeStay.
+    public int NoticeStaySeconds { get; set; } = 60;
+    public const int MinNoticeStay = 10, MaxNoticeStay = 180;
+    // How loud the notices' sounds play, 0 to 100 (NoticeSounds.Gain); 0 plays none.
+    public int NoticeSoundVolume { get; set; } = NoticeSounds.DefaultVolume;
+    // The collapsed count of unread notices shows the icons of the applications they came from before the number; off, a bell.
+    public bool NoticeStripIcons { get; set; } = true;
+    // The notices' part shows the coding agents' sessions too, before the unread notices.
+    public bool NoticeStripAgents { get; set; } = true;
+    // The sessions' icons and the applications' icons stack in one group; off, two groups side by side, each with its own words.
+    public bool NoticeAgentsMerged { get; set; }
+    // With the panel opening on hover, a notice on the notch or the capsule does not open it while the pointer rests on it, so that
+    // the notice's buttons can be clicked (NoticeActions.OnIsland).
+    public bool NoticeHoverStays { get; set; }
+    // Recognises a verification code in a notice and offers a button that copies it (NoticeCodes).
+    public bool NoticeCodeCopy { get; set; } = true;
+    // With NoticeCodeCopy on, the code is also hidden behind dots wherever the notice is shown.
+    public bool NoticeCodes { get; set; }
+    // Whether a recognised code is hidden: both switches on.
+    [JsonIgnore] public bool CodesHidden => NoticeCodeCopy && NoticeCodes;
+    // Holds notices back during a Windows focus session or presentation mode.
+    public bool NoticeRespectFocus { get; set; } = true;
+    // Notices are held back until this time (DeckIsland's own pause); null when not paused.
+    public DateTimeOffset? NoticesPausedUntil { get; set; }
+    // The recent notices are saved for NoticeHistoryHours; with NoticeHistory off they are kept in memory only, until DeckIsland exits.
+    public bool NoticeHistory { get; set; } = true;
+    public int NoticeHistoryHours { get; set; } = 24;
+    public List<NoticeAppRule> NoticeApps { get; set; } = [];
+    public NoticeAppRule? NoticeRule(string appKey) => NoticeApps.FirstOrDefault(rule => rule.Key == appKey);
+    // Whether a source's notices are received: a listed-only source while it is listed, any other source unless switched off.
+    public bool NoticeReceives(string appKey) => NoticeRule(appKey) is { } rule ? rule.Enabled : !NoticeKeys.ListedOnly(appKey);
     public bool HudVolume { get; set; } = true;
     public bool HudBrightness { get; set; } = true;
     public bool HudBattery { get; set; } = true;
     public bool HudBluetooth { get; set; } = true;
     public bool HudLocks { get; set; } = true;
     public bool HudDownloads { get; set; } = true;
+    // The status alerts after Crest's: the power mode and Energy saver, the internet, airplane mode, the output device, monitors, the
+    // Insert key, Do not disturb and copying; hiding Windows' own indicator, showing the quick ones everywhere, and gaming mode.
+    public bool HudPowerMode { get; set; } = true;
+    public bool HudNetwork { get; set; } = true;
+    public bool HudAirplane { get; set; } = true;
+    public bool HudOutput { get; set; } = true;
+    public bool HudMonitors { get; set; } = true;
+    public bool HudInsert { get; set; }
+    public bool HudDoNotDisturb { get; set; } = true;
+    public bool HudCopy { get; set; }
+    public bool HudHideWindows { get; set; }
+    public bool HudEverywhere { get; set; }
+    public GamingMode GamingMode { get; set; }
     public bool SensorIndicator { get; set; } = true;
     public List<string> SensorIgnoredApps { get; set; } = [];
     public ReminderSound ReminderSound { get; set; } = ReminderSound.Once;
     public List<Reminder> Reminders { get; set; } = [];
     public double RemindersWidth { get; set; } = 490;
     public double RemindersHeight { get; set; } = 280;
-    public bool FocusPage { get; set; }
     public bool FocusHideOtherWidgets { get; set; } = true;
     public FocusSound FocusEndSound { get; set; } = FocusSound.Asterisk;
     public FocusSound BreakEndSound { get; set; } = FocusSound.Hand;
-    public bool FocusSimplifiesCompact(CompactStyle style) => FocusPage && FocusHideOtherWidgets && style != CompactStyle.Line;
+    public bool FocusSimplifiesCompact(CompactStyle style) => _widgetSlots.Contains(WidgetKind.Focus) && FocusHideOtherWidgets && style != CompactStyle.Line;
     public bool NotchFocus { get; set; } = true;
     public bool CapsuleFocus { get; set; } = true;
     public int FocusMinutes { get; set; } = 25;
     public int BreakMinutes { get; set; } = 5;
-    public double FocusWidth { get; set; } = 440;
-    public double FocusHeight { get; set; } = 180;
-    public bool ShowsFocus(CompactStyle style) => FocusPage && style is CompactStyle.Notch or CompactStyle.Capsule;
+    public bool ShowsFocus(CompactStyle style) => _widgetSlots.Contains(WidgetKind.Focus) && style is CompactStyle.Notch or CompactStyle.Capsule;
     public bool WeatherPage { get; set; } = true;
     public bool NotchWeather { get; set; } = true;
     public bool CapsuleWeather { get; set; } = true;
-    public double WeatherWidth { get; set; } = 460;
-    public double WeatherHeight { get; set; } = 240;
+    private const double DefaultWeatherWidth = 680, DefaultWeatherHeight = 290;
+    public double WeatherWidth { get; set; } = DefaultWeatherWidth;
+    public double WeatherHeight { get; set; } = DefaultWeatherHeight;
     public bool ShowsWeather(CompactStyle style) => WeatherEnabled &&
         (style == CompactStyle.Notch ? NotchWeather : style == CompactStyle.Capsule && CapsuleWeather);
+    // Today's screen time in the collapsed row: an hourglass and the total.
+    public bool NotchScreenTime { get; set; } = true;
+    public bool CapsuleScreenTime { get; set; } = true;
+    public bool ShowsScreenTime(CompactStyle style) => style == CompactStyle.Notch ? NotchScreenTime : style == CompactStyle.Capsule && CapsuleScreenTime;
+    // The calendars read from ICS links (CalendarFeed; each link is a secret in App.Secrets under the source's Id), the Calendar page,
+    // and the collapsed row's next event, shown from CalendarHorizon minutes before it starts.
+    public List<CalendarSource> CalendarSources { get; set; } = [];
+    public List<LocalCalendarEvent> LocalCalendarEvents { get; set; } = [];
+    public bool CalendarPage { get; set; } = true;
+    public double CalendarWidth { get; set; } = 720;
+    public double CalendarHeight { get; set; } = 340;
+    public int CalendarHorizon { get; set; } = CalendarFeed.DefaultHorizon;
+    // A notice in the island this many minutes (5 or 10) before a timed event starts, until it starts.
+    public bool CalendarNotice { get; set; } = true;
+    public int CalendarNoticeMinutes { get; set; } = 10;
+    public bool NotchNextEvent { get; set; } = true;
+    public bool CapsuleNextEvent { get; set; } = true;
+    public bool ShowsNextEvent(CompactStyle style) => style == CompactStyle.Notch ? NotchNextEvent : style == CompactStyle.Capsule && CapsuleNextEvent;
+    // The notch and the capsule each show the unread notices (CompactPart.Notices); shown only while there is any. Off by default.
+    // The count needs the page that lists the notices (DeckPage.Notifications).
+    public bool NotchNotices { get; set; }
+    public bool CapsuleNotices { get; set; }
+    // The coding agents found on this PC the last time the settings looked (AgentHarnesses ids), listed again without looking.
+    // The planner's habits. AgendaWeekStart: the first day of its weeks. AgendaEventMinutes: how long a new event lasts
+    // (AgendaCalendar.EventLengths). AgendaRemindTimed and AgendaRemindAllDay: a new event's reminder, in minutes before its start
+    // as AgendaEvent.Remind counts them, null for none (AgendaReminders). AgendaSnoozeMinutes: how long the island's button puts a
+    // reminder off (AgendaReminders.SnoozeChoices). AgendaLeftTodos: what becomes of unfinished to-dos of earlier days.
+    // AgendaDoneTodos: where a day's ticked to-dos show. AgendaFromNotices: a notice that names a time offers to add it as an
+    // event; off, the time is not looked for, and the notice can still be added by hand.
+    public AgendaStripMode AgendaStripMode { get; set; }
+    public bool AgendaStripEvents { get; set; } = true;
+    public bool AgendaStripTodos { get; set; } = true;
+    public bool AgendaStripNote { get; set; } = true;
+    public AgendaStripEventForm AgendaStripEventForm { get; set; }
+    public AgendaStripTodoForm AgendaStripTodoForm { get; set; }
+    public AgendaView AgendaView { get; set; }
+    public bool AgendaBlocks { get; set; }
+    public AgendaWeekStart AgendaWeekStart { get; set; }
+    public int AgendaEventMinutes { get; set; } = AgendaCalendar.DefaultEventLength;
+    public int? AgendaRemindTimed { get; set; } = AgendaReminders.DefaultTimed;
+    public int? AgendaRemindAllDay { get; set; } = AgendaReminders.DefaultAllDay;
+    public int AgendaSnoozeMinutes { get; set; } = AgendaReminders.DefaultSnooze;
+    public AgendaLeftTodos AgendaLeftTodos { get; set; }
+    public AgendaDoneTodos AgendaDoneTodos { get; set; }
+    public bool AgendaFromNotices { get; set; } = true;
+    // A new event's reminder as the settings have it: for a timed event or for an all-day one.
+    public int? AgendaRemind(bool allDay) => allDay ? AgendaRemindAllDay : AgendaRemindTimed;
+
+    public List<Mail.MailAccount> MailAccounts { get; set; } = [];
+
+    public List<string> AgentHarnessesFound { get; set; } = [];
+    // The coding agents (AgentHarnesses ids) whose approvals, and whose questions, are answered on the island although the tool
+    // then shows no prompt of its own while the island waits (AgentHarness.HoldsApprovals, HoldsQuestions). A tool not listed
+    // asks in its own window as it always does, and the island only tells that it waits.
+    public List<string> AgentApprovalsHeld { get; set; } = [];
+    public List<string> AgentQuestionsHeld { get; set; } = [];
+    // The coding agents (AgentHarnesses ids) a session of which has reported since their hooks were last installed or
+    // updated: the settings page says "connected" for these, and what is still to do in the tool for the others.
+    public List<string> AgentHarnessesSeen { get; set; } = [];
+    // How the coding agents' moments show on the island (DeckIsland.Core.Agents.AgentStyle): the default first, then the
+    // user's own. AgentStyleOf names the style of each tool that does not use the default, by AgentHarnesses id.
+    public List<DeckIsland.Core.Agents.AgentStyle> AgentStyles { get; set; } = [DeckIsland.Core.Agents.AgentStyle.Default()];
+    public Dictionary<string, string> AgentStyleOf { get; set; } = new(StringComparer.Ordinal);
+
+    // The style a tool's moments show with: its own choice, else the default. A tool the settings do not know (one connected
+    // by hand) uses the default.
+    public DeckIsland.Core.Agents.AgentStyle AgentStyleFor(string? harness)
+    {
+        var styles = AgentStyles is { Count: > 0 } ? AgentStyles : [DeckIsland.Core.Agents.AgentStyle.Default()];
+        return harness is not null && AgentStyleOf is not null && AgentStyleOf.TryGetValue(harness, out var id) && styles.FirstOrDefault(style => style.Id == id) is { } chosen ? chosen : styles[0];
+    }
+    // The expanded page shows a line under memory and network with the frame rate of the program in front, its name and its display's
+    // refresh rate (FrameRates). Off by default; read only while the page is open, and only where the user may read Windows' frame
+    // The coding agents show within the notices' part (NoticeStripAgents).
+    public bool ShowsAgents(CompactStyle style) => NoticeStripAgents && style switch { CompactStyle.Notch => NotchNotices, CompactStyle.Capsule => CapsuleNotices, _ => false };
+    public bool ShowsNotices(CompactStyle style) => DeckPages.Shown(this, DeckPage.Notifications) && style switch { CompactStyle.Notch => NotchNotices, CompactStyle.Capsule => CapsuleNotices, _ => false };
 
     public bool DevicesPage { get; set; } = true;
     public double DevicesWidth { get; set; } = 460;
@@ -856,6 +1060,9 @@ public sealed class DeckSettings
         get => _expanded ?? ExpandedMonitor.Defaults(MonitorProcesses, MonitorStorage, MonitorPower, MonitorFrames);
         set => _expanded = value;
     }
+    // The one block of the expanded page shown in a card under the process list when the list stands at the side (any of the left
+    // column's: the drives by default); null leaves every block at the left. Named by the block's first item (ExpandedMonitor.Blocks).
+    public ExpandedItem? ExpandedUnderList { get; set; } = ExpandedItem.Storage;
     // The notch and the capsule each switch the system readings on; what they show is shared.
     public bool NotchMonitor { get; set; }
     public bool CapsuleMonitor { get; set; }
@@ -940,8 +1147,7 @@ public sealed class DeckSettings
     // Media is detected for the expanded music page, the chosen style's music or equalizer, or an indicator that shows playback
     // progress; a window rule can turn any style into the indicator.
     [JsonIgnore] public bool MediaWanted => MusicPage || ShowsMusic(Style) || ShowsEqualizer(Style) || MusicIndicatorProgress
-        && (Style == CompactStyle.Line || Maximized == WindowBehavior.Line || Borderless == WindowBehavior.Line || Exclusive == WindowBehavior.Line
-            || Occupied == WindowBehavior.Line);
+        && (Style == CompactStyle.Line || new[] { Maximized, Borderless, Exclusive, Occupied }.Any(b => b is WindowBehavior.Line or WindowBehavior.LineOverTabs));
     // The switched-on applications. Their quotas are read for the AI usage page or for the rings of the chosen compact
     // style; the two are shown independently, so either one keeps the data current.
     [JsonIgnore] public IReadOnlyList<AppEntry> ConfiguredApps => Apps.Where(app => app.Enabled).Take(AppPresets.MaximumShownApps).ToList();
@@ -951,13 +1157,6 @@ public sealed class DeckSettings
     [JsonIgnore] public IReadOnlySet<ProviderId> RequiredProviders => EnabledApps.SelectMany(app => new[] { app.QuotaSource, app.UsageSource }).ToHashSet();
     [JsonIgnore] public IReadOnlyList<ProviderId> StatisticsProviders => EnabledApps.Select(app => app.UsageSource).Distinct().ToList();
     [JsonIgnore] public double MinimumWidth => Math.Clamp(Math.Max(440, AppPresets.MinimumColumnWidth * Math.Max(1, ConfiguredApps.Count) + 40), 440, 1200);
-    public (double Width, double Height) PresetSize(PanelSize size)
-    {
-        var (width, height) = PanelSizes.For(size, ConfiguredApps.Count);
-        return (Math.Max(width, MinimumWidth), height);
-    }
-    // The quick size whose width and height equal the current ones, if any.
-    [JsonIgnore] public PanelSize? CurrentPreset => Enum.GetValues<PanelSize>().Cast<PanelSize?>().FirstOrDefault(size => PresetSize(size!.Value) == (Width, Height));
     public AppEntry? Entry(ProviderId id) => Apps.FirstOrDefault(app => app.QuotaSource == id);
     public AppEntry? Entry(Guid instanceId) => Apps.FirstOrDefault(app => app.InstanceId == instanceId);
     public bool Enabled(ProviderId id) => RequiredProviders.Contains(id);
@@ -972,7 +1171,15 @@ public sealed class DeckSettings
     // A background full screen has no rules of its own: backgroundKind, the way the window behind the foreground one fills
     // the screen (Maximized or Borderless), picks the rule, the app's own first and the global one after it, as if that
     // window were in front. Without a kind nothing fills the screen, and the panel stays as it is.
+    // tabsUnder answers LineOverTabs: the indicator while a tab of that window sits under the island, the panel's style otherwise.
     public WindowBehavior Behavior(ScreenContext context, string? processName = null, string? imagePath = null,
+        ScreenContext? backgroundKind = null, bool tabsUnder = false)
+    {
+        var raw = RawBehavior(context, processName, imagePath, backgroundKind);
+        return raw is WindowBehavior.LineOverTabs ? tabsUnder ? WindowBehavior.Line : WindowBehavior.Normal : raw;
+    }
+    // The chosen behavior before LineOverTabs is answered.
+    public WindowBehavior RawBehavior(ScreenContext context, string? processName = null, string? imagePath = null,
         ScreenContext? backgroundKind = null)
     {
         var kind = context == ScreenContext.BackgroundFullscreen ? backgroundKind ?? ScreenContext.Desktop : context;
@@ -1008,12 +1215,29 @@ public sealed class DeckSettings
         copy.WorldClocks = [.. WorldClocks ?? []];
         copy.TodoItems = [.. TodoItems ?? []];
         copy.ScreenTimeApps = new Dictionary<string, int>(ScreenTimeApps ?? [], StringComparer.OrdinalIgnoreCase);
+        copy.ScreenTimeHours = [.. ScreenTimeHours ?? []];
+        copy.ScreenTimeHistory = (ScreenTimeHistory ?? []).ToDictionary(pair => pair.Key,
+            pair => new ScreenTimeDay { Apps = new Dictionary<string, int>(pair.Value?.Apps ?? [], StringComparer.OrdinalIgnoreCase), Hours = [.. pair.Value?.Hours ?? []] });
+        copy.ScreenTimePaths = new Dictionary<string, string>(ScreenTimePaths ?? [], StringComparer.OrdinalIgnoreCase);
+        copy.ScreenTimeDetails = new Dictionary<string, ScreenTimeExtra>(ScreenTimeDetails ?? []);
+        copy.CalendarSources = CalendarFeed.Normalize(CalendarSources);
+        copy.LocalCalendarEvents = [.. LocalCalendarEvents ?? []];
         copy.ScratchpadDrafts = new Dictionary<string, string>(ScratchpadDrafts ?? []);
         copy.DisplayMonitors = [.. DisplayMonitors ?? []];
         copy.ThemeChoices = (ThemeChoices ?? []).ToDictionary(pair => pair.Key, pair => pair.Value.Copy());
         copy.FullscreenRules = FullscreenRules.Select(rule => rule with { }).ToList();
         copy.IgnoredMediaApps = [.. IgnoredMediaApps ?? []];
         copy.DeviceChoices = [.. (DeviceChoices ?? []).Select(device => device.Copy())];
+        copy.NoticeWslDistros = [.. NoticeWslDistros ?? []];
+        copy.NoticeApps = (NoticeApps ?? []).Select(rule => rule.Copy()).ToList();
+        copy.NoticeStyles = (NoticeStyles ?? new()).Copy();
+        copy.MailAccounts = (MailAccounts ?? []).Select(account => account.Copy()).ToList();
+        copy.AgentHarnessesFound = [.. AgentHarnessesFound ?? []];
+        copy.AgentApprovalsHeld = [.. AgentApprovalsHeld ?? []];
+        copy.AgentQuestionsHeld = [.. AgentQuestionsHeld ?? []];
+        copy.AgentHarnessesSeen = [.. AgentHarnessesSeen ?? []];
+        copy.AgentStyles = [.. (AgentStyles ?? []).Select(style => style.Copy())];
+        copy.AgentStyleOf = new(AgentStyleOf ?? [], StringComparer.Ordinal);
         copy.Profiles = [.. (Profiles ?? []).Select(profile => profile.Copy())];
         copy.ProfileRules = [.. (ProfileRules ?? []).Select(rule => rule.Copy())];
         return copy;
@@ -1051,6 +1275,7 @@ public sealed class DeckSettings
         WidgetsWidth = double.IsFinite(WidgetsWidth) ? Math.Clamp(WidgetsWidth, DeckPages.MinWidth, DeckPages.MaxWidth) : 540;
         WidgetsHeight = double.IsFinite(WidgetsHeight) ? Math.Clamp(WidgetsHeight, 220, DeckPages.MaxHeight) : 292;
         CornerPercent = Math.Clamp(CornerPercent, 0, 100);
+        TabBarScale = Math.Clamp(TabBarScale, TabBarScales.Min, TabBarScales.Max);
         if (!Enum.IsDefined(MusicProgressLook)) MusicProgressLook = MusicProgressStyle.Wave;
         if (!Enum.IsDefined(MusicBackground)) MusicBackground = MusicCardBackground.AlbumColours;
         CallsWidth = double.IsFinite(CallsWidth) ? Math.Clamp(CallsWidth, DeckPages.MinWidth, DeckPages.MaxWidth) : DefaultCallsWidth;
@@ -1068,6 +1293,18 @@ public sealed class DeckSettings
         ConverterCurrencyTo = ExchangeRates.NormalizeCode(ConverterCurrencyTo) ?? "";
         ConverterUnitFrom ??= ""; ConverterUnitTo ??= "";
         ConverterAmount = (ConverterAmount ?? "").Length <= 40 ? ConverterAmount ?? "" : "100";
+        ColourWidth = double.IsFinite(ColourWidth) ? Math.Clamp(ColourWidth, DeckPages.MinWidth, DeckPages.MaxWidth) : DefaultColourWidth;
+        ColourHeight = double.IsFinite(ColourHeight) ? Math.Clamp(ColourHeight, DeckPages.MinHeight, DeckPages.MaxHeight) : DefaultColourHeight;
+        VaultWidth = double.IsFinite(VaultWidth) ? Math.Clamp(VaultWidth, DeckPages.MinWidth, DeckPages.MaxWidth) : 700;
+        if (!VaultSession.Timeouts.Contains(VaultLockMinutes)) VaultLockMinutes = VaultSession.DefaultMinutes;
+        VaultHeight = double.IsFinite(VaultHeight) ? Math.Clamp(VaultHeight, DeckPages.MinHeight, DeckPages.MaxHeight) : 340;
+        CaptureWidth = double.IsFinite(CaptureWidth) ? Math.Clamp(CaptureWidth, DeckPages.MinWidth, DeckPages.MaxWidth) : DefaultCaptureWidth;
+        CaptureHeight = double.IsFinite(CaptureHeight) ? Math.Clamp(CaptureHeight, DeckPages.MinHeight, DeckPages.MaxHeight) : DefaultCaptureHeight;
+        if (CaptureFps is not (30 or 60)) CaptureFps = 30;
+        if (!Enum.IsDefined(CaptureLayout)) CaptureLayout = CaptureLayout.Grid;
+        if (!Enum.IsDefined(CaptureImageFormat)) CaptureImageFormat = CaptureImageFormat.Png;
+        if (!Enum.IsDefined(CaptureQuality)) CaptureQuality = CaptureQuality.Standard;
+        if (CaptureMaxHeight is not (0 or 1440 or 1080 or 720)) CaptureMaxHeight = 0;
         TerminalWidth = double.IsFinite(TerminalWidth) ? Math.Clamp(TerminalWidth, DeckPages.MinWidth, DeckPages.MaxWidth) : DefaultTerminalWidth;
         TerminalHeight = double.IsFinite(TerminalHeight) ? Math.Clamp(TerminalHeight, DeckPages.MinHeight, DeckPages.MaxHeight) : DefaultTerminalHeight;
         if (!Enum.IsDefined(TerminalShell)) TerminalShell = TerminalShell.PowerShell7;
@@ -1076,6 +1313,7 @@ public sealed class DeckSettings
         NotificationsWidth = double.IsFinite(NotificationsWidth) ? Math.Clamp(NotificationsWidth, DeckPages.MinWidth, DeckPages.MaxWidth) : 490;
         NotificationsHeight = double.IsFinite(NotificationsHeight) ? Math.Clamp(NotificationsHeight, DeckPages.MinHeight, DeckPages.MaxHeight) : 280;
         NotificationSeconds = Math.Clamp(NotificationSeconds, 2, 15);
+        NotificationScrollSeconds = Math.Clamp(NotificationScrollSeconds, 5, 30);
         SensorIgnoredApps = [.. (SensorIgnoredApps ?? []).Where(name => !string.IsNullOrWhiteSpace(name)).Select(name => name.Trim()).Distinct(StringComparer.OrdinalIgnoreCase)];
         Reminders = Reminder.Normalize(Reminders);
         if (!Enum.IsDefined(ReminderSound)) ReminderSound = ReminderSound.Once;
@@ -1086,10 +1324,8 @@ public sealed class DeckSettings
         // The sounds are not a choice any more: Information when a Focus ends, Critical stop when a Break does.
         FocusEndSound = FocusSound.Asterisk;
         BreakEndSound = FocusSound.Hand;
-        FocusWidth = double.IsFinite(FocusWidth) ? Math.Clamp(FocusWidth, DeckPages.MinWidth, DeckPages.MaxWidth) : 440;
-        FocusHeight = double.IsFinite(FocusHeight) ? Math.Clamp(FocusHeight, DeckPages.MinHeight, DeckPages.MaxHeight) : 180;
-        WeatherWidth = double.IsFinite(WeatherWidth) ? Math.Clamp(WeatherWidth, DeckPages.MinWidth, DeckPages.MaxWidth) : 460;
-        WeatherHeight = double.IsFinite(WeatherHeight) ? Math.Clamp(WeatherHeight, DeckPages.MinHeight, DeckPages.MaxHeight) : 240;
+        WeatherWidth = double.IsFinite(WeatherWidth) ? Math.Clamp(WeatherWidth, DeckPages.MinWidth, DeckPages.MaxWidth) : DefaultWeatherWidth;
+        WeatherHeight = double.IsFinite(WeatherHeight) ? Math.Clamp(WeatherHeight, DeckPages.MinHeight, DeckPages.MaxHeight) : DefaultWeatherHeight;
         DevicesWidth = double.IsFinite(DevicesWidth) ? Math.Clamp(DevicesWidth, DeckPages.MinWidth, DeckPages.MaxWidth) : 460;
         DevicesHeight = double.IsFinite(DevicesHeight) ? Math.Clamp(DevicesHeight, DeckPages.MinHeight, DeckPages.MaxHeight) : 200;
         DeviceChoices = [.. (DeviceChoices ?? []).OfType<DeviceChoice>().Where(device => !string.IsNullOrWhiteSpace(device.Key)).DistinctBy(device => device.Key).Take(256)];
@@ -1107,6 +1343,7 @@ public sealed class DeckSettings
         DeviceWarningPercent = Devices.WarningChoices.Contains(DeviceWarningPercent) ? DeviceWarningPercent : Devices.DefaultWarningPercent;
         if (DeviceWarningPercent <= DeviceLowPercent) DeviceWarningPercent = Devices.WarningChoices.First(percent => percent > DeviceLowPercent);
         MonitorHeight = double.IsFinite(MonitorHeight) ? Math.Clamp(MonitorHeight, DeckPages.MinHeight, DeckPages.MaxHeight) : MonitorSizes.Default.Height;
+        RecentColours = [.. (RecentColours ?? []).Where(text => text is { Length: <= 9 } && CssColour.TryParse(text, out _)).Take(12)];
         ClipboardWidth = double.IsFinite(ClipboardWidth) ? Math.Clamp(ClipboardWidth, DeckPages.MinWidth, DeckPages.MaxWidth) : ShelfSizes.Default.Width;
         ClipboardHeight = double.IsFinite(ClipboardHeight) ? Math.Clamp(ClipboardHeight, DeckPages.MinHeight, DeckPages.MaxHeight) : ShelfSizes.Default.Height;
         if (!Enum.IsDefined(TransferDragOut)) TransferDragOut = TransferDragOut.Copy;
@@ -1119,6 +1356,7 @@ public sealed class DeckSettings
         ClipboardExcluded = ClipboardExclusions.Normalize(ClipboardExcluded);
         PanelScale = PanelScales.Fit(PanelScale);
         SurfaceTransparency = Math.Clamp(SurfaceTransparency, 0, MaxSurfaceTransparency);
+        GlassTransparency = GlassMaterial.NormalizeTransparency(GlassTransparency);
         if (!Enum.IsDefined(MonitorPalette)) MonitorPalette = MonitorPalette.Theme;
         MonitorCustomColors ??= new();
         MonitorCustomColors.Normalize();
@@ -1165,13 +1403,45 @@ public sealed class DeckSettings
         NoteText = (NoteText ?? "").Length <= MaxNoteLength ? NoteText ?? "" : NoteText![..MaxNoteLength];
         ScreenTimeApps = ScreenTime.Normalize(ScreenTimeDate, ScreenTimeApps);
         if (ScreenTimeApps.Count == 0) ScreenTimeDate = "";
+        ScreenTimeHours = ScreenTimeHours is { Count: 24 } && ScreenTimeDate.Length > 0 ? [.. ScreenTimeHours.Select(v => Math.Clamp(v, 0, 3600))] : [.. new int[24]];
+        // A count from a day that has ended joins the history; days past KeepDays leave it.
+        var now = DateTime.Now;
+        ScreenTimeHistory = ScreenTime.Archive(ScreenTimeHistory, ScreenTimeDate, ScreenTimeApps, ScreenTimeHours, now);
+        if (ScreenTimeDate.Length > 0 && ScreenTimeDate != ScreenTime.DayKey(now)) { ScreenTimeDate = ""; ScreenTimeApps = []; ScreenTimeHours = [.. new int[24]]; }
+        var named = ScreenTimeApps.Keys.Concat(ScreenTimeHistory.Values.SelectMany(day => day.Apps.Keys)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        ScreenTimePaths = (ScreenTimePaths ?? []).Where(pair => named.Contains(pair.Key) && !string.IsNullOrWhiteSpace(pair.Value) && pair.Value.Length <= 400)
+            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase);
+        ScreenTimeDetails ??= [];
+        ScreenTimeSummaryMinute = Math.Clamp(ScreenTimeSummaryMinute, 0, 24 * 60 - 1);
+        ScreenTimeSummaryShown ??= "";
+        if (ExpandedUnderList is { } under && (!Enum.IsDefined(under) || under == ExpandedItem.Processes)) ExpandedUnderList = ExpandedItem.Storage;
+        if (ExpandedUnderList is { } block) ExpandedUnderList = ExpandedMonitor.BlockOf(block)[0];
+        if (!Enum.IsDefined(GamingMode)) GamingMode = GamingMode.Off;
+        CalendarSources = CalendarFeed.Normalize(CalendarSources);
+        LocalCalendarEvents = LocalCalendarEvent.Normalize(LocalCalendarEvents);
+        if (!CalendarFeed.Horizons.Contains(CalendarHorizon)) CalendarHorizon = CalendarFeed.DefaultHorizon;
+        if (CalendarNoticeMinutes is not (5 or 10)) CalendarNoticeMinutes = 10;
+        CalendarWidth = double.IsFinite(CalendarWidth) ? Math.Clamp(CalendarWidth, DeckPages.MinWidth, DeckPages.MaxWidth) : 720;
+        CalendarHeight = double.IsFinite(CalendarHeight) ? Math.Clamp(CalendarHeight, DeckPages.MinHeight, DeckPages.MaxHeight) : 340;
+        ScreenTimeWidth = double.IsFinite(ScreenTimeWidth) ? Math.Clamp(ScreenTimeWidth, DeckPages.MinWidth, DeckPages.MaxWidth) : 700;
+        ScreenTimeHeight = double.IsFinite(ScreenTimeHeight) ? Math.Clamp(ScreenTimeHeight, DeckPages.MinHeight, DeckPages.MaxHeight) : 340;
         if (!Enum.IsDefined(DefaultPage)) DefaultPage = DefaultDeckPage.Last;
+        if (DefaultPage == DefaultDeckPage.Focus) DefaultPage = DefaultDeckPage.Widgets;
         if (!Enum.IsDefined(LastPage)) LastPage = DeckPage.Usage;
         OpenDelay = Math.Clamp(OpenDelay, 0, 2000);
         CloseDelay = Math.Clamp(CloseDelay, 0, 2000);
         AnimationDuration = Math.Clamp(AnimationDuration, 100, 1000);
         if (!Enum.IsDefined(Theme)) Theme = SettingsTheme.System;
-        PanelTheme = PanelThemes.NormalizeId(PanelTheme) is { Length: > 0 } panelTheme ? panelTheme : PanelThemes.Dark;
+        var previousTheme = PanelThemes.NormalizeId(PanelTheme);
+        PanelTheme = previousTheme switch
+        {
+            PanelThemes.GlassLight or PanelThemes.GlassDark => PanelThemes.GlassAuto,
+            "" => PanelThemes.Dark,
+            _ => previousTheme
+        };
+        if (PanelTheme != previousTheme && PanelTheme == PanelThemes.GlassAuto
+            && !ThemeChoices.ContainsKey(PanelTheme) && ThemeChoices.TryGetValue(previousTheme, out var legacyGlass))
+            ThemeChoices[PanelTheme] = legacyGlass.Copy();
         // "system" or two valid, different times; anything else keeps the theme's own choice.
         ThemeDaylight = PanelThemes.NormalizeDaylightSetting(ThemeDaylight);
         Language = Loc.Normalize(Language);
@@ -1236,6 +1506,45 @@ public sealed class DeckSettings
         DisplayMonitors = (DisplayMonitors ?? []).OfType<ChosenDisplay>().Where(d => !string.IsNullOrWhiteSpace(d.Id))
             .Select(d => d with { Id = d.Id.Trim(), Name = (d.Name ?? "").Trim() }).DistinctBy(d => d.Id).ToList();
         if (Display == DisplayPlacement.Chosen && DisplayMonitors.Count == 0) Display = DisplayPlacement.Primary;
+        NoticeWslDistros = (NoticeWslDistros ?? []).Where(name => name is not null).Select(name => name.Trim()).Where(NoticeIntake.IsDistroName).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        NoticeStaySeconds = Math.Clamp(NoticeStaySeconds, MinNoticeStay, MaxNoticeStay);
+        NoticeStyles ??= new();
+        NoticeStyles.Normalize();
+        if (!Enum.IsDefined(AgendaStripMode)) AgendaStripMode = AgendaStripMode.Auto;
+        if (!Enum.IsDefined(AgendaStripEventForm)) AgendaStripEventForm = AgendaStripEventForm.Title;
+        if (!Enum.IsDefined(AgendaStripTodoForm)) AgendaStripTodoForm = AgendaStripTodoForm.Count;
+        if (!Enum.IsDefined(AgendaView)) AgendaView = AgendaView.Events;
+        if (!Enum.IsDefined(AgendaWeekStart)) AgendaWeekStart = AgendaWeekStart.Monday;
+        if (!AgendaCalendar.EventLengths.Contains(AgendaEventMinutes)) AgendaEventMinutes = AgendaCalendar.DefaultEventLength;
+        // A reminder out of range for its kind of event is none, as an event's own is (AgendaReminders.Normalize).
+        AgendaRemindTimed = AgendaReminders.Normalize(AgendaRemindTimed, false);
+        AgendaRemindAllDay = AgendaReminders.Normalize(AgendaRemindAllDay, true);
+        if (!AgendaReminders.SnoozeChoices.Contains(AgendaSnoozeMinutes)) AgendaSnoozeMinutes = AgendaReminders.DefaultSnooze;
+        if (!Enum.IsDefined(AgendaLeftTodos)) AgendaLeftTodos = AgendaLeftTodos.Ask;
+        if (!Enum.IsDefined(AgendaDoneTodos)) AgendaDoneTodos = AgendaDoneTodos.Stay;
+        MailAccounts = Mail.MailAccount.Normalize(MailAccounts);
+        AgentHarnessesFound = [.. (AgentHarnessesFound ?? []).Where(id => id is { Length: > 0 }).Distinct(StringComparer.Ordinal)];
+        AgentApprovalsHeld = [.. (AgentApprovalsHeld ?? []).Where(id => id is { Length: > 0 }).Distinct(StringComparer.Ordinal)];
+        AgentQuestionsHeld = [.. (AgentQuestionsHeld ?? []).Where(id => id is { Length: > 0 }).Distinct(StringComparer.Ordinal)];
+        AgentHarnessesSeen = [.. (AgentHarnessesSeen ?? []).Where(id => id is { Length: > 0 }).Distinct(StringComparer.Ordinal)];
+        AgentStyles = DeckIsland.Core.Agents.AgentStyle.Normalize(AgentStyles);
+        // A tool keeps its choice only while that style exists and is not the default, which needs no entry.
+        AgentStyleOf = (AgentStyleOf ?? []).Where(pair => pair.Key is { Length: > 0 } && pair.Value != DeckIsland.Core.Agents.AgentStyle.DefaultId && AgentStyles.Any(style => style.Id == pair.Value))
+            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+        NoticeSoundVolume = Math.Clamp(NoticeSoundVolume, 0, 100);
+        NoticeHistoryHours = Math.Clamp(NoticeHistoryHours, 1, 24 * 30);
+        NoticeApps = (NoticeApps ?? []).Where(rule => rule is not null && !string.IsNullOrWhiteSpace(rule.Key)).DistinctBy(rule => rule.Key).Take(500).ToList();
+        foreach (var rule in NoticeApps)
+        {
+            rule.Name = (rule.Name ?? "").Trim();
+            rule.AccentColor = AppPresets.NormalizeColor(rule.AccentColor);
+            // The levels are fixed: a level chosen before only says whether the notices show on the island.
+            rule.Level = rule.Level == NoticeLevel.Silent ? NoticeLevel.Silent : NoticeLevel.Auto;
+            rule.Styles?.Normalize();
+            // Looks put aside are only kept while the general ones are followed.
+            if (rule.Styles is not null) rule.SavedStyles = null;
+            rule.SavedStyles?.Normalize();
+        }
         Core.Profiles.Normalize(this);
     }
 }

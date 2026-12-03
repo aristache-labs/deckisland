@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO.Pipes;
 using System.Net;
 using System.Net.Sockets;
 using System.Net.WebSockets;
@@ -93,6 +94,16 @@ try
             await Task.Delay(100);
             Check("A tail without playback events is not widened", reader.State.Track is null && reader.ReplayStart == Size("quiet.elog") - 4096);
         }
+    }
+    string probePipe = $@"DeckIsland.MediaTests.{Guid.NewGuid():N}\transport";
+    Check("QQ pipe availability treats an absent player as idle", !QqMediaConnection.PipeAvailable(probePipe));
+    using (var pipeServer = new NamedPipeServerStream(probePipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous))
+    {
+        using var cancel = new CancellationTokenSource();
+        var waiting = pipeServer.WaitForConnectionAsync(cancel.Token);
+        Check("QQ pipe availability recognizes a waiting nested pipe", QqMediaConnection.PipeAvailable(probePipe));
+        cancel.Cancel();
+        try { await waiting; } catch (OperationCanceledException) { }
     }
     using (var qq = new QqMediaConnection())
     {

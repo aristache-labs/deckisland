@@ -129,8 +129,14 @@ public sealed partial class SettingsWindow
                 Loc.T("显示文件中转里的文件数量，没有文件时不显示。单击直接展开到剪贴板与文件中转页。", "Shows how many files the file transfer holds, and nothing while it is empty. Clicking it opens the clipboard and file transfer page.")),
             CompactPart.Focus => (Loc.T("专注计时器", "Focus timer"), notch ? S.NotchFocus : S.CapsuleFocus, null),
             CompactPart.Weather => (Loc.T("天气", "Weather"), notch ? S.NotchWeather : S.CapsuleWeather, null),
+            CompactPart.NextEvent => (Loc.T("日程与待办", "Events and to-dos"), notch ? S.NotchNextEvent : S.CapsuleNextEvent,
+                Loc.T("日程开始前显示时间和标题。提前多久在“邮箱”设置页中选择。单击打开日历页。", "Shows the time and title before an event starts. How long before is chosen under Mailboxes. Clicking it opens the Calendar page.")),
+            CompactPart.ScreenTime => (Loc.T("屏幕使用时间", "Screen Time"), notch ? S.NotchScreenTime : S.CapsuleScreenTime,
+                Loc.T("显示今天的屏幕使用时间。单击打开屏幕使用时间页。", "Shows today's Screen Time. Clicking it opens the Screen Time page.")),
             CompactPart.Devices => (Loc.T("设备电量", "Device batteries"), S.ShowsDevices(style),
                 Loc.T("显示哪些设备、是否显示数字，在“设备电量”设置页中选择。", "Which devices show, and whether with figures, is chosen on the device batteries settings page.")),
+            CompactPart.Notices => (Loc.T("通知", "Notices"), notch ? S.NotchNotices : S.CapsuleNotices,
+                Loc.T("显示未读通知的应用图标和数量，没有未读通知时不显示。", "Shows the apps with unread notices and how many, and nothing while every notice has been seen.")),
             _ => (Loc.T("系统监控", "System monitor"), S.ShowsMonitor(style), null)
         };
         void Show(bool on) => Change(s =>
@@ -143,7 +149,10 @@ public sealed partial class SettingsWindow
                 case CompactPart.Transfer: if (notch) s.NotchTransfer = on; else s.CapsuleTransfer = on; break;
                 case CompactPart.Focus: if (notch) s.NotchFocus = on; else s.CapsuleFocus = on; break;
                 case CompactPart.Weather: if (notch) s.NotchWeather = on; else s.CapsuleWeather = on; break;
+                case CompactPart.ScreenTime: if (notch) s.NotchScreenTime = on; else s.CapsuleScreenTime = on; break;
+                case CompactPart.NextEvent: if (notch) s.NotchNextEvent = on; else s.CapsuleNextEvent = on; break;
                 case CompactPart.Devices: if (notch) s.NotchDevices = on; else s.CapsuleDevices = on; break;
+                case CompactPart.Notices: if (notch) s.NotchNotices = on; else s.CapsuleNotices = on; break;
                 default: if (notch) s.NotchMonitor = on; else s.CapsuleMonitor = on; break;
             }
         });
@@ -632,7 +641,7 @@ public sealed partial class SettingsWindow
         var sizes = KeepPreview(new UniformGrid { Columns = 3, Width = 292 });
         foreach (var size in Enum.GetValues<PanelSize>())
         {
-            var (w, h) = MusicSizes.For(size);
+            var (w, h) = Quick(DeckPage.Music, size);
             var choice = new RadioButton { Style = (Style)FindResource("SettingsSegment"), Content = PanelSizes.Name(size), GroupName = "MusicSize", IsChecked = (S.MusicWidth, S.MusicHeight) == (w, h) };
             AutomationProperties.SetName(choice, Loc.T("音乐快捷尺寸 ", "Music quick size ") + PanelSizes.Name(size)); choice.Checked += (_, _) => { Resize(s => { s.MusicWidth = w; s.MusicHeight = h; }, DeckPage.Music); ShowPage(2); }; sizes.Children.Add(choice);
         }

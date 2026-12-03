@@ -35,11 +35,17 @@ public partial class MainWindow
                     _monitorView?.CloseCard();
                     _monitorView = null; _monitorKey = ""; _monitorPlan = null;
                     break;
+                case DeckPage.Calendar:
+                    ReleaseAgenda();
+                    break;
                 case DeckPage.Reminders:
                     RemindersContent.Children.Clear();
                     break;
                 case DeckPage.Notifications:
-                    NotificationsContent.Children.Clear();
+                    held |= _pageRows.Count > 0 || _pageEmpty is not null;
+                    _noticeBatches?.Cancel(); _noticeBatches = null; _wordBatches?.Cancel(); _wordBatches = null;
+                    _waitingPlates.Clear(); _focusGlow = null; _focusScroll = null; _focusTimes.Clear(); _liveRows.Clear(); _pageRows.Clear(); _pageEmpty = null; _pageScroll = null; _pageKey = ""; _noticeLayout = default;
+                    _noticeRow = null; _noticeHeadHost = null; _noticeTools = null; _noticeSearchButton = null; _noticeSearchHost = null; _noticeSearchBox = null; _noticeSearchHint = null; _noticeFilter = null; _noticeFilterKey = "";
                     break;
                 case DeckPage.Scratchpad:
                     ScratchpadContent.Children.Clear(); _scratchEditor = null; _scratchAppearance = default;
@@ -53,9 +59,6 @@ public partial class MainWindow
                 case DeckPage.Calls:
                     CallsContent.Children.Clear();
                     _callMic = null;
-                    break;
-                case DeckPage.Focus:
-                    FocusContent.Children.Clear();
                     break;
                 case DeckPage.Weather:
                     WeatherContent.Children.Clear();
