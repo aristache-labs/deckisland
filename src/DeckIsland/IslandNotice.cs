@@ -502,7 +502,7 @@ internal sealed partial class IslandNotice : Window
         else TextOptions.SetTextRenderingMode(_stage, smoothing);
         _fill = null; _rim = null; _edgeBrushes = null; _rimBrush = null; _gradient = null;
         // The island's shadow, from a copy of its body behind it; a see-through surface would show that copy, so it has none.
-        _shadow.Effect = _look.ShadowOpacity <= 0 || _look.HighContrast || _look.Surface.A < 255 ? null : new DropShadowEffect
+        _shadow.Effect = _noticeGlassShown || _look.ShadowOpacity <= 0 || _look.HighContrast || _look.Surface.A < 255 ? null : new DropShadowEffect
         {
             Color = _look.Shadow, BlurRadius = Math.Max(0, _look.ShadowBlur), ShadowDepth = _look.ShadowDepth, Direction = 270,
             Opacity = _look.ShadowOpacity, RenderingBias = RenderingBias.Performance

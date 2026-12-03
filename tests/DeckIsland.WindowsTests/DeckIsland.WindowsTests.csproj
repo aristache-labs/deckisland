@@ -21,6 +21,7 @@
     <Compile Include="..\..\src\DeckIsland\GlassEffect.cs" Link="GlassEffect.cs" />
     <Compile Include="..\..\src\DeckIsland\GlassSurface.cs" Link="GlassSurface.cs" />
     <Compile Include="..\..\src\DeckIsland\GlassPath.cs" Link="GlassPath.cs" />
+    <Compile Include="..\..\src\DeckIsland\FloatingGlass.cs" Link="FloatingGlass.cs" />
     <Compile Include="..\..\src\DeckIsland\LiquidGlass\AcrylicProbe.cs" Link="AcrylicProbe.cs" />
     <Compile Include="..\..\src\DeckIsland\LiquidGlass\GlassHintBroker.cs" Link="GlassHintBroker.cs" />
     <Compile Include="..\..\src\DeckIsland\Native\PdhQuery.cs" Link="PdhQuery.cs" />

@@ -42,6 +42,7 @@ internal static class FloatingGlass
         var surface = new GlassSurface();
         Brush? background = chrome.Background;
         bool clear = false;
+        (Point Position, Point End, CornerRadius Corners, double Opacity, int Look, int Clarity)? last = null;
         void Restore()
         {
             if (clear) chrome.SetCurrentValue(Border.BackgroundProperty, background);
@@ -49,7 +50,19 @@ internal static class FloatingGlass
         }
         void Update(object? sender, EventArgs args)
         {
-            bool shown = chrome.IsVisible && Show(surface, chrome, new Rect(chrome.RenderSize), chrome.CornerRadius, 0, look, chrome.Opacity, (Application.Current as App)?.Settings.GlassTransparency ?? 50);
+            if (!chrome.IsVisible || PresentationSource.FromVisual(chrome) is null)
+            {
+                last = null;
+                surface.Hide();
+                Restore();
+                return;
+            }
+            int clarity = Soft.ActiveSettings?.Invoke()?.GlassTransparency ?? 50;
+            var frame = (chrome.PointToScreen(new Point()), chrome.PointToScreen(new Point(chrome.ActualWidth, chrome.ActualHeight)),
+                chrome.CornerRadius, chrome.Opacity, look.Generation, clarity);
+            if (last == frame) return;
+            last = frame;
+            bool shown = Show(surface, chrome, new Rect(chrome.RenderSize), chrome.CornerRadius, 0, look, chrome.Opacity, clarity);
             if (shown && !clear)
             {
                 chrome.SetCurrentValue(Border.BackgroundProperty, Brushes.Transparent);
