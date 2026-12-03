@@ -1765,6 +1765,7 @@ public partial class MainWindow
             tools.Children.Add(IconToggle(SyncIcon, Loc.T("同步 Windows 通知", "Sync Windows notifications"), () => _ = SyncWindowsNotices()));
         tools.Children.Add(IconToggle(center.Paused ? PlayIcon : MoonIcon, center.Paused ? Loc.T("恢复提醒", "Resume") : Loc.T("暂停提醒 1 小时", "Pause for 1 h"),
             () => { center.Pause(center.Paused ? null : TimeSpan.FromHours(1)); RenderNotices(); }));
+        tools.SizeChanged += (_, _) => ClipNoticeCount();
         return _noticeTools = tools;
     }
 

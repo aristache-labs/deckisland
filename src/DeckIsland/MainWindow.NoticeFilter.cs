@@ -162,6 +162,7 @@ public partial class MainWindow
     // box's and the count's SizeChanged). A count under the title (a narrow column) is not under the box.
     private void ClipNoticeCount()
     {
+        ClipNoticeTools();
         if (_noticeCount is not { } count) return;
         if (!_noticeSearching && !_noticeSearchClosing || _noticeSearchHost is not { Visibility: Visibility.Visible } host || _noticeHeadHost is not { } headHost
             || !headHost.IsAncestorOf(count)) { count.Clip = null; return; }
@@ -169,6 +170,18 @@ public partial class MainWindow
         if (at.Y > NoticeLines.HeadLine / 2) { count.Clip = null; return; }
         double shown = Math.Clamp(headHost.ActualWidth - host.ActualWidth - at.X - 4, 0, count.ActualWidth);
         count.Clip = new RectangleGeometry(new Rect(0, 0, shown, Math.Max(1, count.ActualHeight)));
+    }
+
+    // The box is see-through, so the sync and pause buttons under it are cut off by as much as the box reaches over them, as the
+    // count is (ClipNoticeCount), and uncovered as it shrinks.
+    private void ClipNoticeTools()
+    {
+        if (_noticeTools is not { } tools) return;
+        if (!_noticeSearching && !_noticeSearchClosing || _noticeSearchHost is not { Visibility: Visibility.Visible } host || _noticeHeadHost is not { } headHost
+            || !headHost.IsAncestorOf(tools)) { tools.Clip = null; return; }
+        var at = tools.TranslatePoint(new Point(0, 0), headHost);
+        double shown = Math.Clamp(headHost.ActualWidth - host.ActualWidth - at.X - 4, 0, tools.ActualWidth);
+        tools.Clip = new RectangleGeometry(new Rect(0, 0, shown, Math.Max(1, tools.ActualHeight)));
     }
 
     // The magnifier, drawn as the header's glyph buttons are; made once.
