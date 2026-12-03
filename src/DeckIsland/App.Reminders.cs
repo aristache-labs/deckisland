@@ -70,7 +70,13 @@ public partial class App
             ?? Decks.FirstOrDefault(panel => panel.CanShowReminder);
         if (deck?.ShowReminderAlert(reminder) != true) return;
         _reminderSeen[reminder.Id] = (now, 0);
-        AddNotice(new NoticeItem(Loc.T("提醒", "Reminders"), reminder.Title, Loc.T("提醒到期", "Reminder due"), now));
+        // Kept with the recent notices; the reminder's own alert shows it, so the island does not (step 10 moves reminders to the planner).
+        Notices.Post(new DeckIsland.Core.Notices.NoticeInput
+        {
+            Origin = DeckIsland.Core.Notices.NoticeOrigin.Internal, AppKey = DeckIsland.Core.Notices.NoticeKeys.Internal("reminders"), AppName = Loc.T("提醒", "Reminders"),
+            InstanceKey = "reminder:" + reminder.Id + ":" + now.Ticks, Title = reminder.Title, Body = Loc.T("提醒到期", "Reminder due"),
+            Category = DeckIsland.Core.Notices.NoticeCategory.Info, Level = DeckIsland.Core.Notices.NoticeLevel.Silent
+        });
         RemindersChanged?.Invoke();
         if (Settings.ReminderSound != ReminderSound.Off) PlayReminderAlarm();
     }

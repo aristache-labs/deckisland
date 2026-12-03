@@ -3,6 +3,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using DeckIsland.Core;
+using DeckIsland.Core.Notices;
 
 namespace DeckIsland;
 
@@ -18,6 +19,7 @@ public sealed partial class SettingsWindow
             NotificationAccess.Ready => "",
             NotificationAccess.NeedsPackage => Loc.T("读取 Windows 通知需要应用包标识：运行 scripts\notifications\register.ps1 注册后重启 DeckIsland。",
                 "Reading Windows notifications needs a package identity: run scripts\notifications\register.ps1 as described in its header, then restart DeckIsland."),
+            NotificationAccess.NeedsAccess => Loc.T("DeckIsland 尚未获准读取 Windows 通知。", "DeckIsland is not allowed to read Windows notifications yet."),
             NotificationAccess.Denied => Loc.T("Windows 未授予通知访问权限。请在 Windows 设置 → 隐私和安全性 → 通知中允许。", "Windows has not allowed notification access. Allow it in Windows Settings, Privacy and security, Notifications."),
             NotificationAccess.Unavailable => Loc.T("此设备无法读取通知。", "Notifications cannot be read on this device."),
             _ => Loc.T("正在连接通知…", "Connecting to notifications…")
@@ -26,20 +28,22 @@ public sealed partial class SettingsWindow
         var notice = TextLine(access, 12, TextSecondary);
         notice.TextWrapping = TextWrapping.Wrap; notice.Margin = new Thickness(0, 12, 0, 12);
         if (access.Length == 0) notice.Visibility = Visibility.Collapsed;
-        Group(notice,
-            Describe(Toggle(Loc.T("镜像通知", "Mirror notifications"), S.MirrorNotifications, value => Change(s => s.MirrorNotifications = value),
+        // Windows asks once; later it answers with the user's earlier choice (NoticeCenter.RequestWindowsAccessAsync).
+        var allow = Outline(ActionButton(Loc.T("允许访问", "Allow access"), async () => { await _app.Notices.RequestWindowsAccessAsync(); if (IsLoaded) ShowPage(_page); }));
+        allow.HorizontalAlignment = HorizontalAlignment.Left; allow.Margin = new Thickness(0, 0, 0, 12);
+        if (_app.NotificationAccess != NotificationAccess.NeedsAccess) allow.Visibility = Visibility.Collapsed;
+        // step 5: BrimDeck's Notices > General page (levels, looks, sounds, quiet times, history) replaces this group.
+        Group(notice, allow,
+            Describe(Toggle(Loc.T("镜像通知", "Mirror notifications"), S.NoticeIsland, value => Change(s => s.NoticeIsland = value),
                 help: Loc.T("新通知会显示在灵动岛中。点击即可打开对应应用。", "New notifications appear in the island. Click one to open the app.")),
                 Loc.T("在灵动岛上显示新通知。", "Show new notifications on the island.")),
-            Describe(InlineSlider(Loc.T("通知时长", "Notification time"), S.NotificationSeconds, 2, 15, 1, "s", value => Change(s => s.NotificationSeconds = (int)value)),
+            Describe(InlineSlider(Loc.T("通知时长", "Notification time"), S.NoticeStyles.Flash.Seconds, 1, 10, 1, "s", value => Change(s => s.NoticeStyles.Flash.Seconds = NoticeStyle.Step(value))),
                 Loc.T("每条通知停留的时间。", "How long each one stays.")),
             Describe(InlineSlider(Loc.T("长文本通知", "Long text"), S.NotificationScrollSeconds, 5, 30, 1, "s", value => Change(s => s.NotificationScrollSeconds = (int)value)),
                 Loc.T("标题或内容太长时会滚动一次，通知停留到滚动结束，但最多这么久。", "A title or text too long to fit scrolls once; the notification stays until it has, but no longer than this.")),
             Describe(Toggle(Loc.T("显示具体时间", "Clock times"), S.NotificationClockTimes, value => Change(s => s.NotificationClockTimes = value),
                 help: Loc.T("显示通知到达的时刻（如 14:32），而不是已过去的时间（如 22m）。", "Show when each notification came, like 14:32, instead of how long ago, like 22m.")),
                 Loc.T("显示 14:32，而不是 22m。", "14:32 instead of 22m.")),
-            Describe(Toggle(Loc.T("提示停留更久", "Keep notices longer"), S.KeepNoticesLonger, value => Change(s => s.KeepNoticesLonger = value),
-                help: Loc.T("提示、提醒等消息在灵动岛上停留两倍时间。", "Notices, reminders and other messages stay on the island twice as long, so there is time to read them.")),
-                Loc.T("多一倍的时间来阅读。", "Twice the time to read them.")),
             Row(Loc.T("仅在灵动岛显示", "Only in the island"),
                 Outline(ActionButton(Loc.T("打开 Windows 设置", "Open Windows settings"), () => UI.OpenUrl("ms-settings:notifications"))),
                 TextLine(Loc.T("Windows 仍会为每个应用显示自己的横幅。要只在灵动岛看到某个应用的通知，请在该应用的 Windows 通知设置中关闭“显示通知横幅”，保持通知开启。",

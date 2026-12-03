@@ -63,7 +63,6 @@ public partial class App
         StartDownloads();
         StartCalls();
         StartSensors();
-        StartNotifications();
         StartMoreHuds();
     }
 

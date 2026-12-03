@@ -1,27 +1,28 @@
-using System.IO;
 using System.Runtime.InteropServices;
-using System.Windows.Threading;
 using DeckIsland.Core;
+using DeckIsland.Core.Notices;
+using DeckIsland.Native;
 using Windows.ApplicationModel;
-using Windows.UI.Notifications;
-using Windows.UI.Notifications.Management;
 
 namespace DeckIsland;
 
-public enum NotificationAccess { Starting, Ready, NeedsPackage, Denied, Unavailable }
+public enum NotificationAccess { Starting, Ready, NeedsPackage, NeedsAccess, Denied, Unavailable }
 
-// Windows toast notifications shown in the island. Windows lets only an app with a package identity read them, so a plain
-// DeckIsland.exe reports NeedsPackage until scripts/notifications/register.ps1 has registered its sparse package.
+// The notice center (NoticeCenter, ported from BrimDeck) reads Windows' notifications and brim's pipe. Until IslandNotice
+// (step 4) and the new notices page (step 6) arrive, its notices show through the island's HUD and the Notifications page.
 public partial class App
 {
-    internal NoticeLog Notices { get; } = new();
-    internal event Action? NoticesChanged;
-    internal void ClearNotices() { Notices.Clear(); NoticesChanged?.Invoke(); }
-    internal void DismissNotice(NoticeItem item) { Notices.Remove(item); NoticesChanged?.Invoke(); }
-    private void AddNotice(NoticeItem item) { Notices.Add(item); NoticesChanged?.Invoke(); }
-    internal NotificationAccess NotificationAccess { get; private set; } = NotificationAccess.Starting;
-    private readonly HashSet<uint> _toastsSeen = [];
-    private readonly Dictionary<string, byte[]?> _toastLogos = [];
+    // What the settings page says about reading Windows' notifications. The sparse package (scripts/notifications/register.ps1)
+    // still gives DeckIsland its identity; without it Windows may refuse access altogether.
+    internal NotificationAccess NotificationAccess => Notices?.WindowsState switch
+    {
+        NoticeSourceState.EventLog or NoticeSourceState.Polling => NotificationAccess.Ready,
+        NoticeSourceState.NeedsAccess or NoticeSourceState.Denied when !HasPackageIdentity() => NotificationAccess.NeedsPackage,
+        NoticeSourceState.NeedsAccess => NotificationAccess.NeedsAccess,
+        NoticeSourceState.Denied => NotificationAccess.Denied,
+        NoticeSourceState.Failed => NotificationAccess.Unavailable,
+        _ => NotificationAccess.Starting
+    };
 
     private static bool HasPackageIdentity()
     {
@@ -30,75 +31,71 @@ public partial class App
         catch (COMException) { return false; }
     }
 
-    private async void StartNotifications()
+    // ----- The Notifications page (step 6 replaces it with BrimDeck's notices page) -----
+
+    internal event Action? NoticesChanged;
+    // The recent notices, newest first, as the Notifications page lists them.
+    internal IReadOnlyList<NoticeItem> NoticeItems => Notices.Hub.Notices.OrderByDescending(notice => notice.ReceivedAt)
+        .Select(notice => new NoticeItem(notice.AppName, notice.Title, notice.Body, notice.ReceivedAt, Logo(notice), notice.AppId, notice.Id)).ToList();
+    internal void ClearNotices() => Notices.Clear();
+    internal void DismissNotice(NoticeItem item) { if (item.Id is { } id && Notices.Hub.Find(id) is { } notice) Notices.Delete(notice); }
+    private void BridgeNotices() => NoticesChanged?.Invoke();
+
+    // ----- The island's HUD (step 4 replaces it with IslandNotice) -----
+
+    // Application logos by app id, read once each (WindowsNoticeSource.LogoAsync); null while being read or when there is none.
+    private readonly Dictionary<string, byte[]?> _noticeLogos = new(StringComparer.OrdinalIgnoreCase);
+    private string? _noticeHud;
+
+    private byte[]? Logo(Notice notice)
     {
-        try
+        if (notice.Origin != NoticeOrigin.Windows || notice.AppId.Length == 0) return null;
+        if (_noticeLogos.TryGetValue(notice.AppId, out var logo)) return logo;
+        _noticeLogos[notice.AppId] = null;
+        _ = LoadLogoAsync(notice.AppId);
+        return null;
+    }
+
+    private async Task LoadLogoAsync(string appId)
+    {
+        byte[]? logo = null;
+        try { logo = await Notices.WindowsLogoAsync(appId); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { NoticeCenter.Log(ex); }
+        if (logo is null || Exiting) return;
+        _noticeLogos[appId] = logo;
+        NoticesChanged?.Invoke();
+        // The notice showing now gets its picture.
+        foreach (var deck in Decks)
+            if (Notices.Attention.Current(deck.NoticeLane) is { IsNotice: true, Payload: Notice shown } item && shown.AppId == appId) { _noticeHud = null; ShowNoticeHud(item); break; }
+    }
+
+    // Called by each panel the coordinator shows the item on; the HUD is one for every panel, so it shows once.
+    internal void ShowNoticeHud(AttentionItem item, bool update = false)
+    {
+        string key = "notice:" + item.Key;
+        var hold = item.Persistent ? item.Limit ?? AttentionCoordinator.PersistentLimit : item.Duration;
+        if (item.Payload is Notice notice)
         {
-            if (!HasPackageIdentity()) { NotificationAccess = NotificationAccess.NeedsPackage; return; }
-            var listener = UserNotificationListener.Current;
-            if (await listener.RequestAccessAsync() != UserNotificationListenerAccessStatus.Allowed)
-            {
-                NotificationAccess = NotificationAccess.Denied;
-                return;
-            }
-            // What is already in the Action Center is not announced again.
-            foreach (var existing in await listener.GetNotificationsAsync(NotificationKinds.Toast)) _toastsSeen.Add(existing.Id);
-            NotificationAccess = NotificationAccess.Ready;
-            var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-            bool reading = false;
-            timer.Tick += async (_, _) =>
-            {
-                if (reading || !Settings.MirrorNotifications) return;
-                reading = true;
-                try { await ReadToasts(listener); }
-                catch (Exception error) when (error is COMException or InvalidOperationException or UnauthorizedAccessException) { }
-                finally { reading = false; }
-            };
-            timer.Start();
-            _hudKeep.Add(timer);
+            if (_noticeHud == key && !update) return;
+            _noticeHud = key;
+            string title = notice.Title.Length > 0 ? notice.Title : notice.AppName, body = notice.Body.Length > 0 ? notice.Body : notice.AppName;
+            ShowHud(new(key, HudIcon.Notice, title, Hold: hold, Lit: true, Label: $"{notice.AppName}: {notice.Title} {notice.Body}".Trim(), Body: body, Picture: Logo(notice)));
         }
-        catch (Exception error) when (error is COMException or InvalidOperationException or UnauthorizedAccessException)
+        else if (item.Payload is int arrived && _noticeHud != key)
         {
-            NotificationAccess = NotificationAccess.Unavailable;
+            // What arrived while notices were held back (quiet times, pause), in one line.
+            _noticeHud = key;
+            string text = Loc.T($"{arrived} 条新通知", arrived == 1 ? "1 new notice" : $"{arrived} new notices");
+            ShowHud(new(key, HudIcon.Notice, text, Hold: hold, Lit: true, Label: text));
         }
     }
 
-    // The app's picture, kept once per app.
-    private async Task<byte[]?> LogoOf(UserNotification toast)
+    // Ended on a panel: the HUD goes once no panel shows the item any more (it was handled, deleted, or its time ran out).
+    internal void EndNoticeHud(AttentionItem item)
     {
-        string id = toast.AppInfo?.AppUserModelId ?? "";
-        if (_toastLogos.TryGetValue(id, out var kept)) return kept;
-        byte[]? picture = null;
-        try
-        {
-            if (toast.AppInfo?.DisplayInfo?.GetLogo(new Windows.Foundation.Size(64, 64)) is { } logo)
-            {
-                using var stream = (await logo.OpenReadAsync()).AsStreamForRead();
-                using var copy = new MemoryStream();
-                await stream.CopyToAsync(copy);
-                picture = copy.ToArray();
-            }
-        }
-        catch (Exception error) when (error is COMException or IOException or InvalidOperationException or UnauthorizedAccessException) { }
-        // A program without a package has no logo in its toast; Windows still shows its icon for the app id.
-        picture ??= DeckIsland.Native.ShellIcons.ForApp(id, 64);
-        return _toastLogos[id] = picture;
-    }
-
-    private async Task ReadToasts(UserNotificationListener listener)
-    {
-        foreach (var toast in await listener.GetNotificationsAsync(NotificationKinds.Toast))
-        {
-            if (!_toastsSeen.Add(toast.Id)) continue;
-            string app = toast.AppInfo?.DisplayInfo?.DisplayName ?? "";
-            var texts = toast.Notification?.Visual?.Bindings.FirstOrDefault()?.GetTextElements().Select(item => item.Text).Where(text => text.Length > 0).ToArray() ?? [];
-            if (texts.Length == 0) continue;
-            string title = texts[0], body = string.Join(" ", texts.Skip(1));
-            double seconds = Settings.NotificationSeconds * (Settings.KeepNoticesLonger ? 2 : 1);
-            var picture = await LogoOf(toast);
-            AddNotice(new NoticeItem(app, title, body, DateTimeOffset.Now, picture, toast.AppInfo?.AppUserModelId));
-            ShowHud(new($"notice:{toast.Id}", HudIcon.Notice, title, Hold: TimeSpan.FromSeconds(seconds), Lit: true, Label: $"{app}: {title} {body}".Trim(),
-                Body: body.Length > 0 ? body : app, Picture: picture));
-        }
+        if (Decks.Any(deck => Notices.Attention.Current(deck.NoticeLane)?.Key == item.Key)) return;
+        string key = "notice:" + item.Key;
+        if (_noticeHud == key) _noticeHud = null;
+        ClearHud(key);
     }
 }

@@ -105,7 +105,7 @@ public partial class MainWindow
         rows.Children.Clear();
         _noticeRanges.Clear();
         int index = 1;
-        var items = _app.Notices.Items;
+        var items = _app.NoticeItems;
         var groups = items.GroupBy(NoticeGroup).ToList();
         _noticeOpen.RemoveWhere(key => groups.All(group => group.Key != key || group.Count() < 2));
         foreach (var group in groups)
@@ -158,7 +158,7 @@ public partial class MainWindow
     private void UpdateNoticeCount()
     {
         if (_noticeCount is not { } count || _noticeScroll is not { } scroll) return;
-        int total = _app.Notices.Items.Count;
+        int total = _app.NoticeItems.Count;
         count.Visibility = total == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (total == 0) return;
         int first = 0, last = 0;

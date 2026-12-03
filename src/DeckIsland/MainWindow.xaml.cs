@@ -357,7 +357,7 @@ public partial class MainWindow : Window
     }
 
     // Closes a panel whose monitor no longer shows one.
-    internal void Retire() { _retiring = true; SetExpanded(false, true); Close(); }
+    internal void Retire() { _retiring = true; SetExpanded(false, true); _app.Notices?.DeckRetired(this); Close(); }
     private void ScheduleClock() => _clock.Interval = ClockDelay(DateTime.Now);
     // The rings take the off-peak color, so the collapsed island is drawn again when an application enters or leaves an off-peak period.
     private string _offPeakState = "";
