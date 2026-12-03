@@ -11,8 +11,6 @@ using DeckIsland.Native;
 
 namespace DeckIsland;
 
-// step 8c: BrimDeck's Settings > Notices > Agents page (SettingsAgents*.cs: the tool table, notice styles per moment, "Find installed
-// tools", "Other tools") and the per-tool hook installers' UI are not here yet; nothing calls AgentHookFiles.Install or Remove.
 // Ported from BrimDeck (Apache-2.0), SettingsNotices.cs: the General page of the "通知" group (NoticesSettingsPage), in this
 // order: whether Windows lets DeckIsland read notifications (BrimDeck shows it on the Apps page; step 7 moves it there), the
 // collapsed widget of unread notices, how the two levels look, 闪动 (level 2) and 常驻 (level 3) (level 1 is DeckIsland's own and
@@ -259,6 +257,9 @@ public sealed partial class SettingsWindow
 
     // A row of segments whose group is named apart from its title: the same title (Effect) shows in several groups of one page.
     private FrameworkElement NoticeChoice<T>(string title, string group, T selected, (T Value, string Label)[] options, Action<T> change, double width, Func<string>? help = null) where T : notnull
+        => Row(title, NoticeSegments(title, group, selected, options, change, width), help: help);
+
+    private Border NoticeSegments<T>(string title, string group, T selected, (T Value, string Label)[] options, Action<T> change, double width) where T : notnull
     {
         var strip = new UniformGrid { Columns = options.Length, Width = width };
         foreach (var option in options)
@@ -266,13 +267,18 @@ public sealed partial class SettingsWindow
             var choice = new RadioButton { Style = (Style)FindResource("SettingsSegment"), Content = option.Label, GroupName = group, IsChecked = EqualityComparer<T>.Default.Equals(option.Value, selected) };
             AutomationProperties.SetName(choice, title + " " + option.Label); choice.Checked += (_, _) => change(option.Value); strip.Children.Add(choice);
         }
-        return Row(title, SegmentBorder(strip), help: help);
+        return SegmentBorder(strip);
     }
 
     // The backlight: white (the island's own), five colors, or the application's color.
     private FrameworkElement LightRow(NoticeStyle style, Action<Action<NoticeStyle>> edit, string name)
     {
         string title = Loc.T("颜色", "Color"), appColor = Loc.T("跟随应用图标的颜色", "The app icon's color");
+        return Row(title, LightSwatches(style, edit, name, title, appColor));
+    }
+
+    private StackPanel LightSwatches(NoticeStyle style, Action<Action<NoticeStyle>> edit, string name, string title, string appColor)
+    {
         var swatches = new StackPanel { Orientation = Orientation.Horizontal };
         var choices = new List<(string Value, string Label)> { ("", Loc.T("白色", "White")) };
         choices.AddRange(NoticeStyle.Swatches.Select(color => (color, ColorWord(color))));
@@ -292,7 +298,7 @@ public sealed partial class SettingsWindow
             swatch.Checked += (_, _) => edit(s => s.Color = chosen);
             swatches.Children.Add(swatch);
         }
-        return Row(title, swatches);
+        return swatches;
     }
 
     // The application's color, which differs from one application to the next: the swatches' blue, purple, red and amber across

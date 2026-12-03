@@ -22,10 +22,47 @@ internal static partial class AgentHookTests
         Watched(check);
         MoreTools(check);
         HookProgram(check);
+        HookFiles(check);
         Asks(check);
         Offers(check);
         Transcripts(check);
         Table(check);
+    }
+
+    private static void HookFiles(Action<string, bool> check)
+    {
+        var home = Directory.CreateTempSubdirectory("deckisland-hooks-");
+        try
+        {
+            var paths = new AgentPaths(home.FullName, home.FullName, home.FullName, _ => null);
+            var harness = AgentHarnesses.Find("claude")!;
+            string file = harness.SettingsFile(paths);
+            const string original = """{"permissions":{"allow":["Read"]}}""";
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, original);
+            check("Hook files: the Claude settings file is discovery evidence",
+                AgentHarnesses.Detected(harness, paths, File.Exists));
+
+            var settings = new DeckSettings { AgentHarnessesFound = [harness.Id], AgentStyles = [AgentStyle.Default()] };
+            settings.AgentStyles[0].Done.Show = AgentShow.None;
+            var store = new SettingsStore(home.FullName);
+            store.Save(settings);
+            var reopened = store.Load();
+            check("Agent settings persist discovered tools and per-moment notice styles",
+                reopened.AgentHarnessesFound.SequenceEqual(new[] { harness.Id })
+                && reopened.AgentStyleFor(harness.Id).Done.Show == AgentShow.None);
+            string brim = Path.Combine(home.FullName, "brim.exe");
+
+            check("Hook files: install retains a byte-for-byte backup",
+                AgentHookFiles.Install(harness, paths, brim) is null
+                && AgentHookFiles.State(harness, paths, brim) is HookState.Installed
+                && File.ReadAllText(file + AgentHookFiles.BackupSuffix) == original);
+            check("Hook files: uninstall removes hooks and preserves unrelated settings",
+                AgentHookFiles.Uninstall(harness, paths) is null
+                && JsonNode.DeepEquals(JsonNode.Parse(File.ReadAllText(file)), JsonNode.Parse(original))
+                && File.ReadAllText(file + AgentHookFiles.BackupSuffix) == original);
+        }
+        finally { home.Delete(recursive: true); }
     }
 
     // DECKISLAND_HOOK_BRIM, for development: the hooks run the brim.exe it names in place of the one beside DeckIsland.
