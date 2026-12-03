@@ -22,7 +22,8 @@ internal sealed class PortsView : Border
     private readonly TextBlock _portHead = new();
     private readonly DispatcherTimer _timer = new() { Interval = Every };
     private IReadOnlyList<(ListeningPort Port, string Name, bool CanEnd)> _ports = [];
-    private bool _descending, _reading;
+    private bool _descending, _reading, _udp;
+    private readonly StackPanel _modes = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 0, 0) };
     // The process whose End button waits for its second click, and until when.
     private (int Pid, DateTime Until)? _confirm;
 
@@ -42,6 +43,7 @@ internal sealed class PortsView : Border
         var heading = new StackPanel { Orientation = Orientation.Horizontal };
         heading.Children.Add(new TextBlock { Text = Loc.T("监听端口", "LISTENING PORTS"), FontSize = 11.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
         heading.Children.Add(_count);
+        heading.Children.Add(_modes);
         title.Children.Add(heading);
         root.Children.Add(title);
 
@@ -64,7 +66,7 @@ internal sealed class PortsView : Border
             Background = UI.Brush(Look.Fill); CornerRadius = new CornerRadius(Look.Corner(10));
             headLine.BorderBrush = UI.Brush(Look.Hairline);
             foreach (var text in new[] { (TextBlock)heading.Children[0], _count, x }) text.Foreground = UI.Brush(Look.Tertiary);
-            Read(); _timer.Start();
+            Modes(); Read(); _timer.Start();
         };
         Unloaded += (_, _) => _timer.Stop();
         IsVisibleChanged += (_, _) => { if (IsVisible) { Read(); _timer.Start(); } else _timer.Stop(); };
@@ -75,9 +77,10 @@ internal sealed class PortsView : Border
     {
         if (_reading) return;
         _reading = true;
+        bool udp = _udp;
         Task.Run(() =>
         {
-            var ports = ListeningPorts.Group(Native.TcpListeners.ReadAll().Select(l => (l.Address, l.Port, l.ProcessId)));
+            var ports = ListeningPorts.Group((udp ? Native.TcpListeners.ReadUdp() : Native.TcpListeners.ReadAll()).Select(l => (l.Address, l.Port, l.ProcessId)));
             var names = new Dictionary<int, (string, bool)>();
             return ports.Select(port =>
             {
@@ -87,8 +90,37 @@ internal sealed class PortsView : Border
         }).ContinueWith(task =>
         {
             _reading = false;
+            // A switch while reading: the other protocol's rows are dropped and read again.
+            if (udp != _udp) { Read(); return; }
             if (task.IsCompletedSuccessfully) { _ports = task.Result; Show(); }
         }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    // TCP or UDP, one at a time: the same slim pill switch as the capture page's Screenshot and Video.
+    private void Modes()
+    {
+        _modes.Children.Clear();
+        var track = new Border { CornerRadius = new CornerRadius(14), Background = UI.Brush(Look.Fill), BorderBrush = UI.Brush(Look.Outline), BorderThickness = new Thickness(1),
+            Padding = new Thickness(2), VerticalAlignment = VerticalAlignment.Center };
+        var pills = new StackPanel { Orientation = Orientation.Horizontal };
+        foreach (var (udp, name) in new[] { (false, "TCP"), (true, "UDP") })
+        {
+            bool chosen = _udp == udp;
+            var label = new TextBlock { Text = name, FontSize = 11.5, FontWeight = chosen ? FontWeights.SemiBold : FontWeights.Medium,
+                Foreground = UI.Brush(chosen ? Look.Hex("surface") : Look.Secondary), VerticalAlignment = VerticalAlignment.Center };
+            var pill = new Border { Child = label, Height = 20, Padding = new Thickness(10, 0, 10, 0), CornerRadius = new CornerRadius(10),
+                Background = chosen ? UI.Brush(Look.Primary) : Brushes.Transparent, Cursor = chosen ? null : Cursors.Hand };
+            AutomationProperties.SetName(pill, name + (chosen ? Loc.T("（当前）", " (current)") : ""));
+            if (!chosen)
+            {
+                pill.MouseEnter += (_, _) => label.Foreground = UI.Brush(Look.Primary);
+                pill.MouseLeave += (_, _) => label.Foreground = UI.Brush(Look.Secondary);
+                pill.MouseLeftButtonUp += (_, e) => { e.Handled = true; _udp = udp; _confirm = null; _ports = []; Modes(); Show(); Read(); };
+            }
+            pills.Children.Add(pill);
+        }
+        track.Child = pills;
+        _modes.Children.Add(track);
     }
 
     private static string ProcessName(int pid)
@@ -133,7 +165,8 @@ internal sealed class PortsView : Border
         Put(line, Text(name, Look.Secondary), 3);
         var pid = Text(port.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture), Look.Tertiary); pid.HorizontalAlignment = HorizontalAlignment.Right; Put(line, pid, 4);
         Put(line, Glyph("copy", Loc.T("复制 ", "Copy ") + port.Endpoint, () => Copy(port.Endpoint)), 5);
-        Put(line, Glyph("open", Loc.T("在浏览器中打开 ", "Open ") + port.Url, () => Open(port.Url)), 6);
+        // A browser speaks TCP only.
+        if (!_udp) Put(line, Glyph("open", Loc.T("在浏览器中打开 ", "Open ") + port.Url, () => Open(port.Url)), 6);
         Put(line, EndButton(port.ProcessId, name, canEnd), 7);
         var row = new Border { Child = line, Height = RowHeight, CornerRadius = new CornerRadius(Look.Corner(6)), Background = Brushes.Transparent };
         row.MouseEnter += (_, _) => row.Background = UI.Brush(Look.FillSelected);
@@ -144,11 +177,11 @@ internal sealed class PortsView : Border
     private Border EndButton(int pid, string name, bool canEnd)
     {
         bool confirming = _confirm?.Pid == pid;
-        var label = Text(confirming ? Loc.T("确认结束？", "Confirm?") : Loc.T("结束进程", "End process"), confirming ? Look.CriticalDefault : Look.Primary);
+        var label = Text(confirming ? Loc.T("确认？", "Sure?") : Loc.T("结束", "Kill"), confirming ? Look.CriticalDefault : Look.Primary);
         label.HorizontalAlignment = HorizontalAlignment.Center; label.Margin = new Thickness(0); label.FontWeight = FontWeights.SemiBold;
-        var button = new Border { Child = label, Height = 24, Margin = new Thickness(4, 0, 0, 0), CornerRadius = new CornerRadius(Look.Corner(12)),
+        var button = new Border { Child = label, Height = 22, Margin = new Thickness(4, 0, 0, 0), CornerRadius = new CornerRadius(Look.Corner(12)),
             Background = UI.Brush(Look.FillSelected), Opacity = canEnd ? 1 : .4, Cursor = canEnd ? Cursors.Hand : null,
-            ToolTip = canEnd ? Loc.T("结束 ", "End ") + name : Loc.T("无法结束这个进程", "This process cannot be ended from here") };
+            ToolTip = canEnd ? (confirming ? Loc.T("再次点击结束 ", "Click again to end ") : Loc.T("结束进程 ", "End process ")) + name : Loc.T("无法结束这个进程", "This process cannot be ended from here") };
         AutomationProperties.SetName(button, Loc.T("结束进程 ", "End process ") + name);
         if (!canEnd) return button;
         button.MouseLeftButtonUp += (_, e) =>
@@ -190,7 +223,7 @@ internal sealed class PortsView : Border
     {
         var grid = new Grid();
         foreach (var width in new[] { new GridLength(22), new GridLength(60), new GridLength(1.3, GridUnitType.Star), new GridLength(1, GridUnitType.Star),
-            new GridLength(60), new GridLength(34), new GridLength(28), new GridLength(110) })
+            new GridLength(60), new GridLength(34), new GridLength(28), new GridLength(60) })
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         return grid;
     }

@@ -708,7 +708,6 @@ internal sealed class ProcessProvider : IDisposable
     private int _capacity;
     private Dictionary<int, (long Created, long Time)> _previous = [];
     private double? _time;
-    private readonly SteadyRanking _cpuRanking = SteadyRanking.Cpu(), _memoryRanking = SteadyRanking.Memory();
     // By executable name: its path and the name the page shows, once found.
     private readonly Dictionary<string, (string? Path, string Name)> _apps = new(StringComparer.OrdinalIgnoreCase);
     private const int MaximumApps = 256;
@@ -754,10 +753,11 @@ internal sealed class ProcessProvider : IDisposable
         NameCache.Trim(_apps, samples.Select(sample => sample.AppKey ?? sample.Name), MaximumApps);
         if (then is null) return Reading<ProcessList>.Unavailable(Why.Waiting);
         double elapsed = seconds;
-        var top = _cpuRanking.Arrange(ProcessSample.Folded(samples, ProcessSort.Cpu), sample => sample.CpuPercent, elapsed, Hold);
-        var byMemory = _memoryRanking.Arrange(ProcessSample.Folded(samples, ProcessSort.Memory), sample => sample.MemoryBytes, elapsed, Hold);
-        if (name) return new ProcessList(Named(top.Take(Kept)), Named(byMemory.Take(Kept)));
-        _unnamedByCpu = top.Take(Kept).ToList(); _unnamedByMemory = byMemory.Take(Kept).ToList();
+        // Strictly ranked, the heaviest and the lightest: the list sorts them high to low or low to high itself.
+        var top = Ends(ProcessSample.Folded(samples, ProcessSort.Cpu));
+        var byMemory = Ends(ProcessSample.Folded(samples, ProcessSort.Memory));
+        if (name) return new ProcessList(Named(top), Named(byMemory));
+        _unnamedByCpu = top; _unnamedByMemory = byMemory;
         _plainByCpu = Plain(_unnamedByCpu); _plainByMemory = Plain(_unnamedByMemory);
         return new ProcessList(_plainByCpu, _plainByMemory);
     }
@@ -774,6 +774,8 @@ internal sealed class ProcessProvider : IDisposable
         if (same) return null;
         return new ProcessList(byCpu, byMemory);
     }
+    private static List<ProcessSample> Ends(IReadOnlyList<ProcessSample> ranked)
+        => ranked.Count <= Kept * 2 ? [.. ranked] : [.. ranked.Take(Kept), .. ranked.TakeLast(Kept)];
     private static bool Same(List<ProcessSample> named, List<ProcessSample> plain)
         => named.Count == plain.Count && named.Zip(plain).All(pair => pair.First.Name == pair.Second.Name && pair.First.Path == pair.Second.Path);
 
