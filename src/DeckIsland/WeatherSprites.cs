@@ -18,6 +18,8 @@ public partial class MainWindow
             VerticalAlignment = VerticalAlignment.Center, Child = picture ?? WeatherLineIcon(icon, size, ink) };
     }
 
+    private static readonly Dictionary<string, (ImageSource Still, ObjectAnimationUsingKeyFrames Cycle)> SpriteCycles = [];
+
     internal static FrameworkElement? ColourfulWeatherIcon(string icon, bool animate)
     {
         if (icon == RainIcon) return ColourfulRainIcon(48, animate);
@@ -35,24 +37,28 @@ public partial class MainWindow
             _ => ("", 0, 0)
         };
         if (frames == 0) return null;
-        var sheet = new BitmapImage(new Uri($"pack://application:,,,/DeckIsland;component/Assets/Weather/{name}.png"));
-        CroppedBitmap Frame(int index)
+        // Decoded and cut once per sheet: pages built again on every resize step would otherwise decode the PNG each time.
+        if (!SpriteCycles.TryGetValue(name, out var sprite))
         {
+            var sheet = new BitmapImage(new Uri($"pack://application:,,,/DeckIsland;component/Assets/Weather/{name}.png"));
+            sheet.Freeze();
+            var cut = new CroppedBitmap[frames];
             const int cell = 72;
-            var part = new CroppedBitmap(sheet, new Int32Rect(index % 12 * cell, index / 12 * cell, cell, cell));
-            part.Freeze();
-            return part;
+            for (int index = 0; index < frames; index++)
+            {
+                cut[index] = new CroppedBitmap(sheet, new Int32Rect(index % 12 * cell, index / 12 * cell, cell, cell));
+                cut[index].Freeze();
+            }
+            var made = new ObjectAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(milliseconds), RepeatBehavior = RepeatBehavior.Forever };
+            for (int index = 0; index < frames; index++)
+                made.KeyFrames.Add(new DiscreteObjectKeyFrame(cut[index], KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(index * milliseconds / (double)frames))));
+            made.Freeze();
+            SpriteCycles[name] = sprite = (cut[frames / 4], made);
         }
-        var image = new Image { Width = 48, Height = 48, Source = Frame(frames / 4),
+        var image = new Image { Width = 48, Height = 48, Source = sprite.Still,
             Stretch = Stretch.Uniform, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center };
         if (!animate) return image;
-        var cycle = new ObjectAnimationUsingKeyFrames
-        {
-            Duration = TimeSpan.FromMilliseconds(milliseconds), RepeatBehavior = RepeatBehavior.Forever
-        };
-        for (int index = 0; index < frames; index++)
-            cycle.KeyFrames.Add(new DiscreteObjectKeyFrame(Frame(index), KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(index * milliseconds / (double)frames))));
-        cycle.Freeze();
+        var cycle = sprite.Cycle;
         image.IsVisibleChanged += (_, _) => image.BeginAnimation(Image.SourceProperty, image.IsVisible ? cycle : null);
         return image;
     }

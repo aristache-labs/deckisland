@@ -136,6 +136,27 @@ public partial class MainWindow
             WeatherContent.Children.Clear();
             WeatherContent.Children.Add(_weatherView);
         }
+        // The page is built again for each size, and building and laying it out takes several frames (about 20 ms to build, more
+        // to lay out): while a drag resizes the panel the page keeps its last build, and is built at the new size once the drag
+        // stops or holds still for WeatherResizeSettle.
+        if (Resizing)
+        {
+            _weatherResizeSettle ??= new System.Windows.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(WeatherResizeSettle), System.Windows.Threading.DispatcherPriority.Render,
+                (_, _) => { _weatherResizeSettle!.Stop(); if (CurrentPage == DeckPage.Weather) RenderWeatherView(); }, Dispatcher);
+            _weatherResizeSettle.Stop(); _weatherResizeSettle.Start();
+            return;
+        }
+        _weatherResizeSettle?.Stop();
+        RenderWeatherView();
+    }
+
+    private const int WeatherResizeSettle = 140;
+    private System.Windows.Threading.DispatcherTimer? _weatherResizeSettle;
+
+    private void RenderWeatherView()
+    {
+        double width = ContentCanvas.Width, height = ContentCanvas.Height;
+        if (_weatherView is null || !double.IsFinite(width) || !double.IsFinite(height)) return;
         _weatherView.Render(width, height, width - 2 * _header.Side, height - _header.Row - WeatherView.Top(height) - WeatherView.Bottom);
     }
 

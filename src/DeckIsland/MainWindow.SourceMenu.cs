@@ -95,7 +95,7 @@ public partial class MainWindow
     {
         if (AnchorMenu is not { IsOpen: true } menu) return;
         foreach (var item in menu.Items.OfType<MenuItem>())
-            if (item.Header is Grid row && row.Children[1] is MusicMarquee title) title.SetScrolling(scrolls);
+            if (item.Header is Grid { Children.Count: > 1 } row && row.Children[1] is MusicMarquee title) title.SetScrolling(scrolls);
     }
 
     private void WatchSourceMenu(ContextMenu menu)
