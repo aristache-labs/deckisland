@@ -5,6 +5,26 @@ using DeckIsland.Core.Agents;
 // answered, and how many steps are left to do in the tool once it is turned on.
 internal static partial class AgentHookTests
 {
+    private static void InstallCatalog(Action<string, bool> check)
+    {
+        foreach (var harness in AgentHarnesses.All.Where(tool => tool.Id != "claude"))
+        {
+            var home = Directory.CreateTempSubdirectory("deckisland-agent-");
+            try
+            {
+                var paths = new AgentPaths(home.FullName, home.FullName, home.FullName, _ => null);
+                string brim = Path.Combine(home.FullName, "brim.exe");
+                check($"{harness.Name}: a fresh hook installation is recognized",
+                    AgentHookFiles.Install(harness, paths, brim) is null
+                    && AgentHookFiles.State(harness, paths, brim) == HookState.Installed);
+                check($"{harness.Name}: removal clears the installed hooks",
+                    AgentHookFiles.Uninstall(harness, paths) is null
+                    && AgentHookFiles.State(harness, paths, brim) == HookState.Missing);
+            }
+            finally { home.Delete(recursive: true); }
+        }
+    }
+
     private static void Table(Action<string, bool> check)
     {
         const AgentAnswer N = AgentAnswer.None, T = AgentAnswer.Notice, B = AgentAnswer.Both, C = AgentAnswer.Choice;

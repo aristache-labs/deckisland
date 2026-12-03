@@ -27,6 +27,7 @@ internal static partial class AgentHookTests
         Offers(check);
         Transcripts(check);
         Table(check);
+        InstallCatalog(check);
     }
 
     private static void HookFiles(Action<string, bool> check)
