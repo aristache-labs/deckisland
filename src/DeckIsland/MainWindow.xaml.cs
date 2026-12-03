@@ -721,9 +721,13 @@ public partial class MainWindow : Window
     // The surface's transparency (DeckSettings.SurfaceTransparency). ClearType needs an opaque color under the text, so over a
     // see-through surface the island's text is smoothed in grayscale (a pixel theme's stays unsmoothed, PanelTheme.Text). The
     // shadow is cast by an opaque copy of the surface that would show through it, so a see-through surface casts none.
+    private const double GlassHitFloor = 2 / 255d;
     private void ApplySurface()
     {
-        double opacity = _glassActive ? 0 : 1 - Settings.SurfaceTransparency / 100d;
+        // Under glass the island's fill is clear, but not quite: a layered window passes the pointer through pixels of alpha 0,
+        // so with a fill of nothing only the drawn strokes (an icon's lines, a row's text) took clicks and the wheel. An alpha of 2/255
+        // is invisible and is hit everywhere on the island.
+        double opacity = _glassActive ? GlassHitFloor : 1 - Settings.SurfaceTransparency / 100d;
         bool clear = opacity < 1;
         Island.SurfaceOpacity = opacity;
         if (Look.Current.Effects.Pixel <= 0)
