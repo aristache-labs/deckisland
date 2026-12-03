@@ -65,6 +65,7 @@ try
     await CommandCodeUsageTests.Run(root, Check);
     AgentShowTests.Run(Check);
     AgentHookTests.Run(Check);
+    await MailTests.Run(Check);
     AgentApprovalButtonsTests.Run(Check);
     AgentConnectTests.Run(Check);
     CommandPathTests.Run(Check);

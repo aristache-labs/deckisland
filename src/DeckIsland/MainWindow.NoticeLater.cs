@@ -1,21 +1,12 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Shapes;
-using DeckIsland.Core.Agents;
 using DeckIsland.Core.Notices;
 
 namespace DeckIsland
 {
-    // What the notices page (MainWindow.Notices.cs, ported from BrimDeck) asks of parts that come in later steps, each standing in
-    // for BrimDeck's own until then: there are no mailboxes and no planner yet. Each later step deletes its
-    // part of this file as it ports the real one.
-    public partial class MainWindow
+    // The notices page's temporary planner handlers and chat reply hooks.
+        public partial class MainWindow
     {
-        // ----- step 9: mailboxes (Settings.MailAccounts) -----
-
-        // The source filter offers "Mail" while a mailbox is set.
-        private bool MailboxesSet => false;
-
         // ----- step 11: the planner (BrimDeck's MainWindow.NoticeAgenda.cs, MainWindow.NoticeForm.cs, AgendaReminders) -----
 
         // "Add event" and "Add to-do" stay hidden until the planner comes.

@@ -974,6 +974,8 @@ public sealed class DeckSettings
     public bool NotchNotices { get; set; }
     public bool CapsuleNotices { get; set; }
     // The coding agents found on this PC the last time the settings looked (AgentHarnesses ids), listed again without looking.
+    public List<Mail.MailAccount> MailAccounts { get; set; } = [];
+
     public List<string> AgentHarnessesFound { get; set; } = [];
     // The coding agents (AgentHarnesses ids) whose approvals, and whose questions, are answered on the island although the tool
     // then shows no prompt of its own while the island waits (AgentHarness.HoldsApprovals, HoldsQuestions). A tool not listed
@@ -1203,6 +1205,7 @@ public sealed class DeckSettings
         copy.NoticeWslDistros = [.. NoticeWslDistros ?? []];
         copy.NoticeApps = (NoticeApps ?? []).Select(rule => rule.Copy()).ToList();
         copy.NoticeStyles = (NoticeStyles ?? new()).Copy();
+        copy.MailAccounts = (MailAccounts ?? []).Select(account => account.Copy()).ToList();
         copy.AgentHarnessesFound = [.. AgentHarnessesFound ?? []];
         copy.AgentApprovalsHeld = [.. AgentApprovalsHeld ?? []];
         copy.AgentQuestionsHeld = [.. AgentQuestionsHeld ?? []];
@@ -1481,6 +1484,7 @@ public sealed class DeckSettings
         NoticeStaySeconds = Math.Clamp(NoticeStaySeconds, MinNoticeStay, MaxNoticeStay);
         NoticeStyles ??= new();
         NoticeStyles.Normalize();
+        MailAccounts = Mail.MailAccount.Normalize(MailAccounts);
         AgentHarnessesFound = [.. (AgentHarnessesFound ?? []).Where(id => id is { Length: > 0 }).Distinct(StringComparer.Ordinal)];
         AgentApprovalsHeld = [.. (AgentApprovalsHeld ?? []).Where(id => id is { Length: > 0 }).Distinct(StringComparer.Ordinal)];
         AgentQuestionsHeld = [.. (AgentQuestionsHeld ?? []).Where(id => id is { Length: > 0 }).Distinct(StringComparer.Ordinal)];

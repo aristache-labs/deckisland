@@ -20,6 +20,11 @@ public static class Loc
     // An English count with its noun: "1 item", "2 items".
     public static string Count(long count, string one, string many) => $"{count} {(count == 1 ? one : many)}";
 
+    // Chinese text built around a name that may be Chinese or Latin ("请先在 {name} 中登录"): the spaces kept beside a Latin name are
+    // dropped where they fall between two Chinese characters.
+    public static string Joined(string chinese) => CjkSpace.Replace(chinese, "");
+    private static readonly Regex CjkSpace = new(@"(?<=\p{IsCJKUnifiedIdeographs}) (?=\p{IsCJKUnifiedIdeographs})", RegexOptions.Compiled);
+
     // The Windows display language decides the language of a first start and of "恢复默认". Every Chinese variant,
     // Traditional included, shows Simplified Chinese; any other language shows English.
     public static string SystemLanguage() => SystemLanguage(CultureInfo.CurrentUICulture);

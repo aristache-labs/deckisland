@@ -41,7 +41,7 @@ public partial class MainWindow
 
     // The families the filter offers now (none: no filter).
     private IReadOnlyList<NoticeFamily> ShownFamilies(NoticeCenter center)
-        => NoticeFamilies.Shown(center.Hub.Notices, AgentHookPresence.Present || _app.Agents?.All.Count > 0, MailboxesSet);
+        => NoticeFamilies.Shown(center.Hub.Notices, AgentHookPresence.Present || _app.Agents?.All.Count > 0, Settings.MailAccounts.Count > 0);
 
     // A family the filter no longer offers gives way to "全部".
     private void SettleFamily(NoticeCenter center) => _noticeFamily = NoticeFamilies.Settle(_noticeFamily, ShownFamilies(center));

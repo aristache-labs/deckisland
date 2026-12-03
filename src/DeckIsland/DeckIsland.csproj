@@ -18,6 +18,7 @@
     <Resource Include="Assets\Fonts\*.ttf" />
     <Resource Include="Assets\Weather\*.png" />
     <Resource Include="Assets\QuotaAgents\*.png" />
+    <EmbeddedResource Include="Assets\Mail\*.png" LogicalName="DeckIsland.Mail.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Assets\Agents\*.png" LogicalName="DeckIsland.Agents.%(Filename)%(Extension)" />
     <Resource Include="Assets\DeckIsland.ico" />
     <Content Include="ThirdPartyNotices.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
