@@ -1747,3 +1747,9 @@ NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPO
 NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
 OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.**
+
+BrimDeck
+https://github.com/MoFeng2223/BrimDeck
+
+DeckIsland began as BrimDeck and ports later BrimDeck features (the notice protocol and the brim command line, notices,
+agents, mailboxes, events and to-dos). Licensed under the Apache License, Version 2.0, as is DeckIsland (see LICENSE).
