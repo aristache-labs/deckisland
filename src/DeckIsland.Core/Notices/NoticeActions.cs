@@ -25,21 +25,18 @@ public static class NoticeActions
     // Whether resting on a notice leaves the panel closed: the switch is on and the notice can show its buttons there.
     public static bool HoverStays(bool hoverStays, IslandForm form, bool inPart) => hoverStays && form != IslandForm.Line && !inPart;
 
-    // Sender: one of the notice's own (Action). CopyCode and OpenApp: DeckIsland's own, for a verification code it recognized and
-    // for a source application it can open.
-    public enum ButtonKind { Sender, CopyCode, OpenApp }
+    // Sender: one of the notice's own (Action). CopyCode: DeckIsland's own action for a recognized verification code.
+    public enum ButtonKind { Sender, CopyCode }
 
     // Short: a shorter label for where the whole one does not fit (a narrow island); null when there is none.
     public sealed record Button(ButtonKind Kind, string Label, NoticeAction? Action = null, bool Primary = false, string? Short = null);
 
-    // The buttons for the island, in order: the sender's main button, its others, copying a verification code, opening the
-    // source application; at most limit. sender: the notice's buttons that can still do something (NoticeCenter.Buttons).
-    public static IReadOnlyList<Button> Pick(IReadOnlyList<NoticeAction> sender, bool hasCode, bool canOpen, int limit = IslandLimit)
+    // Opening links or apps belongs on the Notices page. The island keeps answers and copy actions.
+    public static IReadOnlyList<Button> Pick(IReadOnlyList<NoticeAction> sender, bool hasCode, int limit = IslandLimit)
     {
         var buttons = new List<Button>();
-        foreach (var action in sender.OrderByDescending(action => action.Primary)) buttons.Add(new(ButtonKind.Sender, action.Label, action, action.Primary));
+        foreach (var action in sender.Where(action => action.Kind != NoticeActionKind.Open).OrderByDescending(action => action.Primary)) buttons.Add(new(ButtonKind.Sender, action.Label, action, action.Primary));
         if (hasCode) buttons.Add(new(ButtonKind.CopyCode, Loc.T("复制验证码", "Copy code"), Short: Loc.T("复制", "Copy")));
-        if (canOpen) buttons.Add(new(ButtonKind.OpenApp, Loc.T("打开", "Open")));
         // Without a main button of the sender's, the first one is drawn as the main one.
         if (buttons.Count > 0 && !buttons[0].Primary) buttons[0] = buttons[0] with { Primary = true };
         return buttons.Count > limit ? buttons.GetRange(0, Math.Max(0, limit)) : buttons;

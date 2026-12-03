@@ -1209,14 +1209,14 @@ internal sealed partial class IslandNotice : Window
     }
 
     // The notice's buttons at the right of the island, when the island shows any (NoticeActions.OnIsland: the panel opens on a click,
-    // or on hover after a delay long enough to reach a button): its sender's, copying a verification code, opening the source
-    // application, as many of the first two as leave the words their room (NoticeActions.Fit). Returns the width they take with
+    // or on hover after a delay long enough to reach a button): actions from its sender and copying a verification code. Shows
+    // up to two while leaving room for the words (NoticeActions.Fit). Returns the width they take with
     // the gap before them. A click on a button does what it says; anywhere else on the notice opens the notices page as before.
     private double BuildButtons(double scale, double inset, double available)
     {
         if (_item is not { Kind: AttentionKind.Notice } || Notice is not { } notice || !NoticeActions.OnIsland(Settings.ClickToExpand, Settings.OpenDelay, Form, _part is not null, Settings.NoticeHoverStays)) return 0;
         bool hasCode = NoticeCodes.Code(notice, Settings.NoticeCodeCopy) is not null;
-        var picked = NoticeActions.Pick(Center.Buttons(notice), hasCode, Center.CanOpen(notice));
+        var picked = NoticeActions.Pick(Center.Buttons(notice), hasCode);
         if (picked.Count == 0) return 0;
         double height = Math.Round(Math.Min(22 * scale, Math.Max(12, _island.Height - 8 * scale))), gap = Math.Round(6 * scale), side = Math.Round(9 * scale);
         // A label is cut so that one button always leaves the words their room, on a narrow island too.
@@ -1277,7 +1277,7 @@ internal sealed partial class IslandNotice : Window
         return total + gap;
     }
 
-    // What a button of the island does. One that could not do it (the clipboard was held, nothing opened) leaves the notice as it is.
+    // What a button of the island does. One that could not do it (for example, the clipboard was held) leaves the notice as it is.
     private async void Press(Notice notice, NoticeActions.Button button)
     {
         if (_pressing) return;
@@ -1293,12 +1293,6 @@ internal sealed partial class IslandNotice : Window
                 case NoticeActions.ButtonKind.CopyCode:
                     // Only this click puts the code on the clipboard, as the notices page's button does.
                     if (NoticeCodes.Code(notice, Settings.NoticeCodeCopy) is { } code && NoticeCodeClipboard.Copy(code.CopyText)) { Center.Hub.MarkViewed(notice.Id); Center.Withdraw(notice.Id); }
-                    break;
-                case NoticeActions.ButtonKind.OpenApp:
-                    bool opened = await Center.OpenAsync(notice);
-                    // The notice may have ended or been replaced while the application started.
-                    if (_item is null || _leaving || Notice?.Id != notice.Id) break;
-                    if (opened) Center.Dismiss(_deck, reportToSource: false); else OpenPage(byKey: false, acted: true);
                     break;
             }
         }

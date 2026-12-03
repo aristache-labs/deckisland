@@ -11,6 +11,7 @@ internal static class NoticeFilterTests
         Matching(check);
         Hits(check);
         Listing(check);
+        CollapsedActions(check);
         Fit(check);
         Marks(check);
     }
@@ -136,6 +137,16 @@ internal static class NoticeFilterTests
         check("give way: filters that show the notice opened for stay", kept.Filter.Family == NoticeFamily.Agents && kept.Filter.Query == "已完成");
         var hidden = NoticePageFocus.Settle(notices, "app", null, new(false, NoticeFamily.Agents), none, Row);
         check("give way: a picked notice the family hides gives way to the newest, the family stays", hidden.Picked is null && hidden.Filter.Family == NoticeFamily.Agents);
+    }
+
+    private static void CollapsedActions(Action<string, bool> check)
+    {
+        var open = new NoticeAction("open-mail", "Open mailbox", NoticeActionKind.Open, "https://mail.example.com");
+        var allow = new NoticeAction("allow", "Allow");
+        check("Collapsed notices omit open actions while keeping approval and copy-code actions",
+            NoticeActions.Pick([open], false).Count == 0
+            && NoticeActions.Pick([open, allow], true).Select(button => button.Kind)
+                .SequenceEqual([NoticeActions.ButtonKind.Sender, NoticeActions.ButtonKind.CopyCode]));
     }
 
     private static void Fit(Action<string, bool> check)

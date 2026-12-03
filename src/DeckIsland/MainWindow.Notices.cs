@@ -1366,6 +1366,8 @@ public partial class MainWindow
     private static void CompactToOpenIcon(NoticeButtons row, Button main, string name)
     {
         var face = (Border)main.Content;
+        // A radius above half the height stretches the ends instead of keeping them semicircular.
+        face.CornerRadius = new CornerRadius(Math.Min(face.Height / 2, PanelTheme.Corner(face.Height / 2)));
         var words = face.Child;
         var icon = AgendaDraw.Icon(OpenIcon, 14, PanelTheme.Hex("surface"));
         icon.HorizontalAlignment = HorizontalAlignment.Center; icon.VerticalAlignment = VerticalAlignment.Center;
