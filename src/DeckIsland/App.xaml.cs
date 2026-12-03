@@ -32,6 +32,7 @@ public partial class App : Application
     public AppUpdates Updates { get; internal set; } = null!;
     // The main panel. It owns the tray icon, reads the usage data and takes the settings preview; every other chosen
     // monitor gets a panel that shows the same data.
+    internal AgendaCenter Agenda { get; private set; } = null!;
     internal MailCenter Mail { get; private set; } = null!;
     internal NoticeCenter Notices { get; private set; } = null!;
     internal AgentCenter Agents { get; private set; } = null!;
@@ -144,6 +145,8 @@ public partial class App : Application
         Notices = new NoticeCenter(this);
         Agents = new AgentCenter(Notices);
         Mail = new MailCenter(this);
+        Agenda = new AgendaCenter(Store.DirectoryPath, Dispatcher, Settings);
+        Agenda.Changed += AgendaRemindersChanged;
         Deck = new MainWindow(this); MainWindow = Deck;
         Displays = Native.Displays.Current(); AssignDisplays();
         // From here each step is on its own (Step): the app keeps running after an error at the start, and one step failing
@@ -151,7 +154,7 @@ public partial class App : Application
         Step(Deck.Show);
         Step(Notices.ApplySettings);
         Step(Mail.ApplySettings);
-        Step(InitializeReminders);
+        Step(() => Agenda.Notices = Notices);
         Step(InitializeScreenTime);
         Step(InitializeCalendar);
         Step(InitializeHud);
@@ -325,6 +328,7 @@ public partial class App : Application
         ApplyToDecks(styles);
         Notices.ApplySettings();
         Mail.ApplySettings();
+        Agenda.ApplySettings();
         var dataKey = DataKey(); bool dataChanged = dataKey != _dataKey; _dataKey = dataKey;
         QueueSave();
         CollapsedChanged();
@@ -683,13 +687,11 @@ public partial class App : Application
     {
         StopDock();
         EndVaultSession();
-        _reminderTimer.Stop();
         StopHud();
-        StopReminderAlarm();
         _focusTick.Stop();
         _weatherTimer.Stop();
         CancelWeather();
-        Exiting = true; Lifetime.Cancel(); Mail?.Dispose(); Notices?.Dispose(); _save.Stop(); _trim?.Stop(); _release?.Stop(); FinishWriting(); StopBackgroundUpdates(); DisplayPower.Uninstall(); Microsoft.Win32.SystemEvents.UserPreferenceChanged -= SystemThemeChanged; _tray?.Dispose(); DisposeHotkeys(); WindowDrags?.Dispose(); _listener?.Unregister(null); _settingsEvent?.Dispose();
+        Exiting = true; Lifetime.Cancel(); Mail?.Dispose(); Agenda?.Dispose(); Notices?.Dispose(); _save.Stop(); _trim?.Stop(); _release?.Stop(); FinishWriting(); StopBackgroundUpdates(); DisplayPower.Uninstall(); Microsoft.Win32.SystemEvents.UserPreferenceChanged -= SystemThemeChanged; _tray?.Dispose(); DisposeHotkeys(); WindowDrags?.Dispose(); _listener?.Unregister(null); _settingsEvent?.Dispose();
         ClipboardSync?.Dispose();
         if (Shelf is not null) { Shelf.Exit(); Shelf.Dispose(); }
         Media?.Dispose(); _restingMedia?.Dispose(); Monitor?.Dispose(); SensorGuard.Finish(); Devices?.Dispose(); DeviceReadStore.Finish(); Lyrics?.Dispose(); Prices?.Dispose(); Rates?.Dispose(); _mutex?.Dispose(); base.OnExit(e);

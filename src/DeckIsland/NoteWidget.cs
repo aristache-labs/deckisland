@@ -21,7 +21,7 @@ public partial class MainWindow
         string? drawn = null;
         _widgetUpdates.Add(() =>
         {
-            string text = _app.Settings.NoteText;
+            string text = _app.TodayNote;
             if (text == drawn && frame.Child is not null) return;
             drawn = text;
             frame.Child = NoteContent(text);
@@ -63,5 +63,8 @@ public partial class MainWindow
         return button;
     }
 
-    private void OpenNote() => new NoteDialog(_app, Settings.Theme, Look.Current).ShowDialog();
+    private void OpenNote()
+    {
+        if (_app.Agenda.Ready) new NoteDialog(_app, Settings.Theme, Look.Current).ShowDialog();
+    }
 }

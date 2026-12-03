@@ -128,7 +128,8 @@ public partial class MainWindow
             ?? (DeckPages.Shown(Settings, DeckPage.ScreenTime) && PointerOnScreenTime() ? DeckPage.ScreenTime : (DeckPage?)null)
             // From the unread notices' count, on the page that lists them.
             ?? (DeckPages.Shown(Settings, DeckPage.Notifications) && (PointerOnNotices() || PointerOnAgents()) ? DeckPage.Notifications : (DeckPage?)null)
-            ?? (DeckPages.Shown(Settings, DeckPage.Calendar) && (OpensOnCalendarNotice() || PointerOnNextEvent()) ? DeckPage.Calendar : (DeckPage?)null) ?? DeckPages.Opening(Settings.DefaultPage) ?? _page;
+            ?? (DeckPages.Shown(Settings, DeckPage.Calendar) && (OpensOnCalendarNotice() || PointerAgendaView() is not null) ? DeckPage.Calendar : (DeckPage?)null) ?? DeckPages.Opening(Settings.DefaultPage) ?? _page;
+        if (wanted == DeckPage.Calendar && PointerAgendaView() is { } view) OpenAgendaFromStrip(view);
         if (wanted != _page && DeckPages.Shown(Settings, wanted)) SelectPage(wanted, remember: _hotkeyPage is not null);
         // The clipboard page builds nothing while the panel is closed (RenderShelf), the page switch just above included: it is
         // built now, as the panel opens on it.
@@ -140,7 +141,13 @@ public partial class MainWindow
     {
         if (!DeckPages.Shown(Settings, page)) return;
         bool changed = CurrentPage != page;
-        if (changed) { CloseSourceMenu(); PageToolTips.CloseWithin(PageContent(CurrentPage)); }
+        if (changed)
+        {
+            CloseSourceMenu();
+            PageToolTips.CloseWithin(PageContent(CurrentPage));
+            if (CurrentPage == DeckPage.Calendar) LeaveAgenda();
+            if (CurrentPage == DeckPage.Notifications) CloseNoticeForm();
+        }
         if (changed && _expanded && !_preview)
         {
             // Start before resizing: the shrinking surface can immediately fire MouseLeave.
@@ -1326,7 +1333,7 @@ public partial class MainWindow
         var devices = Show(CompactPart.Devices) ? CompactDevices(scale) : null;
         var weather = Show(CompactPart.Weather) ? CompactWeather(scale) : null;
         var screenTime = Show(CompactPart.ScreenTime) ? CompactScreenTime(scale) : null;
-        var nextEvent = Show(CompactPart.NextEvent) ? CompactNextEvent(scale) : null;
+        var nextEvent = Show(CompactPart.NextEvent) ? CompactAgenda(scale) : null;
         // The unread notices' icons and count (MainWindow.NoticeStrip.cs); with no width of their own they shrink a step at a time.
         var notices = Show(CompactPart.Notices) ? CompactAttention(scale, 0) : null;
         // The date (Minimal only) takes the focus slot: a running session leaves Minimal showing only the session.

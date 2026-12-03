@@ -31,7 +31,7 @@ internal sealed class NoteDialog : ControlDialog
 
         var box = new TextBox
         {
-            Text = app.Settings.NoteText, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Text = app.TodayNote, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Height = 200, FontSize = 14, Padding = new Thickness(12, 10, 12, 10), VerticalContentAlignment = VerticalAlignment.Top, MaxLength = DeckSettings.MaxNoteLength,
             Background = UI.Brush(Color("input")), Foreground = UI.Brush(Color("textPrimary")), BorderBrush = UI.Brush(Color("outline")), CaretBrush = UI.Brush(Color("accent"))
         };

@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using DeckIsland.Core;
+using DeckIsland.Core.Agenda;
 
 namespace DeckIsland;
 
@@ -17,21 +18,22 @@ public partial class MainWindow
     {
         frame.CornerRadius = new CornerRadius(Corner(16));
         frame.Padding = new Thickness(WidgetSide, 8, WidgetSide, 8);
-        IReadOnlyList<TodoItem>? drawn = null;
+        IReadOnlyList<AgendaTodo>? drawn = null;
         _widgetUpdates.Add(() =>
         {
-            var items = _app.Settings.TodoItems;
-            if (ReferenceEquals(items, drawn) && frame.Child is not null) return;
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            var items = AgendaQuery.Arranged(_app.Agenda.Book.TodosOf(today, today), AgendaCenter.Habits.AgendaDoneTodos).Main;
+            if (drawn is not null && items.SequenceEqual(drawn) && frame.Child is not null) return;
             drawn = items;
             frame.Child = TodoContent(items);
         });
         return frame;
     }
 
-    private FrameworkElement TodoContent(IReadOnlyList<TodoItem> items)
+    private FrameworkElement TodoContent(IReadOnlyList<AgendaTodo> items)
     {
         string accent = Look.Readable(Look.Hex("accent"), 4.5);
-        int open = Todos.OpenCount(items), hidden = Math.Max(0, items.Count - TodoRows);
+        int open = items.Count(item => !item.Done), hidden = Math.Max(0, items.Count - TodoRows);
 
         var title = WeatherText(WidgetLayout.Name(WidgetKind.Todo), 14);
         title.FontWeight = FontWeights.SemiBold;
@@ -72,7 +74,7 @@ public partial class MainWindow
         return content;
     }
 
-    private Button TodoRow(TodoItem item, string accent)
+    private Button TodoRow(AgendaTodo item, string accent)
     {
         var text = WeatherText(item.Text, 13);
         text.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -81,7 +83,7 @@ public partial class MainWindow
         if (item.Done) { text.Foreground = UI.Brush(Look.Secondary); text.TextDecorations = TextDecorations.Strikethrough; }
         var row = new DockPanel { Children = { TodoMark(item.Done, accent, Look.Secondary, Look.Hex("surface"), 16), text } };
         var button = WidgetSurface(row, (item.Done ? Loc.T("标为未完成：", "Mark not done: ") : Loc.T("标为完成：", "Mark done: ")) + item.Text,
-            () => _app.UpdateTodos(list => Todos.Toggle(list, item.Id)));
+            () => _app.Agenda.Book.SetDone(item.Id, !item.Done, DateTime.Now));
         // The hover shape reaches 8 beyond the ring and the text, so they stay on the card's side margins like the other widgets' content.
         button.Padding = new Thickness(8, 3, 8, 3);
         button.Margin = new Thickness(-8, 3, -8, 0);
@@ -101,5 +103,5 @@ public partial class MainWindow
         return grid;
     }
 
-    private void OpenTodos() => new TodoDialog(_app, Settings.Theme, Look.Current).ShowDialog();
+    private void OpenTodos() => OpenPlanner(new AgendaReveal(DateOnly.FromDateTime(DateTime.Today), AgendaView.Todos, From: this));
 }

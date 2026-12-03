@@ -1,3 +1,4 @@
+using DeckIsland.Core.Agenda;
 using System.IO;
 using System.Net.Http;
 using System.Windows.Threading;
@@ -20,6 +21,8 @@ public partial class App
     // Notices closed with their ✕ (or Join): not shown again while DeckIsland runs.
     private readonly HashSet<string> _calendarDismissed = [];
 
+    private IReadOnlyList<CalendarEvent> _subscribedCalendarEvents = [];
+    internal IReadOnlyList<AgendaSubscription> AgendaSubscriptions { get; private set; } = [];
     internal IReadOnlyList<CalendarEvent> CalendarEvents { get; private set; } = [];
     // Per source, why its last fetch failed; a source that answered has none.
     internal IReadOnlyDictionary<Guid, string> CalendarErrors { get; private set; } = new Dictionary<Guid, string>();
@@ -29,6 +32,7 @@ public partial class App
     private void InitializeCalendar()
     {
         SetCalendarEvents([]);
+        Agenda.Changed += AgendaCalendarChanged;
         _calendarPoll.Tick += (_, _) => { if (CalendarWanted) _ = RefreshCalendar(); };
         _calendarPoll.Start();
         // The next event comes into the horizon and goes when it starts: the collapsed rows look once a minute.
@@ -93,36 +97,47 @@ public partial class App
 
     private void SetCalendarEvents(IEnumerable<CalendarEvent> subscribed)
     {
-        CalendarEvents = [.. subscribed.Concat(Settings.LocalCalendarEvents.Select(item => item.ToCalendarEvent())).OrderBy(item => item.Start)];
+        _subscribedCalendarEvents = subscribed.ToList();
+        AgendaSubscriptions = AgendaSubscription.From(_subscribedCalendarEvents, Settings.CalendarSources).ToList();
+        RefreshCalendarProjection();
     }
+
+    private void RefreshCalendarProjection()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        CalendarEvents = [.. _subscribedCalendarEvents.Concat(Agenda.Book.Events
+            .SelectMany(item => item.Occurrences(today.AddDays(-45), today.AddDays(75)))
+            .Select(item => new CalendarEvent(
+                DockCalendarKey(item.Id),
+                Guid.Empty, item.Title, item.Start, item.AllDay ? item.End.AddDays(1) : item.End, item.AllDay, item.Detail ?? "", null)))
+            .OrderBy(item => item.Start)];
+    }
+
+    private void AgendaCalendarChanged() => RefreshCalendarProjection();
 
     internal bool AddLocalCalendarEvent(LocalCalendarEvent item)
     {
-        if (Settings.LocalCalendarEvents.Count >= CalendarFeed.MaxEvents) return false;
-        Settings.LocalCalendarEvents = [.. Settings.LocalCalendarEvents, item];
-        SetCalendarEvents(CalendarEvents.Where(item => item.Source != Guid.Empty));
-        QueueSave();
-        _calendarNextShown = null;
-        CalendarChanged();
-        return true;
+        if (!Agenda.Ready || Agenda.Book.Events.Count >= CalendarFeed.MaxEvents) return false;
+        var start = item.Day.ToDateTime(item.Time);
+        var draft = AgendaBook.Shape($"dock:{item.Id:N}", item.Title, start,
+            AgendaCalendar.NewEventEnd(start, Settings.AgendaEventMinutes), false, null, null, DateTime.Now);
+        return draft is not null && Agenda.Book.Import(new AgendaData { Events = [draft] }).Events == 1;
     }
 
-    // Only events added from the dock can be removed; subscribed calendars are read only.
+    private static string DockCalendarKey(string id)
+        => id.StartsWith("dock:", StringComparison.Ordinal) || id.StartsWith("legacy-calendar:", StringComparison.Ordinal)
+            ? "local:" + id[(id.IndexOf(':') + 1)..] : id;
+
     internal void RemoveLocalCalendarEvent(Guid id)
     {
-        if (!Settings.LocalCalendarEvents.Any(item => item.Id == id)) return;
-        Settings.LocalCalendarEvents = [.. Settings.LocalCalendarEvents.Where(item => item.Id != id)];
-        SetCalendarEvents(CalendarEvents.Where(item => item.Source != Guid.Empty));
-        QueueSave();
-        _calendarNextShown = null;
-        CalendarChanged();
+        if (Agenda.Book.RemoveEvent($"dock:{id:N}") is null) Agenda.Book.RemoveEvent($"legacy-calendar:{id:N}");
     }
 
     // A source removed: its link leaves the secret store, and its events the list.
     internal void ForgetCalendar(Guid id)
     {
         Secrets.Delete(id);
-        CalendarEvents = [.. CalendarEvents.Where(e => e.Source != id)];
+        SetCalendarEvents(_subscribedCalendarEvents.Where(e => e.Source != id));
         CalendarErrors = CalendarErrors.Where(pair => pair.Key != id).ToDictionary(pair => pair.Key, pair => pair.Value);
         _calendarNextShown = null;
         CalendarChanged();
@@ -143,7 +158,7 @@ public partial class App
     // unless its ✕ was pressed (DismissCalendarNotice).
     private void CalendarNoticeStep()
     {
-        var due = Settings.CalendarNotice ? CalendarFeed.Due(CalendarEvents, DateTime.Now, Settings.CalendarNoticeMinutes, _calendarDismissed) : null;
+        var due = Settings.CalendarNotice ? CalendarFeed.Due(_subscribedCalendarEvents, DateTime.Now, Settings.CalendarNoticeMinutes, _calendarDismissed) : null;
         foreach (var deck in Decks) deck.ShowCalendarNotice(due);
     }
 

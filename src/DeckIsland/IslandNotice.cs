@@ -1,3 +1,4 @@
+using DeckIsland.Core.Agenda;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -1286,7 +1287,9 @@ internal sealed partial class IslandNotice : Window
         {
             switch (button.Kind)
             {
-                // step 10: a planner reminder's buttons act on this island's panel (AgendaReminders.Owns, AgendaReminderAction).
+                case NoticeActions.ButtonKind.Sender when button.Action is { } reminder && AgendaReminders.Owns(notice):
+                    _deck.AgendaReminderAction(notice, reminder.Key);
+                    break;
                 case NoticeActions.ButtonKind.Sender when button.Action is { } action:
                     await Center.RunAsync(notice, action);
                     break;

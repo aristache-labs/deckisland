@@ -167,7 +167,8 @@ public partial class MainWindow : Window
         InitializeFocus();
         InitializeCapture();
         InitializeQuotaAgentPresence();
-        InitializeReminders();
+        InitializeAgenda();
+        InitializeAgendaStrip();
         InitializeCalls();
         InitializeScratchpad();
         InitializeConverter();
@@ -187,7 +188,7 @@ public partial class MainWindow : Window
         _host.ContextChanged += context =>
         {
             _context = context;
-            if (_expanded && !_preview && ReminderAlertId is null && _detailPopup is null && _popupReturnArea is null && AnchorMenu?.IsOpen != true && !ShelfHolds && !_vaultDialogOpen)
+            if (_expanded && !_preview && ReminderAlertId is null && _detailPopup is null && _popupReturnArea is null && AnchorMenu?.IsOpen != true && !ShelfHolds && !AgendaHolds && !_vaultDialogOpen)
             {
                 _expanded = false;
                 PanelClosed();
@@ -214,7 +215,7 @@ public partial class MainWindow : Window
         Deactivated += (_, _) => ReleaseKeyboard(giveBack: false);
         Closed += (_, _) => WatchOutsidePress(false);
         // Esc also leaves move mode (MainWindow.Move.cs).
-        SourceInitialized += (_, _) => { WindowsHost.ConfigureOverlay(this, Settings.WindowCapture); _escapeDismissal = new EscapeDismissal(this, () => { if (_moveArmed) CancelMove(); else if (!CloseCallDevicePicker(restoreFocus: true) && !ShelfEscape()) SetExpanded(false, keyboard: true); }); };
+        SourceInitialized += (_, _) => { WindowsHost.ConfigureOverlay(this, Settings.WindowCapture); _escapeDismissal = new EscapeDismissal(this, () => { if (_moveArmed) CancelMove(); else if (!CloseCallDevicePicker(restoreFocus: true) && !ShelfEscape() && !AgendaEscape() && !NoticeSearchEscape()) SetExpanded(false, keyboard: true); }); };
         Loaded += async (_, _) =>
         {
             // Each step on its own (App.Step): an error in one used to end the handler there, and a panel that never came to
@@ -236,7 +237,7 @@ public partial class MainWindow : Window
         MouseWheel += PanelWheel;
         AttachMusicGestures();
         MouseRightButtonUp += (_, e) => { if (_moveArmed) { CancelMove(); e.Handled = true; return; } if (!_expanded || !Settings.RightClickSettings) return; _app.OpenSettings(); e.Handled = true; };
-        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { if (!CloseCallDevicePicker(restoreFocus: true)) SetExpanded(false, keyboard: true); e.Handled = true; } };
+        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { if (!CloseCallDevicePicker(restoreFocus: true) && !AgendaEscape() && !NoticeSearchEscape()) SetExpanded(false, keyboard: true); e.Handled = true; } };
         // A scale change moves the window to a rectangle Windows suggests; the island is centred again.
         // DpiChanged is a bubbling event: every Image raises it when its own DPI changes. Once the window has moved to a
         // monitor with another scale, each image the panel rebuilds while it is laid out reports a change, and laying out
@@ -900,6 +901,7 @@ public partial class MainWindow : Window
         _app.UpdateCollectionLatency();
         WatchOutsidePress(false);
         ResetShelf();
+        AgendaPanelClosed();
         NoticesPanelClosed();
         HotkeyPanelCollapsed();
         ReplayCompactTitle();
@@ -1297,7 +1299,7 @@ public partial class MainWindow : Window
             _hover.Stop();
             if (ReminderAlertId is not null) return;
             if (_expanded && !_preview) WatchOutsidePress(true);
-            if (!_expanded || _preview || _pageSwitchHold.IsEnabled || _detailPopup is not null || AnchorMenu?.IsOpen == true || ShelfHolds) return;
+            if (!_expanded || _preview || _pageSwitchHold.IsEnabled || _detailPopup is not null || AnchorMenu?.IsOpen == true || ShelfHolds || AgendaHolds) return;
             // A press outside closes the panel at once (MainWindow.OutsidePress.cs).
             int delay = _pressedOutside ? 1 : Math.Max(_popupReturnArea is null ? 1 : 50, Settings.CloseDelay);
             _leftAt = Environment.TickCount64;
@@ -1310,7 +1312,7 @@ public partial class MainWindow : Window
     internal void CheckPointerExit(Point screenPoint)
     {
         if (IsHotkeyPinned || ToolPinHolds || Resizing || ReminderAlertId is not null) { _leave.Stop(); return; }
-        if (_pointerInside || _preview || _pageSwitchHold.IsEnabled || _detailPopup is not null || AnchorMenu?.IsOpen == true || ShelfHolds) { _leave.Stop(); return; }
+        if (_pointerInside || _preview || _pageSwitchHold.IsEnabled || _detailPopup is not null || AnchorMenu?.IsOpen == true || ShelfHolds || AgendaHolds) { _leave.Stop(); return; }
         // Closing a calendar with either button must leave a path back to the results.
         // Keep checking until the cursor leaves that area; entering the island restores normal hover behavior.
         if (_popupReturnArea is { } area && area.Contains(screenPoint) && !_pressedOutside) return;

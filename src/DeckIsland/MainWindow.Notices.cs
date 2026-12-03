@@ -1,3 +1,4 @@
+using DeckIsland.Core.Agenda;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -56,7 +57,7 @@ public partial class MainWindow
         AgentHookPresence.Changed += NoticesChanged;
         SubscribeAgents();
         SubscribeSessions();
-        // step 11: SubscribeAgenda.
+        SubscribeAgenda();
         _app.Notices.Icons.Loaded += NoticeIconLoaded;
         PrepareNoticeWindow();
     }
@@ -80,6 +81,7 @@ public partial class MainWindow
         if (_noticesSubscribed) { _app.Notices.Changed -= NoticesChanged; _app.Notices.Icons.Loaded -= NoticeIconLoaded; AgentHookPresence.Changed -= NoticesChanged; }
         _noticesSubscribed = false;
         UnsubscribeAgents();
+        UnsubscribeAgenda();
         UnsubscribeSessions();
         _noticePrebuild?.Stop(); _noticePrebuildAt = 0;
         if (_app.Notices is not null) { _liveRows.Clear(); WatchPageLive(); }

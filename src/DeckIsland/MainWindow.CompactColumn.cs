@@ -55,7 +55,7 @@ public partial class MainWindow
         var devices = Show(CompactPart.Devices) ? CompactDevices(scale) : null;
         var weather = Show(CompactPart.Weather) ? CompactWeather(scale, vertical: true) : null;
         var screenTime = Show(CompactPart.ScreenTime) ? CompactScreenTime(scale, vertical: true) : null;
-        var nextEvent = Show(CompactPart.NextEvent) ? CompactNextEvent(scale, vertical: true) : null;
+        var nextEvent = Show(CompactPart.NextEvent) ? CompactAgendaColumn(scale, column) : null;
         var notices = Show(CompactPart.Notices) ? CompactAttention(scale, 0) : null;
         // The date (Minimal only) takes the focus slot: a running session leaves Minimal showing only the session.
         var focus = CaptureBadge(scale) ?? (Show(CompactPart.Focus) ? CompactFocus(scale) : CompactDate(scale));

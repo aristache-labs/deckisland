@@ -59,5 +59,5 @@ public static class AgendaMigration
     }
 
     private static AgendaEvent ReminderEvent(string id, string title, DateTime start, DateTime created, AgendaRepeat repeat)
-        => new() { Id = id, Title = title, Start = start, End = start.AddMinutes(1), Created = created, Remind = 0, Repeat = repeat };
+        => new() { Id = id, Title = title, Start = start, End = start.AddMinutes(AgendaCalendar.DefaultEventLength), Created = created, Remind = 0, Repeat = repeat };
 }

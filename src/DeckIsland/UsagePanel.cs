@@ -173,7 +173,7 @@ public partial class MainWindow
     {
         if (UsageContent is null) return;
         CalendarContent.Visibility = CurrentPage == DeckPage.Calendar ? Visibility.Visible : Visibility.Collapsed;
-        if (CurrentPage == DeckPage.Calendar) { RenderCalendar(); return; }
+        if (CurrentPage == DeckPage.Calendar) { RenderAgendaPage(); return; }
         ScreenTimeContent.Visibility = CurrentPage == DeckPage.ScreenTime ? Visibility.Visible : Visibility.Collapsed;
         if (CurrentPage == DeckPage.ScreenTime) { RenderScreenTime(); return; }
         VaultContent.Visibility = CurrentPage == DeckPage.Vault ? Visibility.Visible : Visibility.Collapsed;

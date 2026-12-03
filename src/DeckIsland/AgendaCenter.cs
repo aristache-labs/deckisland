@@ -34,7 +34,7 @@ internal sealed class AgendaCenter : IDisposable
     // Missed reminders are looked for this far back at most.
     private static readonly TimeSpan RemindLookBack = TimeSpan.FromDays(2);
     private readonly AgendaStore _store;
-    private readonly DeckSettings? _legacy;
+    private DeckSettings? _legacy;
     private readonly Dispatcher _dispatcher;
     private readonly DispatcherTimer _save, _retry;
     private readonly PromptTimer _remind;
@@ -50,6 +50,7 @@ internal sealed class AgendaCenter : IDisposable
     private bool _loaded, _loading, _merging, _dirty, _disposed;
 
     public AgendaBook Book { get; } = new();
+    public bool Ready => _loaded;
     // How the last reading went; null until the first one has finished.
     public AgendaReadState? ReadState { get; private set; }
     // The name the unreadable file was given when it was moved aside (ReadState Recovered).
@@ -234,10 +235,11 @@ internal sealed class AgendaCenter : IDisposable
         try
         {
             var now = Clock();
+            var legacy = _legacy;
             read = await Task.Run(() =>
             {
                 var file = _store.Read(now);
-                if (file.Writable && _legacy is not null && AgendaMigration.ImportLegacy(file.Data, _legacy, now, TimeZoneInfo.Local) is { } migrated)
+                if (file.Writable && legacy is not null && AgendaMigration.ImportLegacy(file.Data, legacy, now, TimeZoneInfo.Local) is { } migrated)
                 {
                     _store.Write(migrated);
                     return file with { Data = migrated };
@@ -253,6 +255,7 @@ internal sealed class AgendaCenter : IDisposable
         if (read.Writable)
         {
             _loaded = true;
+            _legacy = null;
             _merging = true;
             try { Book.MergeLoaded(read.Data); }
             finally { _merging = false; }

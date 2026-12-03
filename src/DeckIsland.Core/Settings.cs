@@ -981,6 +981,14 @@ public sealed class DeckSettings
     // reminder off (AgendaReminders.SnoozeChoices). AgendaLeftTodos: what becomes of unfinished to-dos of earlier days.
     // AgendaDoneTodos: where a day's ticked to-dos show. AgendaFromNotices: a notice that names a time offers to add it as an
     // event; off, the time is not looked for, and the notice can still be added by hand.
+    public AgendaStripMode AgendaStripMode { get; set; }
+    public bool AgendaStripEvents { get; set; } = true;
+    public bool AgendaStripTodos { get; set; } = true;
+    public bool AgendaStripNote { get; set; } = true;
+    public AgendaStripEventForm AgendaStripEventForm { get; set; }
+    public AgendaStripTodoForm AgendaStripTodoForm { get; set; }
+    public AgendaView AgendaView { get; set; }
+    public bool AgendaBlocks { get; set; }
     public AgendaWeekStart AgendaWeekStart { get; set; }
     public int AgendaEventMinutes { get; set; } = AgendaCalendar.DefaultEventLength;
     public int? AgendaRemindTimed { get; set; } = AgendaReminders.DefaultTimed;
@@ -1502,6 +1510,10 @@ public sealed class DeckSettings
         NoticeStaySeconds = Math.Clamp(NoticeStaySeconds, MinNoticeStay, MaxNoticeStay);
         NoticeStyles ??= new();
         NoticeStyles.Normalize();
+        if (!Enum.IsDefined(AgendaStripMode)) AgendaStripMode = AgendaStripMode.Auto;
+        if (!Enum.IsDefined(AgendaStripEventForm)) AgendaStripEventForm = AgendaStripEventForm.Title;
+        if (!Enum.IsDefined(AgendaStripTodoForm)) AgendaStripTodoForm = AgendaStripTodoForm.Count;
+        if (!Enum.IsDefined(AgendaView)) AgendaView = AgendaView.Events;
         if (!Enum.IsDefined(AgendaWeekStart)) AgendaWeekStart = AgendaWeekStart.Monday;
         if (!AgendaCalendar.EventLengths.Contains(AgendaEventMinutes)) AgendaEventMinutes = AgendaCalendar.DefaultEventLength;
         // A reminder out of range for its kind of event is none, as an event's own is (AgendaReminders.Normalize).

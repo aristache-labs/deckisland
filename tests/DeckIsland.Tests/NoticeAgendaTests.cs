@@ -1,6 +1,7 @@
 using DeckIsland.Core;
 using DeckIsland.Core.Agenda;
 using DeckIsland.Core.Notices;
+using DeckIsland.Core.Mail;
 
 // What the notices page offers for a notice (NoticeAgenda): which notices offer times, a code or a to-do, a reminder's own event
 // before the times in its words, the past dropped, the times already added, and the titles and words taken. A made-up zone.
@@ -20,8 +21,33 @@ internal static class NoticeAgendaTests
     {
         string language = Loc.Language;
         Loc.Use(Loc.Chinese);
-        try { Checks(check); }
+        try { Checks(check); MailEvent(check); }
         finally { Loc.Use(language); }
+    }
+
+    private static void MailEvent(Action<string, bool> check)
+    {
+        var received = new DateTimeOffset(2026, 12, 3, 8, 20, 0, TimeSpan.FromHours(8));
+        var viewed = new DateTime(2026, 12, 3, 8, 22, 0);
+        var account = new MailAccount { Provider = MailProviders.Gmail, Address = "reader@gmail.com" };
+        var message = new MailMessage(1, 1, "Sender", "sender@example.com", "Re: team sync",
+            "On Thu, Dec 3, 2026 at 8:18 AM Sender wrote:", received);
+        var notice = new NoticeHub().Receive(MailNotices.Notice(account, message, received), received).Notice!;
+        var offer = NoticeAgenda.Open(NoticeAgenda.Read(notice, China), viewed);
+        check("Agenda: a date in a Gmail message becomes an Add event offer",
+            offer is { Kind: NoticeAgendaKind.Times, Times: [var time] } && time.Moment.Start == viewed.Date.AddHours(8).AddMinutes(18)
+            && !time.Moment.InTitle);
+
+        var moment = offer.Times[0].Moment;
+        var book = new AgendaBook();
+        var added = book.AddEvent(NoticeAgenda.EventTitle(notice, offer.Times[0]), moment.Start,
+            AgendaCalendar.NewEventEnd(moment.Start, AgendaCalendar.DefaultEventLength), moment.AllDay, viewed, source: AgendaSource.From(notice));
+        var reopened = new AgendaBook(AgendaStore.Parse(AgendaStore.Serialize(book.Snapshot())));
+        check("Agenda: a mail event persists with its source and can be undone",
+            added is not null && reopened.FromNotice(notice.Id).Events.Single().Id == added.Id
+            && NoticeAgenda.NotAdded(offer.Times, reopened.FromNotice(notice.Id)).Count == 0
+            && reopened.RemoveEvent(added.Id) is not null
+            && NoticeAgenda.NotAdded(offer.Times, reopened.FromNotice(notice.Id)).Count == 1);
     }
 
     private static void Checks(Action<string, bool> check)
