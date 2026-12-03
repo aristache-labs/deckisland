@@ -74,6 +74,13 @@ DeckIsland 平时位于屏幕顶部中央，提供刘海（默认）、胶囊和
 
 - 默认显示在其他窗口上方；也可以改为像普通窗口一样被其他窗口遮挡，展开时再显示在最前面（设置 › 常规 › 窗口行为）。
 
+### 通知、Agent、邮箱与日程
+
+- **通知**：Windows 应用发送的通知、`brim` 命令行、编程 Agent 和邮箱的消息，以辉光或液态效果和可选的提示音显示在岛上，并保存在通知页中，可按来源筛选、搜索、全部已读，也可以暂停一小时。详见[通知](docs/zh-CN/notices.md)。
+- **Agent**：为 Claude Code、Codex、Cursor 等十多种工具安装钩子后，收起的岛上会显示各会话的状态，并可以直接在岛上允许、拒绝或回答。详见 [Agent](docs/zh-CN/agents.md)。
+- **邮箱**：以只读方式提示 IMAP 邮箱（Outlook 通过浏览器登录）的新邮件，验证码可一键复制。详见[邮箱](docs/zh-CN/mail.md)。
+- **日程与待办**：月历、日程（可重复、可提醒）、待办和每天一则便签，支持只读的 ICS 日历，也可以从通知中加入。详见[日程与待办](docs/zh-CN/planner.md)。
+
 ### AI 用量
 
 <img src="docs/zh-CN/images/usage.png" width="100%" alt="AI 用量页：Claude、Codex、Cursor、Antigravity 四列配额">

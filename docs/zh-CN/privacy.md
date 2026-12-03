@@ -33,7 +33,7 @@ DeckIsland 仅读取应用已有的登录状态与用量记录，不会修改、
 | 文件 | 内容 |
 | --- | --- |
 | `settings.json` | 设置，不含任何登录令牌或 API 密钥 |
-| `secrets.dat` | 手动填写的 API 密钥与 WorkBuddy 的登录凭据，使用 Windows 的加密功能按当前用户加密 |
+| `secrets.dat` | 手动填写的 API 密钥、WorkBuddy 的登录凭据，以及已连接[邮箱](mail.md)的授权码或登录凭据，使用 Windows 的加密功能（DPAPI）按当前用户加密；不包含在导出的配置中 |
 | `mimo-session.dat` | Xiaomi MiMo 的小米账号登录信息，使用 Windows 的加密功能按当前用户加密 |
 | `model-prices.json`、`manual-model-prices.json` | 同步的模型单价、手动添加的单价 |
 | `official-prices.json` | 从 OpenRouter 同步的模型厂商官方渠道单价，只包含记录中用到的模型，以及 Kimi Code 计费所需的 Kimi K3、K3.1 Pro 与 K3.1 Pro Highspeed。没有这个文件时，读取旧版本保存的 `moonshot-prices.json` |
@@ -48,10 +48,12 @@ DeckIsland 仅读取应用已有的登录状态与用量记录，不会修改、
 | `sensor-stops.json`、`sensor-pending.json` | 系统监控因电脑卡住而停止读取的项目（硬盘或显卡的型号、主板型号与 BIOS 版本），以及正在读取的项目，用于在下次启动时发现上次卡住的读取；在设置中重新开启后删除对应记录 |
 | `crash.log` | 错误记录，超过 1 MB 时清空 |
 | `monitor.log` | 系统监控读取失败的记录（错误信息，以及读取没有回应的硬盘、显卡或主板的名称），同一项失败十分钟内只记一次，不含读数；超过 1 MB 时清空 |
+| `notices\notices.dat`、`sounds\` | [通知历史](notices.md#历史与隐私)（默认保留 24 小时、最多 500 条；使用 Windows 的加密功能按当前用户加密；不保存原始通知内容、附件和图片），以及你导入的提示音文件 |
+| `agenda.json` | 你的[日程、待办与便签](planner.md#数据)：明文 JSON，不加密，不包含在导出的配置中；无法解析的文件会改名为 `agenda.broken-*.json` 留在旁边 |
 
 ## 联网与安全
 
-- 仅连接以下地址：各工具的官方接口、你在设置中填写的站点、OpenRouter 模型目录及记录中用到的模型的渠道列表（同步模型单价，只发送模型名称）、歌词服务（LRCLIB、网易云音乐、QQ 音乐、酷狗音乐）、播放器提供的封面地址，以及 GitHub Releases（检查更新；启用增强传感器时下载传感器服务与 PawnIO 官方模块）。
+- 仅连接以下地址：各工具的官方接口、你在设置中填写的站点、OpenRouter 模型目录及记录中用到的模型的渠道列表（同步模型单价，只发送模型名称）、歌词服务（LRCLIB、网易云音乐、QQ 音乐、酷狗音乐）、播放器提供的封面地址，以及 GitHub Releases（检查更新；启用增强传感器时下载传感器服务与 PawnIO 官方模块），以及你所连接邮箱的服务器。
 - Claude 桌面版的数据目录包括 `%APPDATA%\Claude`、商店版 `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude` 和 `%LOCALAPPDATA%\Packages\AnthropicPBC.Claude_*\LocalCache\Roaming\Claude`，以及 `%LOCALAPPDATA%\Claude-Data\<安装名>`。
 - 读取的登录令牌仅在内存中使用，不写入磁盘；Claude 桌面版与 Grok Bot 桌面版的登录缓存使用当前用户的 Windows 加密功能在内存中解密。
 - 自定义脚本在沙盒中运行，无法访问文件、进程或 .NET 对象，限制详见[支持的工具](ai-tools.md#自定义脚本)。
@@ -61,6 +63,8 @@ DeckIsland 仅读取应用已有的登录状态与用量记录，不会修改、
 - 帧率默认不读取。开启“显示帧率”时，需要把当前用户加入 Windows 的“Performance Log Users”组，Windows 会请求一次管理员确认；之后只读取前台程序绘制画面的事件，用来计算帧率并显示程序名称，不保存、不上传。
 - 设备电量只在设备电量页、收起行的“设备电量”或“设置 › 显示与设备”显示时读取，不保存、不上传，也不联网。蓝牙设备的电量来自 Windows 自己读取的数值（与“Windows 设置 › 蓝牙和其他设备”一致），必要时读取设备的蓝牙电池服务；使用 2.4G 接收器或数据线的设备通过其 HID 接口发送只读查询；Xbox 手柄通过 Windows 游戏控制器接口；AirPods 与 Beats 只在已连接时从近距离的蓝牙广播中读取；手机的电量优先来自 Phone Link 在本机保存的“开始”面板卡片（只读该文件，不通过它联网），未连接时回退到蓝牙。支持的品牌见[设备电量支持](devices.md)。不会配对、断开或改动任何设备与 Windows 设置，不需要管理员权限，不安装驱动。在设置中调整过顺序、名称、颜色或显示位置的设备记在 `settings.json` 里（设备标识、名称、类型、自定义名称、颜色与显示位置）。
 - 剪贴板记录只在“记录剪贴板”开启时读取系统剪贴板中的文字和图片，连同复制它的应用的进程名一起保存在本机，不上传。“不记录的应用”中的应用，以及密码管理器等应用声明不希望被剪贴板历史保存的内容，不会记录。文件中转只记录文件的路径，并读取文件的图标、大小和修改时间用于显示，不读取文件内容，也不复制文件。详见[剪贴板与文件中转](clipboard.md)。
+- 通知在本机处理：Windows 应用发来的通知、`brim` 发送的消息和编程 Agent 的会话都不会离开这台电脑。唯一的例外是你连接的[邮箱](mail.md)：DeckIsland 直接连接该邮箱自己的 IMAP 服务器（端口 993，TLS；Outlook 邮箱通过微软的登录页面），只读取新邮件的发件人、主题、时间和正文开头。
+- 开启某个 [Agent](agents.md) 时，DeckIsland 会把自己的钩子写入该工具自己的设置文件（或其旁的插件、模组文件），并先保留一份 `.deckisland-backup` 备份；关闭时再移除。钩子只通过本机命名管道与 DeckIsland 通信。
 - 律动条所用的声音仅在内存中分析，不会保存。
 
 ## 网易云音乐完整控制

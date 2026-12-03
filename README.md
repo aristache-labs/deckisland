@@ -51,6 +51,7 @@ DeckIsland continues [BrimDeck](https://github.com/MoFeng2223/BrimDeck) by MoFen
   - [The app](#the-app)
     - [Collapsed styles](#collapsed-styles)
     - [Readouts and notifications](#readouts-and-notifications)
+    - [Notices, agents, mail and planner](#notices-agents-mail-and-planner)
     - [AI usage](#ai-usage)
     - [Music](#music)
     - [System monitor](#system-monitor)
@@ -142,6 +143,13 @@ DeckIsland sits at the top center of the screen and comes in three styles: Notch
 Short readouts appear in the collapsed island itself, which takes their width for the moment and then goes back: volume and brightness (a level bar), battery (charging, unplugged, low), a Bluetooth device connecting or disconnecting, Caps, Num and Scroll Lock, and downloads in your Downloads folder with their speed. A dot on the island lights while the microphone, camera or screen capture is live, with the apps listed on hover and a list of apps to ignore.
 
 Windows notifications show as a card (the app's icon, the title and the message) and are kept in a **Notifications** tab, stacked by app: press a stack to open it downward, press a notice to open its app. Reading Windows notifications needs a package identity, which `scripts/notifications/register.ps1` registers once (see [Local setup](#5-mirror-windows-notifications-optional)). Every readout can be switched off in Settings › Notifications and HUDs.
+
+### Notices, agents, mail and planner
+
+- **Notices**: the notifications Windows apps send, messages from the `brim` command line, coding agents and mailboxes show on the island with a Glow or Liquid effect and optional sounds, and are kept in the Notifications page with source filters, search, Read all and a one-hour pause. See [Notices](docs/en-US/notices.md).
+- **Agents**: hooks for Claude Code, Codex, Cursor and a dozen more tools show each session's state on the collapsed island, and let you allow, deny or answer on the island. See [Agents](docs/en-US/agents.md).
+- **Mailboxes**: new mail from an IMAP mailbox (or Outlook through the browser sign-in) is announced read-only, with verification codes copyable in one click. See [Mailboxes](docs/en-US/mail.md).
+- **Events and to-dos**: a month grid with events (repeating, with reminders), to-dos and a note a day, read-only ICS calendars, and items added from notices. See [Events and to-dos](docs/en-US/planner.md).
 
 ### AI usage
 

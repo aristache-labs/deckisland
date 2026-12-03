@@ -43,3 +43,6 @@ dev-docs/
 TokenEconomizer/
 # WPF build temp projects
 *_wpftmp.csproj
+
+# docs/*/agents.md is documentation, not the AGENTS.md instructions file
+!docs/*/agents.md
