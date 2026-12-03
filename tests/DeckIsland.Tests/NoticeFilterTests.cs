@@ -149,8 +149,10 @@ internal static class NoticeFilterTests
         var narrow = NoticeToolbarFit.Fit(250, trailing, words);
         check("fit: at 250 the filter shows icons", narrow.Form == NoticeFilterForm.Icons && narrow.FilterWidth == NoticeToolbarFit.IconsWidth(23, 3));
         check("fit: the filter never reaches the buttons", 250 - trailing - NoticeToolbarFit.LeadGap >= narrow.FilterWidth);
-        check("fit: without room for the icons the filter is left out", NoticeToolbarFit.Fit(150, trailing, words).Form == NoticeFilterForm.None);
-        check("fit: the agents head has no buttons, the filter keeps the whole row", NoticeToolbarFit.Fit(180, 0, words).Form == NoticeFilterForm.Text);
+        var minimum = NoticeToolbarFit.Fit(213, trailing, words);
+        check("fit: at the minimum list width all filters fit and the read controls wrap",
+            minimum is { Form: NoticeFilterForm.Icons, WrapTrailing: true } && minimum.FilterWidth <= 213);
+        check("fit: the filter and read controls share one row when the icons fit", !narrow.WrapTrailing);
         check("fit: no filter offered, none shown", NoticeToolbarFit.Fit(370, trailing, []).Form == NoticeFilterForm.None);
         check("fit: the icon form is \"全部\" with its padding and 27 per icon", NoticeToolbarFit.IconsWidth(23, 3) == 4 + 23 + 12 + 3 * 27);
         check("fit: the box stops 20 short of the title word and is 400 at most", NoticeToolbarFit.Box(370, 50) == 300 && NoticeToolbarFit.Box(900, 50) == NoticeToolbarFit.BoxMost);

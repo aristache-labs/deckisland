@@ -54,8 +54,9 @@ public partial class MainWindow
     private Grid? _noticeRow, _noticeHeadHost;
     private StackPanel? _noticeTools;
     private FrameworkElement? _noticeTitle, _noticeCount;
-    // The width of "全部已读" and "未读" (NoticeToolbarFit.Fit).
+    // Reserve the same width for the read controls across all source tabs (NoticeToolbarFit.Fit).
     private double _noticeTrailing;
+    private StackPanel? _noticeReadPills;
     private Button? _noticeSearchButton;
 
     // The inner width of the page's right pane, as the page shares its width between its two columns (RenderNotices); used before
@@ -89,6 +90,14 @@ public partial class MainWindow
         _noticeFamily = NoticeFamilies.Settle(_noticeFamily, families);
         double width = row.ActualWidth > 0 ? row.ActualWidth : NoticeRowWidth();
         var plan = NoticeToolbarFit.Fit(width, _noticeTrailing, families.Select(family => AgendaDraw.Width(NoticeFamilies.Label(family), FamilyFont)).ToList());
+        if (_noticeReadPills is { } pills)
+        {
+            bool wrap = plan.WrapTrailing && pills.Visibility == Visibility.Visible;
+            Grid.SetRow(pills, wrap ? 1 : 0);
+            Grid.SetColumn(pills, wrap ? 0 : 2);
+            Grid.SetColumnSpan(pills, wrap ? 3 : 1);
+            row.RowDefinitions[1].Height = wrap ? new GridLength(UnreadHeight + 4) : new GridLength(0);
+        }
         var button = NoticeSearchGlyph();
         var host = NoticeSearchHost();
         var box = _noticeSearchBox!;

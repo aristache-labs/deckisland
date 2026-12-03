@@ -1754,15 +1754,21 @@ public partial class MainWindow
     private Grid NoticeFilterRow(NoticeCenter center, bool sessionsHead)
     {
         var pills = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        if (!sessionsHead) { pills.Children.Add(ReadAllButton(center)); pills.Children.Add(UnreadToggle()); }
+        pills.Children.Add(ReadAllButton(center));
+        pills.Children.Add(UnreadToggle());
+        pills.HorizontalAlignment = HorizontalAlignment.Right;
         pills.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        var row = new Grid { Height = Math.Max(_header.SwitchHeight, NoticeToolbarFit.SearchButton) };
+        var row = new Grid();
+        row.RowDefinitions.Add(new RowDefinition { Height = new GridLength(Math.Max(_header.SwitchHeight, NoticeToolbarFit.SearchButton)) });
+        row.RowDefinitions.Add(new RowDefinition { Height = new GridLength(0) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         Grid.SetColumn(pills, 2);
         row.Children.Add(pills);
         _noticeRow = row; _noticeTrailing = pills.DesiredSize.Width;
+        _noticeReadPills = pills;
+        if (sessionsHead) pills.Visibility = Visibility.Collapsed;
         row.SizeChanged += (_, e) => { if (e.WidthChanged && ReferenceEquals(_noticeRow, row)) RenderNoticeToolbar(); };
         return row;
     }
