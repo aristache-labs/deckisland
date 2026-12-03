@@ -862,7 +862,7 @@ public partial class MainWindow
         MarkReadOnPage(center, focus);
         KeepNoticeForm(focus);
         _focusKey = FocusKey(focus, now);
-        if (focus is null) { _noticeRow = null; RenderNoticeToolbar(); NotificationsContent.Children.Add(_pageEmpty = Empty(center)); WatchPageLive(); return; }
+        if (focus is null) { _noticeRow = null; _noticeHeadHost = null; RenderNoticeToolbar(); NotificationsContent.Children.Add(_pageEmpty = Empty(center)); WatchPageLive(); return; }
         // The columns share the width by proportion, but the list never gets less than ListMinimum: at the narrowest page (440) the
         // proportion alone left it about 170 DIP, too little for a title, a time and a header.
         NotificationsContent.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(452, GridUnitType.Star), MinWidth = FocusMinimum });
@@ -1512,18 +1512,24 @@ public partial class MainWindow
         // The turns of the session in the focus, in place of the notices (its clock button).
         if (_turnsOf is { } turnsOf)
         {
-            if (IsSession(focus) && focus.ReplaceKey == turnsOf && SessionOf(focus) is { } shownSession) { _pageListed = []; _noticeRow = null; return TurnsColumn(shownSession, now); }
+            if (IsSession(focus) && focus.ReplaceKey == turnsOf && SessionOf(focus) is { } shownSession) { _pageListed = []; _noticeRow = null; _noticeHeadHost = null; return TurnsColumn(shownSession, now); }
             _turnsOf = null; _turnShown = 0;
         }
         var column = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
         var border = new Border { BorderBrush = UI.Brush(UI.Hairline), BorderThickness = new Thickness(1, 0, 0, 0), Padding = new Thickness(14, 0, 0, 0), Child = column };
-        // The title, its count and the tools on one line; when the column is too narrow for that the count goes under them (NoticeHead).
-        var head = new NoticeHead();
-        DockPanel.SetDock(head, System.Windows.Controls.Dock.Top); column.Children.Add(head);
         var family = _noticeFamily;
         // "Agent" lists the sessions: its head says how many, and under it how many are in each state.
         bool sessionsHead = family == NoticeFamily.Agents;
-        head.Children.Add(UI.Fixed(sessionsHead ? Loc.T("会话", "Sessions") : Loc.T("通知", "Notices"), 15, 20, UI.Primary, FontWeights.SemiBold));
+        // Row 1: the source filter at the left, "全部已读" and "未读" at the right (the sessions' head has neither).
+        var filterRow = NoticeFilterRow(center, sessionsHead);
+        DockPanel.SetDock(filterRow, System.Windows.Controls.Dock.Top); column.Children.Add(filterRow);
+        // Row 2: the title and its count, and at the right sync, pause and the magnifier; when the column is too narrow for that
+        // the count goes under them (NoticeHead). The search box opens over the tools, in the same cell.
+        var head = new NoticeHead();
+        var headHost = new Grid { Margin = new Thickness(0, 8, 0, 0), Children = { head } };
+        DockPanel.SetDock(headHost, System.Windows.Controls.Dock.Top); column.Children.Add(headHost);
+        var titleText = UI.Fixed(sessionsHead ? Loc.T("会话", "Sessions") : Loc.T("通知", "Notices"), 15, 20, UI.Primary, FontWeights.SemiBold);
+        head.Children.Add(titleText);
         var listed = Listed(center);
         var sessions = PageSessions();
         bool searching = _searchTerms.Count > 0;
@@ -1551,13 +1557,9 @@ public partial class MainWindow
         var countText = UI.Centered(count, 11.5, UI.Tertiary);
         countText.TextWrapping = TextWrapping.Wrap; countText.LineHeight = NoticeLines.CountLine; countText.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
         head.Children.Add(countText);
-        // Row 1 ends in "全部已读" and "未读"; the sessions' head has neither.
-        var tools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        if (!sessionsHead) { tools.Children.Add(ReadAllButton(center)); tools.Children.Add(UnreadToggle()); }
-        head.Children.Add(tools);
-        // Row 2: sync, pause, the source filter, the magnifier.
-        var toolRow = NoticeToolRow(center, sessionsHead);
-        DockPanel.SetDock(toolRow, System.Windows.Controls.Dock.Top); column.Children.Add(toolRow);
+        head.Children.Add(NoticeTools(center, sessionsHead));
+        _noticeHeadHost = headHost; _noticeTitle = titleText; _noticeCount = countText;
+        RenderNoticeToolbar();
         if (sessionsHead && sessions.Count > 0) column.Children.Add(SessionSummary(sessions.Values));
 
         // The rows out of view are not laid out again for every width of a drag (ViewportStack).
@@ -1736,24 +1738,33 @@ public partial class MainWindow
     }
     private const double UnreadHeight = 22;
 
-    // The page's second row, under the title: sync and pause, then the source filter and the magnifier, which the filter's code
-    // puts in (RenderNoticeToolbar).
-    private Grid NoticeToolRow(NoticeCenter center, bool sessionsHead)
+    // The page's first row: the source filter at the left (put in by RenderNoticeToolbar), "全部已读" and "未读" at the right. The
+    // filter fits the room they leave, and fits again when the row's width changes.
+    private Grid NoticeFilterRow(NoticeCenter center, bool sessionsHead)
+    {
+        var pills = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        if (!sessionsHead) { pills.Children.Add(ReadAllButton(center)); pills.Children.Add(UnreadToggle()); }
+        pills.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var row = new Grid { Height = Math.Max(_header.SwitchHeight, NoticeToolbarFit.SearchButton) };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(pills, 2);
+        row.Children.Add(pills);
+        _noticeRow = row; _noticeTrailing = pills.DesiredSize.Width;
+        row.SizeChanged += (_, e) => { if (e.WidthChanged && ReferenceEquals(_noticeRow, row)) RenderNoticeToolbar(); };
+        return row;
+    }
+
+    // The tools at the right of the title row: sync, pause, and the magnifier (put in by RenderNoticeToolbar).
+    private StackPanel NoticeTools(NoticeCenter center, bool sessionsHead)
     {
         var tools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         if (center.WindowsState != NoticeSourceState.Off && !sessionsHead)
             tools.Children.Add(IconToggle("", Loc.T("同步 Windows 通知", "Sync Windows notifications"), () => _ = SyncWindowsNotices()));
         tools.Children.Add(IconToggle(center.Paused ? "" : "", center.Paused ? Loc.T("恢复提醒", "Resume") : Loc.T("暂停提醒 1 小时", "Pause for 1 h"),
             () => { center.Pause(center.Paused ? null : TimeSpan.FromHours(1)); RenderNotices(); }));
-        var row = new Grid { Margin = new Thickness(0, 6, 0, 0) };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.Children.Add(tools);
-        _noticeRow = row; _noticeLeading = tools.Children.Count * NoticeToolbarFit.ToolWidth;
-        RenderNoticeToolbar();
-        return row;
+        return _noticeTools = tools;
     }
 
     // An empty list under the source filter: what the family has none of.
