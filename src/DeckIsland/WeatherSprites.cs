@@ -8,6 +8,16 @@ namespace DeckIsland;
 
 public partial class MainWindow
 {
+    // A weather code's icon at a size: the colour sprite (still when animate is off), or the line icon when not colourful or
+    // under high contrast.
+    internal static FrameworkElement WeatherGlyph(int? code, bool day, double size, Brush ink, bool highContrast, bool animate, bool colourful = true)
+    {
+        string icon = WeatherCondition(code, day).Icon;
+        var picture = highContrast || !colourful ? null : ColourfulWeatherIcon(icon, animate);
+        return new Viewbox { Width = size, Height = size, IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center, Child = picture ?? WeatherLineIcon(icon, size, ink) };
+    }
+
     internal static FrameworkElement? ColourfulWeatherIcon(string icon, bool animate)
     {
         if (icon == RainIcon) return ColourfulRainIcon(48, animate);

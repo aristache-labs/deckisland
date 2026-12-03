@@ -16,7 +16,7 @@ namespace DeckIsland;
 
 public partial class MainWindow
 {
-    private static readonly DependencyProperty SuppressMusicToolTipsProperty = DependencyProperty.RegisterAttached(
+    internal static readonly DependencyProperty SuppressMusicToolTipsProperty = DependencyProperty.RegisterAttached(
         "SuppressMusicToolTips", typeof(bool), typeof(MainWindow), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
     static MainWindow()
     {
@@ -351,7 +351,12 @@ public partial class MainWindow
             // A notice still on screen switches to the new title instead of giving way to the summary until playback starts.
             if (_mediaTrack is not null && Settings.MusicTrackNotice && notice) _trackNotice.Arm(now); else _trackNotice.Disarm();
         }
-        if (_trackNotice.Observe(_mediaTrack, now)) _trackNoticeUntil = now.AddSeconds(4);
+        if (_trackNotice.Observe(_mediaTrack, now))
+        {
+            // The music part shows it in its words (with Middle text None too); otherwise the whole island does, through the coordinator.
+            if (Settings.MusicTrackNoticeInPart) _trackNoticeUntil = now.AddSeconds(4);
+            else if (_mediaTrack is { Title.Length: > 0 }) _app.Notices.TryTrack(this, TimeSpan.FromSeconds(4));
+        }
         if (lyricsChanged) UpdateLyrics();
         if (changedSong || lyricsChanged || coverChanged || old?.State != _mediaTrack?.State || old?.HasTimeline != _mediaTrack?.HasTimeline) RenderCompact();
         if (IsMusicPage) RenderMusic();

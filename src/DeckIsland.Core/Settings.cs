@@ -570,6 +570,8 @@ public sealed class DeckSettings
     public bool ClockSeconds { get; set; }
     public CompactMusicText MusicText { get; set; }
     public bool MusicTrackNotice { get; set; } = true;
+    // Where it shows: the music part's words only (true, as before), or across the whole island as a notice does (IslandNotice).
+    public bool MusicTrackNoticeInPart { get; set; } = true;
     // A song taken as instrumental (Lyrics.Instrumental) shows its title in the collapsed lyric's place instead of "♪".
     public bool MusicInstrumentalTitle { get; set; }
     // With auto width (CompactAutoWidth), the collapsed middle text's room follows the length of what it shows, within
@@ -768,10 +770,37 @@ public sealed class DeckSettings
     public bool MonitorPower { get; set; } = true;
     // The devices page: the battery of the connected wireless devices (Devices); it reads them only while it shows.
     public bool WeatherEnabled { get; set; }
-    public bool ManualWeatherLocation { get; set; }
-    public bool WeatherFahrenheit { get; set; }
+    // The weather's places and settings, ported from BrimDeck (WeatherSettings.cs). Files from before the port kept one city
+    // (WeatherCity, ManualWeatherLocation) and the unit (WeatherFahrenheit); SettingsMigrations.WeatherFromSingleCity converts them.
+    public const int MaxWeatherCities = 10;
+    public List<City> WeatherCities { get; set; } = [];
+    public int WeatherSelected { get; set; } = -1;
+    public WeatherSettings Weather { get; set; } = new();
+    // The older names, still used by the dock, the widgets and the system monitor: views of the settings above, not saved.
+    [JsonIgnore] public bool ManualWeatherLocation { get => WeatherSelected >= 0; set { if (!value) WeatherSelected = -1; } }
+    [JsonIgnore] public bool WeatherFahrenheit
+    {
+        get => Weather.Temperature == TemperatureUnit.Fahrenheit;
+        set => Weather.Temperature = value ? TemperatureUnit.Fahrenheit : TemperatureUnit.Celsius;
+    }
+    [JsonIgnore] public WeatherCity? WeatherCity
+    {
+        get => WeatherCities.ElementAtOrDefault(WeatherSelected)?.ToWeatherCity();
+        set
+        {
+            if (value is null) { WeatherSelected = -1; return; }
+            var city = City.From(value);
+            int at = WeatherCities.FindIndex(known => known.Latitude == city.Latitude && known.Longitude == city.Longitude);
+            if (at < 0)
+            {
+                if (WeatherCities.Count >= MaxWeatherCities) WeatherCities.RemoveAt(WeatherCities.Count - 1);
+                WeatherCities.Add(city);
+                at = WeatherCities.Count - 1;
+            }
+            WeatherSelected = at;
+        }
+    }
     public bool ColourfulWeatherCard { get; set; }
-    public WeatherCity? WeatherCity { get; set; }
     public bool WidgetsPage { get; set; }
     public bool VaultPage { get; set; }
     public int VaultLockMinutes { get; set; } = VaultSession.DefaultMinutes;
@@ -1207,6 +1236,8 @@ public sealed class DeckSettings
         copy.MonitorCustomColors = (MonitorCustomColors ?? new()).Copy();
         copy._notchOrder = [.. _notchOrder]; copy._capsuleOrder = [.. _capsuleOrder]; copy._pageOrder = [.. _pageOrder];
         copy.Reminders = [.. Reminders ?? []];
+        copy.WeatherCities = [.. (WeatherCities ?? []).Select(city => city with { })];
+        copy.Weather = (Weather ?? new()).Copy();
         copy.SensorIgnoredApps = [.. SensorIgnoredApps ?? []];
         copy.ClockGradient = [.. ClockGradient ?? [.. ClockColors.Sunset]];
         copy.WorldClocks = [.. WorldClocks ?? []];
@@ -1268,7 +1299,22 @@ public sealed class DeckSettings
         MusicWidth = double.IsFinite(MusicWidth) ? Math.Clamp(MusicWidth, DeckPages.MinWidth, DeckPages.MaxWidth) : 440;
         MusicHeight = double.IsFinite(MusicHeight) ? Math.Clamp(MusicHeight, DeckPages.MinHeight, DeckPages.MaxHeight) : 200;
         MonitorWidth = double.IsFinite(MonitorWidth) ? Math.Clamp(MonitorWidth, DeckPages.MinWidth, DeckPages.MaxWidth) : MonitorSizes.Default.Width;
-        if (WeatherCity is { Valid: false }) WeatherCity = null;
+        // A selected city that is dropped falls back to the current location (-1), never to its neighbour.
+        int selectedBefore = WeatherSelected;
+        var kept = new List<(int Original, City City)>();
+        var cities = WeatherCities ?? [];
+        for (int i = 0; i < cities.Count; i++)
+        {
+            var city = cities[i];
+            if (city is null || string.IsNullOrWhiteSpace(city.Name) || !WeatherPoint.Valid(city.Latitude, city.Longitude)) continue;
+            kept.Add((i, city with { Name = city.Name.Trim(), LocationId = (city.LocationId ?? "").Trim() }));
+        }
+        WeatherCities = kept.Take(MaxWeatherCities).Select(entry => entry.City).ToList();
+        int selectedAt = selectedBefore >= 0 ? kept.FindIndex(entry => entry.Original == selectedBefore) : -1;
+        WeatherSelected = selectedAt >= 0 && selectedAt < WeatherCities.Count ? selectedAt : -1;
+        Weather ??= new(); Weather.Normalize();
+        // Without the current location the page shows a saved city: the first one when none is chosen.
+        if (!Weather.UseLocation && WeatherSelected < 0 && WeatherCities.Count > 0) WeatherSelected = 0;
         WidgetsWidth = double.IsFinite(WidgetsWidth) ? Math.Clamp(WidgetsWidth, DeckPages.MinWidth, DeckPages.MaxWidth) : 540;
         WidgetsHeight = double.IsFinite(WidgetsHeight) ? Math.Clamp(WidgetsHeight, 220, DeckPages.MaxHeight) : 292;
         CornerPercent = Math.Clamp(CornerPercent, 0, 100);

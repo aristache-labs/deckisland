@@ -33,6 +33,7 @@ public static class SettingsMigrations
             if (version > saved && version <= running) { apply(root); foreach (var values in profiles) apply(values); }
         MemoryModeFromSwitch(root);
         NoticesFromMirror(root, profiles);
+        WeatherFromSingleCity(root);
         var settings = root.Deserialize<DeckSettings>() ?? new();
         settings.Normalize();
         return settings;
@@ -139,6 +140,25 @@ public static class SettingsMigrations
         var styles = new Notices.NoticeLevelStyles();
         styles.Flash.Seconds = Notices.NoticeStyle.Step(seconds * (longer ? 2 : 1));
         root["NoticeStyles"] = JsonSerializer.SerializeToNode(styles);
+    }
+
+    // The weather ported from BrimDeck keeps a list of places (WeatherCities, WeatherSelected) and its settings (Weather). Before,
+    // one city (WeatherCity) was shown when ManualWeatherLocation was on, else the current location, and WeatherFahrenheit chose the
+    // unit. Not a step, as MemoryModeFromSwitch: it runs on a file with the old members and without the new ones.
+    private static void WeatherFromSingleCity(JsonObject root)
+    {
+        if (root.ContainsKey("WeatherCities") || !(root.ContainsKey("WeatherCity") || root.ContainsKey("ManualWeatherLocation") || root.ContainsKey("WeatherFahrenheit"))) return;
+        bool manual = root["ManualWeatherLocation"] is NodeValue m && m.TryGetValue(out bool on) && on;
+        bool fahrenheit = root["WeatherFahrenheit"] is NodeValue f && f.TryGetValue(out bool hot) && hot;
+        var cities = new JsonArray();
+        if (root["WeatherCity"] is JsonObject old && old.Deserialize<WeatherCity>() is { Valid: true } city)
+            cities.Add(JsonSerializer.SerializeToNode(City.From(city)));
+        root["WeatherCities"] = cities;
+        root["WeatherSelected"] = manual && cities.Count > 0 ? 0 : -1;
+        var weather = root["Weather"] as JsonObject ?? [];
+        weather["Temperature"] = (int)(fahrenheit ? TemperatureUnit.Fahrenheit : TemperatureUnit.Celsius);
+        root["Weather"] = weather;
+        foreach (var name in new[] { "WeatherCity", "ManualWeatherLocation", "WeatherFahrenheit" }) root.Remove(name);
     }
 
     private static bool Flag(JsonObject root, string name) => root[name] is not NodeValue value || !value.TryGetValue(out bool flag) || flag;

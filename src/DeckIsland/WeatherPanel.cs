@@ -16,24 +16,25 @@ public partial class MainWindow
     private const double MoonShrink = .8;
     private const string RainCloud = "M 5.5,15 A 3.5,3.5 0 0 1 5,8 A 5,5 0 0 1 14.6,7 A 4.1,4.1 0 0 1 18,15";
     private static readonly string[] RainDrops = ["M 8,15 L 6.5,19", "M 12.5,16 L 11,20", "M 17,15 L 15.5,19"];
-    private (WeatherReading? Reading, bool Loading, bool Setup, bool Stale, bool Fahrenheit, bool Colourful,
-        bool Motion, int Theme, string Language)? _weatherView;
+    // The weather page, ported from BrimDeck (WeatherView draws it). The collapsed part, the widgets and the dock keep reading
+    // App.CurrentWeather as before; the page fetches its own place through WeatherData.
+    private WeatherView? _weatherView;
 
     private void InitializeWeather()
     {
         _app.WeatherChanged += RenderWeatherChange;
-        WeatherContent.IsVisibleChanged += (_, e) => { if (!(bool)e.NewValue) _weatherView = null; };
         Closed += (_, _) =>
         {
             _app.WeatherChanged -= RenderWeatherChange;
             _app.PresentWeather(this, false);
+            ReleaseWeatherView();
         };
     }
 
     private void RenderWeatherChange()
     {
-        if (_expanded && CurrentPage == DeckPage.Weather) RenderWeather();
-        else if (!_expanded && Settings.ShowsWeather(EffectiveStyle)) RenderCompact();
+        if (_expanded && CurrentPage == DeckPage.Weather) return;
+        if (!_expanded && Settings.ShowsWeather(EffectiveStyle)) RenderCompact();
     }
 
     private void WeatherPage_Click(object sender, RoutedEventArgs e) => SelectPage(DeckPage.Weather);
@@ -62,6 +63,16 @@ public partial class MainWindow
         _ => ("–", Loc.T("未知天气", "Unknown conditions"))
     };
 
+    // The collapsed part's words (Settings > Weather > When collapsed): the place's first level apart, in the secondary color, when
+    // switched on; the condition before the temperature when switched on; the temperature as measured or as it feels.
+    internal static (string? Place, string Words) CompactWeatherWords(WeatherSettings weather, string place, int? code, bool day, double temperature, double? feels)
+    {
+        double shown = weather.CompactFeelsLike ? feels ?? temperature : temperature;
+        int degrees = (int)Math.Round(weather.Temperature == TemperatureUnit.Fahrenheit ? shown * 1.8 + 32 : shown, MidpointRounding.AwayFromZero);
+        string words = weather.CompactCondition && code is not null ? $"{WeatherCondition(code, day).Condition} {degrees}°" : $"{degrees}°";
+        return (weather.CompactCity && City.FirstOf(place).Split(',')[0].Trim() is { Length: > 0 } first ? first : null, words);
+    }
+
     private TextBlock WeatherText(string text, double size) => new()
     {
         Text = text, FontSize = size, Foreground = UI.Brush(Look.Primary),
@@ -73,8 +84,8 @@ public partial class MainWindow
     {
         if (!Settings.ShowsWeather(EffectiveStyle) || _app.CurrentWeather is not { } reading) return null;
         var (icon, condition) = WeatherCondition(reading.Code, reading.Daylight);
-        string temperature = WeatherTemperature(reading.Temperature);
-        var text = WeatherText($"{temperature}{(_app.WeatherStale ? "*" : "")}",
+        var (place, words) = CompactWeatherWords(Settings.Weather, WeatherPlace(reading), reading.Code, reading.Daylight, reading.Temperature, reading.FeelsLike);
+        var text = WeatherText($"{words}{(_app.WeatherStale ? "*" : "")}",
             CompactMusicLayout.CollapsedTextSize(Settings.QuotaRingStyle, scale, CompactFigureSize));
         bool nested = Settings.QuotaRingStyle == QuotaRingStyle.Nested && icon != "–";
         double statusSize = CompactMusicLayout.StatusRingSize(Settings.QuotaRingStyle, scale);
@@ -91,6 +102,14 @@ public partial class MainWindow
         mark.Margin = vertical ? new Thickness(0, 0, 0, 2 * scale) : new Thickness(0, 0, (Settings.QuotaRingStyle == QuotaRingStyle.Nested ? 5 : 3) * scale, 0);
         if (!vertical) CenterDigits(text, VisualTreeHelper.GetDpi(this).PixelsPerDip);
         var content = new StackPanel { Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal, Children = { mark, text } };
+        if (place is not null && !vertical)
+        {
+            var name = WeatherText(place, text.FontSize * .96);
+            name.Foreground = UI.Brush(Look.Secondary);
+            name.Margin = new Thickness(0, 0, 5 * scale, 0);
+            CenterDigits(name, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+            content.Children.Insert(0, name);
+        }
         if (vertical) { mark.HorizontalAlignment = text.HorizontalAlignment = HorizontalAlignment.Center; }
         content.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         content.Width = Math.Ceiling(content.DesiredSize.Width + 2 * scale);
@@ -104,213 +123,55 @@ public partial class MainWindow
     private void RenderWeather()
     {
         RefreshStatus();
-        UsageContent.Visibility = MusicContent.Visibility = MonitorContent.Visibility =
-            ShelfContent.Visibility = DevicesContent.Visibility = Visibility.Collapsed;
-        WeatherContent.Visibility = Visibility.Visible;
+        ShowPageContent(DeckPage.Weather);
         ModelToolbar.Visibility = ApplicationPages.Visibility = Visibility.Collapsed;
-        double height = ContentCanvas.Height;
-        if (!double.IsFinite(height)) return;
-        var header = PanelHeader.For(ToolbarFor(height), height < 170 ? 14 : 20);
-        ApplyHeader(Settings.UsagePage ? header.WithControlsOf(CachedUsageHeader()) : header);
-        WeatherContent.Margin = new Thickness(_header.Side, 0, _header.Side, MonitorBottom(height));
-
-        bool colourful = Settings.ColourfulWeatherCard && !Look.HighContrast;
-        var view = (_app.CurrentWeather, _app.WeatherLoading, _app.WeatherNeedsLocation, _app.WeatherStale,
-            Settings.WeatherFahrenheit, colourful, Animates, Look.Generation, Loc.Language);
-        if (_weatherView == view && WeatherContent.Children.Count > 0) return;
-        _weatherView = view;
-        var rows = new StackPanel();
-        Grid.SetIsSharedSizeScope(rows, true);
-        WeatherContent.Children.Clear();
-        WeatherContent.Children.Add(new ScrollViewer { Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-        if (_app.CurrentWeather is not { } reading)
+        double width = ContentCanvas.Width, height = ContentCanvas.Height;
+        if (!double.IsFinite(width) || !double.IsFinite(height)) return;
+        ApplyHeader(PanelHeader.For(ToolbarFor(height), height < 170 ? 14 : 20));
+        WeatherContent.Margin = new Thickness(_header.Side, WeatherView.Top(height), _header.Side, WeatherView.Bottom);
+        if (_weatherView is null)
         {
-            rows.Children.Add(WeatherText(_app.WeatherLoading ? Loc.T("正在加载天气…", "Loading weather…")
-                : _app.WeatherNeedsLocation ? Loc.T("请选择城市。", "Choose a city to see the weather.")
-                : Loc.T("天气暂不可用。", "Weather is currently unavailable."), 13));
-            var setup = new Button { Style = (Style)FindResource("PanelOutlineButton"), Content = Loc.T("天气设置", "Weather settings"),
-                HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
-            setup.Click += (_, _) => _app.OpenSettingsPage(SettingsWindow.WeatherSettingsPage);
-            rows.Children.Add(setup);
-            return;
+            if (!_expanded && !_preview) return;
+            _weatherView = new WeatherView(_app, this);
+            WeatherContent.Children.Clear();
+            WeatherContent.Children.Add(_weatherView);
         }
-
-        var (icon, condition) = WeatherCondition(reading.Code, reading.Daylight);
-        var (background, foreground) = WeatherCardColours(colourful ? icon : null);
-        var overview = new Grid();
-        overview.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(35, GridUnitType.Star) });
-        overview.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(65, GridUnitType.Star) });
-        rows.Children.Add(overview);
-
-        var hero = new DockPanel();
-        var facts = new StackPanel();
-        DockPanel.SetDock(facts, System.Windows.Controls.Dock.Bottom);
-        hero.Children.Add(facts);
-        var now = new StackPanel();
-        hero.Children.Add(now);
-        overview.Children.Add(new Border { Child = hero, Background = colourful ? background : UI.Brush(Look.Hex("fill")), Padding = new Thickness(10),
-            CornerRadius = new CornerRadius(Corner(12)), Margin = new Thickness(0, 0, 7, 0) });
-
-        TextBlock Current(string text, double size, bool bold = false)
-        {
-            var label = WeatherText(text, size);
-            label.Foreground = foreground;
-            if (bold) label.FontWeight = FontWeights.SemiBold;
-            return label;
-        }
-
-        var place = Current(WeatherPlace(reading), 12, true);
-        var location = new StackPanel { Orientation = Orientation.Horizontal, ToolTip = WeatherPlace(reading) };
-        var pin = new Path { Data = Geometry.Parse("M8,14 C5,10 3,8 3,5 A5,5 0 0 1 13,5 C13,8 11,10 8,14 Z M10,5 A2,2 0 1 1 6,5 A2,2 0 1 1 10,5"),
-            Stroke = foreground, StrokeThickness = 1.3, Width = 10, Height = 12, Stretch = Stretch.Uniform, Margin = new Thickness(0, 0, 4, 0) };
-        location.Children.Add(pin);
-        location.Children.Add(place);
-        now.Children.Add(location);
-
-        var currentTemperature = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 2) };
-        currentTemperature.Children.Add(ForecastIcon(icon, 44, foreground, animate: Animates));
-        var currentDegrees = Current(WeatherTemperature(reading.Temperature), 32, true);
-        currentDegrees.Margin = new Thickness(7, 0, 0, 0);
-        currentTemperature.Children.Add(currentDegrees);
-        now.Children.Add(currentTemperature);
-        now.Children.Add(Current(condition, 13, true));
-        var today = reading.Days.FirstOrDefault();
-        var feels = Current($"{Loc.T("体感", "Feels like")} {WeatherTemperature(reading.FeelsLike)} · {WeatherTemperature(today?.Low)}–{WeatherTemperature(today?.High)}", 11);
-        feels.TextWrapping = TextWrapping.Wrap;
-        now.Children.Add(feels);
-        if (_app.WeatherStale) now.Children.Add(Current(Loc.T("数据未更新", "Weather data is stale"), 11));
-        var chips = new StackPanel { Orientation = Orientation.Horizontal };
-        facts.Children.Add(new Viewbox { Child = chips, StretchDirection = StretchDirection.DownOnly,
-            HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 3) });
-        void Chip(string symbol, string label, string value, double? degrees = null)
-        {
-            var content = new StackPanel { Orientation = Orientation.Horizontal };
-            content.Children.Add(Current(symbol, 10));
-            content.Children.Add(Current(" " + value, 10, true));
-            if (degrees is { } direction)
-            {
-                var arrow = Current("↑", 10);
-                arrow.RenderTransformOrigin = new Point(.5, .5);
-                arrow.RenderTransform = new RotateTransform(direction + 180);
-                arrow.Margin = new Thickness(2, 0, 0, 0);
-                content.Children.Add(arrow);
-            }
-            AutomationProperties.SetName(content, $"{label} {value}");
-            chips.Children.Add(new Border { Child = content, Background = UI.Brush(Look.Hex("fillSelected")), Padding = new Thickness(4, 2, 4, 2),
-                Margin = new Thickness(0, 0, 3, 3), CornerRadius = new CornerRadius(Corner(5)), ToolTip = label });
-        }
-        Chip("≋", Loc.T("风速", "Wind speed"), reading.WindSpeed is { } wind ? $"{wind:0} km/h" : "—", reading.WindDirection);
-        Chip("◊", Loc.T("湿度", "Humidity"), reading.Humidity is { } humidity ? $"{humidity:0}%" : "—");
-        Chip("+", Loc.T("今日总降水量", "Today's total precipitation"), today?.PrecipitationMillimetres is { } rain ? $"{rain:0.##} mm" : "—");
-        var sun = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-        if (today?.Sunrise is { } rise && rise != today.Sunset) AddSun("↑", Loc.T("日出", "Sunrise"), rise);
-        if (today?.Sunset is { } set && set != today.Sunrise) AddSun("↓", Loc.T("日落", "Sunset"), set);
-        facts.Children.Add(sun);
-        void AddSun(string marker, string label, DateTime time)
-        {
-            var icon = new Path
-            {
-                Data = Geometry.Parse("M1,10 H15 M3,13 H13 M4,10 A4,4 0 0 1 12,10 M2,7 L3,8 M14,7 L13,8 " +
-                    (marker == "↑" ? "M8,0 V4 M6,2 L8,0 L10,2" : "M8,0 V4 M6,2 L8,4 L10,2")),
-                Stroke = foreground, StrokeThickness = 1.2, StrokeStartLineCap = PenLineCap.Round,
-                StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
-                Stretch = Stretch.Uniform, Width = 13, Height = 12, Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center
-            };
-            var item = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 0, 4, 0),
-                ToolTip = label, Children = { icon, Current($"{time:HH:mm}", 11) } };
-            AutomationProperties.SetName(item, $"{label} {time:HH:mm}");
-            sun.Children.Add(item);
-        }
-
-        var forecast = new StackPanel();
-        Grid.SetColumn(forecast, 1);
-        overview.Children.Add(forecast);
-        var hourly = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1 };
-        var secondary = UI.Brush(Look.Secondary);
-        var primary = UI.Brush(Look.Primary);
-        void Hour(string label, string mark, string summary, double? degrees, double? chance)
-        {
-            var heading = WeatherText(label, 11);
-            heading.Foreground = secondary;
-            var temperature = WeatherText(WeatherTemperature(degrees), 11);
-            temperature.FontWeight = FontWeights.SemiBold;
-            heading.HorizontalAlignment = temperature.HorizontalAlignment = HorizontalAlignment.Center;
-            var tile = new StackPanel { Background = Brushes.Transparent, Children = { heading, ForecastIcon(mark, 22, primary), temperature } };
-            string help = chance is { } percent
-                ? $"{summary} · {Loc.T("降水概率", "Chance of precipitation")} {percent:0}%"
-                : summary;
-            tile.ToolTip = help;
-            AutomationProperties.SetName(tile, $"{label}, {temperature.Text}, {help}");
-            hourly.Children.Add(tile);
-        }
-        Hour(Loc.T("现在", "Now"), icon, condition, reading.Temperature, reading.Hours.FirstOrDefault()?.Chance);
-        foreach (var hour in reading.Hours.Skip(1))
-        {
-            var (mark, summary) = WeatherCondition(hour.Code, hour.Daylight);
-            Hour(hour.Time.ToString("HH"), mark, summary, hour.Temperature, hour.Chance);
-        }
-        forecast.Children.Add(ForecastCard(hourly, new Thickness(4, 5, 4, 5)));
-
-        var daily = new StackPanel();
-        var validRanges = reading.Days.Where(day => day.Low is { } low && day.High is { } high && high >= low).ToArray();
-        double min = validRanges.Length == 0 ? 0 : validRanges.Min(day => day.Low!.Value);
-        double max = validRanges.Length == 0 ? 1 : validRanges.Max(day => day.High!.Value);
-        foreach (var day in reading.Days)
-        {
-            var (mark, summary) = WeatherCondition(day.Code, true);
-            var row = new Grid { Height = 22, Background = Brushes.Transparent };
-            foreach (double width in new[] { 48d, 21, 30, -1, 25, 45 })
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = width < 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(width) });
-            void Add(int column, FrameworkElement element)
-            {
-                Grid.SetColumn(element, column);
-                row.Children.Add(element);
-            }
-            bool isToday = day == today;
-            var label = WeatherText(isToday ? Loc.T("今天", "Today") : day.Date.ToString("ddd", Loc.Culture), 12);
-            label.Foreground = isToday ? primary : secondary;
-            label.FontWeight = isToday ? FontWeights.SemiBold : FontWeights.Normal;
-            Add(0, label);
-            Add(1, ForecastIcon(mark, 21, primary));
-            var lowText = WeatherText(WeatherTemperature(day.Low), 12);
-            lowText.HorizontalAlignment = HorizontalAlignment.Right;
-            lowText.Foreground = secondary;
-            Add(2, lowText);
-            var track = new Grid { Height = 5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 6, 0) };
-            track.Children.Add(new Border { Background = UI.Brush(Look.Hex("fillSelected")), CornerRadius = new CornerRadius(3) });
-            if (day.Low is { } low && day.High is { } high && high >= low)
-            {
-                var span = new Grid();
-                foreach (double length in new[] { low - min, Math.Max(.15, high - low), max - high })
-                    span.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(length, GridUnitType.Star) });
-                Brush tint = Look.HighContrast ? primary : new LinearGradientBrush(Color.FromRgb(45, 190, 155), Color.FromRgb(128, 209, 75), 0);
-                var bar = new Border { Background = tint, CornerRadius = new CornerRadius(3) };
-                Grid.SetColumn(bar, 1);
-                span.Children.Add(bar);
-                track.Children.Add(span);
-            }
-            Add(3, track);
-            var highText = WeatherText(WeatherTemperature(day.High), 12);
-            highText.FontWeight = FontWeights.SemiBold;
-            Add(4, highText);
-            if (day.PrecipitationMillimetres is > 0 and { } amount)
-            {
-                var total = WeatherText($"{amount:0.#} mm", 10);
-                total.Foreground = Look.HighContrast ? primary : UI.Brush(Look.Hex("accent"));
-                total.HorizontalAlignment = HorizontalAlignment.Right;
-                Add(5, total);
-            }
-            string details = $"{day.Date.ToString("D", Loc.Culture)} · {summary} · {WeatherExtremes(day)}";
-            if (day.PrecipitationProbability is { } probability)
-                details += $" · {Loc.T("最高降水概率", "Peak precipitation chance")} {probability:0}%";
-            row.ToolTip = details;
-            AutomationProperties.SetName(row, details);
-            daily.Children.Add(row);
-        }
-        var dailyCard = ForecastCard(daily, new Thickness(8, 4, 8, 4));
-        dailyCard.Margin = new Thickness(0, 6, 0, 0);
-        forecast.Children.Add(dailyCard);
+        _weatherView.Render(width, height, width - 2 * _header.Side, height - _header.Row - WeatherView.Top(height) - WeatherView.Bottom);
     }
+
+    // source is the view that changed the city: it fetches the new one itself. Other views, and changes in the settings, fetch again.
+    internal void WeatherSelectionChanged(WeatherView? source = null)
+    {
+        _app.WeatherSettingsChanged();
+        if (_weatherView is { } view && !ReferenceEquals(view, source) && IsVisible) view.ReloadSettings();
+    }
+
+    private void ReleaseWeatherView()
+    {
+        if (_weatherView is null) return;
+        _weatherView.Cancel();
+        WeatherContent.Children.Clear();
+        _weatherView = null;
+    }
+
+    // What the page asks of the panel.
+    internal void OpenWeatherSettings(bool addCity = false)
+    {
+        _app.OpenSettingsPage(SettingsWindow.WeatherSettingsPage);
+        if (addCity) _app.OpenWeatherAddCity();
+    }
+
+    internal void ShowWeatherMenu(Button anchor, ContextMenu menu)
+    {
+        if (AnchorMenu is { IsOpen: true } && ReferenceEquals(_menuAnchor, anchor)) { CloseSourceMenu(); return; }
+        CloseSourceMenu();
+        WatchSourceMenu(menu);
+        _menuAnchor = anchor; _menuPage = CurrentPage; AnchorMenu = menu;
+        menu.PlacementTarget = anchor; menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        UI.Scale(menu, _scale); menu.VerticalOffset = 4 * _scale;
+        menu.IsOpen = true;
+    }
+    internal void CloseWeatherMenu() => CloseSourceMenu();
 
     private Border ForecastCard(FrameworkElement body, Thickness padding) => new()
     {
@@ -324,7 +185,7 @@ public partial class MainWindow
             VerticalAlignment = VerticalAlignment.Center, Child = picture ?? WeatherLineIcon(icon, size, ink) };
     }
 
-    private static FrameworkElement WeatherLineIcon(string icon, double size, Brush ink, bool matchHeight = false)
+    internal static FrameworkElement WeatherLineIcon(string icon, double size, Brush ink, bool matchHeight = false)
     {
         if (icon == RainIcon && !matchHeight) return WeatherRainIcon(size, ink);
         const string cloud = "M 5,19 A 3.5,3.5 0 0 1 5,12 A 5,5 0 0 1 14.8,11 A 4,4 0 1 1 17,19 Z";

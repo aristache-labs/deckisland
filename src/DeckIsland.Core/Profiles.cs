@@ -78,7 +78,7 @@ public static class Profiles
         nameof(DeckSettings.IncludeWsl), nameof(DeckSettings.Apps),
         nameof(DeckSettings.Reminders), nameof(DeckSettings.ReminderSound), nameof(DeckSettings.LocalCalendarEvents),
         nameof(DeckSettings.VaultLockMinutes),
-        nameof(DeckSettings.WeatherEnabled), nameof(DeckSettings.ManualWeatherLocation), nameof(DeckSettings.WeatherFahrenheit), nameof(DeckSettings.WeatherCity),
+        nameof(DeckSettings.WeatherEnabled), nameof(DeckSettings.WeatherCities), nameof(DeckSettings.WeatherSelected), nameof(DeckSettings.Weather),
         nameof(DeckSettings.Profiles), nameof(DeckSettings.CurrentProfile), nameof(DeckSettings.ReturnProfile), nameof(DeckSettings.ProfileRules),
         nameof(DeckSettings.FullscreenExceptions), nameof(DeckSettings.MouseWheelPages),
         nameof(DeckSettings.NoticeWslDistros), nameof(DeckSettings.NoticeCommandAccess), nameof(DeckSettings.NoticeStyles), nameof(DeckSettings.NoticeStaySeconds), nameof(DeckSettings.NoticeSoundVolume), nameof(DeckSettings.NoticeStripIcons), nameof(DeckSettings.NoticeStripAgents), nameof(DeckSettings.NoticeAgentsMerged), nameof(DeckSettings.NoticeHoverStays),

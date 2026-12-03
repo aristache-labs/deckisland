@@ -92,20 +92,32 @@ public partial class MainWindow
 
     // ----- The coordinator's steps for this panel -----
 
-    // Track changes (AttentionKind.Track) are not submitted in DeckIsland: its music part shows the song itself.
+    // Track changes (AttentionKind.Track) come only with MusicTrackNoticeInPart off: the title takes the whole island, as a notice.
     internal void AttentionStarted(AttentionItem item)
     {
-        if (item.Kind is not (AttentionKind.Notice or AttentionKind.Summary)) { _app.Notices.Skip(this); return; }
-        if (!CanShowNotices) { _app.Notices.Skip(this); return; }
+        _trackShown = false;
+        if (item.Kind == AttentionKind.Track)
+        {
+            // The indicator has no room for words.
+            if (Collapsed.Style == CompactStyle.Line || TrackContent() is not { } content) { _app.Notices.Skip(this); return; }
+            item.Payload = content; _trackShown = true;
+        }
+        else if (item.Kind is not (AttentionKind.Notice or AttentionKind.Summary)) { _app.Notices.Skip(this); return; }
+        if (!CanShowNotices) { _trackShown = false; _app.Notices.Skip(this); return; }
         // One that arrives while the panel boots, closes or moves waits for it: covering the island then would hide the boot, and
         // the island would show in the wrong shape.
         if (HoldsNotices) { ShowAfterBoot(item); return; }
         (_noticeWindow ??= new IslandNotice(this, _app)).Present(item);
     }
 
+    private bool _trackShown;
+    private TrackNoticeContent? TrackContent()
+        => _mediaTrack is { Title.Length: > 0 } track ? new TrackNoticeContent(track.Title, track.Artist, _mediaCover) : null;
+
     internal void AttentionEnded(AttentionItem item)
     {
-        if (!item.IsNotice) return;
+        if (item.Kind == AttentionKind.Track) { if (!_trackShown) return; _trackShown = false; }
+        else if (!item.IsNotice) return;
         if (_noticeAfterBoot?.Key == item.Key) _noticeAfterBoot = null;
         _noticeWindow?.End(item);
         // Ended because the panel opened: no exit motion over the opening panel.
@@ -114,7 +126,9 @@ public partial class MainWindow
 
     internal void AttentionUpdated(AttentionItem item)
     {
-        if (!item.IsNotice) return;
+        // The next song while the one before still shows: its words change in place.
+        if (item.Kind == AttentionKind.Track) { if (!_trackShown || TrackContent() is not { } content) return; item.Payload = content; }
+        else if (!item.IsNotice) return;
         if (_noticeAfterBoot?.Key == item.Key) _noticeAfterBoot = item;
         else _noticeWindow?.Update(item);
     }

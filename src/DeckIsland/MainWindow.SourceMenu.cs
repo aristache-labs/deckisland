@@ -63,8 +63,13 @@ public partial class MainWindow
         double density = Math.Min(widthStep, heightStep), font = 10.5 + density, gap = 3 + 1.5 * density;
         double maxWidth = Math.Min(172 + 28 * Math.Min(1, widthStep) + 32 * Math.Max(0, widthStep - 1), Math.Max(120, ContentCanvas.Width - 40));
         menu.Padding = new Thickness(2 + Math.Min(1, density));
-        double anchorBottom = MediaSourceButton.TranslatePoint(new Point(0, MediaSourceButton.ActualHeight), ExpandedContent).Y;
-        menu.MaxHeight = Math.Clamp(ContentCanvas.Height - anchorBottom - menu.VerticalOffset / _scale - 8, 18 + 2 * density + 2 * menu.Padding.Top + 2, 400);
+        double anchorTop = MediaSourceButton.TranslatePoint(new Point(0, 0), ExpandedContent).Y, anchorBottom = anchorTop + MediaSourceButton.ActualHeight;
+        double gapBelow = Math.Abs(menu.VerticalOffset) / _scale, below = ContentCanvas.Height - anchorBottom - gapBelow - 8, above = anchorTop - gapBelow - 8;
+        // A button near the panel's bottom (the music page's lower toolbar) opens its menu upward, where the room is.
+        bool up = above > below;
+        menu.Placement = up ? System.Windows.Controls.Primitives.PlacementMode.Top : System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.VerticalOffset = (up ? -1 : 1) * gapBelow * _scale;
+        menu.MaxHeight = Math.Clamp(up ? above : below, 18 + 2 * density + 2 * menu.Padding.Top + 2, 400);
         foreach (var separator in menu.Items.OfType<Separator>())
             separator.Margin = new Thickness(4 + density, 2 + density, 6 + density, 2 + density);
         foreach (var item in menu.Items.OfType<MenuItem>())

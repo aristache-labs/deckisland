@@ -18,7 +18,7 @@ internal static class WeatherTests
             legacy.ShowsWeather(CompactStyle.Capsule) && !legacy.ShowsWeather(CompactStyle.Line) &&
             DeckPages.Visible(legacy).Contains(DeckPage.Weather) && DeckPages.Opening(DefaultDeckPage.Weather) == DeckPage.Weather);
         check("Weather location and units are shared and visibility belongs to the profile",
-            Profiles.GlobalKeys.Contains(nameof(DeckSettings.WeatherCity)) && Profiles.GlobalKeys.Contains(nameof(DeckSettings.WeatherFahrenheit)) &&
+            Profiles.GlobalKeys.Contains(nameof(DeckSettings.WeatherCities)) && Profiles.GlobalKeys.Contains(nameof(DeckSettings.Weather)) &&
             Profiles.IsProfileKey(nameof(DeckSettings.NotchWeather)) && Profiles.IsProfileKey(nameof(DeckSettings.WeatherPage)));
 
         WeatherPoint place = new("Tokyo", 35.68, 139.69);

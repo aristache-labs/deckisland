@@ -316,7 +316,12 @@ public sealed partial class SettingsWindow
                 (PausedMusicHide.Cover, Loc.T("封面", "Cover")), (PausedMusicHide.Both, Loc.T("全部", "Both")) }, v => Change(s => s.MusicPausedHide = v),
                 help: Loc.T("音乐暂停时，收起状态下隐藏所选内容，恢复播放后重新显示。“文字”指按“中间文字”显示的歌名或歌词；“全部”指文字和封面，不包括律动条。",
                     "While music is paused, the chosen part is hidden when collapsed and comes back when playback resumes. \"Text\" is the title or lyric shown by \"Middle text\"; \"Both\" is the text and the cover, not the equalizer.")),
-            Toggle(Loc.T("切歌时短暂显示歌名", "Briefly show the title on a track change"), S.MusicTrackNotice, v => Change(s => s.MusicTrackNotice = v)),
+            Toggle(Loc.T("切歌时短暂显示歌名", "Briefly show the title on a track change"), S.MusicTrackNotice, v => { Change(s => s.MusicTrackNotice = v); ShowPage(_page); },
+                help: Loc.T("切歌时，歌名和歌手短暂显示在岛上。指示条形态不显示文字。", "On a track change the title and artist briefly show on the island. The indicator shows no words.")),
+            .. (S.MusicTrackNotice ? new[] { MusicChoice(Loc.T("切歌提示位置", "Track change shows in"), S.MusicTrackNoticeInPart,
+                new[] { (false, Loc.T("整个岛", "Whole island")), (true, Loc.T("音乐区域", "Music area")) }, v => Change(s => s.MusicTrackNoticeInPart = v),
+                help: Loc.T("整个岛：歌名、歌手和封面像通知一样占满整个岛。音乐区域：在中间文字的位置代替歌词显示几秒。",
+                    "Whole island: the title, artist and cover take the whole island, as a notice does. Music area: they show for a few seconds in place of the middle text.")) } : []),
             Toggle(Loc.T("显示封面", "Show cover"), S.MusicCompactCover, v => Change(s => s.MusicCompactCover = v))]);
         SectionTitle(Loc.T("展开时", "When expanded"), description: Loc.T("展开后的音乐页面。", "The open music page."));
         var lyricColor = Row(Loc.T("当前歌词颜色", "Current lyric color"), ColorSwatches("MusicLyricColor", Loc.T("当前歌词颜色 ", "Current lyric color "),

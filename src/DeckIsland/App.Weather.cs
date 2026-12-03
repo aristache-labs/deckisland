@@ -8,7 +8,7 @@ namespace DeckIsland;
 
 public partial class App
 {
-    // The panels showing weather, and the dock while it shows a weather widget.
+    // The weather of the collapsed part, the widgets and the dock (the page fetches its own, WeatherView). The panels showing weather, and the dock while it shows a weather widget.
     private readonly HashSet<object> _weatherViewers = [];
     private readonly DispatcherTimer _weatherTimer = new() { Interval = TimeSpan.FromMinutes(30) };
     private (bool Automatic, WeatherCity? City)? _weatherKey;
@@ -122,11 +122,39 @@ public partial class App
         WeatherNeedsLocation = point is null;
         WeatherLoading = false;
         NotifyWeather();
+        if (point is not null && Settings.NoticesEnabled && Settings.Weather.RainAlerts) await CheckWeatherAlerts(point, token);
     }
+
+    // The rain alert (WeatherNotices) while the weather page is closed: Open-Meteo's 15-minute precipitation for the place the
+    // collapsed part and the widgets show, read with them. Open-Meteo gives no warnings, so only rain is checked here.
+    private async Task CheckWeatherAlerts(WeatherPoint point, CancellationToken token)
+    {
+        var city = Settings.WeatherCities.ElementAtOrDefault(Settings.WeatherSelected) ?? new City(point.Name, point.Latitude, point.Longitude);
+        try
+        {
+            var (part, sources) = await WeatherAggregator.FetchPartAsync(city, Settings.Weather, WeatherSettings.AutoSource, [WeatherDomain.Minutely], token);
+            if (part is null || token.IsCancellationRequested) return;
+            WeatherNotices.Check(this, city, new WeatherSnapshot
+            {
+                Name = city.Name, TimeZoneId = part.TimeZone ?? "", UtcOffsetMinutes = (int)Math.Round(Geo.UtcOffsetHours(city) * 60),
+                Current = part.Current ?? new(), Minutes = [.. part.Minutes ?? []], MinuteSummary = part.MinuteSummary ?? "", Sources = sources
+            });
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { System.Diagnostics.Debug.WriteLine("[Weather alerts] " + ex.Message); }
+        catch (OperationCanceledException) { }
+    }
+
+    // The weather settings changed (a city chosen, added or removed): the collapsed part and the widgets read the new place.
+    internal void WeatherSettingsChanged()
+    {
+        if (_weatherViewers.FirstOrDefault() is { } viewer) PresentWeather(viewer, true);
+    }
+
+    internal void OpenWeatherAddCity() => _settingsWindow?.OpenWeatherAddCity();
 
     private void NotifyWeather() => Dispatcher.BeginInvoke(new Action(() => WeatherChanged?.Invoke()));
 
-    private static async Task<WeatherPoint?> WindowsWeatherPoint(CancellationToken token)
+    internal static async Task<WeatherPoint?> WindowsWeatherPoint(CancellationToken token)
     {
         try
         {

@@ -58,7 +58,7 @@ public partial class MainWindow
                     _callMic = null;
                     break;
                 case DeckPage.Weather:
-                    WeatherContent.Children.Clear();
+                    ReleaseWeatherView();
                     break;
                 case DeckPage.Devices:
                     held |= _devicesView is not null;

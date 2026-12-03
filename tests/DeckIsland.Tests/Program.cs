@@ -59,6 +59,8 @@ try
     Check("Vault enables its page only when requested",
         !DeckPages.Shown(new DeckSettings(), DeckPage.Vault) && DeckPages.Shown(new DeckSettings { VaultPage = true }, DeckPage.Vault));
     WeatherTests.Run(Check);
+    await WeatherCacheTests.Run(Check);
+    WeatherPageTests.Run(Check);
     ClipboardSyncTests.Run(Check);
     ClipboardToolsTests.Run(Check);
     await PiUsageTests.Run(root, Check);
