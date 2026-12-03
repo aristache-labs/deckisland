@@ -789,7 +789,7 @@ internal sealed partial class IslandNotice : Window
         }
         var corners = new CornerRadius(_shape.TopRadius, _shape.TopRadius, _shape.BottomRadius, _shape.BottomRadius);
         _noticeGlassShown = FloatingGlass.Show(_noticeGlass, _stage, _island, corners, _shape.Shoulder,
-            _deck.Look, _stage.Opacity, Settings.GlassTransparency);
+            _deck.Look, _stage.Opacity, _deck.PanelSettings.GlassTransparency);
     }
 
     private void CloseNoticeGlass()

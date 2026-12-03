@@ -28,10 +28,17 @@ internal static class FloatingGlass
             ? rounded : (GlassBoundaryMath.GlassClip?)null;
         Vector u = (along - origin) / body.Width, v = (depth - origin) / body.Height;
         var outline = new GlassSurface.Outline(layout, new((float)u.X, (float)u.Y, (float)v.X, (float)v.Y, (float)at.X, (float)at.Y));
-        var material = new GlassSurface.Material(
-            GlassRecipe.LuminosityFor(true, 1, 0, clarity), GlassRecipe.LuminosityFor(false, 1, 0, clarity),
-            look.Current.IsDark ? 0 : 1, GlassClarityPolicy.Tint(clarity), GlassClarityPolicy.Saturation(clarity));
-        return surface.Show(source.Handle, new Int32Rect(x, y, right - x, bottom - y), clip, outline, opacity, material, out _);
+        return surface.Show(source.Handle, new Int32Rect(x, y, right - x, bottom - y), clip, outline, opacity,
+            MaterialFor(look.Current.IsDark, clarity), out _);
+    }
+
+    internal static GlassSurface.Material MaterialFor(bool dark, int clarity)
+    {
+        double u = GlassClarityPolicy.Unit(clarity);
+        // Floating surfaces have no backdrop sample; use the same clarity weighting as the island with unknown tails.
+        var night = GlassClarityPolicy.For(u, true, 1, 0, confidence: 0, openness: 0);
+        var day = GlassClarityPolicy.For(u, false, 1, 0, confidence: 0, openness: 0);
+        return new(night.Veil, day.Veil, dark ? 0 : 1, night.Tint, night.Saturation);
     }
 
     internal static Action? Attach(Border? chrome, FrameworkElement? anchor)
@@ -57,7 +64,8 @@ internal static class FloatingGlass
                 Restore();
                 return;
             }
-            int clarity = Soft.ActiveSettings?.Invoke()?.GlassTransparency ?? 50;
+            int clarity = (Window.GetWindow(anchor) as MainWindow)?.PanelSettings.GlassTransparency
+                ?? Soft.ActiveSettings?.Invoke()?.GlassTransparency ?? GlassMaterial.DefaultTransparency;
             var frame = (chrome.PointToScreen(new Point()), chrome.PointToScreen(new Point(chrome.ActualWidth, chrome.ActualHeight)),
                 chrome.CornerRadius, chrome.Opacity, look.Generation, clarity);
             if (last == frame) return;

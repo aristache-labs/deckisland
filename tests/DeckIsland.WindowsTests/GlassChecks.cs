@@ -15,6 +15,10 @@ internal static class GlassChecks
 {
     public static void Run(Action<string, bool> check)
     {
+        var frosted = FloatingGlass.MaterialFor(dark: true, clarity: 0);
+        var clear = FloatingGlass.MaterialFor(dark: true, clarity: 100);
+        check("Floating glass follows the clarity slider for both palette veils and the tint",
+            frosted.DarkVeil > clear.DarkVeil && frosted.LightVeil > clear.LightVeil && frosted.Tint > clear.Tint);
         if (GlassComposition.Compositor is not { } compositor)
         {
             Console.WriteLine("SKIPPED: Composition is not available here, so the glass graph cannot be checked.");
