@@ -74,8 +74,3 @@ public static class HudFormat
     public static bool Ignored(IEnumerable<string> ignored, string name) =>
         ignored.Any(item => string.Equals(item.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? item[..^4] : item, name, StringComparison.OrdinalIgnoreCase));
 }
-
-// A notice as the Notifications page lists it (App.NoticeItems, from the notice center's NoticeHub; Id is the notice's).
-// step 6: BrimDeck's notices page lists the hub's notices itself, and this goes.
-public sealed record NoticeItem(string App, string Title, string Body, DateTimeOffset At, byte[]? Picture = null, string? AppId = null, string? Id = null);
-

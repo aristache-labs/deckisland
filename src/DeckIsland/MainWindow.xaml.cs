@@ -168,7 +168,6 @@ public partial class MainWindow : Window
         InitializeCapture();
         InitializeQuotaAgentPresence();
         InitializeReminders();
-        InitializeNotifications();
         InitializeCalls();
         InitializeScratchpad();
         InitializeConverter();
@@ -180,7 +179,7 @@ public partial class MainWindow : Window
         InitializeThemeFade();
         Island.Background = _surface;
         _refresh.Tick += async (_, _) => await RefreshAutomaticallyAsync();
-        _clock.Tick += (_, _) => { UpdateClock(); ScheduleClock(); if (_expanded) RenderUsage(); else if (OffPeakChanged()) RenderCompact(); if (_lead is null) _app.CheckUpdatesIfDue(); };
+        _clock.Tick += (_, _) => { UpdateClock(); ScheduleClock(); if (_expanded) RenderUsage(); else { if (OffPeakChanged()) RenderCompact(); QueueNoticePrebuild(PrebuildAfterClosing); } if (_lead is null) _app.CheckUpdatesIfDue(); };
         _seconds.Tick += (_, _) => { if (_compactClock is not null) _compactClock.Time = DateTime.Now; _seconds.Interval = SecondDelay(DateTime.Now); };
         _alertTimer.Tick += (_, _) => { _alertTimer.Stop(); _alert = null; RenderCompact(); if (!_expanded) SetExpanded(false); };
         // A new foreground context closes the panel directly (ApplySettings lays it out collapsed), so SetExpanded never sees the
@@ -893,6 +892,7 @@ public partial class MainWindow : Window
         _app.UpdateCollectionLatency();
         WatchOutsidePress(false);
         ResetShelf();
+        NoticesPanelClosed();
         HotkeyPanelCollapsed();
         ReplayCompactTitle();
         Dispatcher.BeginInvoke(DispatcherPriority.Background, RefreshNoticeStrip);
@@ -984,6 +984,16 @@ public partial class MainWindow : Window
         // Lay out in device-independent pixels. Column typography adapts to its available space.
         ContentCanvas.Width = _pageWidth;
         ContentCanvas.Height = pageHeight;
+        // The notices page is built while the panel is closed a while after what it shows changed (PrebuildNotices); what arrived
+        // since is not on it yet: it is built again before the panel opens, and the notice it puts in front counts as read.
+        if (expanded && !wasExpanded && !_preview && CurrentPage == DeckPage.Notifications && _app.Notices is not null)
+        {
+            // Marking it read raises Changed; the page is drawn here once, not again at background priority mid-opening.
+            bool queued = _noticesRenderQueued;
+            _noticesRenderQueued = true;
+            try { ShowNoticesOnOpening(); }
+            finally { _noticesRenderQueued = queued; }
+        }
         if (expanded && !wasExpanded && CurrentPage == DeckPage.Vault) RenderVault();
         // motion-review C1, C4: closing takes three quarters of the set time; a move the keyboard asked for takes 0.6 of it. The
         // open panel changing size in place (a page switch) keeps its own length whatever the setting (PanelMotion.Reshape).

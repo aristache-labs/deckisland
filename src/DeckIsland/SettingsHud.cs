@@ -81,11 +81,6 @@ public sealed partial class SettingsWindow
                     "Apps that keep the microphone open in the background can be added here, so only real use lights the dot. Use the program name, like zoom."), 11, TextSecondary)),
             ignored);
 
-        // step 6: BrimDeck's notices page replaces NotificationsPanel, and with it this setting.
-        SectionTitle(Loc.T("通知页", "Notifications page"), description: Loc.T("展开面板中的通知列表。", "The list of notifications in the open island."));
-        Group(Describe(Toggle(Loc.T("显示具体时间", "Clock times"), S.NotificationClockTimes, value => Change(s => s.NotificationClockTimes = value),
-                help: Loc.T("显示通知到达的时刻（如 14:32），而不是已过去的时间（如 22m）。", "Show when each notification came, like 14:32, instead of how long ago, like 22m.")),
-            Loc.T("显示 14:32，而不是 22m。", "14:32 instead of 22m.")));
     }
 
     // A quiet outline button, as the General page's Exit.

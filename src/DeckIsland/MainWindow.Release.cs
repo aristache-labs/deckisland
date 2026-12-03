@@ -39,7 +39,10 @@ public partial class MainWindow
                     RemindersContent.Children.Clear();
                     break;
                 case DeckPage.Notifications:
-                    NotificationsContent.Children.Clear();
+                    held |= _pageRows.Count > 0 || _pageEmpty is not null;
+                    _noticeBatches?.Cancel(); _noticeBatches = null; _wordBatches?.Cancel(); _wordBatches = null;
+                    _waitingPlates.Clear(); _focusGlow = null; _focusScroll = null; _focusTimes.Clear(); _liveRows.Clear(); _pageRows.Clear(); _pageEmpty = null; _pageScroll = null; _pageKey = ""; _noticeLayout = default;
+                    NoticeToolbar.Children.Clear(); _noticeSearchHost = null; _noticeSearchBox = null; _noticeSearchHint = null; _noticeFilter = null; _noticeFilterKey = "";
                     break;
                 case DeckPage.Scratchpad:
                     ScratchpadContent.Children.Clear(); _scratchEditor = null; _scratchAppearance = default;

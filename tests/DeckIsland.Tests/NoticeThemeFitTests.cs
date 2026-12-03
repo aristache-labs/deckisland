@@ -45,21 +45,35 @@ internal static class NoticeThemeFitTests
             {
                 ("success", palette["success"], PanelThemes.TextContrast, [.. palette.SurfaceStops, popup]),
                 ("caution", palette["caution"], PanelThemes.TextContrast, [.. palette.SurfaceStops, popup]),
-                // step 6: the notices page's text on its fills (tertiary on the fill, secondary on hover, the selected row and
-                // pressed, primary on the selected row and pressed) comes with that page and the theme rule it needs (BrimDeck's
-                // W-21 fills in PanelThemes.Build); DeckIsland's themes are not tuned for it yet.
+                ("tertiary on fill", palette["textTertiary"], PanelThemes.TextContrast, [palette["fill"].Over(palette.Surface)]),
+                ("secondary on fill", palette["textSecondary"], PanelThemes.TextContrast, [palette["fill"].Over(palette.Surface)]),
+                ("secondary on hover", palette["textSecondary"], PanelThemes.TextContrast, [palette["hover"].Over(palette.Surface)]),
+                ("secondary on the selected row", palette["textSecondary"], PanelThemes.TextContrast, [palette["fillSelected"].Over(palette.Surface)]),
+                ("secondary on pressed", palette["textSecondary"], PanelThemes.TextContrast, [palette["pressed"].Over(palette.Surface)]),
+                ("primary on the selected row", palette["textPrimary"], PanelThemes.TextContrast, [palette["fillSelected"].Over(palette.Surface)]),
+                ("primary on pressed", palette["textPrimary"], PanelThemes.TextContrast, [palette["pressed"].Over(palette.Surface)]),
             })
             {
                 double ratio = color.MinimumContrast(backgrounds);
                 if (ratio < minimum - .005) failures.Add($"{name}: {what} {ratio:0.00} < {minimum}");
             }
             // The built-in themes are written to pass as they are.
-            if (palette.Adjustments.Any(a => a.Key is "success" or "caution" or "working" or "reminder")) failures.Add($"{name}: adjusted " + string.Join(", ", palette.Adjustments.Select(a => a.Key)));
+            if (palette.Adjustments.Any(a => a.Key is "success" or "caution" or "textTertiary" or "textSecondary")) failures.Add($"{name}: adjusted " + string.Join(", ", palette.Adjustments.Select(a => a.Key)));
         }
-        check("Every built-in theme's state colors read on its surface and pop-ups, as written" + (failures.Count > 0 ? ": " + string.Join("; ", failures) : ""), failures.Count == 0);
+        check("Every built-in theme's page colors read on the fills they stand on, as written" + (failures.Count > 0 ? ": " + string.Join("; ", failures) : ""), failures.Count == 0);
 
-        // step 6: a tertiary text too faint for the fill, and a secondary text too faint for the pressed fill, are moved with the
-        // notices page's theme rule (see above).
+        // A tertiary text that misses 4.5:1 on the fill is moved, just far enough (the page's buttons and strip sit on the fill).
+        var faint = new PanelThemeFile { Colors = new() { ["surface"] = "#000000", ["fill"] = "#40FFFFFF", ["textTertiary"] = "#8A8A8A" } };
+        var moved = PanelThemes.Build("faint", faint);
+        var faintFill = moved["fill"].Over(moved.Surface);
+        check("A tertiary text too faint for the fill is brought to 4.5:1 on it, and the change is listed",
+            ThemeColor.Contrast(ThemeColor.Parse("#8A8A8A"), faintFill) < PanelThemes.TextContrast && moved.Adjustments.Any(a => a.Key == "textTertiary")
+            && ThemeColor.Contrast(moved["textTertiary"].Over(faintFill), faintFill) >= PanelThemes.TextContrast - .005);
+        // Secondary text on a pressed row, likewise.
+        var heavy = new PanelThemeFile { Colors = new() { ["surface"] = "#000000", ["pressed"] = "#40FFFFFF", ["textSecondary"] = "#9E9E9E" } };
+        var heavyBuilt = PanelThemes.Build("heavy", heavy);
+        check("A secondary text too faint for the pressed fill is brought to 4.5:1 on it",
+            heavyBuilt.Adjustments.Any(a => a.Key == "textSecondary") && ThemeColor.Contrast(heavyBuilt["textSecondary"], heavyBuilt["pressed"].Over(heavyBuilt.Surface)) >= PanelThemes.TextContrast - .005);
 
         // A custom theme that sets neither state color (it starts from the dark theme's) on a light surface still gets readable ones.
         var light = PanelThemes.Build("custom-light", new PanelThemeFile { Colors = new() { ["surface"] = "#FFFFFF", ["popup"] = "#FFFFFF", ["textPrimary"] = "#101010" } });
@@ -85,8 +99,7 @@ internal static class NoticeThemeFitTests
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "DeckIsland.sln"))) dir = dir.Parent;
         if (dir is null) { check("The source tree is found for the notices page's sources", false); return; }
         string Source(string name) => File.ReadAllText(Path.Combine(dir.FullName, "src", "DeckIsland", name));
-        // step 5/6: MainWindow.Notices.cs, MainWindow.NoticeFilter.cs, SettingsNotices.cs and NoticePanels.cs join once the notices page and its settings are ported.
-        var files = new[] { "NoticeLetter.cs", "NoticeBadges.cs" };
+        var files = new[] { "MainWindow.Notices.cs", "MainWindow.NoticeFilter.cs", "NoticeLetter.cs", "NoticeBadges.cs", "SettingsNotices.cs", "NoticePanels.cs" };
         // A color written out: "#RGB", "#RRGGBB", "#AARRGGBB", Color.FromRgb, a named Colors or Brushes member (Transparent aside).
         var literal = new System.Text.RegularExpressions.Regex(@"""#[0-9A-Fa-f]{3,8}""|\bColor\.FromRgb\(|\bColors\.(White|Black|Red|Green|Blue|Gray|Grey|Yellow|Orange|Purple|Pink|Cyan|Magenta|Brown|Silver|Gold)\b|\bBrushes\.(White|Black|Red|Green|Blue|Gray|Grey|Yellow|Orange|Purple|Pink|Cyan|Magenta|Brown|Silver|Gold)\b");
         var found = new List<string>();
@@ -98,7 +111,20 @@ internal static class NoticeThemeFitTests
         }
         check("The notices page's sources have no color literals" + (found.Count > 0 ? ": " + string.Join(", ", found) : ""), found.Count == 0);
 
-        // step 5/6: the notices page's and its settings page's source checks come with those pages.
+        var page = Source("MainWindow.Notices.cs");
+        check("The page's status colors are the theme's success, caution and danger, and its unread dot the accent",
+            page.Contains("PanelTheme.Hex(\"success\")") && page.Contains("PanelTheme.Hex(\"caution\")") && page.Contains("PanelTheme.Hex(\"danger\")") && page.Contains("UnreadColor => UI.Accent"));
+        check("A row's states take the selected, hover and pressed fills, each its own",
+            page.Contains("selected ? \"fillSelected\"") && page.Contains("\"hover\"") && page.Contains("\"pressed\"") && !page.Contains("selected ? UI.Fill :"));
+        // The pill, icon toggle, page and "未读" buttons go through Feel; the header's source filter is the panel's segmented switch,
+        // which paints its own states.
+        check("The page's source filter is the panel's segmented switch", Source("MainWindow.NoticeFilter.cs").Contains("AgendaDraw.Segments(Look, "));
+        check("Each of the page's four kinds of button goes through Feel, so each state has its own fill",
+            System.Text.RegularExpressions.Regex.Matches(page, @"\bFeel\(button, ").Count == 4 && !page.Contains("face.Background = UI.Brush(UI.FillSelected); };"));
+        check("The foot of the list and of a long text fade by a mask, not by a color laid over them",
+            page.Contains("NoticeFade.Foot(scroll, FadeHeight)") && page.Contains("NoticeFade.Foot(scroll, WordsFadeHeight)") && !page.Contains("LinearGradientBrush"));
+        var settings = Source("SettingsNotices.cs");
+        check("The settings page's error text is the settings palette's, not a literal", settings.Contains("_palette.Negative") && !settings.Contains("F0A6AA") && !settings.Contains("B12E3A"));
         var letter = Source("NoticeLetter.cs");
         check("The letter on a plate is made readable on the plate", letter.Contains("EnsureContrast(plateOver"));
     }

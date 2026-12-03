@@ -169,9 +169,6 @@ internal static class NoticeFilterTests
         var failures = new List<string>();
         foreach (var (theme, night) in looks)
         {
-            // shortcut: DeckIsland's Catppuccin Latte (not in BrimDeck) has textPrimary at about 5.2:1 on its pressed fill, so no
-            // visible mark keeps 4.5:1 there (4.35 at the floor); revisit its mark when the notices page is ported (step 6).
-            if (theme.Id == "catppuccin-latte" && !night) continue;
             var palette = PanelThemes.Resolve(theme, night);
             var fill = NoticeSearch.MarkFill(palette);
             var grounds = palette.SurfaceStops.Concat(new[] { "hover", "fillSelected", "pressed" }.Select(key => palette[key].Over(palette.Surface)));

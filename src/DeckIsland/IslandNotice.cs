@@ -342,7 +342,7 @@ internal sealed partial class IslandNotice : Window
     {
         // A track change's title is not a notice: the panel opens as it does from the island itself.
         if (Track is not null) { _deck.OpenFromHotkey(byKey: byKey); return; }
-        if (acted && _item is { Persistent: true } && !DeckPages.Shown(Settings, DeckPage.Notifications) /* step 6: DeckPage.Notices */) { Center.Dismiss(_deck, reportToSource: false); return; }
+        if (acted && _item is { Persistent: true } && !DeckPages.Shown(Settings, DeckPage.Notifications)) { Center.Dismiss(_deck, reportToSource: false); return; }
         string? id = Notice?.Id;
         _deck.OpenNoticesPage(byKey, id);
     }

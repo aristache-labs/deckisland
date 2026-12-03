@@ -140,7 +140,6 @@ public partial class App : Application
         ClipboardSync = new ClipboardSyncService(this, folder); ClipboardSync.Apply();
         InitializeCapture();
         Notices = new NoticeCenter(this);
-        Notices.Changed += BridgeNotices;
         Deck = new MainWindow(this); MainWindow = Deck;
         Displays = Native.Displays.Current(); AssignDisplays();
         // From here each step is on its own (Step): the app keeps running after an error at the start, and one step failing

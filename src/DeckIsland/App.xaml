@@ -63,6 +63,13 @@
     <Style x:Key="PanelKeyboardFocus"><Setter Property="Control.Template"><Setter.Value><ControlTemplate>
       <Border BorderBrush="{DynamicResource PanelAccent}" BorderThickness="1" CornerRadius="{DynamicResource PanelR5}"/>
     </ControlTemplate></Setter.Value></Setter></Style>
+    <!-- The notices page's capsule buttons and list rows (MainWindow.Notices.cs). -->
+    <Style x:Key="PanelPillKeyboardFocus"><Setter Property="Control.Template"><Setter.Value><ControlTemplate>
+      <Border BorderBrush="{DynamicResource PanelAccent}" BorderThickness="1" CornerRadius="{DynamicResource PanelR16}"/>
+    </ControlTemplate></Setter.Value></Setter></Style>
+    <Style x:Key="PanelRowKeyboardFocus"><Setter Property="Control.Template"><Setter.Value><ControlTemplate>
+      <Border BorderBrush="{DynamicResource PanelAccent}" BorderThickness="1" CornerRadius="{DynamicResource PanelR10}"/>
+    </ControlTemplate></Setter.Value></Setter></Style>
     <Style x:Key="PanelWideKeyboardFocus"><Setter Property="Control.Template"><Setter.Value><ControlTemplate>
       <Border BorderBrush="{DynamicResource PanelAccent}" BorderThickness="1" CornerRadius="{DynamicResource PanelR8}"/>
     </ControlTemplate></Setter.Value></Setter></Style>

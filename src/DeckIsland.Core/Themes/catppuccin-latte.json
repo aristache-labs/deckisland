@@ -11,9 +11,9 @@
   "base": "light",
   "colors": {
     "surface": "#EFF1F5",
-    "textPrimary": "#4C4F69",
+    "textPrimary": "#45475E",
     "textSecondary": "#54566C",
-    "textTertiary": "#6A6D82",
+    "textTertiary": "#64677B",
     "accent": "#8839EF",
     "onAccent": "#EFF1F5",
     "danger": "#D20F39",

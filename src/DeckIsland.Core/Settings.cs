@@ -798,7 +798,6 @@ public sealed class DeckSettings
     public bool NotificationsPage { get; set; } = true;
     public double NotificationsWidth { get; set; } = 490;
     public double NotificationsHeight { get; set; } = 280;
-    public bool NotificationClockTimes { get; set; }
     // The Calls tab, the call timer (how long the microphone has been open) and the readout when the microphone is muted or unmuted.
     public bool CallsPage { get; set; } = true;
     private const double DefaultCallsWidth = 450, DefaultCallsHeight = 200;
@@ -971,7 +970,7 @@ public sealed class DeckSettings
     public bool CapsuleNextEvent { get; set; } = true;
     public bool ShowsNextEvent(CompactStyle style) => style == CompactStyle.Notch ? NotchNextEvent : style == CompactStyle.Capsule && CapsuleNextEvent;
     // The notch and the capsule each show the unread notices (CompactPart.Notices); shown only while there is any. Off by default.
-    // The count needs the page that lists the notices (step 6: BrimDeck's notices page; until then Notifications).
+    // The count needs the page that lists the notices (DeckPage.Notifications).
     public bool NotchNotices { get; set; }
     public bool CapsuleNotices { get; set; }
     public bool ShowsNotices(CompactStyle style) => DeckPages.Shown(this, DeckPage.Notifications) && style switch { CompactStyle.Notch => NotchNotices, CompactStyle.Capsule => CapsuleNotices, _ => false };

@@ -149,9 +149,14 @@
                         Data="M 4,16 C 7,13 6,12 6,9 A 6,6 0 0 1 18,9 C 18,12 17,13 20,16 Z M 10,20 A 2,2 0 0 0 14,20"/>
                 </Button>
                 <Button x:Name="NotificationsPageButton" Style="{StaticResource PanelIconButton}" Width="28" Height="24" Click="NotificationsPage_Click">
-                  <Path Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                        StrokeThickness="1.55" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                        Data="M 2,16 C 5,13 4,12 4,9 A 6,6 0 0 1 16,9 C 16,12 15,13 18,16 Z M 8,20 A 2,2 0 0 0 12,20 M 21.5,4 A 2,2 0 1 1 21.49,4 Z"/>
+                  <!-- BrimDeck's bell, with the unread dot (NoticesBadge) cut clear of it (MainWindow.UpdateNoticeBadge). -->
+                  <Grid Width="16" Height="16">
+                    <Path x:Name="NoticesBell" Data="M 2,12.5 H 14 M 3.5,12.5 V 6 A 4.5,4.5 0 0 1 12.5,6 V 12.5 M 6.5,13 A 1.5,1.5 0 0 0 9.5,13" Stretch="None"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1"/>
+                    <Path x:Name="NoticesBadge" Fill="{DynamicResource PanelAccent}" Visibility="Collapsed" IsHitTestVisible="False">
+                      <Path.Data><EllipseGeometry Center="14,2" RadiusX="2" RadiusY="2"/></Path.Data>
+                    </Path>
+                  </Grid>
                 </Button>
                 <Button x:Name="CallsPageButton" Style="{StaticResource PanelIconButton}" Width="28" Height="24" Click="CallsPage_Click">
                   <Path Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -210,6 +215,8 @@
                 <Grid x:Name="ModelToolbar" Margin="10,0,96,0" Visibility="Collapsed" VerticalAlignment="Center"/>
                 <!-- The clipboard page's own header parts: the full-content view's back, title and arrows, and the open search box. -->
                 <Grid x:Name="ShelfToolbar" Visibility="Collapsed" VerticalAlignment="Stretch"/>
+                <!-- The notices page's source filter and its open search box (MainWindow.NoticeFilter.cs). -->
+                <Grid x:Name="NoticeToolbar" Visibility="Collapsed" VerticalAlignment="Stretch"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,20,0">
                   <Button x:Name="SyncButton" Style="{StaticResource PanelGlyphButton}" Margin="10,0,4,0" VerticalAlignment="Center" Click="Sync_Click">
                     <Grid Width="24" Height="24">
@@ -230,6 +237,10 @@
                     </Grid>
                   </Button>
                   <Button x:Name="ShelfSearchButton" Style="{StaticResource PanelGlyphButton}" Margin="0,0,4,0" VerticalAlignment="Center" Click="ShelfSearch_Click" Visibility="Collapsed">
+                    <Viewbox Width="15" Height="15"><Canvas Width="24" Height="24"><Path Data="M 10.5,3.5 A 7,7 0 1 1 10.5,17.5 A 7,7 0 1 1 10.5,3.5 Z M 15.6,15.6 L 21,21" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox>
+                  </Button>
+                  <!-- The notices page's search, drawn as the clipboard page's; 28 wide as the gear (NoticeToolbarFit). -->
+                  <Button x:Name="NoticeSearchButton" Style="{StaticResource PanelGlyphButton}" Width="28" Margin="0,0,4,0" VerticalAlignment="Center" Click="NoticeSearch_Click" Visibility="Collapsed">
                     <Viewbox Width="15" Height="15"><Canvas Width="24" Height="24"><Path Data="M 10.5,3.5 A 7,7 0 1 1 10.5,17.5 A 7,7 0 1 1 10.5,3.5 Z M 15.6,15.6 L 21,21" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox>
                   </Button>
                   <Button x:Name="PortsButton" Style="{StaticResource PanelGlyphButton}" Margin="0,0,4,0" VerticalAlignment="Center" Click="Ports_Click" Visibility="Collapsed"

@@ -26,6 +26,7 @@ try
     NoticeLevelTests.Run(root, Check);
     NoticeSoundTests.Run(Check);
     NoticeCodeTests.Run(root, Check);
+    RowBatchesTests.Run(Check);
     NoticeWindowsAppTests.Run(Check);
     NoticeFocusTests.Run(Check);
     NoticePageFocusTests.Run(Check);

@@ -180,9 +180,6 @@ internal sealed class NoticeCenter : IDisposable
         Changed?.Invoke();
     }
 
-    // An application's logo as Windows gives it, for the Notifications page (step 6: the notices page draws NoticeIcons instead).
-    internal Task<byte[]?> WindowsLogoAsync(string appId) => _windows.LogoAsync(appId);
-
     // Asks Windows for access to its notifications (from the settings page) and reads the list once access is granted.
     public async Task<Windows.UI.Notifications.Management.UserNotificationListenerAccessStatus> RequestWindowsAccessAsync()
     {
