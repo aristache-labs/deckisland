@@ -6,14 +6,14 @@ public static class DeckPages
 {
     // The page switch, left to right, until the order is changed in the settings (DeckSettings.PageOrder). The clipboard comes
     // before the devices, as their groups do in the settings' list.
-    public static readonly IReadOnlyList<DeckPage> Order = [DeckPage.Usage, DeckPage.Music, DeckPage.Monitor, DeckPage.Clipboard, DeckPage.Devices, DeckPage.Weather, DeckPage.Reminders, DeckPage.Widgets, DeckPage.Notifications, DeckPage.Calls, DeckPage.ScreenTime, DeckPage.Calendar, DeckPage.Scratchpad, DeckPage.Converter, DeckPage.Terminal, DeckPage.Colour, DeckPage.Capture, DeckPage.Vault];
+    public static readonly IReadOnlyList<DeckPage> Order = [DeckPage.Usage, DeckPage.Music, DeckPage.Monitor, DeckPage.Clipboard, DeckPage.Devices, DeckPage.Weather, DeckPage.Widgets, DeckPage.Notifications, DeckPage.Calls, DeckPage.ScreenTime, DeckPage.Calendar, DeckPage.Scratchpad, DeckPage.Converter, DeckPage.Terminal, DeckPage.Colour, DeckPage.Capture, DeckPage.Vault];
     // Each known page once, in the saved order; a page missing from the file takes its default place after the others.
-    public static List<DeckPage> Normalize(IEnumerable<DeckPage>? order) => [.. (order ?? []).Where(page => Enum.IsDefined(page) && page != DeckPage.Focus).Concat(Order).Distinct()];
+    public static List<DeckPage> Normalize(IEnumerable<DeckPage>? order) => [.. (order ?? []).Where(page => Enum.IsDefined(page) && page is not (DeckPage.Focus or DeckPage.Reminders)).Concat(Order).Distinct()];
 
     public static bool Shown(DeckSettings settings, DeckPage page) => page switch
     {
         DeckPage.Usage => settings.UsagePage, DeckPage.Music => settings.MusicPage, DeckPage.Monitor => settings.MonitorPage, DeckPage.Devices => settings.DevicesPage,
-        DeckPage.Clipboard => settings.ClipboardPage, DeckPage.Weather => settings.WeatherEnabled && settings.WeatherPage, DeckPage.Reminders => settings.RemindersPage, DeckPage.Widgets => settings.WidgetsPage, DeckPage.Notifications => settings.NotificationsPage, DeckPage.Calls => settings.CallsPage,
+        DeckPage.Clipboard => settings.ClipboardPage, DeckPage.Weather => settings.WeatherEnabled && settings.WeatherPage, DeckPage.Widgets => settings.WidgetsPage, DeckPage.Notifications => settings.NotificationsPage, DeckPage.Calls => settings.CallsPage,
         DeckPage.Scratchpad => settings.ScratchpadPage, DeckPage.Converter => settings.ConverterPage, DeckPage.Terminal => settings.TerminalPage, DeckPage.Colour => settings.ColourTool, DeckPage.Capture => settings.CapturePage, DeckPage.Vault => settings.VaultPage, DeckPage.ScreenTime => settings.ScreenTimePage, DeckPage.Calendar => settings.CalendarPage, _ => false
     };
 
@@ -21,7 +21,7 @@ public static class DeckPages
     public static string IconColor(DeckPage page) => page switch
     {
         DeckPage.Usage => "#A78BFA", DeckPage.Music => "#F472B6", DeckPage.Monitor => "#F87171", DeckPage.Clipboard => "#2DD4BF", DeckPage.Devices => "#4ADE80",
-        DeckPage.Weather => "#60A5FA", DeckPage.Reminders => "#FBBF24", DeckPage.Widgets => "#818CF8", DeckPage.Notifications => "#FACC15", DeckPage.Calls => "#34D399",
+        DeckPage.Weather => "#60A5FA", DeckPage.Widgets => "#818CF8", DeckPage.Notifications => "#FACC15", DeckPage.Calls => "#34D399",
         DeckPage.ScreenTime => "#E879F9", DeckPage.Calendar => "#FB7185", DeckPage.Scratchpad => "#A3E635", DeckPage.Converter => "#F472B6", DeckPage.Terminal => "#CBD5E1",
         DeckPage.Colour => "#E879F9", DeckPage.Capture => "#38BDF8", DeckPage.Vault => "#F59E0B", _ => "#94A3B8"
     };
@@ -33,6 +33,7 @@ public static class DeckPages
     public static DeckPage Resolve(DeckSettings settings, DeckPage wanted)
     {
         if (wanted == DeckPage.Focus) wanted = DeckPage.Widgets;
+        if (wanted == DeckPage.Reminders) wanted = DeckPage.Calendar;
         return Shown(settings, wanted) ? wanted : Visible(settings) is [var first, ..] ? first : DeckPage.Usage;
     }
 
@@ -40,7 +41,7 @@ public static class DeckPages
     public static DeckPage? Opening(DefaultDeckPage choice) => choice switch
     {
         DefaultDeckPage.Usage => DeckPage.Usage, DefaultDeckPage.Music => DeckPage.Music, DefaultDeckPage.Monitor => DeckPage.Monitor, DefaultDeckPage.Devices => DeckPage.Devices,
-        DefaultDeckPage.Clipboard => DeckPage.Clipboard, DefaultDeckPage.Weather => DeckPage.Weather, DefaultDeckPage.Focus or DefaultDeckPage.Widgets => DeckPage.Widgets, DefaultDeckPage.Reminders => DeckPage.Reminders, DefaultDeckPage.Notifications => DeckPage.Notifications, DefaultDeckPage.Calls => DeckPage.Calls,
+        DefaultDeckPage.Clipboard => DeckPage.Clipboard, DefaultDeckPage.Weather => DeckPage.Weather, DefaultDeckPage.Focus or DefaultDeckPage.Widgets => DeckPage.Widgets, DefaultDeckPage.Notifications => DeckPage.Notifications, DefaultDeckPage.Calls => DeckPage.Calls,
         DefaultDeckPage.Scratchpad => DeckPage.Scratchpad, DefaultDeckPage.Converter => DeckPage.Converter, DefaultDeckPage.Terminal => DeckPage.Terminal, DefaultDeckPage.Colour => DeckPage.Colour, DefaultDeckPage.Capture => DeckPage.Capture, DefaultDeckPage.Vault => DeckPage.Vault, DefaultDeckPage.ScreenTime => DeckPage.ScreenTime, DefaultDeckPage.Calendar => DeckPage.Calendar, _ => null
     };
 
@@ -73,7 +74,6 @@ public static class DeckPages
             case DeckPage.Capture: settings.CaptureWidth = width; settings.CaptureHeight = height; break;
             case DeckPage.Music: settings.MusicWidth = width; settings.MusicHeight = height; break;
             case DeckPage.Monitor: settings.MonitorWidth = width; settings.MonitorHeight = height; break;
-            case DeckPage.Reminders: settings.RemindersWidth = width; settings.RemindersHeight = height; break;
             case DeckPage.Weather: settings.WeatherWidth = width; settings.WeatherHeight = height; break;
             case DeckPage.Devices: settings.DevicesWidth = width; settings.DevicesHeight = height; break;
             case DeckPage.Clipboard: settings.ClipboardWidth = width; settings.ClipboardHeight = height; break;
@@ -103,7 +103,6 @@ public static class DeckPages
         DeckPage.Calendar => (settings.CalendarWidth, settings.CalendarHeight),
         DeckPage.Music => (settings.MusicWidth, settings.MusicHeight),
         DeckPage.Monitor => (settings.MonitorWidth, settings.MonitorHeight),
-        DeckPage.Reminders => (settings.RemindersWidth, settings.RemindersHeight),
         DeckPage.Weather => (settings.WeatherWidth, settings.WeatherHeight),
         DeckPage.Devices => (settings.DevicesWidth, settings.DevicesHeight),
         DeckPage.Clipboard => (settings.ClipboardWidth, settings.ClipboardHeight),
@@ -147,7 +146,7 @@ public static class DeckPages
         {
             DeckPage.Monitor or DeckPage.Clipboard => (860, 320),
             DeckPage.Widgets => (700, 360),
-            DeckPage.Notifications or DeckPage.Reminders => (620, 380),
+            DeckPage.Notifications => (620, 380),
             DeckPage.Calls => (560, 260),
             DeckPage.Scratchpad or DeckPage.Terminal or DeckPage.Colour or DeckPage.Capture or DeckPage.Vault or DeckPage.ScreenTime or DeckPage.Calendar => (760, 380),
             DeckPage.Converter => (620, 240),

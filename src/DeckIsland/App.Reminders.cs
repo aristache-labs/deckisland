@@ -25,13 +25,6 @@ public partial class App
             ? reminder.Complete(DateTimeOffset.Now, TimeZoneInfo.Local) : reminder;
     }
 
-    internal void AddReminder(Reminder reminder)
-    {
-        var settings = new DeckSettings { Reminders = [reminder] };
-        if (AgendaMigration.ImportLegacy(new AgendaData(), settings, DateTime.Now, TimeZoneInfo.Local) is { } data)
-            Agenda.Book.Import(data);
-    }
-
     internal void AnswerReminder(Guid id, bool snooze)
     {
         var item = Agenda.Book.Events.FirstOrDefault(entry => ProjectReminder(entry)?.Id == id);

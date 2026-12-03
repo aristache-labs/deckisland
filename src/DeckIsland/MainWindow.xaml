@@ -91,7 +91,6 @@
               <Grid Grid.Row="1" x:Name="DevicesContent" Visibility="Collapsed"/>
               <Grid Grid.Row="1" x:Name="WeatherContent" Visibility="Collapsed"/>
               <Grid Grid.Row="1" x:Name="WidgetsContent" Visibility="Collapsed"/>
-              <Grid Grid.Row="1" x:Name="RemindersContent" Visibility="Collapsed"/>
               <Grid Grid.Row="1" x:Name="NotificationsContent" Visibility="Collapsed"/>
               <Grid Grid.Row="1" x:Name="CallsContent" Visibility="Collapsed"/>
               <Grid Grid.Row="1" x:Name="ScratchpadContent" Visibility="Collapsed"/>
@@ -142,11 +141,6 @@
                 </Button>
                 <Button x:Name="WidgetsPageButton" Style="{StaticResource PanelIconButton}" Width="28" Height="24" Click="WidgetsPage_Click">
                   <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2" Data="M1,1 H6 V6 H1 Z M9,1 H14 V6 H9 Z M1,9 H6 V14 H1 Z M9,9 H14 V14 H9 Z"/>
-                </Button>
-                <Button x:Name="RemindersPageButton" Style="{StaticResource PanelIconButton}" Width="28" Height="24" Click="RemindersPage_Click">
-                  <Path Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                        StrokeThickness="1.55" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                        Data="M 4,16 C 7,13 6,12 6,9 A 6,6 0 0 1 18,9 C 18,12 17,13 20,16 Z M 10,20 A 2,2 0 0 0 14,20"/>
                 </Button>
                 <Button x:Name="NotificationsPageButton" Style="{StaticResource PanelIconButton}" Width="28" Height="24" Click="NotificationsPage_Click">
                   <!-- BrimDeck's bell, with the unread dot (NoticesBadge) cut clear of it (MainWindow.UpdateNoticeBadge). -->

@@ -27,6 +27,4 @@ public sealed partial class SettingsWindow
         }
         return sounds;
     }
-
-    private void ReminderSizeControls() => PageSizeControls(DeckPage.Reminders, Loc.T("提醒", "Reminders"));
 }

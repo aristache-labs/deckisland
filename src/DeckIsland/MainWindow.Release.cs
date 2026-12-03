@@ -38,9 +38,6 @@ public partial class MainWindow
                 case DeckPage.Calendar:
                     ReleaseAgenda();
                     break;
-                case DeckPage.Reminders:
-                    RemindersContent.Children.Clear();
-                    break;
                 case DeckPage.Notifications:
                     held |= _pageRows.Count > 0 || _pageEmpty is not null;
                     _noticeBatches?.Cancel(); _noticeBatches = null; _wordBatches?.Cancel(); _wordBatches = null;

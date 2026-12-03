@@ -24,7 +24,7 @@ public partial class MainWindow
     {
         RefreshStatus();
         UsageContent.Visibility = MusicContent.Visibility = MonitorContent.Visibility = ShelfContent.Visibility = DevicesContent.Visibility = WeatherContent.Visibility =
-            RemindersContent.Visibility = NotificationsContent.Visibility = CallsContent.Visibility = ConverterContent.Visibility = TerminalContent.Visibility = Visibility.Collapsed;
+            NotificationsContent.Visibility = CallsContent.Visibility = ConverterContent.Visibility = TerminalContent.Visibility = Visibility.Collapsed;
         ModelToolbar.Visibility = ApplicationPages.Visibility = Visibility.Collapsed;
         if (!double.IsFinite(ContentCanvas.Height)) return;
         var header = PanelHeader.For(32, 18);

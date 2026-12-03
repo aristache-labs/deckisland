@@ -32,14 +32,14 @@ public partial class MainWindow
     private void RenderWidgets()
     {
         UsageContent.Visibility = MusicContent.Visibility = MonitorContent.Visibility = ShelfContent.Visibility =
-            DevicesContent.Visibility = WeatherContent.Visibility = RemindersContent.Visibility = NotificationsContent.Visibility = CallsContent.Visibility = ScratchpadContent.Visibility = ConverterContent.Visibility = TerminalContent.Visibility = Visibility.Collapsed;
+            DevicesContent.Visibility = WeatherContent.Visibility = NotificationsContent.Visibility = CallsContent.Visibility = ScratchpadContent.Visibility = ConverterContent.Visibility = TerminalContent.Visibility = Visibility.Collapsed;
         ModelToolbar.Visibility = ApplicationPages.Visibility = Visibility.Collapsed;
         double height = ContentCanvas.Height;
         if (!double.IsFinite(height)) return;
         ApplyHeader(PanelHeader.For(ToolbarFor(height), 14));
         WidgetsContent.Margin = new Thickness(_header.Side, 0, _header.Side, MonitorBottom(height));
         var slots = Settings.WidgetSlots;
-        string key = $"{string.Join(',', slots)}:{Look.Generation}:{Loc.Language}:{Settings.RemindersPage}:{Settings.WeatherEnabled}:{Settings.UsagePage}:{Settings.MonitorPage}:{Settings.DevicesPage}:{Settings.WeatherPage}:{Settings.WeatherFahrenheit}:{Settings.NetworkMegabits}:{Settings.TimePattern}:{string.Join('|', Settings.WorldClocks)}:{Settings.CountdownTitle}:{Settings.CountdownDate}:{_pageWidth:0}";
+        string key = $"{string.Join(',', slots)}:{Look.Generation}:{Loc.Language}:{Settings.CalendarPage}:{Settings.WeatherEnabled}:{Settings.UsagePage}:{Settings.MonitorPage}:{Settings.DevicesPage}:{Settings.WeatherPage}:{Settings.WeatherFahrenheit}:{Settings.NetworkMegabits}:{Settings.TimePattern}:{string.Join('|', Settings.WorldClocks)}:{Settings.CountdownTitle}:{Settings.CountdownDate}:{_pageWidth:0}";
         if (slots.Contains(WidgetKind.Monitor)) key += $":{MonitorThemeColors.For(Settings, Look)}";
         if (_widgetKey != key || WidgetsContent.Children.Count == 0)
         {
@@ -52,12 +52,12 @@ public partial class MainWindow
             {
                 var card = WidgetCard(slots[i]);
                 // A tight gap; the round centre button overlaps only the inner corners.
-                if (Settings.RemindersPage)
+                if (Settings.CalendarPage)
                     card.Margin = new Thickness(i % 2 == 0 ? Outer : Inner, i < 2 ? Outer : Inner, i % 2 == 0 ? Inner : Outer, i < 2 ? Inner : Outer);
                 grid.Children.Add(card);
             }
             WidgetsContent.Children.Add(grid);
-            if (Settings.RemindersPage)
+            if (Settings.CalendarPage)
             {
                 var glyph = WidgetGlyph("M3,11 C4.5,9.5 4.5,8.5 4.5,6.5 A3.5,3.5 0 0 1 11.5,6.5 C11.5,8.5 11.5,9.5 13,11 Z M6.5,13.5 Q8,15.5 9.5,13.5",
                     UI.Brush(Look.Primary), filled: false);

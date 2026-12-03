@@ -192,12 +192,10 @@ public partial class MainWindow
         TerminalContent.Visibility = CurrentPage == DeckPage.Terminal ? Visibility.Visible : Visibility.Collapsed;
         if (CurrentPage == DeckPage.Terminal) { RenderTerminal(); return; }
         CallsContent.Visibility = CurrentPage == DeckPage.Calls ? Visibility.Visible : Visibility.Collapsed;
-        if (CurrentPage == DeckPage.Calls) { NotificationsContent.Visibility = RemindersContent.Visibility = Visibility.Collapsed; RenderCalls(); return; }
+        if (CurrentPage == DeckPage.Calls) { NotificationsContent.Visibility = Visibility.Collapsed; RenderCalls(); return; }
         // The notices page shows its own content (ShowPageContent): whether it was hidden tells it that it is coming into view.
-        if (CurrentPage == DeckPage.Notifications) { RemindersContent.Visibility = Visibility.Collapsed; RenderNoticesPage(); return; }
+        if (CurrentPage == DeckPage.Notifications) { RenderNoticesPage(); return; }
         NotificationsContent.Visibility = Visibility.Collapsed;
-        RemindersContent.Visibility = CurrentPage == DeckPage.Reminders ? Visibility.Visible : Visibility.Collapsed;
-        if (CurrentPage == DeckPage.Reminders) { RenderReminders(); return; }
         if (IsMusicPage) { RenderMusic(); return; }
         if (IsMonitorPage) { RenderMonitor(); return; }
         if (IsShelfPage) { RenderShelf(lazy: true); return; }

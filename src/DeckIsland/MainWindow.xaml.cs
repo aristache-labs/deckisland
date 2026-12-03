@@ -755,7 +755,6 @@ public partial class MainWindow : Window
         System.Windows.Automation.AutomationProperties.SetName(ScreenTimePageButton, ScreenTimeTitle);
         System.Windows.Automation.AutomationProperties.SetName(CalendarPageButton, CalendarTitle);
         System.Windows.Automation.AutomationProperties.SetName(CapturePageButton, Loc.T("截图与录屏", "Capture"));
-        System.Windows.Automation.AutomationProperties.SetName(RemindersPageButton, Loc.T("提醒", "Reminders"));
         System.Windows.Automation.AutomationProperties.SetName(WeatherPageButton, Loc.T("天气", "Weather"));
         System.Windows.Automation.AutomationProperties.SetName(DevicesPageButton, Loc.T("设备电量", "Device batteries"));
         System.Windows.Automation.AutomationProperties.SetName(MusicPageButton, Loc.T("音乐", "Music"));
