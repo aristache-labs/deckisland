@@ -72,6 +72,7 @@ internal static partial class Program
             Check("shortcut settings group each plugin's commands under its own name", groups.Length == 2 && groups.Any(g => AutomationProperties.GetName(g) == "window-test" && Descendants(g).OfType<TextBlock>().Any(t => t.Text == "First command")) && groups.Any(g => AutomationProperties.GetName(g) == "no-settings" && Descendants(g).OfType<TextBlock>().Any(t => t.Text == "Second command")));
             options.Modules.Enabled = false; host.ReconcileAsync([]).GetAwaiter().GetResult(); window.ShowPage(SettingsWindow.ModulesPage); Pump();
             Check("system off hides runtime cards and exposes explicit maintenance", !Descendants(window).OfType<CheckBox>().Any(c => AutomationProperties.GetAutomationId(c).StartsWith("module-enable-", StringComparison.Ordinal)) && Descendants(window).OfType<Expander>().Any());
+            CheckModuleLiveNotifications(app, root);
             var picture = new System.Windows.Shapes.Rectangle { Fill = new System.Windows.Media.VisualBrush(window.RootVisual) { Stretch = System.Windows.Media.Stretch.Fill } };
             Render(picture, new Size(960, 780), "management-off.png");
             foreach (string failure in Failures) Console.Error.WriteLine("FAIL: " + failure);

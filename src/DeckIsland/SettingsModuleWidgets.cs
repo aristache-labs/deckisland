@@ -13,7 +13,8 @@ public sealed partial class SettingsWindow
 {
     private string _miniAppsNavigationKey = "";
     private bool _miniAppsReordering;
-    private IReadOnlyList<Contribution<ModuleWidget>> ModuleWidgetEntries() => _app.Modules.Registry.List<ModuleWidget>()
+    private IReadOnlyList<Contribution<ModuleWidget>> ModuleWidgetEntries(string? owner = null) => _app.Modules.Registry.List<ModuleWidget>()
+        .Where(w => owner is null || w.ModuleId == owner)
         .OrderBy(w => w.ModuleId, StringComparer.Ordinal).ThenBy(WidgetOrder).ThenBy(w => w.Id, StringComparer.Ordinal).ToArray();
     private bool WidgetEnabled(Contribution<ModuleWidget> widget) => _app.Modules.Invoke(widget.ModuleId, "widget state", widget.Value.Enabled);
     private int WidgetOrder(Contribution<ModuleWidget> widget) => widget.Value.ReadOrder is { } read
@@ -30,6 +31,14 @@ public sealed partial class SettingsWindow
             foreach (var entry in ModuleSettingsEntries().Where(e => e.Placement == ModuleSettingsPlacement.MiniApps && e.Visible)) yield return SettingsPageFor(entry.Contribution);
         }
     }
+    private void RenderModuleWidgets(IReadOnlyList<Contribution<ModuleWidget>> widgets)
+    {
+        var rows = new StackPanel();
+        foreach (var widget in widgets) rows.Children.Add(ModuleWidgetManagementRow(widget, rows));
+        UpdateDividers(rows);
+        Group(rows);
+    }
+
     private void MiniAppsSettingsPage()
     {
         var widgets = ModuleWidgetEntries();
@@ -40,10 +49,7 @@ public sealed partial class SettingsWindow
         }
         foreach (var module in widgets.GroupBy(w => w.ModuleId))
         {
-            var rows = new StackPanel();
-            foreach (var widget in module) rows.Children.Add(ModuleWidgetManagementRow(widget, rows));
-            UpdateDividers(rows);
-            Group(rows);
+            RenderModuleWidgets(module.ToArray());
         }
     }
 
@@ -94,6 +100,7 @@ public sealed partial class SettingsWindow
         }
         var toggle = ModuleToggle(title, WidgetEnabled(entry), enabled =>
         {
+            if (!ModuleWidgetEntries(entry.ModuleId).Any(w => ReferenceEquals(w, entry))) return;
             _app.Modules.Invoke(entry.ModuleId, "toggle widget", () => { entry.Value.SetEnabled(enabled); return true; });
             RefreshMiniAppsNavigation();
         });
@@ -102,11 +109,14 @@ public sealed partial class SettingsWindow
         if (entry.Value.MoveTo is not null) AttachDrag(handle, title, () => rows, PartRowHeight, list =>
         {
             var order = list.Children.OfType<Border>().Select(item => item.Tag as string).Where(id => id is not null).ToArray();
+            var current = ModuleWidgetEntries(entry.ModuleId);
+            if (!current.Any(w => ReferenceEquals(w, entry)) || order.Length != current.Count
+                || order.Any(id => !current.Any(w => w.Id == id))) return;
             _miniAppsReordering = true;
             try
             {
                 for (int index = 0; index < order.Length; index++)
-                    if (ModuleWidgetEntries().FirstOrDefault(w => w.Id == order[index] && w.ModuleId == entry.ModuleId) is { } widget && widget.Value.MoveTo is { } move)
+                    if (current.FirstOrDefault(w => w.Id == order[index]) is { } widget && widget.Value.MoveTo is { } move)
                     { int target = index; _app.Modules.Invoke(widget.ModuleId, "reorder widget", () => { move(target); return true; }); }
                 BuildSettingsNavigation(_page);
                 _moduleStructure = ModuleStructure(); // Keep the drag's existing row animation alive during the queued host refresh.

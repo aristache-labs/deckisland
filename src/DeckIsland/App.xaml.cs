@@ -38,7 +38,7 @@ public partial class App : Application
     internal AgentCenter Agents { get; private set; } = null!;
     public MainWindow Deck { get; private set; } = null!;
     private readonly Dictionary<string, MainWindow> _otherDecks = [];
-    public IEnumerable<MainWindow> Decks => _otherDecks.Values.Prepend(Deck);
+    public IEnumerable<MainWindow> Decks => Deck is { } primary ? _otherDecks.Values.Prepend(primary) : _otherDecks.Values;
     public IReadOnlyList<DisplayInfo> Displays { get; private set; } = [];
     private bool _arrangePending;
     // Every panel shows the one set of players, and their lyrics are looked up once.

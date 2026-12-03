@@ -1,3 +1,4 @@
+using DeckIsland.Core.Notices;
 // Ported from BrimDeck (MoFeng2223/BrimDeck), renamed for DeckIsland.
 using DeckIsland.Core;
 using DeckIsland.Modules;
@@ -86,7 +87,7 @@ public partial class App
         ShowCommandFailure(entry, message);
     }
 
-    // Shown through the module notice queue, which respects the panel's own rules (hidden, full screen, already showing an
+    // Shown through the notification engine, which respects the panel's own rules (hidden, full screen, already showing an
     // alert); the result is also kept so the settings page can explain it in the row.
     private void ShowCommandFailure(Contribution<IModuleCommand> entry, string message)
     {
@@ -94,7 +95,9 @@ public partial class App
         void Show()
         {
             LastCommandProblem = (entry.Id, message);
-            PostModuleNotice(entry.ModuleId, Lifetime.Token, new ModuleNotice("command-" + entry.Id, CommandName(entry), message) { Tone = ModuleNoticeTone.Warning });
+            string source = NoticeKeys.Internal("plugin-commands");
+            Notices?.Post(new NoticeInput { Origin = NoticeOrigin.Internal, AppKey = source, AppName = "DeckIsland",
+                InstanceKey = source + ":" + entry.Id, Title = CommandName(entry), Body = message, Category = NoticeCategory.Warning, Transient = true });
         }
         if (Dispatcher.CheckAccess()) Show(); else Dispatcher.BeginInvoke(Show);
     }
@@ -125,9 +128,8 @@ public partial class App
         if (!userInitiated) return false;
         if (Modules.Registry.List<ModulePage>().FirstOrDefault(entry => entry.Id == pageId && entry.ModuleId == moduleId) is null) return false;
         if (Deck is null || Exiting || Dispatcher.HasShutdownStarted) return false;
-        void Open() => Deck.OpenModulePageFromSettings(pageId);
-        if (Dispatcher.CheckAccess()) Open(); else Dispatcher.BeginInvoke(Open);
-        return true;
+        return Dispatcher.CheckAccess() ? Deck.TryOpenModulePage(pageId)
+            : Dispatcher.Invoke(() => Deck.TryOpenModulePage(pageId));
     }
 
     // Opens the panel for a module that a user action asked to open (host.control.expand). A prompt notice still opens on its

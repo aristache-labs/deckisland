@@ -135,12 +135,17 @@ public partial class MainWindow
         finally { _moduleOpening = false; }
     }
     internal void OpenModulePageFromSettings(string id) => OpenModulePage(id);
-    private void OpenModulePage(string id)
+    private void OpenModulePage(string id) => TryOpenModulePage(id);
+
+    internal bool TryOpenModulePage(string id)
     {
-        if (_app.Modules.Registry.List<ModulePage>().FirstOrDefault(e => e.Id == id) is not { } requested) return;
-        if (!AllowModuleOpening(new ModulePageOpening(id)) || !_app.Modules.Registry.List<ModulePage>().Any(e => ReferenceEquals(e, requested))) return;
+        if (!DeckPages.Shown(Settings, DeckPage.Modules) || _app.ModulePages().FirstOrDefault(e => e.Id == id) is not { } requested) return false;
+        if (!AllowModuleOpening(new ModulePageOpening(id)) || !DeckPages.Shown(Settings, DeckPage.Modules)
+            || !_app.ModulePages().Any(e => ReferenceEquals(e, requested))) return false;
         OpenModulesPage(id);
+        return CurrentPage == DeckPage.Modules;
     }
+
     // Shows the Modules page (on the given module page, when one is named) and opens the panel on it.
     private void OpenModulesPage(string? pageId)
     {
@@ -166,7 +171,7 @@ public partial class MainWindow
         {
             string id = page.Id;
             var item = new MenuItem { Header = Loc.T(page.Value.Title, page.Value.TitleEn), IsCheckable = true, IsChecked = SelectedModulePage()?.Id == id };
-            item.Click += (_, _) => { RememberModulePage(id); RenderModules(); };
+            item.Click += (_, _) => OpenModulePage(id);
             menu.Items.Add(item);
         }
         menu.IsOpen = true;

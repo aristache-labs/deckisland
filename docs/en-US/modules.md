@@ -1,6 +1,6 @@
 # Modules (experimental)
 
-> Ported from [BrimDeck](https://github.com/MoFeng2223/BrimDeck)'s module platform (contract 1.10). The SDK is renamed to
+> Ported from [BrimDeck](https://github.com/MoFeng2223/BrimDeck)'s module platform (contract 1.11). The SDK is renamed to
 > `DeckIsland.Modules.*`, so a BrimDeck module must be rebuilt against the DeckIsland SDK.
 >
 > In DeckIsland:
@@ -102,3 +102,15 @@ Settings contributions may declare placement, order and an independent icon with
 `ModuleViewContext.IsVisible`, `OnVisibilityChanged` and `EveryVisible` track actual host presentation. Display timers stop while collapsed or covered; module-level business tasks continue. Existing `Every` retains mount-lifetime semantics. Declare `apiMinor: 6` when using these additions.
 
 See the [UI guide](../zh-CN/modules/ui.md), [host rules](../zh-CN/modules/host-rules.md) and [recipes](../zh-CN/modules/recipes.md) for exact behavior.
+
+### Live notifications in SDK 1.11
+
+Use `IModuleLiveNotifications` to send or replace notices under your module's
+own source. The host tracks countdowns, stopwatches and scheduled reminders.
+Buttons can invoke commands registered by the same module. Users can control
+each module source under **Settings → Notifications → Apps**. The API requires
+`notifications.live` and the `notifications.show` permission.
+
+The notification API comes from [BrimDeck #463](https://github.com/MoFeng2223/BrimDeck/pull/463).
+Module settings and page opening changes are adapted from
+[BrimDeck #462](https://github.com/MoFeng2223/BrimDeck/pull/462).

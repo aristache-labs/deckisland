@@ -40,7 +40,25 @@ public sealed partial class SettingsWindow
         OtherAppsSection(center);
         // step 13: the WSL section (one switch per distribution) goes here, before the command line's sources.
         ProgramSourcesSection(center);
+        ModuleSourcesSection(center);
         WatchNotices(center);
+    }
+
+    private void ModuleSourcesSection(NoticeCenter center)
+    {
+        var sources = center.Hub.KnownApps.Where(app => app.Origin == NoticeOrigin.Module)
+            .ToDictionary(app => app.Key, app => app.Name, StringComparer.Ordinal);
+        foreach (var module in _app.ExternalModules.Where(module => module.Manifest.Permissions.Contains(DeckIsland.Modules.ModuleApi.NotificationsShow, StringComparer.Ordinal)))
+            sources[NoticeKeys.Module(module.Manifest.Id)] = module.Manifest.Name;
+        foreach (var rule in S.NoticeApps.Where(rule => NoticeKeys.IsModule(rule.Key)))
+            sources.TryAdd(rule.Key, rule.Name);
+        if (sources.Count == 0) return;
+
+        SectionTitle(Loc.T("插件", "Plugins"));
+        var rows = new List<FrameworkElement> { AppColumns(windows: false) };
+        foreach (var (key, name) in sources.OrderBy(pair => pair.Value, StringComparer.CurrentCultureIgnoreCase).ThenBy(pair => pair.Key, StringComparer.Ordinal))
+            rows.Add(NoticeAppRow(center, key, string.IsNullOrWhiteSpace(name) ? key : name, windows: false));
+        GroupShown([.. rows]);
     }
 
     // Whether Windows lets DeckIsland read notifications: first on the page, as it holds back every Windows application below.
@@ -646,6 +664,10 @@ public sealed partial class SettingsWindow
                 NoticeTimeRole.Reminders => new(Loc.T("提醒", "Reminders"), Loc.T("提醒到时，留在岛上直到处理。", "When a reminder is due; stays until handled."), NoticeLevel.Persistent, s => s.Stay, s => s.Stay),
                 _ => new(Loc.T("日程提醒", "Event reminders"), Loc.T("日程开始前，留在岛上直到处理。", "Before an event starts; stays until handled."), NoticeLevel.Persistent, s => s.Stay, s => s.Stay)
             });
+        if (NoticeKeys.IsModule(key))
+            kinds.Add(new(Loc.T("计时与日程提醒", "Timer and event reminders"),
+                Loc.T("倒计时到期或日程提醒时显示，直到处理。", "Shown when a timer ends or an event is due, until handled."),
+                NoticeLevel.Persistent, style => style.Stay, style => style.Stay));
         return kinds;
     }
 
