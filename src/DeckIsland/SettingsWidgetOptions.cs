@@ -83,58 +83,6 @@ public sealed partial class SettingsWindow
             Field(Loc.T("世界时钟", "World clock"), cities, Loc.T("按顺序列在你的时间下方；选“无”可跳过。", "Listed under your own time in this order. Choose None to leave one out.")));
     }
 
-    private FrameworkElement CountdownOptionsCard()
-    {
-        var title = new TextBox { Style = (Style)FindResource("FormInput"), MaxLength = 40, Text = S.CountdownTitle, Tag = Loc.T("例如：东京之旅", "e.g. Trip to Tokyo") };
-        AutomationProperties.SetName(title, Loc.T("倒计时名称", "Countdown title"));
-        title.TextChanged += (_, _) => Change(s => s.CountdownTitle = title.Text.Trim());
-
-        var dateLabel = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
-        var pick = new Button { Style = (Style)FindResource("FormButton"),
-            Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { CalendarMark(), dateLabel } } };
-        var clear = new Button { Style = (Style)FindResource("FormButton"), Width = 36, Padding = new Thickness(0), Margin = new Thickness(8, 0, 0, 0),
-            HorizontalContentAlignment = HorizontalAlignment.Center, ToolTip = Loc.T("清除日期", "Clear date"),
-            Content = new Path { Data = Geometry.Parse("M 0,0 L 8,8 M 8,0 L 0,8"), Stroke = UI.Brush(TextSecondary), StrokeThickness = 1.5,
-                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round } };
-        AutomationProperties.SetName(clear, Loc.T("清除倒计时日期", "Clear countdown date"));
-        void ShowDate()
-        {
-            var date = Countdown.Parse(S.CountdownDate);
-            dateLabel.Text = date?.ToString("ddd d MMM yyyy", Loc.Culture) ?? Loc.T("选择日期", "Pick a date");
-            dateLabel.Foreground = UI.Brush(date is null ? TextTertiary : TextPrimary);
-            AutomationProperties.SetName(pick, Loc.T("倒计时日期 ", "Countdown date ") + dateLabel.Text);
-            clear.Visibility = date is null ? Visibility.Collapsed : Visibility.Visible;
-        }
-        // The island's own calendar, as the reminders use it: one day, today or later.
-        var popup = new Popup { PlacementTarget = pick, Placement = PlacementMode.Bottom, VerticalOffset = 6, StaysOpen = false, AllowsTransparency = true };
-        pick.Click += (_, _) =>
-        {
-            var start = Countdown.Parse(S.CountdownDate)?.ToDateTime(TimeOnly.MinValue) ?? DateTime.Today;
-            if (start < DateTime.Today) start = DateTime.Today;
-            var calendar = new ModelDatePicker(new UsageDateRange(start, start), PanelTheme.Current, singleFutureDate: true);
-            calendar.Applied += range =>
-            {
-                popup.IsOpen = false;
-                Change(s => s.CountdownDate = range.Start.ToString(Countdown.Format, CultureInfo.InvariantCulture));
-                ShowDate(); pick.Focus();
-            };
-            calendar.Cancelled += () => { popup.IsOpen = false; pick.Focus(); };
-            popup.Child = calendar;
-            popup.IsOpen = true;
-            calendar.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
-        };
-        clear.Click += (_, _) => { Change(s => s.CountdownDate = ""); ShowDate(); pick.Focus(); };
-        ShowDate();
-        var dateRow = new DockPanel { Children = { popup } };
-        DockPanel.SetDock(clear, Dock.Right);
-        dateRow.Children.Add(clear); dateRow.Children.Add(pick);
-
-        return OptionsCard(WidgetLayout.Name(WidgetKind.Countdown), Loc.T("距离你设定的日期还有几天。", "Days left until a date you set."),
-            Columns(
-                Field(Loc.T("名称", "Title"), title, Loc.T("显示在小组件右上角。", "Shown at the widget's top right.")),
-                Field(Loc.T("日期", "Date"), dateRow, Loc.T("没有日期时，小组件会提示你来这里设置。", "Without a date the widget asks you to set one."))));
-    }
-
     private Border OptionsCard(string title, string note, params FrameworkElement[] fields)
     {
         var name = TextLine(title, 15, TextPrimary, FontWeights.SemiBold);

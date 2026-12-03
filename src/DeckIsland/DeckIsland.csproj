@@ -59,6 +59,20 @@
   <Import Project="ReleaseVersion.targets" />
   <Import Project="InputMethods.Native.targets" />
 
+  <ItemGroup><BundledModuleProject Include="../../mods/timers/DeckIsland.Timers.csproj" /><ProjectReference Include="@(BundledModuleProject)" ReferenceOutputAssembly="false" Private="false" /></ItemGroup>
+  <Target Name="CopyBundledModules" AfterTargets="Build">
+    <MSBuild Projects="@(BundledModuleProject)" Targets="GetModulePackage" RemoveProperties="OutputPath;OutDir;RuntimeIdentifier;SelfContained;PublishSingleFile" Properties="Configuration=$(Configuration);Platform=AnyCPU">
+      <Output TaskParameter="TargetOutputs" ItemName="_BundledFiles" />
+    </MSBuild>
+    <Copy SourceFiles="@(_BundledFiles)" DestinationFiles="@(_BundledFiles->'$(TargetDir)mods/%(ModuleFolder)/%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="PublishBundledModules" AfterTargets="ComputeFilesToPublish">
+    <MSBuild Projects="@(BundledModuleProject)" Targets="GetModulePackage" RemoveProperties="OutputPath;OutDir;RuntimeIdentifier;SelfContained;PublishSingleFile" Properties="Configuration=$(Configuration);Platform=AnyCPU">
+      <Output TaskParameter="TargetOutputs" ItemName="_PublishBundledFiles" />
+    </MSBuild>
+    <ItemGroup><ResolvedFileToPublish Include="@(_PublishBundledFiles)"><RelativePath>mods/%(_PublishBundledFiles.ModuleFolder)/%(_PublishBundledFiles.Filename)%(_PublishBundledFiles.Extension)</RelativePath><CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory></ResolvedFileToPublish></ItemGroup>
+  </Target>
+
   <!-- The release script publishes brim separately. Local builds also need its app host and runtime files beside DeckIsland. -->
   <Target Name="CopyBrimToBuildOutput" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(UseAppHost)' != 'false'">
     <ItemGroup>

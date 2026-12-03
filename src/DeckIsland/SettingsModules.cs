@@ -14,9 +14,7 @@ public sealed partial class SettingsWindow
 {
     // The last fixed page; module details and module settings pages are numbered after every fixed page (_nextModuleSettingsPage).
     internal const int ModulesPage = 37;
-    // Placement hook for mini apps (ModuleSettingsPlacement.MiniApps): BrimDeck lists them on a Mini apps page of their own. That page
-    // comes with the timers module (a later phase); until then mini-app settings list under Modules and this is the same page.
-    internal const int MiniAppsPage = ModulesPage;
+    internal const int MiniAppsPage = 38;
     private readonly Dictionary<string, int> _moduleSettingsPages = [];
     private int _nextModuleSettingsPage = _pages.Length;
     private int _moduleTab;

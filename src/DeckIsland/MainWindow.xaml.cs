@@ -164,7 +164,6 @@ public partial class MainWindow : Window
         InitializeShelf();
         InitializeDevices();
         InitializeWeather();
-        InitializeFocus();
         InitializeCapture();
         InitializeQuotaAgentPresence();
         InitializeAgenda();
@@ -817,8 +816,6 @@ public partial class MainWindow : Window
             if (_columnCarousel is not null) { _columnElapsed = _columnCarousel.Elapsed; _columnCarousel.SetRunning(false, false); }
             if (_columnReadings.Count > 0) _stripElapsed = _columnReadings[0].Elapsed;
             foreach (var reading in _columnReadings) reading.SetRunning(false, false);
-            _focusBadge = null;
-            _focusBadgeDial = null;
             _compactEqualizer = null; _compactMarquee = null; _quotaCarousel = null; _stripCarousel = null; _compactClock = null; _compactStrip = null;
             _columnCarousel = null; _columnReadings.Clear(); _columnStrips.Clear();
             if (FocusCompactOnly && _alert is not null) { _alertTimer.Stop(); _alert = null; }

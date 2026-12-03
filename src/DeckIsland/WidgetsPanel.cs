@@ -1,3 +1,4 @@
+using DeckIsland.Modules;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -39,7 +40,7 @@ public partial class MainWindow
         ApplyHeader(PanelHeader.For(ToolbarFor(height), 14));
         WidgetsContent.Margin = new Thickness(_header.Side, 0, _header.Side, MonitorBottom(height));
         var slots = Settings.WidgetSlots;
-        string key = $"{string.Join(',', slots)}:{Look.Generation}:{Loc.Language}:{Settings.CalendarPage}:{Settings.WeatherEnabled}:{Settings.UsagePage}:{Settings.MonitorPage}:{Settings.DevicesPage}:{Settings.WeatherPage}:{Settings.WeatherFahrenheit}:{Settings.NetworkMegabits}:{Settings.TimePattern}:{string.Join('|', Settings.WorldClocks)}:{Settings.CountdownTitle}:{Settings.CountdownDate}:{_pageWidth:0}";
+        string key = $"{string.Join(',', slots)}:{Look.Generation}:{Loc.Language}:{Settings.CalendarPage}:{Settings.WeatherEnabled}:{Settings.UsagePage}:{Settings.MonitorPage}:{Settings.DevicesPage}:{Settings.WeatherPage}:{Settings.WeatherFahrenheit}:{Settings.NetworkMegabits}:{Settings.TimePattern}:{string.Join('|', Settings.WorldClocks)}:{_pageWidth:0}";
         if (slots.Contains(WidgetKind.Monitor)) key += $":{MonitorThemeColors.For(Settings, Look)}";
         if (_widgetKey != key || WidgetsContent.Children.Count == 0)
         {
@@ -74,7 +75,14 @@ public partial class MainWindow
                 Typography.SetNumeralAlignment(countdown, FontNumeralAlignment.Tabular);
                 var face = new Grid { Children = { new System.Windows.Shapes.Ellipse { Stroke = UI.Brush(Look.Hex("popupBorder")), }, glyph, countdown } };
                 string label = Loc.T("提醒", "Reminders");
-                var bell = WidgetSurface(face, label, () => OpenPlanner(new DeckIsland.Core.Agenda.AgendaReveal(DateOnly.FromDateTime(DateTime.Today), DeckIsland.Core.Agenda.AgendaView.Events, From: this)));
+                var bell = WidgetSurface(face, label, () =>
+                {
+                    if (!_app.OrderedReminders.Any(r => r.Due > DateTimeOffset.Now)
+                        && _app.Modules.Registry.List<ModulePage>().Any(p => p.Id == "timers:timers"))
+                        OpenModulePage("timers:timers");
+                    else
+                        OpenPlanner(new DeckIsland.Core.Agenda.AgendaReveal(DateOnly.FromDateTime(DateTime.Today), DeckIsland.Core.Agenda.AgendaView.Events, From: this));
+                });
                 bell.ToolTip = label;
                 // The bell shows the time left to the soonest reminder instead of the glyph, when one is waiting.
                 _widgetUpdates.Add(() =>
@@ -83,7 +91,12 @@ public partial class MainWindow
                     var next = _app.OrderedReminders.Where(reminder => reminder.Due > now).MinBy(reminder => reminder.Due);
                     glyph.Visibility = next is null ? Visibility.Visible : Visibility.Collapsed;
                     countdown.Visibility = next is null ? Visibility.Collapsed : Visibility.Visible;
-                    if (next is null) { countdown.Text = ""; AutomationProperties.SetName(bell, label); bell.ToolTip = label; return; }
+                    if (next is null)
+                    {
+                        countdown.Text = "";
+                        string name = _app.Modules.Registry.List<ModulePage>().Any(p => p.Id == "timers:timers") ? Loc.T("计时器", "Timers") : label;
+                        AutomationProperties.SetName(bell, name); bell.ToolTip = name; return;
+                    }
                     var left = next.Due - now;
                     countdown.Text = left.TotalMinutes < 60 ? $"{Math.Max(1, (int)Math.Ceiling(left.TotalMinutes))}m"
                         : left.TotalHours < 24 ? $"{(int)Math.Ceiling(left.TotalHours)}h" : $"{(int)Math.Ceiling(left.TotalDays)}d";
@@ -156,7 +169,7 @@ public partial class MainWindow
         if (kind == WidgetKind.Monitor) return MonitorWidget(frame, detailed);
         if (kind == WidgetKind.Today) return TodayWidget(frame);
         if (kind == WidgetKind.Clock) return ClockWidget(frame);
-        if (kind == WidgetKind.Countdown) return CountdownWidget(frame);
+        if (kind == WidgetKind.Countdown) return MiniTimerWidget(frame, "countdown", WidgetLayout.Name(kind));
         if (kind == WidgetKind.Todo) return TodoWidget(frame);
         if (kind == WidgetKind.Note) return NoteWidget(frame);
         if (kind == WidgetKind.ScreenTime) return ScreenTimeWidget(frame);
@@ -165,7 +178,7 @@ public partial class MainWindow
         if (kind == WidgetKind.Devices) return DevicesWidget(frame, detailed);
         if (!setup && kind == WidgetKind.Quotas) return QuotasWidget(frame, detailed);
         if (!setup && kind == WidgetKind.Weather) return WeatherWidget(frame, detailed);
-        if (kind == WidgetKind.Focus) return FocusWidget(frame);
+        if (kind == WidgetKind.Focus) return MiniTimerWidget(frame, "pomodoro", Loc.T("番茄钟", "Pomodoro"));
         if (detailed || setup)
         {
             var link = WidgetAction(setup ? $"{name} · {configureLabel}" : name,
@@ -361,83 +374,22 @@ public partial class MainWindow
         }
     }
 
-    private Border FocusWidget(Border frame)
+    private Border MiniTimerWidget(Border frame, string mode, string title)
     {
+        string id = "timers:" + mode;
         frame.CornerRadius = new CornerRadius(Corner(16));
         frame.Padding = new Thickness(WidgetSide, 6, WidgetSide, 6);
-        var face = new Grid { Width = 62, Height = 62, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-        var dial = new FocusDial { IsHitTestVisible = false };
-        var reading = WeatherText("", 14);
-        reading.HorizontalAlignment = HorizontalAlignment.Center;
-        reading.FontWeight = FontWeights.SemiBold;
-        Typography.SetNumeralAlignment(reading, FontNumeralAlignment.Tabular);
-        face.Children.Add(dial);
-        face.Children.Add(reading);
-
-        var heading = WeatherText("", 15);
-        heading.FontWeight = FontWeights.SemiBold;
-        var detail = WeatherText("", 11);
-        detail.Foreground = UI.Brush(Look.Secondary);
-        var controls = BuildFocusControls();
-        var content = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        content.Children.Add(heading);
-        content.Children.Add(detail);
-        content.Children.Add(controls.View);
-        frame.Child = new DockPanel { Children = { face, content } };
-        _widgetUpdates.Add(() =>
+        var play = WidgetSurface(WeatherText(title, 14), title, () =>
         {
-            var session = _app.FocusSession;
-            bool idle = session.Phase == FocusPhase.Idle;
-            reading.Text = FocusTime(idle ? TimeSpan.FromMinutes(Settings.FocusMinutes) : session.Remaining(DateTimeOffset.UtcNow));
-            heading.Text = FocusPhaseLabel();
-            detail.Text = idle ? Loc.T($"{Settings.FocusMinutes} + {Settings.BreakMinutes} 分钟", $"{Settings.FocusMinutes} + {Settings.BreakMinutes} min")
-                : session.Running ? Loc.T("进行中", "In progress") : Loc.T("已暂停", "Paused");
-            dial.Update(session, Animates);
-            controls.Update(session);
+            if (_app.Modules.Registry.List<IModuleCommand>().FirstOrDefault(c => c.Id == id) is { } command)
+                _app.RunModuleCommand(command);
+            else
+                _app.OpenModuleSettings(id);
         });
+        var settings = WidgetSurface(WeatherText("⚙", 14), Loc.T("设置", "Settings"), () => _app.OpenModuleSettings(id));
+        settings.Width = settings.Height = 27;
+        frame.Child = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { play, settings } };
         return frame;
-    }
-
-    private (StackPanel View, Action<FocusTimer> Update) BuildFocusControls()
-    {
-        var primary = UI.Brush(Look.Primary);
-        var play = WidgetGlyph("M5,2.5 L13,8 L5,13.5 Z", UI.Brush(Look.Hex("surface")));
-        var pause = WidgetGlyph("M4,3 H6.5 V13 H4 Z M9.5,3 H12 V13 H9.5 Z", UI.Brush(Look.Hex("surface")));
-        var toggle = RoundAction(play, () => _app.ToggleFocus(Profile), true);
-        var reset = RoundAction(WidgetGlyph("M3,7 A5,5 0 1 1 4.5,11.5 M3,3.5 V7 H6.5", primary, filled: false), _app.ResetFocus);
-        var less = RoundAction("−", () => AdjustFocus(-1));
-        var more = RoundAction("+", () => AdjustFocus(1));
-        AutomationProperties.SetName(reset, Loc.T("重置", "Reset timer"));
-        AutomationProperties.SetName(less, Loc.T("减少一分钟", "Decrease focus by one minute"));
-        AutomationProperties.SetName(more, Loc.T("增加一分钟", "Increase focus by one minute"));
-        reset.ToolTip = AutomationProperties.GetName(reset);
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0),
-            Children = { toggle, less, more, reset } };
-        return (actions, session =>
-        {
-            bool idle = session.Phase == FocusPhase.Idle;
-            toggle.Content = session.Running ? pause : play;
-            string action = idle ? Loc.T("开始", "Start") : session.Running ? Loc.T("暂停", "Pause") : Loc.T("继续", "Resume");
-            AutomationProperties.SetName(toggle, action);
-            toggle.ToolTip = action;
-            reset.Visibility = idle ? Visibility.Collapsed : Visibility.Visible;
-            less.Visibility = more.Visibility = idle ? Visibility.Visible : Visibility.Collapsed;
-            less.IsEnabled = Settings.FocusMinutes > FocusTimer.MinimumMinutes;
-            more.IsEnabled = Settings.FocusMinutes < FocusTimer.MaximumMinutes;
-        });
-
-        Button RoundAction(object glyph, Action action, bool main = false)
-        {
-            var button = WidgetSurface(glyph, "", action);
-            button.Width = button.Height = 27;
-            button.Margin = new Thickness(0, 0, 4, 0);
-            button.HorizontalContentAlignment = HorizontalAlignment.Center;
-            button.VerticalContentAlignment = VerticalAlignment.Center;
-            button.Background = main ? primary : UI.Brush(Look.Hex("fillSelected"));
-            button.Foreground = main ? UI.Brush(Look.Hex("surface")) : primary;
-            button.FontSize = 14;
-            return button;
-        }
     }
 
     private CompactPart[]? MinimalParts()
@@ -445,7 +397,7 @@ public partial class MainWindow
         var style = EffectiveStyle;
         if (!Settings.Minimal(style)) return null;
         bool capsule = style == CompactStyle.Capsule;
-        return WidgetLayout.MinimalParts((Settings.ShowsFocus(style) || Settings.FocusSimplifiesCompact(style)) && _app.FocusSession.Phase != FocusPhase.Idle,
+        return WidgetLayout.MinimalParts(false,
             !FocusCompactOnly && Settings.ShowsTransfer(style) && (_draggingOut || _dropping) && ShelfData.Files.Count > 0,
             !FocusCompactOnly && Settings.ShowsMusic(style) && _mediaTrack is { State: DeckIsland.Core.MediaState.Playing },
             capsule ? Settings.CapsuleMinimalFirst : Settings.NotchMinimalFirst,

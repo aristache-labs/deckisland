@@ -80,12 +80,37 @@ public partial class App
         bool allowed = AllowModuleStartup(definitions);
         if (!allowed) definitions = definitions.Select(d => d with { Enabled = false }).ToList();
         _moduleStartupOperations++;
-        try { await Modules.ReconcileAsync(definitions, Lifetime.Token); }
+        try
+        {
+            if (definitions.Any(d => d.Manifest.Id == "timers" && d.Enabled))
+                MigrateTimerPreferences();
+            await Modules.ReconcileAsync(definitions, Lifetime.Token);
+        }
         catch (OperationCanceledException) when (Lifetime.IsCancellationRequested) { }
         catch (Exception ex) { Modules.Report("host", "configure modules", ex); }
         finally { _moduleStartupOperations--; }
         QueueModuleStateRefresh();
     }
+    private void MigrateTimerPreferences()
+    {
+        try
+        {
+            var storage = new ModuleStorage(Path.Combine(Store.DirectoryPath, "modules-data", "timers"));
+            MigrateTimerPreferences(storage, Settings, DateTime.Now);
+        }
+        catch (Exception error) { Modules.Report("timers", "migrate timer preferences", error); }
+    }
+
+    internal static void MigrateTimerPreferences(ModuleStorage storage, DeckSettings settings, DateTime now)
+    {
+        if (storage.ReadResult<System.Text.Json.JsonElement>("preferences").Status != ModuleReadStatus.Missing) return;
+        var target = Countdown.Parse(settings.CountdownDate);
+        int seconds = target is { } date
+            ? (int)Math.Clamp(Math.Ceiling((date.ToDateTime(TimeOnly.MinValue) - now).TotalSeconds), 1, 359999)
+            : 300;
+        storage.Write("preferences", new { settings.FocusMinutes, ShortBreakMinutes = settings.BreakMinutes, CountdownSeconds = seconds });
+    }
+
     private async Task<IReadOnlyList<DiscoveredModule>> DiscoverModulesAsync()
     {
         await _moduleDiskGate.WaitAsync(Lifetime.Token);

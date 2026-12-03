@@ -16,6 +16,17 @@ internal static partial class Program
     {
         string packaged = _artifacts.Timers;
         string root = Path.Combine(_root, "external-timers"), installed = Path.Combine(root, "mods"), data = Path.Combine(root, "data");
+        var migrated = new ModuleStorage(Path.Combine(root, "migration"));
+        var legacy = new DeckSettings { FocusMinutes = 42, BreakMinutes = 9, CountdownDate = "2026-12-04" };
+        var now = new DateTime(2026, 12, 3, 23, 0, 0);
+        App.MigrateTimerPreferences(migrated, legacy, now);
+        legacy.FocusMinutes = 50;
+        App.MigrateTimerPreferences(migrated, legacy, now);
+        var preferences = migrated.Read<JsonElement>("preferences");
+        Check("legacy timer preferences migrate once into module storage",
+            preferences.GetProperty("FocusMinutes").GetInt32() == 42
+            && preferences.GetProperty("ShortBreakMinutes").GetInt32() == 9
+            && preferences.GetProperty("CountdownSeconds").GetInt32() == 3600);
         var receipts = new Dictionary<string, string>();
         ModuleBundleInstaller.Install(Path.GetDirectoryName(packaged)!, installed, receipts);
         var catalog = new ModuleCatalog(installed, Path.Combine(root, "cache"), [typeof(ModuleUi).Assembly, typeof(DeckSettings).Assembly]);

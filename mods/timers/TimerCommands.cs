@@ -8,21 +8,25 @@ namespace DeckIsland.Timers;
 // the "minutes" parameter.
 internal sealed class TimerCommand(TimerWorkspace workspace, string action) : IModuleCommand
 {
-    internal static readonly string[] Actions = ["pomodoro", "stop", "adjust"];
+    internal static readonly string[] Actions = ["pomodoro", "countdown", "stop", "adjust"];
     public ModuleCommand Descriptor => action switch
     {
         "pomodoro" => new("开始或暂停番茄钟", "Start or pause Pomodoro"),
+        "countdown" => new("开始或暂停倒计时", "Start or pause Countdown"),
         "stop" => new("结束计时", "End timer"),
         _ => new("调整专注时长", "Adjust focus length") { Parameters = ["minutes"] }
     };
-    public bool CanExecute => action != "pomodoro" || workspace.Timer.Active || workspace.Options.Allows(TimerMode.Pomodoro);
+    private TimerMode Mode => action == "countdown" ? TimerMode.Countdown : TimerMode.Pomodoro;
+    public bool CanExecute => action is not ("pomodoro" or "countdown")
+        || (workspace.Options.Allows(Mode) && (!workspace.Timer.Active || workspace.Timer.Mode == Mode));
     public Task<ModuleCommandResult> ExecuteAsync(IReadOnlyDictionary<string, string>? parameters, CancellationToken cancellation)
     {
         var timer = workspace.Timer;
         switch (action)
         {
+            case "countdown":
             case "pomodoro":
-                if (!timer.Active) { workspace.Options.Mode = TimerMode.Pomodoro; timer.Start(TimerMode.Pomodoro, workspace.Options); }
+                if (!timer.Active) { workspace.Options.Mode = Mode; timer.Start(Mode, workspace.Options); }
                 else if (timer.Running) timer.Pause();
                 else timer.Resume();
                 break;

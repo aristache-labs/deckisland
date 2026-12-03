@@ -24,12 +24,29 @@ public sealed partial class SettingsWindow
         foreach (int page in PageOrder)
         {
             yield return page;
-            if (page != ModulesPage) continue;
-            foreach (int extra in ExternalSettingsPages()) yield return extra;
-            // Mini-app settings (placement MiniApps) list here until the Mini apps page exists (SettingsModules.MiniAppsPage).
+            if (page == ModulesPage)
+                foreach (int extra in ExternalSettingsPages()) yield return extra;
+            if (page != MiniAppsPage) continue;
             foreach (var entry in ModuleSettingsEntries().Where(e => e.Placement == ModuleSettingsPlacement.MiniApps && e.Visible)) yield return SettingsPageFor(entry.Contribution);
         }
     }
+    private void MiniAppsSettingsPage()
+    {
+        var widgets = ModuleWidgetEntries();
+        if (widgets.Count == 0)
+        {
+            Group(TextLine(Loc.T("在模组页面启用计时器。", "Enable Timers in Modules to use Mini apps."), 12, TextSecondary));
+            return;
+        }
+        foreach (var module in widgets.GroupBy(w => w.ModuleId))
+        {
+            var rows = new StackPanel();
+            foreach (var widget in module) rows.Children.Add(ModuleWidgetManagementRow(widget, rows));
+            UpdateDividers(rows);
+            Group(rows);
+        }
+    }
+
     private void RefreshMiniAppsNavigation()
     {
         if (_scroll is null || _miniAppsNavigationKey == MiniAppsNavigationKey) return;
