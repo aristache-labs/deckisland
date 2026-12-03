@@ -135,7 +135,7 @@ public partial class MainWindow
             bool inMonth = date.Month == _calendarMonth.Month, isPicked = date == picked, isToday = date == today;
             // The number centred in a fixed circle (filled for today), so a wide figure never pushes it off centre.
             var number = new TextBlock { Text = date.Day.ToString(culture), FontSize = 12, FontWeight = isToday ? FontWeights.SemiBold : FontWeights.Normal,
-                Foreground = UI.Brush(isToday ? Look.Fill : inMonth ? Look.Primary : MonitorDraw.Faint(Look.Tertiary, .6)),
+                Foreground = UI.Brush(isToday ? Look.Hex("surface") : inMonth ? Look.Primary : MonitorDraw.Faint(Look.Tertiary, .6)),
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center };
             Typography.SetNumeralAlignment(number, FontNumeralAlignment.Tabular);
             var circle = new Grid { Width = CalendarTodaySize, Height = CalendarTodaySize, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
