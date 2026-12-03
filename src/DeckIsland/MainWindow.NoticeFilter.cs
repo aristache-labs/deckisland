@@ -9,10 +9,10 @@ using Path = System.Windows.Shapes.Path;
 
 namespace DeckIsland;
 
-// The notices page's part of the header, between the clock and the gear: the source filter ("全部 / 应用 / Agent / 邮箱") and the
-// magnifier, which opens the search box leftward over the filter (NoticeToolbarFit). The chosen family lasts as "未读" does, in
-// memory; the search closes as the panel closes or the page is left. Choosing a family or typing builds the list again, never the
-// focus column, and the box keeps the keyboard while the list follows it.
+// The notices page tool row, in its right pane under the title: sync, pause, the source filter and the magnifier at the far right,
+// which opens the search box leftward over the filter (NoticeToolbarFit). The chosen family lasts as "未读" does, in memory; the
+// search closes as the panel closes or the page is left. Choosing a family or typing builds the list again, never the focus
+// column, and the box keeps the keyboard while the list follows it.
 public partial class MainWindow
 {
     private NoticeFamily _noticeFamily = NoticeFamily.All;
@@ -46,36 +46,52 @@ public partial class MainWindow
     // A family the filter no longer offers gives way to "全部".
     private void SettleFamily(NoticeCenter center) => _noticeFamily = NoticeFamilies.Settle(_noticeFamily, ShownFamilies(center));
 
-    // ----- The header -----
+    // ----- The tool row -----
 
-    // Shows the filter or the search box for the page as it is now. The box is made once and only moved and sized, so that it keeps
-    // the keyboard; the filter is drawn again only when what it shows changed.
+    // The row under the title in the page's right pane: [sync] [pause] [filter] ... [magnifier], built with each list column
+    // (NoticeToolRow). The filter, the magnifier and the search box are made once and moved into each new row, so that the box
+    // keeps its text and the keyboard.
+    private Grid? _noticeRow;
+    // The width of the buttons at the row's left (NoticeToolbarFit.Fit).
+    private double _noticeLeading;
+    private Button? _noticeSearchButton;
+
+    // The inner width of the page's right pane (the list column), as the page shares its width between its two columns (RenderNotices).
+    private double NoticeRowWidth()
+    {
+        double total = ContentCanvas.Width - PageMargin.Left - PageMargin.Right;
+        double list = Math.Max(ListMinimum, Math.Min(total - FocusMinimum, total * 308 / 760));
+        return list - 1 - 14;
+    }
+
+    // Puts a long-lived part of the row into the current row, out of the one before.
+    private static void Adopt(Grid row, FrameworkElement part, int column, int span = 1)
+    {
+        if (ReferenceEquals(part.Parent, row)) return;
+        (part.Parent as Panel)?.Children.Remove(part);
+        Grid.SetColumn(part, column); Grid.SetColumnSpan(part, span);
+        row.Children.Add(part);
+    }
+
+    // The row's parts for the page as it is now: the filter drawn again only when what it shows changed, the box only moved and
+    // sized. A box that had the keyboard when it was moved takes it back, with its caret and selection.
     private void RenderNoticeToolbar(bool opening = false)
     {
         var center = _app.Notices;
-        bool shown = CurrentPage == DeckPage.Notifications && center is not null && (center.Hub.Notices.Count > 0 || AgentsListed);
-        if (!shown)
+        if (_noticeRow is not { } row || center is null || CurrentPage != DeckPage.Notifications)
         {
-            NoticeToolbar.Visibility = Visibility.Collapsed; NoticeSearchButton.Visibility = Visibility.Collapsed;
             if ((_noticeSearching || _noticeSearchClosing) && CurrentPage == DeckPage.Notifications) ResetNoticeSearch();
             return;
         }
-        NoticeToolbar.Visibility = Visibility.Visible;
-        var families = ShownFamilies(center!);
+        var families = ShownFamilies(center);
         _noticeFamily = NoticeFamilies.Settle(_noticeFamily, families);
-        double width = ContentCanvas.Width;
-        // DeckIsland's header has the page switch in the middle where BrimDeck has its clock, and its gear at the left: the
-        // filter and the box take the room between the switch and the right group's pin (the gear's place in BrimDeck).
-        double clock = PageSwitch.ActualWidth > 0 ? PageSwitch.ActualWidth : 34;
-        double pin = ToolPinSlot.Visibility == Visibility.Visible ? ToolPinSlot.ActualWidth + ToolPinSlot.Margin.Right : 0;
-        double gearLeft = width - PanelHeader.RightButtonsMargin - pin;
-        var plan = NoticeToolbarFit.Fit(width, clock, gearLeft, families.Select(family => AgendaDraw.Width(NoticeFamilies.Label(family), FamilyFont)).ToList());
-        double right = width - gearLeft + NoticeToolbarFit.GearGap;
-        string searchName = Loc.T("搜索通知", "Search notices");
-        NoticeSearchButton.ToolTip = searchName;
-        AutomationProperties.SetName(NoticeSearchButton, searchName);
-
+        double width = NoticeRowWidth();
+        var plan = NoticeToolbarFit.Fit(width, _noticeLeading, families.Select(family => AgendaDraw.Width(NoticeFamilies.Label(family), FamilyFont)).ToList());
+        var button = NoticeSearchGlyph();
         var host = NoticeSearchHost();
+        var box = _noticeSearchBox!;
+        bool typing = box.IsKeyboardFocusWithin;
+        int caret = box.CaretIndex, selected = box.SelectionStart, length = box.SelectionLength;
         // A shrink whose box is gone (the page's parts were released) is over.
         if (_noticeSearchClosing && host.Visibility != Visibility.Visible) _noticeSearchClosing = false;
         // The filter is drawn under an open box too: the box covers it as it grows and uncovers it as it shrinks (ClipNoticeFilter),
@@ -89,23 +105,31 @@ public partial class MainWindow
         {
             if (_noticeFilter is null || key != _noticeFilterKey)
             {
-                if (_noticeFilter is not null) NoticeToolbar.Children.Remove(_noticeFilter);
+                if (_noticeFilter is not null) (_noticeFilter.Parent as Panel)?.Children.Remove(_noticeFilter);
                 _noticeFilter = FamilyFilter(families, plan.Form);
                 _noticeFilter.SizeChanged += (_, _) => ClipNoticeFilter();
-                NoticeToolbar.Children.Add(_noticeFilter);
+                _noticeFilter.VerticalAlignment = VerticalAlignment.Center;
+                Grid.SetColumn(_noticeFilter, 1);
+                row.Children.Insert(1, _noticeFilter);
             }
+            else Adopt(row, _noticeFilter, 1);
             _noticeFilter.Visibility = Visibility.Visible;
-            _noticeFilter.Margin = new Thickness(0, 0, right + NoticeToolbarFit.SearchButton + NoticeToolbarFit.FilterGap, 0);
+            _noticeFilter.Margin = new Thickness(NoticeToolbarFit.LeadGap, 0, 0, 0);
         }
         _noticeFilterKey = key;
+        Adopt(row, button, 3);
+        Adopt(row, host, 0, 4);
+        string searchName = Loc.T("搜索通知", "Search notices");
+        button.ToolTip = searchName;
+        AutomationProperties.SetName(button, searchName);
+        row.Height = Math.Max(_header.SwitchHeight, NoticeToolbarFit.SearchButton);
 
         if (_noticeSearching)
         {
-            NoticeSearchButton.Visibility = Visibility.Collapsed;
+            button.Visibility = Visibility.Collapsed;
             bool wasShown = host.Visibility == Visibility.Visible;
             host.Visibility = Visibility.Visible;
             host.Height = _header.SwitchHeight;
-            host.Margin = new Thickness(0, 0, right, 0);
             _noticeSearchClear!.Visibility = Visibility.Visible;
             string hint = SearchHint();
             _noticeSearchHint!.Text = hint;
@@ -116,9 +140,28 @@ public partial class MainWindow
             if (opening || (double)host.GetAnimationBaseValue(WidthProperty) != plan.BoxWidth)
                 Soft.Glide(host, WidthProperty, plan.BoxWidth, opening && Animates && !_preview, SearchGrow);
         }
-        else if (_noticeSearchClosing) NoticeSearchButton.Visibility = Visibility.Collapsed;
-        else { host.Visibility = Visibility.Collapsed; NoticeSearchButton.Visibility = Visibility.Visible; }
+        else if (_noticeSearchClosing) button.Visibility = Visibility.Collapsed;
+        else { host.Visibility = Visibility.Collapsed; button.Visibility = Visibility.Visible; }
+        if (typing && _noticeSearching && !box.IsKeyboardFocusWithin)
+        {
+            box.Focus(); Keyboard.Focus(box);
+            box.Select(selected, length);
+            if (length == 0) box.CaretIndex = caret;
+        }
         ClipNoticeFilter();
+    }
+
+    // The magnifier, drawn as the header's glyph buttons are; made once.
+    private Button NoticeSearchGlyph()
+    {
+        if (_noticeSearchButton is not null) return _noticeSearchButton;
+        var path = new Path { Data = Geometry.Parse("M 10.5,3.5 A 7,7 0 1 1 10.5,17.5 A 7,7 0 1 1 10.5,3.5 Z M 15.6,15.6 L 21,21"), StrokeThickness = 2,
+            StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
+        path.SetBinding(System.Windows.Shapes.Shape.StrokeProperty, new System.Windows.Data.Binding("Foreground") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(Button), 1) });
+        var button = new Button { Style = (Style)FindResource("PanelGlyphButton"), Width = NoticeToolbarFit.SearchButton, VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Right, Content = new Viewbox { Width = 15, Height = 15, Child = new Canvas { Width = 24, Height = 24, Children = { path } } } };
+        button.Click += NoticeSearch_Click;
+        return _noticeSearchButton = button;
     }
 
     // How long the box takes to grow out of the magnifier and to shrink back into it, in milliseconds; the way back is quicker.
@@ -133,7 +176,8 @@ public partial class MainWindow
     {
         if (_noticeFilter is not { } filter) return;
         if (!_noticeSearching && !_noticeSearchClosing || _noticeSearchHost is not { Visibility: Visibility.Visible } host) { filter.Clip = null; return; }
-        double covered = host.ActualWidth - NoticeToolbarFit.SearchButton - NoticeToolbarFit.FilterGap + BoxFilterGap;
+        double filterRight = _noticeLeading + NoticeToolbarFit.LeadGap + filter.ActualWidth;
+        double covered = filterRight - (NoticeRowWidth() - host.ActualWidth) + BoxFilterGap;
         double shown = Math.Clamp(filter.ActualWidth - Math.Max(0, covered), 0, filter.ActualWidth);
         filter.Clip = new RectangleGeometry(new Rect(0, 0, shown, Math.Max(1, filter.ActualHeight)));
     }
@@ -185,7 +229,7 @@ public partial class MainWindow
         int? from = _familyDrawn is { } drawn && drawn != _noticeFamily && families.Contains(drawn) ? families.ToList().IndexOf(drawn) : null;
         _familyDrawn = _noticeFamily;
         var group = AgendaDraw.Segments(Look, segments, chosen, from, Animates && !_preview, fit: true, gap: form == NoticeFilterForm.Icons ? NoticeToolbarFit.IconGap : 0);
-        group.HorizontalAlignment = HorizontalAlignment.Right;
+        group.HorizontalAlignment = HorizontalAlignment.Left;
         AutomationProperties.SetName(group, Loc.T("通知来源", "Notice source"));
         return group;
     }
@@ -254,7 +298,6 @@ public partial class MainWindow
         // A press on the box while it shrinks opens it again from where it is.
         host.PreviewMouseLeftButtonDown += (_, _) => { if (_noticeSearchClosing) OpenNoticeSearch(); };
         host.SizeChanged += (_, _) => ClipNoticeFilter();
-        NoticeToolbar.Children.Add(host);
         _noticeSearchBox = box; _noticeSearchHint = hint; _noticeSearchHost = host; _noticeSearchClear = clear;
         WatchNoticeSearchPress();
         return host;

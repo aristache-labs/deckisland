@@ -862,8 +862,7 @@ public partial class MainWindow
         MarkReadOnPage(center, focus);
         KeepNoticeForm(focus);
         _focusKey = FocusKey(focus, now);
-        RenderNoticeToolbar();
-        if (focus is null) { NotificationsContent.Children.Add(_pageEmpty = Empty(center)); WatchPageLive(); return; }
+        if (focus is null) { _noticeRow = null; RenderNoticeToolbar(); NotificationsContent.Children.Add(_pageEmpty = Empty(center)); WatchPageLive(); return; }
         // The columns share the width by proportion, but the list never gets less than ListMinimum: at the narrowest page (440) the
         // proportion alone left it about 170 DIP, too little for a title, a time and a header.
         NotificationsContent.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(452, GridUnitType.Star), MinWidth = FocusMinimum });
@@ -1513,7 +1512,7 @@ public partial class MainWindow
         // The turns of the session in the focus, in place of the notices (its clock button).
         if (_turnsOf is { } turnsOf)
         {
-            if (IsSession(focus) && focus.ReplaceKey == turnsOf && SessionOf(focus) is { } shownSession) { _pageListed = []; return TurnsColumn(shownSession, now); }
+            if (IsSession(focus) && focus.ReplaceKey == turnsOf && SessionOf(focus) is { } shownSession) { _pageListed = []; _noticeRow = null; return TurnsColumn(shownSession, now); }
             _turnsOf = null; _turnShown = 0;
         }
         var column = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
@@ -1552,14 +1551,13 @@ public partial class MainWindow
         var countText = UI.Centered(count, 11.5, UI.Tertiary);
         countText.TextWrapping = TextWrapping.Wrap; countText.LineHeight = NoticeLines.CountLine; countText.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
         head.Children.Add(countText);
+        // Row 1 ends in "全部已读" and "未读"; the sessions' head has neither.
         var tools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        if (center.WindowsState != NoticeSourceState.Off && !sessionsHead)
-            tools.Children.Add(IconToggle("", Loc.T("同步 Windows 通知", "Sync Windows notifications"), () => _ = SyncWindowsNotices()));
-        var pause = IconToggle(center.Paused ? "" : "", center.Paused ? Loc.T("恢复提醒", "Resume") : Loc.T("暂停提醒 1 小时", "Pause for 1 h"),
-            () => { center.Pause(center.Paused ? null : TimeSpan.FromHours(1)); RenderNotices(); });
-        tools.Children.Add(pause);
-        if (!sessionsHead) tools.Children.Add(UnreadToggle());
+        if (!sessionsHead) { tools.Children.Add(ReadAllButton(center)); tools.Children.Add(UnreadToggle()); }
         head.Children.Add(tools);
+        // Row 2: sync, pause, the source filter, the magnifier.
+        var toolRow = NoticeToolRow(center, sessionsHead);
+        DockPanel.SetDock(toolRow, System.Windows.Controls.Dock.Top); column.Children.Add(toolRow);
         if (sessionsHead && sessions.Count > 0) column.Children.Add(SessionSummary(sessions.Values));
 
         // The rows out of view are not laid out again for every width of a drag (ViewportStack).
@@ -1682,11 +1680,47 @@ public partial class MainWindow
     private Button UnreadToggle()
     {
         bool on = _noticeUnread;
-        string name = Loc.T("未读", "Unread");
+        return NoticePill(Loc.T("未读", "Unread"), on, true, () => { if (on) { _noticeUnread = false; RenderNotices(); } else ShowUnreadOnly(); }, 6);
+    }
+
+    // The notices the list shows that are still unread, with the conversations folded into their rows and the sessions' notices:
+    // what "全部已读" reads. The family and the search apply as they do to the list; the unread-only switch does not (the unread
+    // list keeps what was read on the page, which is read already).
+    private List<string> UnreadListed(NoticeCenter center)
+    {
+        var filter = NoticeFilter with { UnreadOnly = false };
+        var sessions = PageSessions();
+        var terms = filter.Terms;
+        var ids = new List<string>();
+        foreach (var notice in center.Hub.Notices)
+        {
+            if (notice.Viewed) continue;
+            bool member = SessionOfHook(notice, sessions) is not null && terms.Count == 0 && NoticeFamilies.In(notice, filter.Family);
+            if (member || NoticePageFocus.Listed(notice, filter, _freshNotices, terms)) ids.Add(notice.Id);
+        }
+        return ids;
+    }
+
+    // "全部已读": reads every notice the list shows, as the page reads the one in front; dimmed when none is unread.
+    private Button ReadAllButton(NoticeCenter center)
+    {
+        var ids = UnreadListed(center);
+        return NoticePill(Loc.T("全部已读", "Read all"), false, ids.Count > 0, () =>
+        {
+            foreach (var notice in center.Hub.Notices)
+                if (ids.Contains(notice.Id) && _freshNotices.Contains(notice.Id)) _readOnPage[notice.Id] = notice.ReceivedAt;
+            center.Hub.MarkViewed(ids);
+            RenderNotices();
+        }, 0);
+    }
+
+    // A small pill button of the page's first row, in the look of the switch's choices.
+    private Button NoticePill(string name, bool on, bool enabled, Action click, double left)
+    {
         string rest = Look.Hex(on ? "fillSelected" : "switchFill");
         var words = AgendaDraw.Label(name, 11, on ? Look.Primary : Look.Secondary);
         words.HorizontalAlignment = HorizontalAlignment.Center;
-        var face = new Border { CornerRadius = new CornerRadius(Look.Corner(8)), Background = UI.Brush(rest), Padding = new Thickness(9, 0, 9, 0), Height = UnreadHeight, Child = words, Margin = new Thickness(6, 0, 0, 0) };
+        var face = new Border { CornerRadius = new CornerRadius(Look.Corner(8)), Background = UI.Brush(rest), Padding = new Thickness(9, 0, 9, 0), Height = UnreadHeight, Child = words, Margin = new Thickness(left, 0, 0, 0) };
         words.FitHeight(face, UnreadHeight, name);
         var button = new Button { Content = face, Cursor = Cursors.Hand, FocusVisualStyle = (Style)Application.Current.FindResource("PanelKeyboardFocus"), Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) } };
         Feel(button, (over, down) =>
@@ -1694,12 +1728,33 @@ public partial class MainWindow
             face.Background = UI.Brush(down ? Look.Hex("pressed") : rest);
             words.Text.Foreground = UI.Brush(on || over ? Look.Primary : Look.Secondary);
         });
-        button.Click += (_, _) => { if (on) { _noticeUnread = false; RenderNotices(); } else ShowUnreadOnly(); };
+        button.Click += (_, _) => click();
         AutomationProperties.SetName(button, name);
         if (on) AutomationProperties.SetItemStatus(button, Loc.T("已打开", "On"));
+        if (!enabled) { button.IsEnabled = false; face.Opacity = .45; }
         return button;
     }
     private const double UnreadHeight = 22;
+
+    // The page's second row, under the title: sync and pause, then the source filter and the magnifier, which the filter's code
+    // puts in (RenderNoticeToolbar).
+    private Grid NoticeToolRow(NoticeCenter center, bool sessionsHead)
+    {
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        if (center.WindowsState != NoticeSourceState.Off && !sessionsHead)
+            tools.Children.Add(IconToggle("", Loc.T("同步 Windows 通知", "Sync Windows notifications"), () => _ = SyncWindowsNotices()));
+        tools.Children.Add(IconToggle(center.Paused ? "" : "", center.Paused ? Loc.T("恢复提醒", "Resume") : Loc.T("暂停提醒 1 小时", "Pause for 1 h"),
+            () => { center.Pause(center.Paused ? null : TimeSpan.FromHours(1)); RenderNotices(); }));
+        var row = new Grid { Margin = new Thickness(0, 6, 0, 0) };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.Children.Add(tools);
+        _noticeRow = row; _noticeLeading = tools.Children.Count * NoticeToolbarFit.ToolWidth;
+        RenderNoticeToolbar();
+        return row;
+    }
 
     // An empty list under the source filter: what the family has none of.
     private static string NothingListed(NoticeFamily family) => family switch

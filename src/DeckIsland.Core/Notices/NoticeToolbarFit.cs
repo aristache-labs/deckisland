@@ -1,17 +1,17 @@
 namespace DeckIsland.Core.Notices;
 
-// How the notices page's source filter shows in the header: as words, as icons (only "全部" stays a word), or not at all.
+// How the notices page's source filter shows in its tool row: as words, as icons (only "全部" stays a word), or not at all.
 public enum NoticeFilterForm { None, Text, Icons }
 
-// The notices page's part of the header, right of the clock: [filter] [magnifier] [gear], the clock always in the middle of the
-// panel and never covered. The filter takes the room between the clock (and a gap) and the magnifier: as words while they fit, as
-// icons otherwise. The open search box covers the filter and the magnifier, its right edge where the magnifier's was, and is as
-// wide as that room allows, up to BoxMost. All in DIPs; x is measured from the panel's left edge.
+// The notices page's tool row, at the top of its right pane under the title: [sync] [pause] [filter] ... [magnifier]. The filter
+// takes the room between the buttons and the magnifier: as words while they fit, as icons otherwise, then not at all (the magnifier
+// stays, so that the search is reachable at any width). The open search box grows leftward from the magnifier over the filter, as
+// wide as the room beside the buttons allows, up to BoxMost. All in DIPs.
 public static class NoticeToolbarFit
 {
     // The track's padding (both sides), a word's padding (both sides), "全部"'s padding in the icon form, an icon button, the gap
-    // between icon buttons; the gaps beside the clock, between the filter and the magnifier, and between the magnifier and the gear.
-    public const double TrackPadding = 4, WordPadding = 16, AllPadding = 12, IconWidth = 26, IconGap = 1, ClockGap = 8, FilterGap = 2, GearGap = 4;
+    // between icon buttons; the gap between the filter and the magnifier, between the buttons and the filter, and a button's width.
+    public const double TrackPadding = 4, WordPadding = 16, AllPadding = 12, IconWidth = 26, IconGap = 1, FilterGap = 2, LeadGap = 6, ToolWidth = 24;
     public const double SearchButton = 28, BoxMost = 240;
 
     public readonly record struct Plan(NoticeFilterForm Form, double FilterWidth, double BoxWidth);
@@ -22,15 +22,13 @@ public static class NoticeToolbarFit
     // The filter's width as icons: "全部" as a word, then one icon button for each other choice.
     public static double IconsWidth(double all, int icons) => TrackPadding + all + AllPadding + icons * (IconWidth + IconGap);
 
-    // panel: the panel's width; clock: the clock's text width; gearLeft: the settings button's left edge; words: the width of each
-    // label of the filter ("全部" first), empty when the filter is not shown.
-    public static Plan Fit(double panel, double clock, double gearLeft, IReadOnlyList<double> words)
+    // row: the pane's inner width; leading: the width of the buttons at its left; words: the width of each label of the filter
+    // ("全部" first), empty when the filter is not shown.
+    public static Plan Fit(double row, double leading, IReadOnlyList<double> words)
     {
-        double clockRight = (panel + clock) / 2 + ClockGap;
-        double boxRight = gearLeft - GearGap;
-        double box = Math.Max(0, Math.Min(BoxMost, boxRight - clockRight));
+        double box = Math.Max(SearchButton, Math.Min(BoxMost, row - leading - LeadGap));
         if (words.Count == 0) return new(NoticeFilterForm.None, 0, box);
-        double room = boxRight - SearchButton - FilterGap - clockRight;
+        double room = row - leading - LeadGap - SearchButton - FilterGap;
         double text = TextWidth(words);
         if (text <= room) return new(NoticeFilterForm.Text, text, box);
         double icons = IconsWidth(words[0], words.Count - 1);

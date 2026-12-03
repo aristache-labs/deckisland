@@ -293,7 +293,6 @@ public partial class MainWindow
         KeepHeaderGap();
         OrderPageButtons();
         if (!IsShelfPage) { ShelfToolbar.Visibility = Visibility.Collapsed; ShelfSearchButton.Visibility = Visibility.Collapsed; }
-        if (CurrentPage != DeckPage.Notifications) { NoticeToolbar.Visibility = Visibility.Collapsed; NoticeSearchButton.Visibility = Visibility.Collapsed; }
         UpdateNoticeBadge();
         PortsButton.Visibility = IsMonitorPage ? Visibility.Visible : Visibility.Collapsed;
         PortsButton.ToolTip = Loc.T("监听端口", "Listening ports"); AutomationProperties.SetName(PortsButton, Loc.T("监听端口", "Listening ports"));

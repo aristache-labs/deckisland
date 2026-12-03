@@ -140,25 +140,21 @@ internal static class NoticeFilterTests
 
     private static void Fit(Action<string, bool> check)
     {
-        // The words of "全部 应用 Agent 邮箱" at 11.5, about as the panel's font draws them, and the clock "21:22" at 12.
+        // The words of "全部 应用 Agent 邮箱" at 11.5, about as the panel's font draws them; the row is the right pane's inner width.
         double[] words = [23, 23, 32, 23];
-        const double clock = 28;
-        double Gear(double panel) => panel - 14 - 28;
-        var wide = NoticeToolbarFit.Fit(760, clock, Gear(760), words);
-        check("fit: at 760 the filter shows words and the box is 240", wide.Form == NoticeFilterForm.Text && wide.BoxWidth == NoticeToolbarFit.BoxMost
+        const double two = 2 * NoticeToolbarFit.ToolWidth, one = NoticeToolbarFit.ToolWidth;
+        var wide = NoticeToolbarFit.Fit(400, two, words);
+        check("fit: at 400 the filter shows words and the box is 240", wide.Form == NoticeFilterForm.Text && wide.BoxWidth == NoticeToolbarFit.BoxMost
             && wide.FilterWidth == NoticeToolbarFit.TextWidth(words));
-        var middle = NoticeToolbarFit.Fit(600, clock, Gear(600), words);
-        check("fit: at 600 words still fit; the box ends 8 from the clock", middle.Form == NoticeFilterForm.Text && middle.BoxWidth == Gear(600) - 4 - ((600 + clock) / 2 + 8));
-        var narrow = NoticeToolbarFit.Fit(520, clock, Gear(520), words);
-        check("fit: at 520 the filter shows icons", narrow.Form == NoticeFilterForm.Icons && narrow.FilterWidth == NoticeToolbarFit.IconsWidth(23, 3));
-        var narrowest = NoticeToolbarFit.Fit(440, clock, Gear(440), words);
-        check("fit: at 440 the icons still fit beside the clock", narrowest.Form == NoticeFilterForm.Icons
-            && 440 - 14 - 28 - 4 - 28 - 2 - narrowest.FilterWidth >= (440 + clock) / 2 + 8);
-        var crowded = NoticeToolbarFit.Fit(440, 80, Gear(440), words);
-        check("fit: without room for the icons the filter is left out rather than the clock covered", crowded.Form == NoticeFilterForm.None);
-        check("fit: at 520 three choices (no mail) still fit as words", NoticeToolbarFit.Fit(520, clock, Gear(520), words[..3]).Form == NoticeFilterForm.Text);
-        check("fit: no filter, the box still fits", NoticeToolbarFit.Fit(760, clock, Gear(760), []) is { Form: NoticeFilterForm.None, BoxWidth: NoticeToolbarFit.BoxMost });
-        check("fit: the box never reaches over the clock", NoticeToolbarFit.Fit(300, clock, Gear(300), words).BoxWidth <= Math.Max(0, Gear(300) - 4 - ((300 + clock) / 2 + 8)));
+        var narrow = NoticeToolbarFit.Fit(213, two, words);
+        check("fit: the box ends beside the buttons", narrow.BoxWidth == 213 - two - NoticeToolbarFit.LeadGap);
+        check("fit: at 213 with sync and pause the filter shows icons", narrow.Form == NoticeFilterForm.Icons && narrow.FilterWidth == NoticeToolbarFit.IconsWidth(23, 3));
+        check("fit: at 213 with the pause alone three choices show words", NoticeToolbarFit.Fit(213, one, words[..3]).Form == NoticeFilterForm.Text);
+        check("fit: at 213 with the pause alone four choices show icons", NoticeToolbarFit.Fit(213, one, words).Form == NoticeFilterForm.Icons);
+        check("fit: the icons never overlap the buttons or the magnifier",
+            213 - two - NoticeToolbarFit.LeadGap - NoticeToolbarFit.SearchButton - NoticeToolbarFit.FilterGap >= narrow.FilterWidth);
+        check("fit: without room for the icons the filter is left out, the magnifier stays", NoticeToolbarFit.Fit(150, two, words) is { Form: NoticeFilterForm.None, BoxWidth: >= NoticeToolbarFit.SearchButton });
+        check("fit: no filter, the box still fits", NoticeToolbarFit.Fit(400, two, []) is { Form: NoticeFilterForm.None, BoxWidth: NoticeToolbarFit.BoxMost });
         check("fit: the icon form is \"全部\" with its padding and 27 per icon", NoticeToolbarFit.IconsWidth(23, 3) == 4 + 23 + 12 + 3 * 27);
     }
 
