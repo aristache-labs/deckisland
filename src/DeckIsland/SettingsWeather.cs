@@ -20,6 +20,8 @@ public partial class SettingsWindow
 
     // One field decides the whole thing. A place you pick from the results turns the weather on for that place; "Use my location"
     // follows the PC's location; an emptied field, saved, turns the weather off. The unit and the look sit under it.
+    private void WeatherSettings() => _content.Children.Add(WeatherOptionsCard());
+
     private Border WeatherOptionsCard()
     {
         string here = Loc.T("我的位置", "My location");

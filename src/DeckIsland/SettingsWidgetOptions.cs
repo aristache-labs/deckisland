@@ -24,11 +24,6 @@ public sealed partial class SettingsWindow
         about.Margin = new Thickness(0, 3, 0, 0);
         Target.Children.Add(new StackPanel { Margin = new Thickness(2, 8, 0, 14), Children = { heading, about } });
         Target.Children.Add(ClockOptionsCard());
-        Target.Children.Add(CountdownOptionsCard());
-        // These three were pages of their own; a link to one of them opens its card (ShowPage).
-        Target.Children.Add(_optionCards[WeatherSettingsPage] = WeatherOptionsCard());
-        Target.Children.Add(_optionCards[FocusSettingsPage] = FocusOptionsCard());
-        Target.Children.Add(_optionCards[RemindersSettingsPage] = RemindersOptionsCard());
         Target.Children.Add(MonitorOptionsCard());
         Target.Children.Add(ScreenTimeOptionsCard());
     }

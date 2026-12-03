@@ -1,10 +1,10 @@
 # Events and to-dos
 
-The Events and to-dos page keeps your own events, to-dos and one note a day, on this PC. It reminds you of events on the island, can show the next event, the open to-dos or today's note when the island is collapsed, and can add an event or a to-do from a notice. The page is switched on under Settings › Expanded view › Show Events and to-dos; its settings are under Settings › Notices › Events and to-dos.
+The Events and to-dos page keeps your own events, to-dos and one note a day, on this PC. It reminds you of events on the island, can show the next event, the open to-dos or today's note when the island is collapsed, and can add an event or a to-do from a notice. The page is switched on under Settings › Expanded view › Show Events and to-dos; its settings are under Settings › Weather & Plan › Events and to-dos.
 
 ## The page
 
-- **Month**: in a wide panel the month grid is at the left and the selected day at the right; in a narrower panel a week strip stands in for the grid, and in the narrowest only the day shows, with previous and next day buttons. "Today" goes back to today. The week starts on Monday or Sunday (Settings › Notices › Events and to-dos › Week starts on).
+- **Month**: in a wide panel the month grid is at the left and the selected day at the right; in a narrower panel a week strip stands in for the grid, and in the narrowest only the day shows, with previous and next day buttons. "Today" goes back to today. The week starts on Monday or Sunday (Settings › Weather & Plan › Events and to-dos › Week starts on).
 - **Tabs**: Events, To-dos and Note switch what the selected day shows. The Note tab has a dot when the day has a note.
 
 ### Events
@@ -28,7 +28,7 @@ One free-text note a day. A day without text has no note.
 
 ## Add event from notices
 
-With Settings › Notices › Events and to-dos › Find event times in notices on (the default), a notice that names a time, in the notices page or on the island, offers "Add event" or "Add to to-dos". Nothing is added until you click; the notice also remembers where the item came from (the application and sender), shown on the item. "Undo" takes it off again and "View in the planner" jumps to it. With the setting off, notices are not scanned, and you can still fill the form in by hand.
+With Settings › Weather & Plan › Events and to-dos › Find event times in notices on (the default), a notice that names a time, in the notices page or on the island, offers "Add event" or "Add to to-dos". Nothing is added until you click; the notice also remembers where the item came from (the application and sender), shown on the item. "Undo" takes it off again and "View in the planner" jumps to it. With the setting off, notices are not scanned, and you can still fill the form in by hand.
 
 ## Calendars
 
@@ -36,7 +36,7 @@ Read-only calendars added under Settings › Connections › Calendar (ICS links
 
 ## On the collapsed island
 
-Turn on and place "Events and to-dos" under Settings › Collapsed view › Content (notch and capsule). Under Settings › Notices › Events and to-dos › On the island:
+Turn on and place "Events and to-dos" under Settings › Collapsed view › Content (notch and capsule). Under Settings › Weather & Plan › Events and to-dos › On the island:
 
 - **Shows**: "Auto" shows one thing at a time (an event that is under way or starts within an hour, then today's note, then unfinished to-dos, then later events of today; what has nothing to show is skipped). "All" shows every kind that is on together.
 - **Events**: today's next event ("Time and title" or "Time only"); while it is under way, how long is left. Not shown when today has no more events.

@@ -48,7 +48,9 @@ public sealed partial class SettingsWindow
             Row(Loc.T("稍后提醒", "Remind again after"), ProfileCombo(Loc.T("稍后提醒", "Remind again after"),
                     [.. AgendaReminders.SnoozeChoices.Select(minutes => Loc.T($"{minutes} 分钟后", Loc.Count(minutes, "minute", "minutes")))],
                     Math.Max(0, AgendaReminders.SnoozeChoices.ToList().IndexOf(S.AgendaSnoozeMinutes)), index => Change(s => s.AgendaSnoozeMinutes = AgendaReminders.SnoozeChoices[index]), 150),
-                help: () => Loc.T("岛上“稍后提醒”按钮使用的时长。", "How long the island's \"Remind later\" button puts a reminder off.")));
+                help: () => Loc.T("岛上“稍后提醒”按钮使用的时长。", "How long the island's \"Remind later\" button puts a reminder off.")),
+            Row(Loc.T("提示音", "Alert sound"), SegmentBorder(ReminderSoundChoices()),
+                help: () => Loc.T("“重复”会一直响，直到你回应或推迟。", "Repeat keeps chiming until you answer or snooze.")));
 
         SectionTitle(Loc.T("待办", "To-dos"));
         Group(MusicChoice(Loc.T("以前未完成的待办", "Unfinished to-dos of earlier days"), S.AgendaLeftTodos,

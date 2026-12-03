@@ -5,7 +5,7 @@ namespace DeckIsland;
 
 public sealed partial class SettingsWindow
 {
-    internal const int FocusSettingsPage = 20;
+    internal const int FocusSettingsPage = 20, CountdownSettingsPage = 35;
 
     // The timer's two lengths and whether it clears the island of other widgets. The sounds are fixed: see DeckSettings.Normalize.
     private Border FocusOptionsCard()

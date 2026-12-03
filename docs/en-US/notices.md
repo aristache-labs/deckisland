@@ -24,12 +24,12 @@ Settings › Notices › General has these sections:
 
 The open panel's notices page (a bell icon, with a red dot while there are notices you have not seen) shows the selected notice at the left, under "Latest" for the newest one, and the list of notices kept, newest first, at the right. Unread notices in the list have a dot.
 
-- A notice can be opened in its application ("Open app"), copied, answered with its buttons, or deleted. A click on the icon or the title opens the source application, and where DeckIsland has recorded how, the conversation the notice belongs to. "Remind later" on a reminder puts it off for the time set under Settings › Notices › Events and to-dos.
+- A notice can be opened in its application ("Open app"), copied, answered with its buttons, or deleted. A click on the icon or the title opens the source application, and where DeckIsland has recorded how, the conversation the notice belongs to. "Remind later" on a reminder puts it off for the time set under Settings › Weather & Plan › Events and to-dos.
 - "All / Apps / Agents / Mail" filters the list by source: Agents are the notices of [agent](agents.md) hooks, Mail is the new mail of your [mailboxes](mail.md) and notices recognized as mail, and everything else is Apps. "Agents" shows only while agent hooks are installed or an agent notice is kept, "Mail" only while a mailbox is added or a mail notice is kept. "Unread" shows only unread notices, together with the source filter.
 - Agent notices are listed by session: one row per session, its state in color (yellow while it waits for you, blue while it works, green when done, grey while idle). Select a session to answer an approval or question, or to see its prompt, its turns and its last reply.
 - The magnifier searches titles, text, app names and context lines, ignoring case; every word separated by spaces must appear. A hidden verification code is never found.
 - "Read all" marks the listed notices as read. "Pause for 1 h" holds notices back (they only go to the page) and becomes "Resume" while paused. "Sync Windows notifications" reads Windows' notification center again, to list what it already holds.
-- A notice that names a time can be added to [Events and to-dos](planner.md) with its "Add event" or "Add to to-dos" button (Settings › Notices › Events and to-dos › Find event times in notices).
+- A notice that names a time can be added to [Events and to-dos](planner.md) with its "Add event" or "Add to to-dos" button (Settings › Weather & Plan › Events and to-dos › Find event times in notices).
 
 Notices take the [panel theme](themes.md): the surface, gradient, rim, shadow or glow and text colors of the notch, capsule, indicator and open panel.
 
