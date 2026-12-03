@@ -1174,6 +1174,46 @@ public sealed class DeckSettings
     public bool ShowsTransfer(CompactStyle style) => ClipboardPage && ShelfShown != ShelfShown.Clipboard && style switch { CompactStyle.Notch => NotchTransfer, CompactStyle.Capsule => CapsuleTransfer, _ => false };
     // The page's columns are stacked as cards only while it shows both.
     public bool ShelfStacked() => ShelfShown == ShelfShown.Both && ShelfArrangement == ShelfArrangement.Stacked;
+    public List<string> NotchContributionOrder { get; set; } = [];
+    public List<string> CapsuleContributionOrder { get; set; } = [];
+    public List<string> NotchHiddenContributions { get; set; } = [];
+    public List<string> CapsuleHiddenContributions { get; set; } = [];
+
+    public bool ShowsCompactContribution(CompactStyle style, string id)
+        => !(style == CompactStyle.Capsule ? CapsuleHiddenContributions : NotchHiddenContributions).Contains(id);
+
+    public void ShowCompactContribution(CompactStyle style, string id, bool show)
+    {
+        var hidden = style == CompactStyle.Capsule ? CapsuleHiddenContributions : NotchHiddenContributions;
+        hidden.RemoveAll(value => value == id);
+        if (!show) hidden.Add(id);
+    }
+
+    public IReadOnlyList<object> CompactOrder(CompactStyle style, IEnumerable<string> contributions)
+    {
+        var known = contributions.Distinct(StringComparer.Ordinal).ToArray();
+        var builtins = CompactOrder(style).ToDictionary(part => part.ToString());
+        var saved = style == CompactStyle.Capsule ? CapsuleContributionOrder : NotchContributionOrder;
+        var order = saved.Distinct(StringComparer.Ordinal)
+            .Where(id => !string.IsNullOrEmpty(id) && (builtins.ContainsKey(id) || known.Contains(id, StringComparer.Ordinal))).ToList();
+        order.AddRange(builtins.Keys.Where(id => !order.Contains(id)));
+        int insert = order.IndexOf(nameof(CompactPart.Monitor)) + 1;
+        order.InsertRange(insert == 0 ? order.Count : insert, known.Where(id => !order.Contains(id)).ToArray());
+        return order.Select(id => builtins.TryGetValue(id, out var part) ? (object)part : id).ToArray();
+    }
+
+    public void ReorderCompactContributions(CompactStyle style, IReadOnlyList<object> displayed)
+    {
+        var incoming = displayed.Select(part => part.ToString()!).Distinct(StringComparer.Ordinal).ToArray();
+        var saved = style == CompactStyle.Capsule ? CapsuleContributionOrder : NotchContributionOrder;
+        int index = 0;
+        var slots = saved.Concat(incoming).Distinct(StringComparer.Ordinal);
+        var order = slots.Select(id => incoming.Contains(id, StringComparer.Ordinal) ? incoming[index++] : id).ToList();
+        if (style == CompactStyle.Capsule) CapsuleContributionOrder = order;
+        else NotchContributionOrder = order;
+        SetCompactOrder(style, displayed.OfType<CompactPart>());
+    }
+
     public IReadOnlyList<CompactPart> CompactOrder(CompactStyle style) => style == CompactStyle.Capsule ? CapsuleOrder : NotchOrder;
     public void SetCompactOrder(CompactStyle style, IEnumerable<CompactPart> order) { if (style == CompactStyle.Notch) NotchOrder = [.. order]; else if (style == CompactStyle.Capsule) CapsuleOrder = [.. order]; }
     public bool CompactAutoWidth(CompactStyle style) => style switch { CompactStyle.Notch => NotchAutoWidth, CompactStyle.Capsule => CapsuleAutoWidth, _ => false };
@@ -1262,6 +1302,10 @@ public sealed class DeckSettings
         copy._readings = _readings?.Select(reading => reading?.Copy()!).ToList();
         copy._expanded = _expanded?.Select(reading => reading?.Copy()!).ToList();
         copy.MonitorCustomColors = (MonitorCustomColors ?? new()).Copy();
+        copy.NotchContributionOrder = [.. NotchContributionOrder];
+        copy.CapsuleContributionOrder = [.. CapsuleContributionOrder];
+        copy.NotchHiddenContributions = [.. NotchHiddenContributions];
+        copy.CapsuleHiddenContributions = [.. CapsuleHiddenContributions];
         copy._notchOrder = [.. _notchOrder]; copy._capsuleOrder = [.. _capsuleOrder]; copy._pageOrder = [.. _pageOrder];
         copy.Reminders = [.. Reminders ?? []];
         copy.WeatherCities = [.. (WeatherCities ?? []).Select(city => city with { })];
@@ -1400,6 +1444,10 @@ public sealed class DeckSettings
         SensorIgnoredApps = [.. (SensorIgnoredApps ?? []).Where(name => !string.IsNullOrWhiteSpace(name)).Select(name => name.Trim()).Distinct(StringComparer.OrdinalIgnoreCase)];
         Reminders = Reminder.Normalize(Reminders);
         if (!Enum.IsDefined(ReminderSound)) ReminderSound = ReminderSound.Once;
+        NotchContributionOrder ??= [];
+        CapsuleContributionOrder ??= [];
+        NotchHiddenContributions ??= [];
+        CapsuleHiddenContributions ??= [];
         FocusMinutes = FocusTimer.ClampMinutes(FocusMinutes);
         BreakMinutes = FocusTimer.ClampMinutes(BreakMinutes);
         // The sounds are not a choice any more: Information when a Focus ends, Critical stop when a Break does.

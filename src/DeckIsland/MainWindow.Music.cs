@@ -1351,6 +1351,10 @@ public partial class MainWindow
         double unit = CompactMusicLayout.PartGap(scale, spacing);
         double devicesWidth = devices is null ? 0 : DevicePixels.Up(devices.PreferredWidth, dpi);
         double transferWidth = transfer?.Width ?? 0;
+        var order = CompactContentOrder(minimal);
+        var moduleWidths = order.OfType<string>().Select(id => CompactContribution(id, scale, FrameWidth, FrameHeight)?.Width ?? 0)
+            .Where(width => width > 0).ToArray();
+        double moduleWidth = moduleWidths.Sum() + Math.Max(0, moduleWidths.Length - 1) * unit;
         double fixedFace = FixedFace(unit, clock?.ReservedWidth ?? 0, transferWidth, devicesWidth, focus?.Width ?? 0, weather?.Width ?? 0, screenTime?.Width ?? 0, nextEvent?.Width ?? 0, notices?.Width ?? 0);
         // The system readings ask for the width of everything chosen, on whole device pixels; the whole ones that fit their region show.
         var strip = !FocusCompactOnly && Show(CompactPart.Monitor) && ShowsStrip ? new MonitorStrip(StripReadings, MonitorThemeColors.Strip(Settings, Look), scale,
@@ -1365,7 +1369,8 @@ public partial class MainWindow
         // middle text follows its length (below).
         int steadyRings = liveApps.Count;
         bool steadyText = media && !hideText && Settings.MusicText != CompactMusicText.None;
-        double wanted = CompactMusicLayout.NaturalWidth(scale, media, steadyRings, steadyText, fixedFace, strip?.PreferredWidth ?? 0, dpi, equalizer, Settings.EqualizerBars, showCover, ringDiameter, partSpacing: spacing);
+        double wantedFace = FixedFace(unit, fixedFace, moduleWidth);
+        double wanted = CompactMusicLayout.NaturalWidth(scale, media, steadyRings, steadyText, wantedFace, strip?.PreferredWidth ?? 0, dpi, equalizer, Settings.EqualizerBars, showCover, ringDiameter, partSpacing: spacing);
         // Middle text that follows its length (TextFollowsLength) asks for the room of what it shows instead of the fixed slot:
         // the lyric line, or the title where the lyric shows it (no line yet, an instrumental with MusicInstrumentalTitle), and the
         // title during the track notice, which is shown in the same place. Text hidden while paused asks for no room at all.
@@ -1373,7 +1378,7 @@ public partial class MainWindow
         if (steadyText && TextFollowsLength)
         {
             textSlot = CompactMusicLayout.FollowSlot(CompactTextWidth(text, CompactTitleFont(layout)), scale);
-            double natural = CompactMusicLayout.NaturalWidth(scale, media, steadyRings, steadyText, fixedFace, strip?.PreferredWidth ?? 0, dpi, equalizer, Settings.EqualizerBars, showCover, ringDiameter, textSlot, spacing);
+            double natural = CompactMusicLayout.NaturalWidth(scale, media, steadyRings, steadyText, wantedFace, strip?.PreferredWidth ?? 0, dpi, equalizer, Settings.EqualizerBars, showCover, ringDiameter, textSlot, spacing);
             wanted = CompactMusicLayout.FollowWidth(natural, wanted, FollowContentLimit(shape));
         }
         // Weather can use space left by the existing parts without raising the minimum fixed width.
@@ -1415,7 +1420,7 @@ public partial class MainWindow
         bool hasFocus = focus is not null && hasFixed;
         int parts = (hasFocus ? 1 : 0) + (hasWeather ? 1 : 0) + (hasScreenTime ? 1 : 0) + (hasNextEvent ? 1 : 0) + (hasNotices ? 1 : 0) + (hasCover ? 1 : 0) + (hasEqualizer ? 1 : 0) + (hasClock ? 1 : 0) + (hasTransfer ? 1 : 0) + (hasDevices ? 1 : 0) + (hasText ? 1 : 0) + (hasRings ? 1 : 0) + (hasReadings ? 1 : 0);
         double others = (hasFocus ? focus!.Width : 0) + (hasWeather ? weather!.Width : 0) + (hasScreenTime ? screenTime!.Width : 0) + (hasNextEvent ? nextEvent!.Width : 0) + (hasNotices ? notices!.Width : 0) + (hasCover ? layout.CoverSize : 0) + (hasEqualizer ? layout.EqualizerSize : 0) + (hasClock ? clock!.ReservedWidth : 0) + (hasTransfer ? transferWidth : 0) + (hasDevices ? devicesWidth : 0) + Math.Max(0, parts - 1) * unit;
-        double pool = SnapDown(contentWidth, dpi) - others - titleShare;
+        double pool = SnapDown(contentWidth, dpi) - FixedFace(unit, others, moduleWidth) - titleShare;
         // Too short for both narrowest windows, the title gives way down to its shortest.
         double needed = CompactSpacing.Minimum(ringWidths, layout.RingGap) + CompactSpacing.Minimum(readingWidths, strip?.Gap ?? 0);
         if (pool < needed) pool += Math.Min(needed - pool, Math.Max(0, titleShare - titleFloor));
@@ -1440,20 +1445,21 @@ public partial class MainWindow
         }
         var shown = new List<(object Part, CompactSpacing.Part Size)>();
         if (hasCover) shown.Add(("cover", new(layout.CoverSize)));
-        foreach (var part in minimal ?? Settings.CompactOrder(EffectiveStyle))
+        foreach (var part in order)
         {
-            if (part == CompactPart.Rings && rings.Window > 0) shown.Add((part, new(rings.Window)));
-            else if (part == CompactPart.Music && hasText) shown.Add((part, new(0)));
-            else if (part == CompactPart.Monitor && readings.Window > 0) shown.Add((part, new(readings.Window)));
-            else if (part == CompactPart.Equalizer && hasEqualizer) shown.Add((part, new(layout.EqualizerSize)));
-            else if (part == CompactPart.Clock && hasClock) shown.Add((part, new(clock!.ReservedWidth)));
-            else if (part == CompactPart.Transfer && hasTransfer) shown.Add((part, new(transferWidth)));
+            if (part is string id && CompactContribution(id, scale, grid.Width, row) is { } module) shown.Add((id, new(module.Width)));
+            else if (part is CompactPart.Rings && rings.Window > 0) shown.Add((part, new(rings.Window)));
+            else if (part is CompactPart.Music && hasText) shown.Add((part, new(0)));
+            else if (part is CompactPart.Monitor && readings.Window > 0) shown.Add((part, new(readings.Window)));
+            else if (part is CompactPart.Equalizer && hasEqualizer) shown.Add((part, new(layout.EqualizerSize)));
+            else if (part is CompactPart.Clock && hasClock) shown.Add((part, new(clock!.ReservedWidth)));
+            else if (part is CompactPart.Transfer && hasTransfer) shown.Add((part, new(transferWidth)));
             else if (part is CompactPart.Focus or CompactPart.Date && hasFocus) shown.Add((part, new(focus!.Width)));
-            else if (part == CompactPart.Weather && hasWeather) shown.Add((part, new(weather!.Width)));
-            else if (part == CompactPart.ScreenTime && hasScreenTime) shown.Add((part, new(screenTime!.Width)));
-            else if (part == CompactPart.NextEvent && hasNextEvent) shown.Add((part, new(nextEvent!.Width)));
-            else if (part == CompactPart.Notices && hasNotices) shown.Add((part, new(notices!.Width)));
-            else if (part == CompactPart.Devices && hasDevices) shown.Add((part, new(devicesWidth)));
+            else if (part is CompactPart.Weather && hasWeather) shown.Add((part, new(weather!.Width)));
+            else if (part is CompactPart.ScreenTime && hasScreenTime) shown.Add((part, new(screenTime!.Width)));
+            else if (part is CompactPart.NextEvent && hasNextEvent) shown.Add((part, new(nextEvent!.Width)));
+            else if (part is CompactPart.Notices && hasNotices) shown.Add((part, new(notices!.Width)));
+            else if (part is CompactPart.Devices && hasDevices) shown.Add((part, new(devicesWidth)));
         }
         int title = shown.FindIndex(entry => entry.Part is CompactPart.Music);
         // One gap between every two parts; what is left widens them evenly and then centres the row.
@@ -1465,6 +1471,10 @@ public partial class MainWindow
             FrameworkElement element;
             switch (shown[i].Part)
             {
+                case string id when id != "cover":
+                    if (CompactContribution(id, scale, room, row) is not { } module) continue;
+                    PlaceCompactContribution(module.View, module.Width, module.Height, scale);
+                    element = module.View; break;
                 case "cover":
                     var cover = MusicVisuals.Cover(_mediaCover, layout.CoverSize, layout.CoverRadius, look: Look); AutomationProperties.SetName(cover, _mediaTrack!.Caption);
                     element = CompactRegion(cover, room, layout.CoverSize, layout.CoverSize, row, RegionAnchor.Left, dpi); break;

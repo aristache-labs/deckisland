@@ -71,6 +71,8 @@ Implement `IModule` with a public parameterless constructor and `ActivateAsync`.
 
 `IModuleActivity` supplies compact and expanded views, progress, accent and completion state. The host owns geometry, handovers and notification priority. It presents one activity at a time, preferring the explicitly selected active ID, then the first active entry. Expanded views receive a structured `ModuleViewport` (320 × 76 DIP), separating content and device scale from insets. Temporary notifications restore the persistent activity afterward.
 
+Use one IModuleCompactPart registration per passive readout. Each readout has its own switch and position under the collapsed island settings. It must declare a positive preferred width or height through IModuleCompactWidth.
+
 Contract 1.1 adds manifest `apiMinor`, required/optional capabilities and permissions. Legacy manifests without a minor retain minor-0 contribution compatibility. `IModuleUsage`, `IModuleMedia` and `IModuleSystem` expose immutable host snapshots; `IModuleNotifications` supplies bounded, rate-limited island notices. The [usage alerts sample](../../mods/usage-alerts/README.md) demonstrates a configurable Codex threshold without reading credentials or referencing desktop services. See the [API reference](../zh-CN/modules/api.md) for lifecycle and access rules.
 
 Contract 1.2 adds a single capability catalog for IDs, descriptions, permissions, versions and public contract names. Host bindings are checked against it before module activation, and generated documentation detects drift. The static catalog lists SDK-known capabilities; `GetInfo().CapabilityDetails` lists the current host's actual adapters. Existing 1.1 modules retain their manifest requirements and services.
