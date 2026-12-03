@@ -1,0 +1,29 @@
+<Project>
+  <!-- Imported by an external module project; no host source/project references. -->
+  <PropertyGroup>
+    <DeckIslandSdk Condition="'$(DeckIslandSdk)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</DeckIslandSdk>
+    <TargetFramework Condition="'$(TargetFramework)' == ''">net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="DeckIsland.Modules.Abstractions">
+      <HintPath>$(DeckIslandSdk)/ref/DeckIsland.Modules.Abstractions.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="DeckIsland.UI">
+      <HintPath>$(DeckIslandSdk)/ref/DeckIsland.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- Required to resolve UI's transitive metadata; Core is not an author API. -->
+    <Reference Include="DeckIsland.Core">
+      <HintPath>$(DeckIslandSdk)/ref/DeckIsland.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+  <Target Name="ValidateDeckIslandSdk" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(DeckIslandSdk)/sdk.json') or !Exists('$(DeckIslandSdk)/ref/DeckIsland.Modules.Abstractions.dll') or !Exists('$(DeckIslandSdk)/ref/DeckIsland.UI.dll') or !Exists('$(DeckIslandSdk)/ref/DeckIsland.Core.dll')"
+      Text="DeckIslandSdk must point to an extracted DeckIsland module SDK containing sdk.json and ref/." />
+  </Target>
+</Project>

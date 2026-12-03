@@ -37,7 +37,8 @@ internal static class ExpandStillTests
             }
             return found;
         }
-        foreach (Match m in Regex.Matches(text, @"ExpandedContent\s*\.\s*(RenderTransform|LayoutTransform)\s*=[^=]|\bContentScale\b|Animate\(\s*ExpandedContent[^;]*ScaleTransform"))
+        // ContentScale the transform, not a module viewport's or host state's ContentScale property (set as "ContentScale = ", read as ".ContentScale").
+        foreach (Match m in Regex.Matches(text, @"ExpandedContent\s*\.\s*(RenderTransform|LayoutTransform)\s*=[^=]|(?<!\.)\bContentScale\b(?!\s*=)|Animate\(\s*ExpandedContent[^;]*ScaleTransform"))
             found.Add(fileName + ": " + m.Value.Trim());
         return found;
     }

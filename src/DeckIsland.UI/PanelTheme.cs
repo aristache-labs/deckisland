@@ -27,6 +27,18 @@ internal static class PanelTheme
     internal static void Register(PanelLook look) { Looks.RemoveAll(entry => !entry.TryGetTarget(out _)); Looks.Add(new(look)); }
     // The current profile's look; its brushes are the application's.
     public static PanelLook Main { get; } = new(null);
+    // A module's temporary accent (App.HostControl.cs), drawn by the main look in place of the theme's until released.
+    internal static string? AccentOverride { get; set; }
+    // Local mounts and previews (ModuleViewHost) share the semantic palette without changing the application's theme.
+    internal static ResourceDictionary CreateResources(PanelPalette palette)
+    {
+        var resources = new ResourceDictionary();
+        foreach (var (resource, token) in PanelLook.Resources) resources[resource] = UI.Brush(palette[token].ToString());
+        resources["PanelScrollThumbRest"] = palette.ThumbRestOpacity;
+        for (int r = 1; r <= 16; r++) resources["PanelR" + r] = new CornerRadius(palette.Effects.Pixel > 0 ? 0 : r);
+        resources["SegmentCorner"] = new CornerRadius(palette.Effects.Pixel > 0 ? 0 : 5);
+        return resources;
+    }
     // The Corners setting as a multiplier (DeckSettings.CornerPercent / 50): the panel's corner resources are made again when it changes.
     public static double CornerScale { get; private set; } = 1;
     public static void UseCornerScale(double scale)
@@ -123,7 +135,6 @@ internal static class PanelTheme
     public static string AppDefault(ProviderId id) => Main.AppDefault(id);
     public static string WarningDefault => Main.WarningDefault;
     public static string CriticalDefault => Main.CriticalDefault;
-    public static void Dress(IslandBorder island, PanelPalette? palette = null, double dpiScale = 1) => Main.Dress(island, palette, dpiScale);
     public static void Dress(DropShadowEffect shadow, PanelPalette? palette = null) => Main.Dress(shadow, palette);
     public static void Text(FrameworkElement root) => Main.Text(root);
     public static double Corner(double radius) => Main.Corner(radius);
@@ -180,6 +191,7 @@ internal sealed class PanelLook
     public event Action<bool>? Changing;
 
     private string _signature = "";
+    private string? _appliedAccent;
     private string? _chosen;
     internal bool? AutomaticGlassDark { get; set; }
     internal bool GlassTurnPublishing { get; set; }
@@ -207,7 +219,8 @@ internal sealed class PanelLook
         string? glassVariant = automaticGlass ? ((AutomaticGlassDark ?? SettingsPalette.IsDark(SettingsTheme.System)) ? PanelThemes.GlassDark : PanelThemes.GlassLight) : null;
         // The hour reaching the other look, or new hours for it, counts as a change too.
         bool high = SystemParameters.HighContrast;
-        if (!reload && !systemChanged && PanelTheme.Loaded && _signature.Length > 0 && chosen == _chosen && (glassVariant is null || ShownTheme.Id == glassVariant) && LookOf(ShownTheme.File, settings) == Look && high == HighContrast) return false;
+        string? accent = IsMain && !high ? PanelTheme.AccentOverride : null;
+        if (!reload && !systemChanged && PanelTheme.Loaded && _signature.Length > 0 && chosen == _chosen && (glassVariant is null || ShownTheme.Id == glassVariant) && LookOf(ShownTheme.File, settings) == Look && high == HighContrast && accent == _appliedAccent) return false;
         if (reload || !PanelTheme.Loaded) PanelTheme.Reload();
         _chosen = chosen;
         var theme = PanelTheme.Find(glassVariant ?? chosen);
@@ -221,9 +234,11 @@ internal sealed class PanelLook
         var look = LookOf(theme.File, settings);
         // The same theme and look as now (the common case for "system") needs no new palette.
         // Under high contrast the system's colors may have changed with the same theme chosen, so its palette is always made anew.
-        if (!reload && !high && !HighContrast && ReferenceEquals(theme, ShownTheme) && look == Look && _signature.Length > 0) return false;
+        if (!reload && !high && !HighContrast && ReferenceEquals(theme, ShownTheme) && look == Look && _signature.Length > 0 && accent == _appliedAccent) return false;
         ShownTheme = theme; Look = look; HighContrast = high;
         var palette = high ? SystemPalette() : PanelThemes.Resolve(theme, look);
+        if (accent is not null && ThemeColor.TryParse(accent, out var temporary)) palette = palette.WithColor("accent", temporary);
+        _appliedAccent = accent;
         var signature = Signature(theme, palette);
         if (signature == _signature) return false;
         // Panels on screen take a picture of their old look now, before any brush changes (MainWindow.ThemeFade).
@@ -274,7 +289,7 @@ internal sealed class PanelLook
     public string Outline => Hex("outline");
 
     // XAML styles refer to these keys with DynamicResource, so a change of theme repaints them in place.
-    private static readonly (string Resource, string Token)[] Resources =
+    internal static readonly (string Resource, string Token)[] Resources =
     [
         ("PanelSurface", "surface"), ("PanelPrimary", "textPrimary"), ("PanelSecondary", "textSecondary"), ("PanelTertiary", "textTertiary"),
         ("PanelHeaderClock", "textTertiary"),
@@ -360,17 +375,6 @@ internal sealed class PanelLook
     public string AppDefault(ProviderId id) => Current.AppDefault(id)?.ToString() ?? AppPresets.ThemeColor(id);
     public string WarningDefault => Current.WarningDefault?.ToString() ?? AppPresets.WarningColor;
     public string CriticalDefault => Current.CriticalDefault?.ToString() ?? AppPresets.CriticalColor;
-
-    // Gives an island the theme's layers over its base color: the gradient, the motifs, the scan lines or texture, the rim and a pixel
-    // theme's steps and bevel. The base color is the caller's, as the panel animates it between the surface and the indicator.
-    public void Dress(IslandBorder island, PanelPalette? palette = null, double dpiScale = 1)
-    {
-        palette ??= Current;
-        island.Gradient = SurfaceGradient(palette); island.Pattern = Texture(palette, dpiScale) ?? Scanlines(palette, dpiScale);
-        island.Decor = IslandDecor.For(palette);
-        island.RimBrush = RimBrush(palette); island.RimWidth = palette.Effects.RimWidth;
-        island.Pixel = palette.Effects.Pixel; island.BevelBrush = BevelBrush(palette);
-    }
 
     // The text of a window of the panel's own (the date picker, the app filter): unsmoothed in a pixel theme, as on the island.
     public void Text(FrameworkElement root)

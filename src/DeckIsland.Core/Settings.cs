@@ -60,13 +60,14 @@ public sealed record IgnoredMediaApp(string AppId = "", string Name = "", string
 public enum ProviderId { Claude, Codex, Antigravity, Cursor, GlmChina, NewApi, Sub2Api, Custom, ZCode = 10, GlmGlobal = 11, Dsh = 12, DeepSeek = 13, GrokBot = 14, Kimi = 15, KimiApi = 16, OpenCode = 17, OpenCodeGo = 18, OpenRouter = 19, Pi = 20, CodeAgent = 21, CommandCode = 22, CommandCodeApi = 23, WorkBuddy = 24, WorkBuddyAi = 25, MiMo = 26, MiMoApi = 27, MiMoTokenPlan = 28, MiMoLinked = 29, KimiPlatform = 30 }
 public enum SettingsTheme { System, Light, Dark }
 // Pages are saved as numbers, so new members go at the end (Focus and Reminders are legacy: kept for the numbers, never shown); their order in the page switch is DeckSettings.PageOrder.
-public enum DeckPage { Usage, Music, Monitor, Clipboard, Devices, Weather, Focus, Reminders, Widgets, Notifications, Calls, Scratchpad, Converter, Terminal, Colour, Capture, Vault, ScreenTime, Calendar }
+// Modules: the page that hosts the pages modules contribute (MainWindow.Modules.cs); shown only while a module offers one.
+public enum DeckPage { Usage, Music, Monitor, Clipboard, Devices, Weather, Focus, Reminders, Widgets, Notifications, Calls, Scratchpad, Converter, Terminal, Colour, Capture, Vault, ScreenTime, Calendar, Modules }
 // How the Capture tab lists past captures, as Explorer's View menu: Grid (small icons), List (one line, in columns), Details (one row each, with columns), Tiles.
 public enum CaptureLayout { Grid, List, Details, Tiles }
 public enum CaptureImageFormat { Png, Jpeg }
 // The bit rate a recording is encoded at, per pixel and frame (CaptureQualities).
 public enum CaptureQuality { Low, Standard, High }
-public enum DefaultDeckPage { Last, Usage, Music, Monitor, Clipboard, Devices, Weather, Focus, Reminders, Widgets, Notifications, Calls, Scratchpad, Converter, Terminal, Colour, Capture, Vault, ScreenTime, Calendar }
+public enum DefaultDeckPage { Last, Usage, Music, Monitor, Clipboard, Devices, Weather, Focus, Reminders, Widgets, Notifications, Calls, Scratchpad, Converter, Terminal, Colour, Capture, Vault, ScreenTime, Calendar, Modules }
 // What the mouse wheel does over the expanded panel. Saved as numbers, so new members go at the end.
 public enum MouseWheelAction { None, Pages, Volume }
 // What a double click on an end of the collapsed notch or capsule does: turn its auto width on or off, or start moving it
@@ -777,6 +778,23 @@ public sealed class DeckSettings
     public int WeatherSelected { get; set; } = -1;
     public WeatherSettings Weather { get; set; } = new();
     public InputMethodSettings InputMethods { get; set; } = new();
+    // Modules (plugins, ported from BrimDeck): which are installed, enabled and approved, and their page on the panel.
+    public ModuleSettings Modules { get; set; } = new();
+    public bool ModulesPage { get; set; } = true;
+    public double ModulesWidth { get; set; } = 480;
+    public double ModulesHeight { get; set; } = 266;
+    // The module page last shown on the Modules page, by contribution id ("module:page").
+    public string LastModulePage { get; set; } = "";
+    // Plugin command bindings, by command id ("module:command"). Kept when the command's module is stopped or removed, so
+    // re-enabling the module brings the binding back.
+    public Dictionary<string, string> ModuleHotkeys { get; set; } = new(StringComparer.Ordinal);
+    public string ModuleHotkey(string commandId) => (ModuleHotkeys ?? new(StringComparer.Ordinal)).GetValueOrDefault(commandId) ?? "";
+    public void SetModuleHotkey(string commandId, string value)
+    {
+        if (string.IsNullOrWhiteSpace(commandId)) return;
+        ModuleHotkeys ??= new(StringComparer.Ordinal);
+        if (string.IsNullOrWhiteSpace(value)) ModuleHotkeys.Remove(commandId); else ModuleHotkeys[commandId] = value;
+    }
     // The older names, still used by the dock, the widgets and the system monitor: views of the settings above, not saved.
     [JsonIgnore] public bool ManualWeatherLocation { get => WeatherSelected >= 0; set { if (!value) WeatherSelected = -1; } }
     [JsonIgnore] public bool WeatherFahrenheit
@@ -1228,6 +1246,15 @@ public sealed class DeckSettings
             ScreenContext.Exclusive => Exclusive, ScreenContext.Occupied => Occupied, _ => WindowBehavior.Normal
         };
     }
+    // A contribution id is "module:name" with both parts present, so a command id is valid the same way.
+    private static bool ModuleContributionId(string? id)
+    {
+        if (id is not { Length: > 2 and <= 256 }) return false;
+        int colon = id.IndexOf(':');
+        if (colon <= 0 || colon >= id.Length - 1) return false;
+        return !id.Any(char.IsWhiteSpace) && !id.Any(char.IsControl);
+    }
+
     public DeckSettings Copy()
     {
         var copy = (DeckSettings)MemberwiseClone();
@@ -1255,6 +1282,8 @@ public sealed class DeckSettings
         copy.DisplayMonitors = [.. DisplayMonitors ?? []];
         copy.ThemeChoices = (ThemeChoices ?? []).ToDictionary(pair => pair.Key, pair => pair.Value.Copy());
         copy.FullscreenRules = FullscreenRules.Select(rule => rule with { }).ToList();
+        copy.Modules = Modules?.Copy() ?? new();
+        copy.ModuleHotkeys = new(ModuleHotkeys ?? [], StringComparer.Ordinal);
         copy.InputMethods = new() { Enabled = InputMethods?.Enabled == true, Mode = InputMethods?.Mode ?? InputMethodMode.Control, Shortcut = InputMethods?.Shortcut ?? "Win+Space",
             Profiles = (InputMethods?.Profiles ?? []).Select(p => new InputMethodChoice { Id = p.Id, Name = p.Name, Enabled = p.Enabled }).ToList() };
         copy.IgnoredMediaApps = [.. IgnoredMediaApps ?? []];
@@ -1317,6 +1346,13 @@ public sealed class DeckSettings
         WeatherSelected = selectedAt >= 0 && selectedAt < WeatherCities.Count ? selectedAt : -1;
         Weather ??= new(); Weather.Normalize();
         InputMethods ??= new(); InputMethods.Normalize();
+        Modules ??= new(); Modules.Normalize();
+        ModulesWidth = double.IsFinite(ModulesWidth) ? Math.Clamp(ModulesWidth, DeckPages.MinWidth, DeckPages.MaxWidth) : 480;
+        ModulesHeight = double.IsFinite(ModulesHeight) ? Math.Clamp(ModulesHeight, DeckPages.MinHeight, DeckPages.MaxHeight) : 266;
+        LastModulePage ??= "";
+        // Command bindings are kept for modules that are not installed, so only the shape is checked here.
+        ModuleHotkeys = (ModuleHotkeys ?? []).Where(pair => ModuleContributionId(pair.Key) && HotkeyText.Normalize(pair.Value) is { Length: > 0 })
+            .ToDictionary(pair => pair.Key, pair => HotkeyText.Normalize(pair.Value), StringComparer.Ordinal);
         // Without the current location the page shows a saved city: the first one when none is chosen.
         if (!Weather.UseLocation && WeatherSelected < 0 && WeatherCities.Count > 0) WeatherSelected = 0;
         WidgetsWidth = double.IsFinite(WidgetsWidth) ? Math.Clamp(WidgetsWidth, DeckPages.MinWidth, DeckPages.MaxWidth) : 540;

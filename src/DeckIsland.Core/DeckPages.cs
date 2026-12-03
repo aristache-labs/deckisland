@@ -6,7 +6,7 @@ public static class DeckPages
 {
     // The page switch, left to right, until the order is changed in the settings (DeckSettings.PageOrder). The clipboard comes
     // before the devices, as their groups do in the settings' list.
-    public static readonly IReadOnlyList<DeckPage> Order = [DeckPage.Usage, DeckPage.Music, DeckPage.Monitor, DeckPage.Clipboard, DeckPage.Devices, DeckPage.Weather, DeckPage.Widgets, DeckPage.Notifications, DeckPage.Calls, DeckPage.ScreenTime, DeckPage.Calendar, DeckPage.Scratchpad, DeckPage.Converter, DeckPage.Terminal, DeckPage.Colour, DeckPage.Capture, DeckPage.Vault];
+    public static readonly IReadOnlyList<DeckPage> Order = [DeckPage.Usage, DeckPage.Music, DeckPage.Monitor, DeckPage.Clipboard, DeckPage.Devices, DeckPage.Weather, DeckPage.Widgets, DeckPage.Notifications, DeckPage.Calls, DeckPage.ScreenTime, DeckPage.Calendar, DeckPage.Modules, DeckPage.Scratchpad, DeckPage.Converter, DeckPage.Terminal, DeckPage.Colour, DeckPage.Capture, DeckPage.Vault];
     // Each known page once, in the saved order; a page missing from the file takes its default place after the others.
     public static List<DeckPage> Normalize(IEnumerable<DeckPage>? order) => [.. (order ?? []).Where(page => Enum.IsDefined(page) && page is not (DeckPage.Focus or DeckPage.Reminders)).Concat(Order).Distinct()];
 
@@ -14,8 +14,12 @@ public static class DeckPages
     {
         DeckPage.Usage => settings.UsagePage, DeckPage.Music => settings.MusicPage, DeckPage.Monitor => settings.MonitorPage, DeckPage.Devices => settings.DevicesPage,
         DeckPage.Clipboard => settings.ClipboardPage, DeckPage.Weather => settings.WeatherEnabled && settings.WeatherPage, DeckPage.Widgets => settings.WidgetsPage, DeckPage.Notifications => settings.NotificationsPage, DeckPage.Calls => settings.CallsPage,
-        DeckPage.Scratchpad => settings.ScratchpadPage, DeckPage.Converter => settings.ConverterPage, DeckPage.Terminal => settings.TerminalPage, DeckPage.Colour => settings.ColourTool, DeckPage.Capture => settings.CapturePage, DeckPage.Vault => settings.VaultPage, DeckPage.ScreenTime => settings.ScreenTimePage, DeckPage.Calendar => settings.CalendarPage, _ => false
+        DeckPage.Scratchpad => settings.ScratchpadPage, DeckPage.Converter => settings.ConverterPage, DeckPage.Terminal => settings.TerminalPage, DeckPage.Colour => settings.ColourTool, DeckPage.Capture => settings.CapturePage, DeckPage.Vault => settings.VaultPage, DeckPage.ScreenTime => settings.ScreenTimePage, DeckPage.Calendar => settings.CalendarPage,
+        DeckPage.Modules => settings.Modules.Enabled && settings.ModulesPage && ModulePagesPresent(), _ => false
     };
+
+    // Whether any running module offers a page; the app sets it (App.ModulePages.cs), so the Modules page shows only then.
+    public static Func<bool> ModulePagesPresent { get; set; } = () => false;
 
     // Each page's icon colour with Coloured icons on, after Crest's.
     public static string IconColor(DeckPage page) => page switch
@@ -23,7 +27,7 @@ public static class DeckPages
         DeckPage.Usage => "#A78BFA", DeckPage.Music => "#F472B6", DeckPage.Monitor => "#F87171", DeckPage.Clipboard => "#2DD4BF", DeckPage.Devices => "#4ADE80",
         DeckPage.Weather => "#60A5FA", DeckPage.Widgets => "#818CF8", DeckPage.Notifications => "#FACC15", DeckPage.Calls => "#34D399",
         DeckPage.ScreenTime => "#E879F9", DeckPage.Calendar => "#FB7185", DeckPage.Scratchpad => "#A3E635", DeckPage.Converter => "#F472B6", DeckPage.Terminal => "#CBD5E1",
-        DeckPage.Colour => "#E879F9", DeckPage.Capture => "#38BDF8", DeckPage.Vault => "#F59E0B", _ => "#94A3B8"
+        DeckPage.Colour => "#E879F9", DeckPage.Capture => "#38BDF8", DeckPage.Vault => "#F59E0B", DeckPage.Modules => "#22D3EE", _ => "#94A3B8"
     };
 
     public static IReadOnlyList<DeckPage> Visible(DeckSettings settings) => settings.PageOrder.Where(page => Shown(settings, page)).ToList();
@@ -42,7 +46,7 @@ public static class DeckPages
     {
         DefaultDeckPage.Usage => DeckPage.Usage, DefaultDeckPage.Music => DeckPage.Music, DefaultDeckPage.Monitor => DeckPage.Monitor, DefaultDeckPage.Devices => DeckPage.Devices,
         DefaultDeckPage.Clipboard => DeckPage.Clipboard, DefaultDeckPage.Weather => DeckPage.Weather, DefaultDeckPage.Focus or DefaultDeckPage.Widgets => DeckPage.Widgets, DefaultDeckPage.Notifications => DeckPage.Notifications, DefaultDeckPage.Calls => DeckPage.Calls,
-        DefaultDeckPage.Scratchpad => DeckPage.Scratchpad, DefaultDeckPage.Converter => DeckPage.Converter, DefaultDeckPage.Terminal => DeckPage.Terminal, DefaultDeckPage.Colour => DeckPage.Colour, DefaultDeckPage.Capture => DeckPage.Capture, DefaultDeckPage.Vault => DeckPage.Vault, DefaultDeckPage.ScreenTime => DeckPage.ScreenTime, DefaultDeckPage.Calendar => DeckPage.Calendar, _ => null
+        DefaultDeckPage.Scratchpad => DeckPage.Scratchpad, DefaultDeckPage.Converter => DeckPage.Converter, DefaultDeckPage.Terminal => DeckPage.Terminal, DefaultDeckPage.Colour => DeckPage.Colour, DefaultDeckPage.Capture => DeckPage.Capture, DefaultDeckPage.Vault => DeckPage.Vault, DefaultDeckPage.ScreenTime => DeckPage.ScreenTime, DefaultDeckPage.Calendar => DeckPage.Calendar, DefaultDeckPage.Modules => DeckPage.Modules, _ => null
     };
 
     // Every page's size lies within these; the usage page is also at least as wide as its columns need (MinimumWidth).
@@ -77,6 +81,7 @@ public static class DeckPages
             case DeckPage.Weather: settings.WeatherWidth = width; settings.WeatherHeight = height; break;
             case DeckPage.Devices: settings.DevicesWidth = width; settings.DevicesHeight = height; break;
             case DeckPage.Clipboard: settings.ClipboardWidth = width; settings.ClipboardHeight = height; break;
+            case DeckPage.Modules: settings.ModulesWidth = width; settings.ModulesHeight = height; break;
             default: settings.Width = width; settings.Height = height; break;
         }
     }
@@ -106,6 +111,7 @@ public static class DeckPages
         DeckPage.Weather => (settings.WeatherWidth, settings.WeatherHeight),
         DeckPage.Devices => (settings.DevicesWidth, settings.DevicesHeight),
         DeckPage.Clipboard => (settings.ClipboardWidth, settings.ClipboardHeight),
+        DeckPage.Modules => (settings.ModulesWidth, settings.ModulesHeight),
         _ => (Math.Max(settings.Width, settings.MinimumWidth), settings.Height)
     };
 

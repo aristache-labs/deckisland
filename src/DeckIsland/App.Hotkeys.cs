@@ -31,6 +31,7 @@ public partial class App
         if (_hotkeys is not null) return;
         _hotkeys = new GlobalHotkeys();
         _hotkeys.Pressed += HotkeyPressed;
+        _hotkeys.CommandPressed += CommandHotkeyPressed;
         ApplyHotkeys();
     }
 
@@ -39,9 +40,14 @@ public partial class App
     public void ApplyHotkeys()
     {
         var texts = Enum.GetValues<HotkeyKind>().ToDictionary(kind => kind, Settings.Hotkey);
+        // Command bindings take part in the comparison: changing only a module command's combination must register again.
+        var commands = ModuleCommands().ToDictionary(entry => entry.Id, entry => Settings.ModuleHotkey(entry.Id));
         bool unchanged = texts.All(pair => _hotkeyTexts.TryGetValue(pair.Key, out var text) && text == pair.Value)
-            && _hotkeyStatus.Values.All(status => status is HotkeyStatus.Active or HotkeyStatus.Unset);
+            && commands.Count == _commandTexts.Count && commands.All(pair => _commandTexts.TryGetValue(pair.Key, out var text) && text == pair.Value)
+            && _hotkeyStatus.Values.All(status => status is HotkeyStatus.Active or HotkeyStatus.Unset)
+            && _commandHotkeyStatus.Values.All(status => status is HotkeyStatus.Active or HotkeyStatus.Unset);
         _hotkeyTexts = texts;
+        _commandTexts = commands;
         if (unchanged && _hotkeySuspensions == 0 && _hotkeys is not null) return;
         RegisterHotkeys();
     }
@@ -52,6 +58,7 @@ public partial class App
     {
         if (_hotkeySuspensions++ > 0 || _hotkeys is null) return;
         foreach (var kind in Enum.GetValues<HotkeyKind>()) _hotkeys.Unregister(kind);
+        _hotkeys.UnregisterCommands();
     }
 
     public void ResumeHotkeys()
@@ -159,7 +166,46 @@ public partial class App
             var (status, text) = plans[kind];
             _hotkeyStatus[kind] = status ?? (HotkeyText.IsArrows(kind) ? RegisterArrows(kind, text) : Register(kind, text, 0, repeat: false));
         }
+        _hotkeys?.UnregisterCommands();
+        RegisterCommandHotkeys(plans.Values.Where(pair => pair.Status is null).Select(pair => pair.Text).ToHashSet(StringComparer.OrdinalIgnoreCase));
         HotkeysChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Module command combinations (ported from BrimDeck), after every built-in one: a command never takes a combination from a
+    // built-in hotkey, and two commands bound to one combination keep the first; the shortcut page names the clash.
+    private Dictionary<string, string> _commandTexts = [];
+    private Dictionary<string, HotkeyStatus> _commandHotkeyStatus = [];
+    internal HotkeyStatus CommandHotkeyStatus(string commandId) => _commandHotkeyStatus.GetValueOrDefault(commandId, HotkeyStatus.Unset);
+    private void RegisterCommandHotkeys(IReadOnlySet<string> builtIn)
+    {
+        _commandHotkeyStatus = [];
+        if (_hotkeys is null || Modules is null) return;
+        var claimed = new HashSet<string>(builtIn, StringComparer.OrdinalIgnoreCase);
+        int index = 0;
+        foreach (var entry in ModuleCommands())
+        {
+            string saved = Settings.ModuleHotkey(entry.Id);
+            if (HotkeyText.IsUnset(saved)) continue;
+            if (!HotkeyGesture.TryParse(saved, out var modifiers, out var key)) { _commandHotkeyStatus[entry.Id] = HotkeyStatus.Invalid; continue; }
+            string text = HotkeyGesture.Format(modifiers, key);
+            if (!claimed.Add(text)) { _commandHotkeyStatus[entry.Id] = HotkeyStatus.Duplicate; continue; }
+            if (!HotkeyGesture.ToNative(modifiers, key, out uint fs, out uint vk, repeat: false)) { _commandHotkeyStatus[entry.Id] = HotkeyStatus.Invalid; continue; }
+            _commandHotkeyStatus[entry.Id] = _hotkeySuspensions > 0 ? HotkeyStatus.Active : _hotkeys.RegisterCommand(index++, entry.Id, fs, vk);
+        }
+    }
+    private void CommandHotkeyPressed(string commandId)
+    {
+        if (Exiting) return;
+        if (ModuleCommands().FirstOrDefault(entry => entry.Id == commandId) is { } entry) RunModuleCommand(entry);
+    }
+    // A module was retired or its commands changed: its combinations stop working at once, while the saved bindings stay.
+    // Coalesced, since a module registers several contributions during activation.
+    private bool _commandsRefreshPending;
+    private void ModuleCommandsChanged()
+    {
+        if (Exiting || Dispatcher.HasShutdownStarted || _commandsRefreshPending) return;
+        _commandsRefreshPending = true;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () => { _commandsRefreshPending = false; if (!Exiting) ApplyHotkeys(); });
     }
 
     private HotkeyStatus Register(HotkeyKind kind, string text, int slot, bool repeat)

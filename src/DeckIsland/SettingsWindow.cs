@@ -30,11 +30,11 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     private ScrollViewer _scroll = null!;
     private static string[] _pages => [Loc.T("常规", "General"), Loc.T("收起外观", "Collapsed view"), Loc.T("展开外观", "Expanded view"),
         Loc.T("配额与统计", "Quotas and usage"), Loc.T("模型价格", "Model prices"), Loc.T("样式", "Style"), Loc.T("播放器", "Players"), Loc.T("关于 DeckIsland", "About DeckIsland"), Loc.T("面板主题", "Panel theme"), Loc.T("显示与读数", "Display and readings"), Loc.T("增强传感器", "Enhanced sensors"), Loc.T("快捷键", "Shortcuts"), Loc.T("显示与设备", "Display and devices"),
-        Loc.T("剪贴板", "Clipboard"), Loc.T("文件中转", "File transfer"), Loc.T("快捷操作", "Quick actions"), Loc.T("显示器与配置", "Displays and profiles"), Loc.T("页面布局", "Page layout"), Loc.T("剪贴板同步", "Clipboard sync"), Loc.T("天气", "Weather"), Loc.T("专注计时器", "Focus timer"), Loc.T("提醒", "Reminders"), Loc.T("小组件与标签页", "Widgets & Tabs"), Loc.T("状态提示与实时活动", "HUDs and live activities"), Loc.T("通话", "Calls"), Loc.T("代码草稿", "Scratchpad"), Loc.T("换算", "Converter"), Loc.T("终端", "Terminal"), Loc.T("连接", "Connections"), "DeckIsland Dock", Loc.T("通用", "General"), Loc.T("Agent", "Agents"), Loc.T("邮箱", "Mailboxes"), Loc.T("日程与待办", "Events and to-dos"), Loc.T("应用", "Apps"), Loc.T("倒计时", "Countdown"), Loc.T("输入法", "Input methods")];
+        Loc.T("剪贴板", "Clipboard"), Loc.T("文件中转", "File transfer"), Loc.T("快捷操作", "Quick actions"), Loc.T("显示器与配置", "Displays and profiles"), Loc.T("页面布局", "Page layout"), Loc.T("剪贴板同步", "Clipboard sync"), Loc.T("天气", "Weather"), Loc.T("专注计时器", "Focus timer"), Loc.T("提醒", "Reminders"), Loc.T("小组件与标签页", "Widgets & Tabs"), Loc.T("状态提示与实时活动", "HUDs and live activities"), Loc.T("通话", "Calls"), Loc.T("代码草稿", "Scratchpad"), Loc.T("换算", "Converter"), Loc.T("终端", "Terminal"), Loc.T("连接", "Connections"), "DeckIsland Dock", Loc.T("通用", "General"), Loc.T("Agent", "Agents"), Loc.T("邮箱", "Mailboxes"), Loc.T("日程与待办", "Events and to-dos"), Loc.T("应用", "Apps"), Loc.T("倒计时", "Countdown"), Loc.T("输入法", "Input methods"), Loc.T("模组", "Modules")];
     // The order of the pages in the navigation; the theme page (ThemePage) and the shortcuts (HotkeysPage) are listed with the
     // basic pages, and the system monitor's page (MonitorSettingsPage) has its own group after music, then the clipboard's
     // pages (the layout first), before About. The profiles page (ProfilesPage) closes the basic pages.
-    private static readonly int[] PageOrder = [0, 1, 2, WidgetsSettingsPage, HudSettingsPage, CallsSettingsPage, ThemePage, HotkeysPage, ProfilesPage, 3, 4, 5, 6, MusicGesturesPage, MonitorSettingsPage, SensorsPage, InputMethodsPage, ShelfLayoutSettingsPage, ClipboardSettingsPage, TransferSettingsPage, ClipboardSyncSettingsPage, DevicesSettingsPage, NoticesSettingsPage, NoticeAppsSettingsPage, AgentsSettingsPage, MailSettingsPage, WeatherSettingsPage, FocusSettingsPage, CountdownSettingsPage, AgendaSettingsPage, DockSettingsPage, 7];
+    private static readonly int[] PageOrder = [0, 1, 2, WidgetsSettingsPage, HudSettingsPage, CallsSettingsPage, ThemePage, HotkeysPage, ProfilesPage, 3, 4, 5, 6, MusicGesturesPage, MonitorSettingsPage, SensorsPage, InputMethodsPage, ModulesPage, ShelfLayoutSettingsPage, ClipboardSettingsPage, TransferSettingsPage, ClipboardSyncSettingsPage, DevicesSettingsPage, NoticesSettingsPage, NoticeAppsSettingsPage, AgentsSettingsPage, MailSettingsPage, WeatherSettingsPage, FocusSettingsPage, CountdownSettingsPage, AgendaSettingsPage, DockSettingsPage, 7];
     private int _page;
     private bool _preview;
     private StackPanel? _appRows;
@@ -122,10 +122,13 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         SizeChanged += (_, _) => { if (_priceTable is not null) _priceTable.Height = Math.Max(220, ActualHeight - PriceTableReserve); };
         _app.InputMethods.CatalogChanged += InputMethodsCatalogChanged;
         Closed += (_, _) => _app.InputMethods.CatalogChanged -= InputMethodsCatalogChanged;
+        Closed += (_, _) => StopModuleMonitoring();
+        IsVisibleChanged += (_, _) => UpdateModuleMonitoring();
         Closed += (_, _) => { WatchThemeFolder(false); EndAppDrag(false, false); _updateOpenGeneration++; _app.Updates.Changed -= UpdatesChanged; Native.SensorGuard.Changed -= SensorStopsChanged; SystemEvents.UserPreferenceChanged -= SystemThemeChanged; _app.Prices.Changed -= PricesChanged; _exceptionsReservedHeight = 0; _exceptionsOpen = false; _exceptionsHost = null; _scroll.ScrollChanged -= ExceptionsScrollChanged; if (!_app.Exiting) { _app.PreviewDeck.Preview(false); _app.FlushSettings(); } };
         StateChanged += (_, _) =>
         {
             UpdateCaption();
+            UpdateModuleMonitoring();
             if (WindowState == WindowState.Minimized) { _preview = false; _app.PreviewDeck.Preview(false); }
         };
         RebuildTheme();
@@ -316,7 +319,10 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     public void ShowPage(int page) { using (OwnFonts()) ShowPageCore(page); }
     private void ShowPageCore(int page)
     {
-        if (page < 0 || page >= _pages.Length) return;
+        if (page < 0 || page >= _pages.Length && !_moduleSettingsPages.ContainsValue(page)) return;
+        // A module page (a plugin's details or its settings) whose module stopped or vanished falls back to the list.
+        if (page >= _pages.Length && (ModuleDetailId(page) is not null ? !S.Modules.Enabled : ModuleSettingEntry(ModuleSettingsId(page)) is null)) page = ModulesPage;
+        StopModuleMonitoring();
         // Reminders' settings are on Events and to-dos; a link to the old Reminders page opens that.
         if (page == RemindersSettingsPage) page = AgendaSettingsPage;
         int? card = null;
@@ -337,32 +343,15 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         _scroll.ScrollChanged -= ExceptionsScrollChanged;
         _refreshSensors = null;
         _page = page; _cardTitle = null; _cardBody = null; _navigation.Children.Clear(); _content.Children.Clear(); _optionCards.Clear(); _aboutUpdateView = null; _scroll.ScrollToTop();
-        foreach (int i in PageOrder)
-        {
-            if (i is 0 or 3 or 5 or 7 or MonitorSettingsPage or InputMethodsPage or ShelfLayoutSettingsPage or DevicesSettingsPage or NoticesSettingsPage or WeatherSettingsPage or DockSettingsPage)
-            {
-                var group = TextLine(i switch { 0 => Loc.T("基础设置", "Basics"), 3 => Loc.T("AI 用量", "AI usage"), MonitorSettingsPage => Loc.T("系统监控", "System monitor"), InputMethodsPage => Loc.T("输入", "Input"), ShelfLayoutSettingsPage => Loc.T("中转站", "Shelf"), DevicesSettingsPage => Loc.T("设备电量", "Device batteries"), NoticesSettingsPage => Loc.T("通知", "Notices"), DockSettingsPage => "Dock", WeatherSettingsPage => Loc.T("天气与日程", "Weather & Plan"), 5 => Loc.T("音乐", "Music"), _ => Loc.T("关于", "About") },10.5,TextTertiary);
-                group.Margin = new Thickness(12, i == 0 ? 0 : 24, 0, 8); _navigation.Children.Add(group);
-            }
-            int target=i; bool selected=page==i;
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            var icon = NavigationIcon(i, S.ColouredIcons ? NavigationColor(i) : selected ? TextPrimary : TextSecondary); icon.Margin = new Thickness(0,0,10,0); row.Children.Add(icon);
-            row.Children.Add(TextLine(i == 7 ? "DeckIsland" : _pages[i],12.5,selected ? TextPrimary : TextSecondary,selected ? FontWeights.Medium : FontWeights.Normal));
-            if (i == 7) { _updateBadge = UpdateBadge(); row.Children.Add(_updateBadge); }
-            if (i == InputMethodsPage) { var beta = TextLine("Beta", 10, TextTertiary); beta.Margin = new Thickness(6, 0, 0, 0); beta.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(beta); }
-            var button=new Button { Style=(Style)FindResource("SettingsNav"),Content=row,Margin=new Thickness(0,0,0,4),Tag=selected ? "Selected" : null };
-            button.Click+=(_,_)=>ShowPage(target); AutomationProperties.SetName(button,_pages[i]); _navigation.Children.Add(button);
-            // The rebuilt list keeps its scroll position; a page opened from elsewhere (the tray, a link) is brought into view.
-            if (selected) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => { if (button.IsLoaded) button.BringIntoView(); });
-        }
+        BuildSettingsNavigation(page);
         // The About page is titled by the wordmark itself, so the name does not appear twice.
         var head = new DockPanel { Margin = new Thickness(0,0,0,page == 7 ? 10 : 20) };
-        if (page is < 4 or 5 or 6 or ThemePage or MonitorSettingsPage or HotkeysPage or InputMethodsPage or DevicesSettingsPage or ClipboardSettingsPage or ShelfLayoutSettingsPage or MusicGesturesPage or NoticesSettingsPage or NoticeAppsSettingsPage or WeatherSettingsPage or FocusSettingsPage)
+        if (page is < 4 or 5 or 6 or ThemePage or MonitorSettingsPage or HotkeysPage or InputMethodsPage or DevicesSettingsPage or ClipboardSettingsPage or ShelfLayoutSettingsPage or MusicGesturesPage or NoticesSettingsPage or NoticeAppsSettingsPage or WeatherSettingsPage or FocusSettingsPage || ModuleSettingEntry(ModuleSettingsId(page)) is not null)
         {
             // Resets every setting on the page, so it asks first (SW-09, S-03); it keeps the look of the other "restore defaults" links.
             var reset=ActionButton(Loc.T("恢复默认", "Restore defaults"),()=>{ if(Confirm(Loc.T("恢复默认", "Restore defaults"),ResetConfirmText(page),Loc.T("恢复默认", "Restore defaults")))ResetPage(); }); reset.FontSize=11; DockPanel.SetDock(reset,Dock.Right); head.Children.Add(reset);
         }
-        head.Children.Add(page == 7 ? Wordmark(28) : TextLine(_pages[page],24,TextPrimary,FontWeights.SemiBold)); _content.Children.Add(head);
+        head.Children.Add(page == 7 ? Wordmark(28) : TextLine(SettingsPageTitle(page),24,TextPrimary,FontWeights.SemiBold)); _content.Children.Add(head);
         if (page == 0) PageHeader(head, Loc.T("启动、外观以及 DeckIsland 在桌面上的行为。", "Startup, appearance and how DeckIsland behaves on your desktop."));
         if (page == 1) PageHeader(head, Loc.T("面板收起时的样子、显示的内容和位置。", "How the island looks, what it shows and where it sits while closed."));
         if (page == 3) PageHeader(head, Loc.T("灵动岛显示哪些应用的配额和用量，以及如何显示。", "Which apps' quotas and usage the island shows, and how."));
@@ -384,6 +373,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         if (page == ConnectionsSettingsPage) PageHeader(head, Loc.T("DeckIsland 读取的外部服务。", "Outside services DeckIsland reads."));
         if (page == CallsSettingsPage) PageHeader(head, Loc.T("通话时灵动岛显示的计时、静音和设备检查。", "The timer, mute and device check the island offers during calls."));
         if (page == ThemePage) PageHeader(head, Loc.T("刘海、胶囊和展开面板的配色与外观。", "The colors and look of the notch, capsule and open panel."));
+        if (page == ModulesPage) PageHeader(head, Loc.T("安装、启用和管理扩展灵动岛的模组。", "Install, enable and manage modules that extend the island."));
         if (page == InputMethodsPage) PageHeader(head, Loc.T("切换输入法时在灵动岛上显示结果，或接管切换快捷键。", "Show input-method changes on the island, or take over the switching shortcut."));
         if (page == HotkeysPage) PageHeader(head, Loc.T("在任何地方都能使用的快捷键。", "Keyboard shortcuts that work from anywhere."));
         if (page == ProfilesPage) PageHeader(head, Loc.T("保存多套设置，按显示器或应用自动切换。", "Keep sets of settings and switch between them by display or app."));
@@ -395,13 +385,38 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         if (page == NoticeAppsSettingsPage) PageHeader(head, Loc.T("Windows 通知的读取、单独设置的应用，以及命令行发来的提示。", "Reading Windows notifications, the apps set apart, and notices sent from the command line."));
         if (page == WidgetsSettingsPage) PageHeader(head, Loc.T("选择小组件页显示哪些小组件并逐一设置，以及代码草稿、换算和终端标签页。", "Choose what the widget page shows, set each widget up, and the Scratchpad, Converter and Terminal tabs."));
         if (page == 2) PageHeader(head, Loc.T("展开面板显示哪些页面、它们的尺寸以及如何响应。", "Which pages the open island shows, how big they are and how it responds."));
-        switch(page) { case WidgetsSettingsPage: WidgetsSettings(); break; case HudSettingsPage: HudSettings(); break; case NoticesSettingsPage: NoticesPage(); break; case NoticeAppsSettingsPage: NoticeAppsPage(); break; case AgentsSettingsPage: AgentsSettings(); break; case MailSettingsPage: MailSettings(); break; case AgendaSettingsPage: AgendaSettings(); break; case WeatherSettingsPage: WeatherSettings(); break; case FocusSettingsPage: _content.Children.Add(FocusOptionsCard()); break; case CountdownSettingsPage: _content.Children.Add(CountdownOptionsCard()); break; case CallsSettingsPage: CallsSettings(); break; case ConnectionsSettingsPage: ConnectionsSettings(); break; case ConverterSettingsPage: ConverterSettings(); break; case TerminalSettingsPage: TerminalSettings(); break; case 0: General(); break; case 1: Compact(); break; case 2: Expanded(); break; case 3: Pages(); break; case 4: ModelPrices(); break; case 5: MusicStyle(); break; case 6: Players(); break; case 7: About(); break; case ThemePage: ThemesPage(); break; case MonitorSettingsPage: MonitorSettings(); break; case SensorsPage: SensorsSettings(); break; case HotkeysPage: HotkeysSettings(); break; case InputMethodsPage: InputMethodSettingsPage(); break; case DevicesSettingsPage: DevicesSettings(); break; case ClipboardSettingsPage: ClipboardSettings(); break; case TransferSettingsPage: TransferSettings(); break; case ClipboardSyncSettingsPage: ClipboardSyncSettings(); break; case ShelfLayoutSettingsPage: ShelfLayoutSettings(); break; case MusicGesturesPage: MusicGesturesSettings(); break; case ProfilesPage: ProfilesSettings(); break; case DockSettingsPage: DockSettings(); break; }
+        switch(page) { case ModulesPage: ModulesSettingsPage(); break; case WidgetsSettingsPage: WidgetsSettings(); break; case HudSettingsPage: HudSettings(); break; case NoticesSettingsPage: NoticesPage(); break; case NoticeAppsSettingsPage: NoticeAppsPage(); break; case AgentsSettingsPage: AgentsSettings(); break; case MailSettingsPage: MailSettings(); break; case AgendaSettingsPage: AgendaSettings(); break; case WeatherSettingsPage: WeatherSettings(); break; case FocusSettingsPage: _content.Children.Add(FocusOptionsCard()); break; case CountdownSettingsPage: _content.Children.Add(CountdownOptionsCard()); break; case CallsSettingsPage: CallsSettings(); break; case ConnectionsSettingsPage: ConnectionsSettings(); break; case ConverterSettingsPage: ConverterSettings(); break; case TerminalSettingsPage: TerminalSettings(); break; case 0: General(); break; case 1: Compact(); break; case 2: Expanded(); break; case 3: Pages(); break; case 4: ModelPrices(); break; case 5: MusicStyle(); break; case 6: Players(); break; case 7: About(); break; case ThemePage: ThemesPage(); break; case MonitorSettingsPage: MonitorSettings(); break; case SensorsPage: SensorsSettings(); break; case HotkeysPage: HotkeysSettings(); break; case InputMethodsPage: InputMethodSettingsPage(); break; case DevicesSettingsPage: DevicesSettings(); break; case ClipboardSettingsPage: ClipboardSettings(); break; case TransferSettingsPage: TransferSettings(); break; case ClipboardSyncSettingsPage: ClipboardSyncSettings(); break; case ShelfLayoutSettingsPage: ShelfLayoutSettings(); break; case MusicGesturesPage: MusicGesturesSettings(); break; case ProfilesPage: ProfilesSettings(); break; case DockSettingsPage: DockSettings(); break; default: if (page >= _pages.Length) RenderModuleSettings(ModuleSettingsId(page)); break; }
         if (_content.Children[^1] is Border lastGroup) lastGroup.Margin = new Thickness(lastGroup.Margin.Left, lastGroup.Margin.Top, lastGroup.Margin.Right, 0);
         // Apply the offset before the frame is drawn, so the rebuilt page never shows its top for a frame.
         if (keep > 0) { _scroll.UpdateLayout(); _scroll.ScrollToVerticalOffset(keep); _scroll.UpdateLayout(); }
         if (card is { } asked && _optionCards.TryGetValue(asked, out var opened))
             Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => { if (opened.IsLoaded) opened.BringIntoView(new Rect(0, 0, opened.ActualWidth, 1)); });
         RestoreFocus();
+    }
+    // The navigation: the fixed pages in PageOrder, and under Modules each running module's details page and its settings pages.
+    private void BuildSettingsNavigation(int page)
+    {
+        _navigation.Children.Clear();
+        foreach (int i in VisibleSettingsPages())
+        {
+            if (i is 0 or 3 or 5 or 7 or MonitorSettingsPage or InputMethodsPage or ModulesPage or ShelfLayoutSettingsPage or DevicesSettingsPage or NoticesSettingsPage or WeatherSettingsPage or DockSettingsPage)
+            {
+                var group = TextLine(i switch { 0 => Loc.T("基础设置", "Basics"), 3 => Loc.T("AI 用量", "AI usage"), MonitorSettingsPage => Loc.T("系统监控", "System monitor"), InputMethodsPage => Loc.T("输入", "Input"), ModulesPage => Loc.T("模组", "Modules"), ShelfLayoutSettingsPage => Loc.T("中转站", "Shelf"), DevicesSettingsPage => Loc.T("设备电量", "Device batteries"), NoticesSettingsPage => Loc.T("通知", "Notices"), DockSettingsPage => "Dock", WeatherSettingsPage => Loc.T("天气与日程", "Weather & Plan"), 5 => Loc.T("音乐", "Music"), _ => Loc.T("关于", "About") },10.5,TextTertiary);
+                group.Margin = new Thickness(12, i == 0 ? 0 : 24, 0, 8); _navigation.Children.Add(group);
+            }
+            int target=i; bool selected=page==i;
+            bool child = i >= _pages.Length;
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(child ? 18 : 0, 0, 0, 0) };
+            var icon = NavigationIcon(i, S.ColouredIcons ? NavigationColor(i) : selected ? TextPrimary : TextSecondary); icon.Margin = new Thickness(0,0,10,0); row.Children.Add(icon);
+            row.Children.Add(TextLine(i == 7 ? "DeckIsland" : SettingsPageTitle(i),12.5,selected ? TextPrimary : TextSecondary,selected ? FontWeights.Medium : FontWeights.Normal));
+            if (i == 7) { _updateBadge = UpdateBadge(); row.Children.Add(_updateBadge); }
+            if (i is InputMethodsPage or ModulesPage) { var beta = TextLine("Beta", 10, TextTertiary); beta.Margin = new Thickness(6, 0, 0, 0); beta.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(beta); }
+            var button=new Button { Style=(Style)FindResource("SettingsNav"),Content=row,Margin=new Thickness(0,0,0,4),Tag=selected ? "Selected" : null };
+            button.Click+=(_,_)=>ShowPage(target); AutomationProperties.SetName(button,SettingsPageTitle(i)); AutomationProperties.SetAutomationId(button,"settings-page-"+i); _navigation.Children.Add(button);
+            // The rebuilt list keeps its scroll position; a page opened from elsewhere (the tray, a link) is brought into view.
+            if (selected) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => { if (button.IsLoaded) button.BringIntoView(); });
+        }
+        _miniAppsNavigationKey = MiniAppsNavigationKey;
     }
     // The scroll position of the page being rebuilt by a theme change, whose scroll viewer is replaced.
     private double _keptOffset;
@@ -414,11 +429,18 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         ProfilesPage => "#FB923C", WeatherSettingsPage => DeckPages.IconColor(DeckPage.Weather), FocusSettingsPage => "#F97316", CountdownSettingsPage => "#F97316", RemindersSettingsPage => DeckPages.IconColor(DeckPage.Calendar),
         WidgetsSettingsPage => DeckPages.IconColor(DeckPage.Widgets), HudSettingsPage => "#22D3EE", NoticesSettingsPage or NoticeAppsSettingsPage or AgentsSettingsPage or MailSettingsPage => DeckPages.IconColor(DeckPage.Notifications), CallsSettingsPage => DeckPages.IconColor(DeckPage.Calls),
         ScratchpadSettingsPage => DeckPages.IconColor(DeckPage.Scratchpad), ConverterSettingsPage => DeckPages.IconColor(DeckPage.Converter), TerminalSettingsPage => DeckPages.IconColor(DeckPage.Terminal),
-        ConnectionsSettingsPage => "#2DD4BF", DockSettingsPage => "#38BDF8", _ => "#94A3B8"
+        ConnectionsSettingsPage => "#2DD4BF", DockSettingsPage => "#38BDF8", ModulesPage => DeckPages.IconColor(DeckPage.Modules), > ModulesPage => DeckPages.IconColor(DeckPage.Modules), _ => "#94A3B8"
     };
 
-    private static Path NavigationIcon(int page, string color) => Stroke(page switch
+    private Path NavigationIcon(int page, string color)
     {
+        string id = ModuleSettingsId(page);
+        if (ModuleSettingsEntries().FirstOrDefault(e => e.Contribution.Id == id)?.IconPath is { } icon) return Stroke(icon, 16, 16, color);
+        return BuiltInNavigationIcon(page, color);
+    }
+    private static Path BuiltInNavigationIcon(int page, string color) => Stroke(page switch
+    {
+        ModulesPage => "M 2,2 H 6 V 1 A 2,2 0 0 1 10,1 V 2 H 14 V 6 H 15 A 2,2 0 0 1 15,10 H 14 V 14 H 10 V 13 A 2,2 0 0 0 6,13 V 14 H 2 V 10 H 3 A 2,2 0 0 0 3,6 H 2 Z",
         0 => "M 1,4 H 15 M 1,12 H 15 M 5,1 V 7 M 11,9 V 15",
         1 => "M 1,3 H 15 V 13 H 1 Z M 5,3 V 6 H 11 V 3",
         2 => "M 1,6 V 1 H 6 M 10,1 H 15 V 6 M 15,10 V 15 H 10 M 6,15 H 1 V 10",
@@ -781,12 +803,14 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     }
     // What the "restore defaults" confirmation says. The quota page also puts the application list back (ResetPage, case 3), which removes the applications
     // the user added and their quota sources, the largest loss of any page, so it says so.
-    private string ResetConfirmText(int page) => Loc.T($"将把“{_pages[page]}”页的全部设置恢复为默认值。", $"This puts every setting on the {_pages[page]} page back to its default.")
+    private string ResetConfirmText(int page) => Loc.T($"将把“{SettingsPageTitle(page)}”页的全部设置恢复为默认值。", $"This puts every setting on the {SettingsPageTitle(page)} page back to its default.")
         + (page == NoticeAppsSettingsPage ? Loc.T("\n\n你添加的应用、各应用的接收、岛上提示与单独设置的样式，以及命令行来源都会移除；Windows 里各应用的横幅开关不会改动。",
             "\n\nThe apps you added, each one's receive, island and own-look choices, and the command line's sources are removed; Windows' own banner switches are left as they are.") : "")
         + (page == 3 ? Loc.T("\n\n应用列表也会换回默认：你添加的应用、各应用的额度来源与自定义设置都会消失。", "\n\nThe application list also goes back to the default: the applications you added, and each one's quota source and custom settings, are removed.") : "");
     private void ResetPage()
     {
+        if (ModuleSettingEntry(ModuleSettingsId(_page)) is { } entry)
+        { _app.Modules.Invoke(entry.ModuleId, "reset settings", () => { entry.Value.Reset(); return true; }); ShowPage(_page); return; }
         var defaults=new DeckSettings();
         if(_page==0)
         {
@@ -1242,7 +1266,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     // color shown by every part without closing the popup; "确定" or Enter applies it. A swatch applies its color at once, "默认"
     // restores the preset value, and a click outside closes the popup without changes.
     // choose receives the new color, or "" for the default; the caller closes the popup.
-    private Border ColorPicker(string current, bool isDefault, Action<string> choose, string? resetLabel = null)
+    private Border ColorPicker(string current, bool isDefault, Action<string> choose, string? resetLabel = null, bool allowDefault = true)
     {
         const double width = 224;
         static Color Parse(string value) => (Color)ColorConverter.ConvertFromString(value);
@@ -1258,7 +1282,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
 
         var entry = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
         var ok = ActionButton(Loc.T("确定", "OK"), () => { }, primary: true); ok.Margin = new Thickness(6, 0, 0, 0); DockPanel.SetDock(ok, Dock.Right);
-        var reset = ActionButton(resetLabel ?? Loc.T("默认", "Default"), () => choose("")); reset.IsEnabled = !isDefault; reset.Margin = new Thickness(6, 0, 0, 0); DockPanel.SetDock(reset, Dock.Right);
+        var reset = ActionButton(resetLabel ?? Loc.T("默认", "Default"), () => choose("")); reset.IsEnabled = !isDefault; reset.Margin = new Thickness(6, 0, 0, 0); DockPanel.SetDock(reset, Dock.Right); if (!allowDefault) reset.Visibility = Visibility.Collapsed;
         entry.Children.Add(ok); entry.Children.Add(reset);
         var dot = new Ellipse { Width = 20, Height = 20, Stroke = UI.Brush(_palette.Border), StrokeThickness = 1, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(dot, Dock.Left); entry.Children.Add(dot);

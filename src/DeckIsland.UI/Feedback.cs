@@ -15,7 +15,7 @@ namespace DeckIsland;
 // up or focus leaving, and the state is read again then. Whatever pressed it, one press layer shows.
 // A press shows at once (Soft.PressFill) and lets go as hover does (motion-review F12); touch and a pen stand in for the
 // pointer only while they press, so they leave no hover behind (F4).
-internal static class Feedback
+public static class Feedback
 {
     public static readonly DependencyProperty FadeProperty = DependencyProperty.RegisterAttached(
         "Fade", typeof(bool), typeof(Feedback), new PropertyMetadata(false, FadeChanged));

@@ -10,6 +10,10 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\DeckIsland.Core\DeckIsland.Core.csproj" />
+    <!-- Soft, Fonts, the panel theme and page handover now live in the shared UI library (moved for modules). -->
+    <ProjectReference Include="..\..\src\DeckIsland.UI\DeckIsland.UI.csproj" />
+    <Compile Include="..\..\src\DeckIsland\SoftPanels.cs" Link="SoftPanels.cs" />
+    <Compile Include="..\..\src\DeckIsland\IslandDress.cs" Link="IslandDress.cs" />
     <Compile Include="..\..\src\DeckIsland\VaultStore.cs" Link="VaultStore.cs" />
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
     <PackageReference Include="System.IO.Ports" Version="10.0.0" />
@@ -58,26 +62,19 @@
     <Compile Include="..\..\src\DeckIsland\MainWindow.Shadow.cs" Link="MainWindow.Shadow.cs" />
     <Compile Include="..\..\src\DeckIsland\LayoutRetry.cs" Link="LayoutRetry.cs" />
     <Compile Include="..\..\src\DeckIsland\MainWindow.PageSwitch.cs" Link="MainWindow.PageSwitch.cs" />
-    <Compile Include="..\..\src\DeckIsland\PageHandover.cs" Link="PageHandover.cs" />
     <Compile Include="..\..\src\DeckIsland\RadioGroups.cs" Link="RadioGroups.cs" />
     <Compile Include="..\..\src\DeckIsland\RowFocus.cs" Link="RowFocus.cs" />
     <Compile Include="..\..\src\DeckIsland\FieldBox.cs" Link="FieldBox.cs" />
     <Compile Include="..\..\src\DeckIsland\EmptyClickFocus.cs" Link="EmptyClickFocus.cs" />
     <Compile Include="..\..\src\DeckIsland\DrawnAutomation.cs" Link="DrawnAutomation.cs" />
-    <Compile Include="..\..\src\DeckIsland\Soft.cs" Link="Soft.cs" />
     <Compile Include="..\..\src\DeckIsland\PopupMotion.cs" Link="PopupMotion.cs" />
     <Compile Include="..\..\src\DeckIsland\RingLetter.cs" Link="RingLetter.cs" />
     <!-- The font entry itself: a change of the user's font is checked on real windows (FontFollowTests). -->
-    <Compile Include="..\..\src\DeckIsland\Fonts.cs" Link="Fonts.cs" />
     <!-- The island itself: the shadow observes its properties, and the settled clip is checked on its drawing. -->
     <Compile Include="..\..\src\DeckIsland\IslandBorder.cs" Link="IslandBorder.cs" />
-    <Compile Include="..\..\src\DeckIsland\IslandDecor.cs" Link="IslandDecor.cs" />
     <Compile Include="..\..\src\DeckIsland\CompactStylePreview.cs" Link="CompactStylePreview.cs" />
-    <Compile Include="..\..\src\DeckIsland\UI.cs" Link="UI.cs" />
-    <Compile Include="..\..\src\DeckIsland\PanelTheme.cs" Link="PanelTheme.cs" />
     <!-- The notices page's header, row and fade panels (laid out by WPF in NoticePanelTests). -->
     <Compile Include="..\..\src\DeckIsland\NoticePanels.cs" Link="NoticePanels.cs" />
-    <Compile Include="..\..\src\DeckIsland\SettingsPalette.cs" Link="SettingsPalette.cs" />
     <Compile Include="..\..\src\DeckIsland\PageToolTips.cs" Link="PageToolTips.cs" />
     <!-- Input methods (ported from BrimDeck): TSF profiles, the native adapter's ABI and the shortcut hook. -->
     <Compile Include="..\..\src\DeckIsland\Native\InputMethodProfiles.cs" Link="InputMethodProfiles.cs" />

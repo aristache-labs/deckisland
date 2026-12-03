@@ -2,6 +2,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\DeckIsland.Core\DeckIsland.Core.csproj" />
+    <ProjectReference Include="..\DeckIsland.UI\DeckIsland.UI.csproj" />
+    <ProjectReference Include="..\DeckIsland.Modules\DeckIsland.Modules.csproj" />
     <ProjectReference Include="..\DeckIsland.Cli\DeckIsland.Cli.csproj"
                       ReferenceOutputAssembly="false" OutputItemType="BrimOutput" />
   </ItemGroup>
@@ -51,6 +53,8 @@
     <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
     <RuntimeHostConfigurationOption Include="System.GC.Gen0MaxBudget" Value="4194304" />
   </ItemGroup>
+
+  <ItemGroup><InternalsVisibleTo Include="DeckIsland.ModuleTests" /></ItemGroup>
 
   <Import Project="ReleaseVersion.targets" />
   <Import Project="InputMethods.Native.targets" />

@@ -9,7 +9,7 @@ using System.Windows.Threading;
 namespace DeckIsland;
 
 // How a rebuilt page takes over from the one it replaces.
-internal enum Handover
+public enum Handover
 {
     // At once, as when nothing about the page's form changed (a reading, the clock).
     None,
@@ -33,7 +33,7 @@ internal enum Handover
 // Each hand-over leaves on its own layer (a batch in the leaving layer), so a switch to another page while the last one is
 // still leaving lets that one finish leaving instead of cutting it off (motion-review F17); the page that was still arriving
 // leaves from where it was.
-internal sealed class PageHandover
+public sealed class PageHandover
 {
     private const double Travel = 16, Faint = .3;
     private readonly Grid _layer;
@@ -228,6 +228,9 @@ internal sealed class PageHandover
 
     // Brings one rebuilt part up from faint (a column whose quota page flipped), once the page has been laid out.
     public static void Brighten(UIElement element) => HoldThenArrive(element, Faint, Soft.Short);
+
+    // Temporary compact feedback arrives with the same curve as page content, from invisible.
+    public static void Appear(UIElement element) => HoldThenArrive(element, 0, Soft.Short);
 
     private static void HoldThenArrive(UIElement element, double from, int milliseconds)
     {

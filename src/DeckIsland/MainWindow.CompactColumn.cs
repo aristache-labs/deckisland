@@ -31,6 +31,8 @@ public partial class MainWindow
         double scale = CompactMusicLayout.SafeScale(shape.Scale), dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
         double column = SnapDown(ColumnWidth(shape), dpi), room = SnapDown(CompactContentWidth(shape), dpi);
         if (_hudMessage is { } hud) { RenderHudColumn(hud, scale, dpi, column, room); return; }
+        // A running module task takes the column as it takes the row (MainWindow.Modules.cs).
+        if (ModuleActivityTakesRow) { RenderModuleCompact(scale, column); return; }
         var minimal = MinimalParts();
         bool Show(CompactPart part) => _app.Recording is null && (minimal is null || minimal.Contains(part));
         bool media = !FocusCompactOnly && Show(CompactPart.Music) && Settings.ShowsMusic(EffectiveStyle) && _mediaTrack is { State: not MediaState.Stopped };

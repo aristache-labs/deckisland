@@ -172,6 +172,7 @@ public partial class MainWindow : Window
         InitializeCalls();
         InitializeScratchpad();
         InitializeConverter();
+        InitializeModuleViews();
         InitializeTerminal();
         InitializeMusicCard();
         InitializeResize();
@@ -755,6 +756,7 @@ public partial class MainWindow : Window
         System.Windows.Automation.AutomationProperties.SetName(ScreenTimePageButton, ScreenTimeTitle);
         System.Windows.Automation.AutomationProperties.SetName(CalendarPageButton, CalendarTitle);
         System.Windows.Automation.AutomationProperties.SetName(CapturePageButton, Loc.T("截图与录屏", "Capture"));
+        System.Windows.Automation.AutomationProperties.SetName(ModulesPageButton, Loc.T("模组", "Modules"));
         System.Windows.Automation.AutomationProperties.SetName(WeatherPageButton, Loc.T("天气", "Weather"));
         System.Windows.Automation.AutomationProperties.SetName(DevicesPageButton, Loc.T("设备电量", "Device batteries"));
         System.Windows.Automation.AutomationProperties.SetName(MusicPageButton, Loc.T("音乐", "Music"));
@@ -795,6 +797,7 @@ public partial class MainWindow : Window
     {
         Snapshots = snapshots; _updatedAt = DateTimeOffset.Now;
         if (!partial) FirstReadEnded();
+        if (_lead is null && !partial) _app.PublishModuleUsage(snapshots);
         DetectThresholds();
         RenderCompact(); RenderUsage();
     }
@@ -931,6 +934,9 @@ public partial class MainWindow : Window
         // host's own state, as a new screen context closes the panel without passing here.
         if (expanded != _host.Open) _host.Front(expanded);
         _expanded = expanded;
+        // Modules read whether the panel is open (App.HostState.cs), and their views know whether they are on screen.
+        _app.DeckStateChanged();
+        RefreshModulePresentation();
         // The notice center hears of it after this call (BrimDeck): an open panel shows arriving notices on its page, not on the
         // island, and one that arrives while the panel closes waits for it to have closed (DeckLeaving).
         if (wasExpanded && !expanded && !_preview) _app.Notices?.DeckLeaving(this, true);

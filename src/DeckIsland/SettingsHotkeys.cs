@@ -37,7 +37,7 @@ public sealed partial class SettingsWindow
         SectionTitle(Loc.T("位置与大小", "Position and size"), description: Loc.T("用键盘移动灵动岛或调整它的大小。", "Move or resize the island from the keyboard."));
         Group([.. new[] { HotkeyKind.Move, HotkeyKind.Resize }.Select(kind => HotkeyRow(kind))]);
         SectionTitle(Loc.T("其他", "Other"), description: Loc.T("其余的快捷操作。", "The remaining actions."));
-        Group([.. new[] { HotkeyKind.ClickThrough, HotkeyKind.OpenSettings, HotkeyKind.Refresh, HotkeyKind.NextProfile }.Select(kind => HotkeyRow(kind))]);
+        Group([.. new[] { HotkeyKind.ClickThrough, HotkeyKind.OpenSettings, HotkeyKind.Refresh, HotkeyKind.NextProfile }.Select(kind => HotkeyRow(kind))]);        CommandHotkeys();
     }
 
     private static string HotkeyTitle(HotkeyKind kind) => kind switch
@@ -87,9 +87,12 @@ public sealed partial class SettingsWindow
         string Saved() => inputMethod ? S.InputMethods.Shortcut ?? "" : S.Hotkey(kind);
         // The other shortcuts, with the names a clash message gives them. The arrow shortcuts yield to the single combinations
         // (HotkeyText.Priority), so only an arrow row speaks of a clash with those.
+        // Module commands are included: a command's combination is registered after the built-in ones and would silently yield,
+        // so binding a built-in row to a command's combination is refused here, where the user can see why.
         IEnumerable<(string Text, string Name)> Others() => Enum.GetValues<HotkeyKind>()
             .Where(other => other != kind && (arrows || !HotkeyText.IsArrows(other)))
-            .Select(other => (S.Hotkey(other), HotkeyName(other)));
+            .Select(other => (S.Hotkey(other), HotkeyName(other)))
+            .Concat(_app.ModuleCommands().Select(entry => (S.ModuleHotkey(entry.Id), CommandHotkeyName(entry))));
 
         // The box keeps one size and place in every state: the text on the left, trimmed before the clear button, which
         // always holds its slot on the right and is only dimmed while nothing is set. The record button spans the whole

@@ -44,30 +44,14 @@ internal static class Soft
     // "Enable animations" belongs to a profile, and a panel may show another profile than the one in use (App.SettingsFor): a panel
     // asks with its own settings (For, MainWindow.Animates), what lies in a window asks by that window (At), and Enabled, the
     // profile in use, is for the settings window and what belongs to no panel.
-    public static bool Enabled => For((Application.Current as App)?.Settings);
+    // Set by the app at startup (App.OnStartup): the profile in use, and the settings of the panel something on screen belongs to.
+    internal static Func<DeckSettings?>? ActiveSettings { get; set; }
+    internal static Func<DependencyObject?, DeckSettings?>? PanelSettingsOf { get; set; }
+    public static bool Enabled => For(ActiveSettings?.Invoke());
     public static bool For(DeckSettings? settings) =>
         MotionConditions.Allowed(settings?.Animations != false, SystemParameters.ClientAreaAnimation, SystemParameters.HighContrast);
     // For something on screen: its panel's settings when it belongs to a panel, otherwise the profile in use.
-    public static bool At(DependencyObject? element) => PanelOf(element) is { } deck ? For(deck.PanelSettings) : Enabled;
-    // The panel something belongs to. A menu or pop-up belongs to what it opens from, and a window a panel opened (the model
-    // details' date and filter windows) to its owner, so the walk goes through those as well as through parents.
-    private static MainWindow? PanelOf(DependencyObject? element)
-    {
-        for (int step = 0; element is not null && step < 512; step++)
-        {
-            switch (element)
-            {
-                case MainWindow deck: return deck;
-                case Window window: element = window.Owner; continue;
-                case System.Windows.Controls.ContextMenu { PlacementTarget: { } target }: element = target; continue;
-                case System.Windows.Controls.ToolTip { PlacementTarget: { } target }: element = target; continue;
-                case System.Windows.Controls.Primitives.Popup { PlacementTarget: { } target }: element = target; continue;
-            }
-            // The logical parent first: a pop-up's content has the pop-up as its parent there, and nothing above it visually.
-            element = LogicalTreeHelper.GetParent(element) ?? (element is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(element) : null);
-        }
-        return null;
-    }
+    public static bool At(DependencyObject? element) => PanelSettingsOf?.Invoke(element) is { } settings ? For(settings) : Enabled;
     // Whether text too long for its place scrolls; high contrast does not stop it (MotionConditions.Scrolls).
     public static bool Scrolls(DeckSettings? settings) => MotionConditions.Scrolls(settings?.Animations != false, SystemParameters.ClientAreaAnimation);
 
