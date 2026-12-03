@@ -1,14 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0-windows10.0.22621.0</TargetFramework><UseWPF>true</UseWPF><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><PlatformTarget>x64</PlatformTarget></PropertyGroup>
-  <!-- Ported from BrimDeck.ModuleTests. The timers, usage-alerts and reading-progress modules come in later phases, with their checks. -->
-  <ItemGroup><ProjectReference Include="..\..\src\DeckIsland\DeckIsland.csproj" /><ProjectReference Include="..\..\mods\notes\DeckIsland.Sample.csproj" ReferenceOutputAssembly="false" /></ItemGroup>
+  <!-- Ported from BrimDeck.ModuleTests. The usage-alerts and reading-progress modules come in later phases, with their checks. -->
+  <ItemGroup><ProjectReference Include="../../mods/timers/DeckIsland.Timers.csproj" /><ProjectReference Include="..\..\src\DeckIsland\DeckIsland.csproj" /><ProjectReference Include="..\..\mods\notes\DeckIsland.Sample.csproj" ReferenceOutputAssembly="false" /></ItemGroup>
   <ItemGroup><ProjectReference Include="../DeckIsland.InspectionFixture/DeckIsland.InspectionFixture.csproj" ReferenceOutputAssembly="false" /><ProjectReference Include="../../tools/DeckIsland.ModuleCheck/DeckIsland.ModuleCheck.csproj" ReferenceOutputAssembly="false" /></ItemGroup>
   <!-- Ask each project for its actual output: normal bin/ and unified artifacts have different layouts. -->
   <Target Name="WriteModuleTestArtifacts" AfterTargets="Build">
     <MSBuild Projects="../../mods/notes/DeckIsland.Sample.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);Platform=AnyCPU"><Output TaskParameter="TargetOutputs" ItemName="_NotesOutput" /></MSBuild>
     <MSBuild Projects="../DeckIsland.InspectionFixture/DeckIsland.InspectionFixture.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);Platform=AnyCPU"><Output TaskParameter="TargetOutputs" ItemName="_InspectionOutput" /></MSBuild>
     <MSBuild Projects="../../tools/DeckIsland.ModuleCheck/DeckIsland.ModuleCheck.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);Platform=AnyCPU"><Output TaskParameter="TargetOutputs" ItemName="_CheckerOutput" /></MSBuild>
+    <MSBuild Projects="../../mods/timers/DeckIsland.Timers.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);Platform=AnyCPU"><Output TaskParameter="TargetOutputs" ItemName="_TimerOutput" /></MSBuild>
     <WriteLinesToFile File="$(TargetDir)module-test-artifacts.txt" Overwrite="true" Encoding="UTF-8"
-      Lines="@(_NotesOutput->'Notes=%(RootDir)%(Directory)');@(_InspectionOutput->'InspectionFixture=%(FullPath)');@(_CheckerOutput->'ModuleCheck=%(FullPath)')" />
+      Lines="@(_NotesOutput->'Notes=%(RootDir)%(Directory)');@(_InspectionOutput->'InspectionFixture=%(FullPath)');@(_CheckerOutput->'ModuleCheck=%(FullPath)');@(_TimerOutput->'Timers=%(RootDir)%(Directory)package/timers')" />
   </Target>
 </Project>
