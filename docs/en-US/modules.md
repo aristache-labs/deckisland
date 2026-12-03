@@ -71,6 +71,8 @@ Implement `IModule` with a public parameterless constructor and `ActivateAsync`.
 
 `IModuleActivity` supplies compact and expanded views, progress, accent and completion state. The host owns geometry, handovers and notification priority. It presents one activity at a time, preferring the explicitly selected active ID, then the first active entry. Expanded views receive a structured `ModuleViewport` (320 × 76 DIP), separating content and device scale from insets. Temporary notifications restore the persistent activity afterward.
 
+Use one IModuleCompactPart registration per passive readout. Each readout has its own switch and position under the collapsed island settings. It must declare a positive preferred width or height through IModuleCompactWidth.
+
 Contract 1.1 adds manifest `apiMinor`, required/optional capabilities and permissions. Legacy manifests without a minor retain minor-0 contribution compatibility. `IModuleUsage`, `IModuleMedia` and `IModuleSystem` expose immutable host snapshots; `IModuleNotifications` supplies bounded, rate-limited island notices. The [usage alerts sample](../../mods/usage-alerts/README.md) demonstrates a configurable Codex threshold without reading credentials or referencing desktop services. See the [API reference](../zh-CN/modules/api.md) for lifecycle and access rules.
 
 Contract 1.2 adds a single capability catalog for IDs, descriptions, permissions, versions and public contract names. Host bindings are checked against it before module activation, and generated documentation detects drift. The static catalog lists SDK-known capabilities; `GetInfo().CapabilityDetails` lists the current host's actual adapters. Existing 1.1 modules retain their manifest requirements and services.
@@ -91,7 +93,7 @@ Existing page enum values remain unchanged. New preferences support defaults, no
 
 See the [external sample](../../mods/notes/README.md), [detailed Chinese guide](../zh-CN/modules.md) and `tests/DeckIsland.ModuleTests` for executable examples and lifecycle checks.
 
-The [reading progress sample](../../mods/reading-progress/README.md) demonstrates compact parts, persistent page goals, shortcut commands, panel-state snapshots and scoped host controls without an external service. It supports repository and standalone SDK builds, includes an acceptance checklist, and is installed explicitly rather than bundled by default.
+The [reading progress sample](../../mods/reading-progress/README.md) demonstrates compact parts, persistent page goals, shortcut commands, panel-state snapshots and scoped host controls without an external service. It supports repository and standalone SDK builds. [Usage alerts](../../mods/usage-alerts/README.md) demonstrates host snapshots and threshold notifications, and [Calendar](../../mods/calendar/README.md) provides local events and reminders. Install each sample separately from its package folder.
 
 Contract 1.5 exposes `context.Platform().Registries`, `.Events` and `.Services` without changing the original entry interface. Registrations have namespaced disposable handles. Event handlers have stable priorities; host-only `ModulePageOpening` and `ModuleActivityOpening` hooks support one-way cancellation. The scoped `ui.presentation` service coalesces contribution refreshes. Widgets can supply an icon and module-owned reorder callbacks; settings add integer-valued choices. Timers use all these public surfaces and no UI friend access. All example source packages are under `mods/`, using `build/ModulePackage.targets`.
 

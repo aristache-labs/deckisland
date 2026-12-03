@@ -8,15 +8,15 @@
          without input-method takeover. -->
     <SkipInputMethodNative Condition="'$(SkipInputMethodNative)' == ''">false</SkipInputMethodNative>
   </PropertyGroup>
-  <Target Name="BuildInputMethodNative" BeforeTargets="CoreCompile" Condition="'$(OS)' == 'Windows_NT' and '$(SkipInputMethodNative)' != 'true'"
+  <Target Name="BuildInputMethodNative" BeforeTargets="CoreCompile" Condition="$([MSBuild]::IsOSPlatform('Windows')) and '$(SkipInputMethodNative)' != 'true'"
           Inputs="$(MSBuildThisFileDirectory)..\DeckIsland.InputMethods.Native\InputMethods.cpp;$(MSBuildThisFileDirectory)..\..\build\BuildInputMethodNative.ps1"
           Outputs="$(InputMethodNativeDll)">
     <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)..\..\build\BuildInputMethodNative.ps1&quot; -OutputDirectory &quot;$(InputMethodNativeDirectory)&quot;" />
   </Target>
-  <Target Name="CopyInputMethodNative" AfterTargets="Build" DependsOnTargets="BuildInputMethodNative" Condition="'$(OS)' == 'Windows_NT' and '$(SkipInputMethodNative)' != 'true'">
+  <Target Name="CopyInputMethodNative" AfterTargets="Build" DependsOnTargets="BuildInputMethodNative" Condition="$([MSBuild]::IsOSPlatform('Windows')) and '$(SkipInputMethodNative)' != 'true'">
     <Copy SourceFiles="$(InputMethodNativeDll)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
   </Target>
-  <Target Name="PublishInputMethodNative" AfterTargets="Publish" DependsOnTargets="BuildInputMethodNative" Condition="'$(OS)' == 'Windows_NT' and '$(SkipInputMethodNative)' != 'true'">
+  <Target Name="PublishInputMethodNative" AfterTargets="Publish" DependsOnTargets="BuildInputMethodNative" Condition="$([MSBuild]::IsOSPlatform('Windows')) and '$(SkipInputMethodNative)' != 'true'">
     <Copy SourceFiles="$(InputMethodNativeDll)" DestinationFolder="$(PublishDir)" />
   </Target>
 </Project>

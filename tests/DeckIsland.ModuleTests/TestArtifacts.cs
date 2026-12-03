@@ -1,7 +1,7 @@
 // Ported from BrimDeck (MoFeng2223/BrimDeck), renamed for DeckIsland.
 using System.IO;
 
-internal sealed record TestArtifacts(string Notes, string InspectionFixture, string ModuleCheck, string Timers)
+internal sealed record TestArtifacts(string Notes, string InspectionFixture, string ModuleCheck, string Timers, IReadOnlyList<string> Samples)
 {
     internal static TestArtifacts Load(string file, string? notes = null)
     {
@@ -17,7 +17,8 @@ internal sealed record TestArtifacts(string Notes, string InspectionFixture, str
             if (directory ? !Directory.Exists(path) : !File.Exists(path)) throw new FileNotFoundException($"Missing {key} test artifact from {file}: {path}", path);
             return path;
         }
-        var result = new TestArtifacts(Require("Notes", true), Require("InspectionFixture"), Require("ModuleCheck"), Require("Timers", true));
+        var result = new TestArtifacts(Require("Notes", true), Require("InspectionFixture"), Require("ModuleCheck"), Require("Timers", true),
+            new[] { "sample-notes", "sample-reading-progress", "sample-usage-alerts", "calendar" }.Select(id => Require(id, true)).ToArray());
         if (!File.Exists(Path.Combine(result.Timers, "module.json"))) throw new FileNotFoundException("Missing Timers package manifest.", Path.Combine(result.Timers, "module.json"));
         foreach (string name in new[] { "module.json", "DeckIsland.Sample.dll", "DeckIsland.Sample.Helper.dll", "DeckIsland.Sample.deps.json" })
             if (!File.Exists(Path.Combine(result.Notes, name))) throw new FileNotFoundException("Missing Notes test artifact: " + name, Path.Combine(result.Notes, name));

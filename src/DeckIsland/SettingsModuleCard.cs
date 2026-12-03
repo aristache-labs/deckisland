@@ -14,7 +14,19 @@ namespace DeckIsland;
 
 public sealed partial class SettingsWindow
 {
-    private string ModuleName(ModuleInfo module) => module.Name;
+    // Manifests often store "中文 / English" in one Name field (no NameEn yet); pick by UI language.
+    private string ModuleName(ModuleInfo module)
+    {
+        var manifest = _app.ExternalModules.FirstOrDefault(m => m.Manifest.Id == module.Id)?.Manifest;
+        return ModuleDisplayName(manifest?.Name ?? module.Name, manifest?.NameEn ?? "");
+    }
+    private static string ModuleDisplayName(string name, string nameEn)
+    {
+        if (!string.IsNullOrWhiteSpace(nameEn)) return Loc.T(name, nameEn);
+        var parts = name.Split(" / ", 2, StringSplitOptions.None);
+        return parts.Length == 2 && parts[0].Length > 0 && parts[1].Length > 0
+            ? Loc.T(parts[0].Trim(), parts[1].Trim()) : name;
+    }
     private string ModuleStateLabel(ModuleInfo module) => S.Modules.EnabledModules.Contains(module.Id)
         && _app.ExternalModules.FirstOrDefault(e => e.Manifest.Id == module.Id) is { } package && S.Modules.Approvals.GetValueOrDefault(module.Id) != package.Digest
         ? Loc.T("需重新批准", "Approval required") : _app.ModulesSkippedForSession && S.Modules.EnabledModules.Contains(module.Id)

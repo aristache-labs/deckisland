@@ -112,6 +112,19 @@ internal static class ProfileTests
         var pluginSettings = new DeckSettings { Modules = new() { Enabled = false } };
         pluginSettings.SetModuleHotkey("current-plugin:open", "F9");
         pluginSettings.Normalize();
+        var compact = new DeckSettings();
+        compact.ReorderCompactContributions(CompactStyle.Capsule, ["plugin:one", CompactPart.Clock, "plugin:two", CompactPart.Monitor]);
+        compact.ReorderCompactContributions(CompactStyle.Capsule, ["plugin:two", CompactPart.Monitor, CompactPart.Clock]);
+        var compactOrder = compact.CompactOrder(CompactStyle.Capsule, ["plugin:one", "plugin:two", "plugin:two"]);
+        check("Compact layout keeps absent contribution slots and gives each contribution its own position",
+            compactOrder.Take(4).SequenceEqual(new object[] { "plugin:one", "plugin:two", CompactPart.Monitor, CompactPart.Clock }));
+        var compactCopy = compact.Copy();
+        compactCopy.ShowCompactContribution(CompactStyle.Capsule, "plugin:one", false);
+        check("Compact contribution switches are independent per profile copy and style",
+            compact.ShowsCompactContribution(CompactStyle.Capsule, "plugin:one")
+            && !compactCopy.ShowsCompactContribution(CompactStyle.Capsule, "plugin:one")
+            && compactCopy.ShowsCompactContribution(CompactStyle.Notch, "plugin:one"));
+
         var oldPlugins = Profiles.Duplicate(pluginSettings, pluginSettings.CurrentProfile, "旧插件配置");
         var oldOrder = new[] { CompactPart.Weather, CompactPart.Clock };
         oldPlugins.Values![nameof(DeckSettings.Modules)] = JsonSerializer.SerializeToNode(oldPluginSettings);

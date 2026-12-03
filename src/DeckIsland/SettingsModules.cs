@@ -31,7 +31,8 @@ public sealed partial class SettingsWindow
         + "/discovery/" + string.Join('|', _app.ModuleCatalog.Failures.Select(f => f.Path + ":" + f.Error))
         + $"/files/{_app.ModuleFilesBusy}/{_app.PendingModuleCleanup}/{_app.HasRemovedBundles}/{_app.ModuleFileProblem}";
     private string SettingsPageTitle(int page) => page < _pages.Length ? _pages[page]
-        : ModuleDetailId(page) is { } owner ? _app.ExternalModules.FirstOrDefault(m => m.Manifest.Id == owner)?.Manifest.Name ?? owner
+        : ModuleDetailId(page) is { } owner ? (_app.ExternalModules.FirstOrDefault(m => m.Manifest.Id == owner) is { } found
+            ? ModuleDisplayName(found.Manifest.Name, found.Manifest.NameEn) : owner)
         : ModuleSettingEntry(ModuleSettingsId(page)) is { } entry ? _app.Modules.Invoke(entry.ModuleId, "settings title", () => Loc.T(entry.Value.Name, entry.Value.NameEn)) ?? entry.Id : Loc.T("插件设置", "Plugin settings");
     private string? ModuleDetailId(int page) => ModuleSettingsId(page) is var id && id.StartsWith("plugin/", StringComparison.Ordinal) ? id[7..] : null;
     private int ModuleDetailPage(string id)

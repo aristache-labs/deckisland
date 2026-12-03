@@ -105,8 +105,23 @@ public sealed partial class SettingsWindow
         var rows = new StackPanel();
         _partOptions.Clear();
         // Focus has no switch: it shows in the collapsed row whenever a session runs.
-        foreach (var part in S.CompactOrder(style).Where(part => part != CompactPart.Focus))
-            rows.Children.Add(part switch { CompactPart.Clock => ClockRow(style, rows), _ => PartRow(style, part, rows) });
+        var contributions = _app.Modules.Registry.List<DeckIsland.IModuleCompactPart>();
+        foreach (var part in S.CompactOrder(style, contributions.Select(entry => entry.Id)))
+        {
+            if (part is CompactPart.Focus) continue;
+            if (part is CompactPart builtIn)
+                rows.Children.Add(builtIn == CompactPart.Clock ? ClockRow(style, rows) : PartRow(style, builtIn, rows));
+            else if (part is string id)
+            {
+                var grip = new GripHandle { Width = 22, Background = Brushes.Transparent, Cursor = Cursors.SizeAll, Child = Grip(TextTertiary) };
+                var toggle = ModuleToggle(id, S.ShowsCompactContribution(style, id), enabled => Change(s => s.ShowCompactContribution(style, id, enabled)));
+                var row = new DockPanel { LastChildFill = true };
+                DockPanel.SetDock(toggle, Dock.Right);
+                row.Children.Add(toggle); row.Children.Add(grip); row.Children.Add(SettingLabel(id));
+                AttachPartDrag(grip, id, style, rows);
+                rows.Children.Add(new Border { Child = row, Height = PartRowHeight, BorderBrush = UI.Brush(_palette.RowDivider), Tag = id, RenderTransform = new TranslateTransform() });
+            }
+        }
         UpdateDividers(rows);
         Group(rows);
     }
@@ -171,8 +186,8 @@ public sealed partial class SettingsWindow
     // row is one line high while they move.
     private void AttachPartDrag(Border handle, string name, CompactStyle style, StackPanel rows) => AttachDrag(handle, name, () => rows, PartRowHeight, list =>
     {
-        var order = list.Children.OfType<Border>().Where(b => b.Tag is CompactPart).Select(b => (CompactPart)b.Tag).ToArray();
-        Change(s => s.SetCompactOrder(style, order));
+        var order = list.Children.OfType<Border>().Select(b => b.Tag).Where(tag => tag is CompactPart or string).ToArray();
+        Change(s => s.ReorderCompactContributions(style, order));
     }, ClosePartOptions);
     private void ClosePartOptions()
     {

@@ -32,6 +32,17 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'brim publish failed.' }
     dotnet publish src/DeckIsland/DeckIsland.csproj -c Release -r win-x64 --self-contained true -p:Version=$Version -p:PublishSingleFile=false -p:SensorsSha256=$sensorsSha256 -o $publishPath
     if ($LASTEXITCODE -ne 0) { throw 'Application publish failed.' }
+
+    foreach ($required in @(
+        'DeckIsland.InputMethods.Native.dll',
+        'mods/timers/module.json',
+        'mods/timers/DeckIsland.Timers.dll',
+        'mods/timers/DeckIsland.Timers.Core.dll'
+    )) {
+        if (!(Test-Path -LiteralPath (Join-Path $publishPath $required) -PathType Leaf)) {
+            throw "Application publish omitted a required release file: $required"
+        }
+    }
     $iscc = & (Join-Path $PSScriptRoot 'Get-InnoSetup.ps1')
     & $iscc -qp "-dAppVersion=$Version" "-dSourceDir=$publishPath" "-o$outputPath" installer/DeckIsland.iss
     if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed.' }

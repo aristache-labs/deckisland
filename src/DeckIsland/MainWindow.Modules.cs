@@ -39,12 +39,76 @@ public partial class MainWindow
     internal bool ModuleActivityTakesRow => ModuleActivityPresented && !ActivityState.Passive;
     private ModuleViewContext ModuleContext => new(this, OpenModulePage, _app.OpenModuleSettings, ShowModuleActivity);
 
+    private readonly Dictionary<string, (Contribution<IModuleCompactPart> Entry, ModuleViewHost View)> _compactContributions = [];
+
+    private void ClearCompactContributions()
+    {
+        foreach (var item in _compactContributions.Values)
+        {
+            DetachModuleView(item.View);
+            item.View.Dispose();
+        }
+        _compactContributions.Clear();
+    }
+
+    private IReadOnlyList<object> CompactContentOrder(CompactPart[]? minimal)
+    {
+        if (minimal is not null || EffectiveStyle == CompactStyle.Line || _app.Recording is not null)
+        {
+            ClearCompactContributions();
+            return ((IReadOnlyList<CompactPart>?)minimal ?? Settings.CompactOrder(EffectiveStyle)).Cast<object>().ToArray();
+        }
+        var entries = _app.Modules?.Registry.List<IModuleCompactPart>()
+            .Where(e => Settings.ShowsCompactContribution(EffectiveStyle, e.Id)).ToArray() ?? [];
+        foreach (var (id, cached) in _compactContributions.ToArray())
+            if (!entries.Any(entry => ReferenceEquals(entry, cached.Entry)))
+            {
+                DetachModuleView(cached.View);
+                cached.View.Dispose();
+                _compactContributions.Remove(id);
+            }
+        foreach (var entry in entries)
+        {
+            if (_compactContributions.ContainsKey(entry.Id)) continue;
+            var view = new ModuleViewHost(_app.Modules!, entry.ModuleId, ModuleContext,
+                context => entry.Value.CreateView(context),
+                entry.Value is IModuleAsyncCompactPart asyncPart ? context => asyncPart.CreateViewAsync(context) : null);
+            _compactContributions.Add(entry.Id, (entry, view));
+            view.Mounted += () => Dispatcher.BeginInvoke(() => { if (IsLoaded && !_expanded) RenderCompact(); });
+        }
+        return Settings.CompactOrder(EffectiveStyle, entries.Select(e => e.Id));
+    }
+
+    private (ModuleViewHost View, double Width, double Height)? CompactContribution(string id, double scale, double maxWidth, double maxHeight)
+    {
+        if (!_compactContributions.TryGetValue(id, out var cached) || cached.View.CompactDimensions() is not { } size) return null;
+        static bool Valid(double? value) => value is > 0 && double.IsFinite(value.Value);
+        if (!Valid(size.Width) && !Valid(size.Height))
+        {
+            _app.Modules.Diagnose(cached.Entry.ModuleId, id, "compact-size", "A compact contribution needs a positive finite width or height.");
+            return null;
+        }
+        double width = (Valid(size.Compact) ? size.Compact!.Value : Valid(size.Width) ? size.Width!.Value : size.Height!.Value) * scale;
+        double height = (Valid(size.Height) ? size.Height!.Value * scale : maxHeight);
+        if (maxWidth < 1 || maxHeight < 1) return null;
+        return (cached.View, Math.Clamp(width, 1, maxWidth), Math.Clamp(height, 1, maxHeight));
+    }
+
+    private void PlaceCompactContribution(ModuleViewHost view, double width, double height, double scale)
+    {
+        DetachModuleView(view);
+        view.Margin = new Thickness(0);
+        view.Width = width; view.Height = height;
+        view.SetViewport(width, height, Math.Clamp(scale, .75, 2));
+        view.SetPresented(!_expanded && IsVisible && !IsSuppressed && !_preview);
+    }
+
     private void InitializeModuleViews()
     {
         IsVisibleChanged += (_, _) => RefreshModulePresentation();
         StateChanged += (_, _) => RefreshModulePresentation();
         RefreshModuleContributions();
-        Closed += (_, _) => { ClearModuleWatches(); ReleaseModulePage(); ReleaseModuleActivityViews(); };
+        Closed += (_, _) => { ClearModuleWatches(); ReleaseModulePage(); ReleaseModuleActivityViews(); ClearCompactContributions(); };
     }
 
     // The running modules' pages and activities changed (App.QueueModuleViewsRefresh).
@@ -117,6 +181,8 @@ public partial class MainWindow
         bool page = shown && _expanded && CurrentPage == DeckPage.Modules && ContentCanvas.Visibility == Visibility.Visible;
         _modulePage?.SetPresented(page);
         _moduleExpandedView?.SetPresented(page && ModuleActivityPresented);
+        foreach (var item in _compactContributions.Values)
+            item.View.SetPresented(shown && !_expanded && item.View.IsVisible && !ModuleActivityTakesRow);
         _moduleCompactView?.SetPresented(shown && !_expanded && ModuleActivityTakesRow && _moduleCompactView.Parent is not null);
     }
 

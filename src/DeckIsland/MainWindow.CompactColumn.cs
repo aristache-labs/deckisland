@@ -106,10 +106,15 @@ public partial class MainWindow
             System.Windows.Automation.AutomationProperties.SetName(image, _mediaTrack!.Caption);
             Add(image, layout.CoverSize);
         }
-        foreach (var part in minimal ?? Settings.CompactOrder(EffectiveStyle))
+        double moduleColumn = 0;
+        foreach (var part in CompactContentOrder(minimal))
         {
             switch (part)
             {
+                case string id when CompactContribution(id, scale, FrameHeight, FrameWidth) is { } module:
+                    moduleColumn = Math.Max(moduleColumn, module.Width);
+                    PlaceCompactContribution(module.View, Math.Min(column, module.Width), module.Height, scale);
+                    Add(module.View, module.Height); break;
                 case CompactPart.Rings when apps.Count > 0:
                     Add(ColumnRings(apps, layout, ringGap, column, out double ringsHeight), ringsHeight); break;
                 case CompactPart.Music when text.Length > 0:
@@ -178,7 +183,7 @@ public partial class MainWindow
                 stack = CompactColumn.Stack([.. lines.Select(line => line.Height)], gap);
             }
         }
-        double wantedColumn = CompactColumn.Width(scale, [layout.CoverSize * (cover ? 1 : 0), equalizer ? layout.EqualizerSize : 0, clock?.ReservedWidth ?? 0, transfer?.Width ?? 0, devices?.PreferredWidth ?? 0, weather?.Width ?? 0, focus?.Width ?? 0, apps.Count > 0 ? layout.RingSize : 0],
+        double wantedColumn = CompactColumn.Width(scale, [moduleColumn, layout.CoverSize * (cover ? 1 : 0), equalizer ? layout.EqualizerSize : 0, clock?.ReservedWidth ?? 0, transfer?.Width ?? 0, devices?.PreferredWidth ?? 0, weather?.Width ?? 0, focus?.Width ?? 0, apps.Count > 0 ? layout.RingSize : 0],
             strips.Select(strip => strip.PreferredWidth));
         double wanted = notice ? (double.IsNaN(_compactWanted) ? stack.Length : _compactWanted) : DevicePixels.Up(wantedLength, dpi);
         double required = lines.Count == 0 ? 0 : Math.Ceiling(lines.Max(line => line.Height));
