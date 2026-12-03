@@ -15,6 +15,27 @@ internal sealed class GlobalHotkeys : IDisposable
     private readonly HwndSource _source;
     private readonly HashSet<(HotkeyKind Kind, int Slot)> _registered = [];
     public event Action<HotkeyKind, int>? Pressed;
+    // Module commands (App.Commands.cs, ported from BrimDeck) use the same window; their ids start here so they never collide
+    // with a HotkeyKind's ids, and come from their slot in the caller's command list for one registration pass.
+    private const int CommandBase = 0x4000;
+    private readonly Dictionary<int, string> _commands = [];
+    // Raised with the command id whose combination was pressed.
+    public event Action<string>? CommandPressed;
+
+    public HotkeyStatus RegisterCommand(int index, string commandId, uint fsModifiers, uint vk)
+    {
+        if (_commands.Remove(CommandBase + index)) UnregisterHotKey(_source.Handle, CommandBase + index);
+        if (!RegisterHotKey(_source.Handle, CommandBase + index, fsModifiers, vk)) return Marshal.GetLastWin32Error() == ErrorHotkeyAlreadyRegistered ? HotkeyStatus.InUse : HotkeyStatus.Invalid;
+        _commands[CommandBase + index] = commandId;
+        return HotkeyStatus.Active;
+    }
+
+    // Every command registration goes at once, before a new pass registers its own.
+    public void UnregisterCommands()
+    {
+        foreach (int id in _commands.Keys.ToList()) UnregisterHotKey(_source.Handle, id);
+        _commands.Clear();
+    }
 
     public GlobalHotkeys()
     {
@@ -47,6 +68,7 @@ internal sealed class GlobalHotkeys : IDisposable
     public void Dispose()
     {
         foreach (var (kind, slot) in _registered.ToList()) Unregister(kind, slot);
+        UnregisterCommands();
         _source.RemoveHook(Hook); _source.Dispose();
     }
 
@@ -56,7 +78,8 @@ internal sealed class GlobalHotkeys : IDisposable
     {
         if (message != WmHotkey) return IntPtr.Zero;
         foreach (var (kind, slot) in _registered)
-            if (wParam.ToInt32() == Id(kind, slot)) { handled = true; Pressed?.Invoke(kind, slot); break; }
+            if (wParam.ToInt32() == Id(kind, slot)) { handled = true; Pressed?.Invoke(kind, slot); return IntPtr.Zero; }
+        if (_commands.TryGetValue(wParam.ToInt32(), out var command)) { handled = true; CommandPressed?.Invoke(command); }
         return IntPtr.Zero;
     }
 

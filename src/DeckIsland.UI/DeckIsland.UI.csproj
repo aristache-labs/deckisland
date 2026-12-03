@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Shared WPF pieces for the island and for modules (layout after BrimDeck.UI). -->
+  <PropertyGroup><TargetFramework>net10.0-windows10.0.19041.0</TargetFramework><UseWPF>true</UseWPF><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup><ProjectReference Include="..\DeckIsland.Core\DeckIsland.Core.csproj" /><ProjectReference Include="..\DeckIsland.Modules.Abstractions\DeckIsland.Modules.Abstractions.csproj" /></ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="DeckIsland" /><InternalsVisibleTo Include="DeckIsland.ModuleTests" /><InternalsVisibleTo Include="DeckIsland.WindowsTests" /></ItemGroup>
+</Project>

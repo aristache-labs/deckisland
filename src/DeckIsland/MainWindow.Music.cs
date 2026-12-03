@@ -124,7 +124,10 @@ public partial class MainWindow
         if (_keepPageOnOpen) return;
         // A page hotkey opens on its page and remembers it, as choosing it on the page switch does (MainWindow.Hotkeys.cs).
         // Opened from the file transfer's count on the island, the panel opens on the clipboard and file transfer page.
-        var wanted = _hotkeyPage ?? (DeckPages.Shown(Settings, DeckPage.Clipboard) && OpensOnTransfer() ? DeckPage.Clipboard : (DeckPage?)null)
+        var wanted = _hotkeyPage
+            // A running module task holds the collapsed row; opening shows its controls on the Modules page (MainWindow.Modules.cs).
+            ?? (ModuleActivityTakesRow && DeckPages.Shown(Settings, DeckPage.Modules) ? DeckPage.Modules : (DeckPage?)null)
+            ?? (DeckPages.Shown(Settings, DeckPage.Clipboard) && OpensOnTransfer() ? DeckPage.Clipboard : (DeckPage?)null)
             ?? (DeckPages.Shown(Settings, DeckPage.ScreenTime) && PointerOnScreenTime() ? DeckPage.ScreenTime : (DeckPage?)null)
             // From the unread notices' count, on the page that lists them.
             ?? (DeckPages.Shown(Settings, DeckPage.Notifications) && (PointerOnNotices() || PointerOnAgents()) ? DeckPage.Notifications : (DeckPage?)null)
@@ -170,7 +173,7 @@ public partial class MainWindow
     }
     // The page chosen on another display's panel (App.PageChosen).
     internal void FollowPage(DeckPage page) { if (CurrentPage != page) SelectPage(page, remember: false); }
-    private FrameworkElement PageContent(DeckPage page) => page switch { DeckPage.Music => MusicContent, DeckPage.Monitor => MonitorContent, DeckPage.Clipboard => ShelfContent, DeckPage.Devices => DevicesContent, DeckPage.Weather => WeatherContent, DeckPage.Widgets => WidgetsContent, DeckPage.Notifications => NotificationsContent, DeckPage.Calls => CallsContent, DeckPage.Scratchpad => ScratchpadContent, DeckPage.Converter => ConverterContent, DeckPage.Terminal => TerminalContent, DeckPage.Colour => ColourContent, DeckPage.Capture => CaptureContent, DeckPage.Vault => VaultContent, DeckPage.ScreenTime => ScreenTimeContent, DeckPage.Calendar => CalendarContent, _ => UsageContent };
+    private FrameworkElement PageContent(DeckPage page) => page switch { DeckPage.Music => MusicContent, DeckPage.Monitor => MonitorContent, DeckPage.Clipboard => ShelfContent, DeckPage.Devices => DevicesContent, DeckPage.Weather => WeatherContent, DeckPage.Widgets => WidgetsContent, DeckPage.Notifications => NotificationsContent, DeckPage.Calls => CallsContent, DeckPage.Scratchpad => ScratchpadContent, DeckPage.Converter => ConverterContent, DeckPage.Terminal => TerminalContent, DeckPage.Colour => ColourContent, DeckPage.Capture => CaptureContent, DeckPage.Vault => VaultContent, DeckPage.ScreenTime => ScreenTimeContent, DeckPage.Calendar => CalendarContent, DeckPage.Modules => ModulesContent, _ => UsageContent };
     private void ShowPage(DeckPage page, bool animatePage)
     {
         // The music page keeps what it built while another page shows (RenderMusic's key), so switching back does not build it again.
@@ -304,7 +307,7 @@ public partial class MainWindow
         PortsButton.Visibility = IsMonitorPage ? Visibility.Visible : Visibility.Collapsed;
         PortsButton.ToolTip = Loc.T("监听端口", "Listening ports"); AutomationProperties.SetName(PortsButton, Loc.T("监听端口", "Listening ports"));
         if (!IsMonitorPage) ShowPorts(false);
-        foreach (var (button, page) in new[] { (AIUsageButton, DeckPage.Usage), (MusicPageButton, DeckPage.Music), (MonitorPageButton, DeckPage.Monitor), (ShelfPageButton, DeckPage.Clipboard), (DevicesPageButton, DeckPage.Devices), (WeatherPageButton, DeckPage.Weather), (WidgetsPageButton, DeckPage.Widgets), (NotificationsPageButton, DeckPage.Notifications), (CallsPageButton, DeckPage.Calls), (ScratchpadPageButton, DeckPage.Scratchpad), (ConverterPageButton, DeckPage.Converter), (TerminalPageButton, DeckPage.Terminal), (ColourPageButton, DeckPage.Colour), (CapturePageButton, DeckPage.Capture), (VaultPageButton, DeckPage.Vault), (ScreenTimePageButton, DeckPage.ScreenTime), (CalendarPageButton, DeckPage.Calendar) })
+        foreach (var (button, page) in new[] { (AIUsageButton, DeckPage.Usage), (MusicPageButton, DeckPage.Music), (MonitorPageButton, DeckPage.Monitor), (ShelfPageButton, DeckPage.Clipboard), (DevicesPageButton, DeckPage.Devices), (WeatherPageButton, DeckPage.Weather), (WidgetsPageButton, DeckPage.Widgets), (NotificationsPageButton, DeckPage.Notifications), (CallsPageButton, DeckPage.Calls), (ScratchpadPageButton, DeckPage.Scratchpad), (ConverterPageButton, DeckPage.Converter), (TerminalPageButton, DeckPage.Terminal), (ColourPageButton, DeckPage.Colour), (CapturePageButton, DeckPage.Capture), (VaultPageButton, DeckPage.Vault), (ScreenTimePageButton, DeckPage.ScreenTime), (CalendarPageButton, DeckPage.Calendar), (ModulesPageButton, DeckPage.Modules) })
         {
             bool current = CurrentPage == page;
             button.Visibility = DeckPages.Shown(Settings, page) ? Visibility.Visible : Visibility.Collapsed;
@@ -1309,6 +1312,7 @@ public partial class MainWindow
         double scale = CompactMusicLayout.SafeScale(shape.Scale);
         double contentWidth = CompactContentWidth(shape);
         if (_hudMessage is { } hud) { RenderCompactHud(hud, scale, contentWidth); return; }
+        if (ModuleActivityTakesRow) { RenderModuleCompact(scale, contentWidth); return; }
         var minimal = MinimalParts();
         bool Show(CompactPart part) => _app.Recording is null && (minimal is null || minimal.Contains(part));
         bool media = !FocusCompactOnly && Show(CompactPart.Music) && Settings.ShowsMusic(EffectiveStyle) && _mediaTrack is { State: not MediaState.Stopped };
@@ -1342,7 +1346,7 @@ public partial class MainWindow
         // The unread notices' icons and count (MainWindow.NoticeStrip.cs); with no width of their own they shrink a step at a time.
         var notices = Show(CompactPart.Notices) ? CompactAttention(scale, 0) : null;
         // The date (Minimal only) takes the focus slot: a running session leaves Minimal showing only the session.
-        var focus = CaptureBadge(scale) ?? (Show(CompactPart.Focus) ? CompactFocus(scale) : CompactDate(scale));
+        var focus = CaptureBadge(scale) ?? CompactDate(scale);
         int spacing = Settings.CompactPartSpacing(EffectiveStyle);
         double unit = CompactMusicLayout.PartGap(scale, spacing);
         double devicesWidth = devices is null ? 0 : DevicePixels.Up(devices.PreferredWidth, dpi);

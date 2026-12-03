@@ -63,6 +63,7 @@ try
     WeatherPageTests.Run(Check);
     ClipboardSyncTests.Run(Check);
     ClipboardToolsTests.Run(Check);
+    InputMethodTests.Run(Check);
     await PiUsageTests.Run(root, Check);
     await CodeAgentUsageTests.Run(root, Check);
     await CommandCodeUsageTests.Run(root, Check);

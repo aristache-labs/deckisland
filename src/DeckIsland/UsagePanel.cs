@@ -183,6 +183,8 @@ public partial class MainWindow
         if (CurrentPage == DeckPage.Colour) { RenderColour(); return; }
         CaptureContent.Visibility = CurrentPage == DeckPage.Capture ? Visibility.Visible : Visibility.Collapsed;
         if (CurrentPage == DeckPage.Capture) { RenderCapture(); return; }
+        ModulesContent.Visibility = CurrentPage == DeckPage.Modules ? Visibility.Visible : Visibility.Collapsed;
+        if (CurrentPage == DeckPage.Modules) { RenderModules(); return; }
         WidgetsContent.Visibility = CurrentPage == DeckPage.Widgets ? Visibility.Visible : Visibility.Collapsed;
         if (CurrentPage == DeckPage.Widgets) { RenderWidgets(); return; }
         ScratchpadContent.Visibility = CurrentPage == DeckPage.Scratchpad ? Visibility.Visible : Visibility.Collapsed;

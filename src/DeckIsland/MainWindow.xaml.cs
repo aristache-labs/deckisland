@@ -164,7 +164,6 @@ public partial class MainWindow : Window
         InitializeShelf();
         InitializeDevices();
         InitializeWeather();
-        InitializeFocus();
         InitializeCapture();
         InitializeQuotaAgentPresence();
         InitializeAgenda();
@@ -172,6 +171,7 @@ public partial class MainWindow : Window
         InitializeCalls();
         InitializeScratchpad();
         InitializeConverter();
+        InitializeModuleViews();
         InitializeTerminal();
         InitializeMusicCard();
         InitializeResize();
@@ -755,6 +755,7 @@ public partial class MainWindow : Window
         System.Windows.Automation.AutomationProperties.SetName(ScreenTimePageButton, ScreenTimeTitle);
         System.Windows.Automation.AutomationProperties.SetName(CalendarPageButton, CalendarTitle);
         System.Windows.Automation.AutomationProperties.SetName(CapturePageButton, Loc.T("截图与录屏", "Capture"));
+        System.Windows.Automation.AutomationProperties.SetName(ModulesPageButton, Loc.T("模组", "Modules"));
         System.Windows.Automation.AutomationProperties.SetName(WeatherPageButton, Loc.T("天气", "Weather"));
         System.Windows.Automation.AutomationProperties.SetName(DevicesPageButton, Loc.T("设备电量", "Device batteries"));
         System.Windows.Automation.AutomationProperties.SetName(MusicPageButton, Loc.T("音乐", "Music"));
@@ -795,6 +796,7 @@ public partial class MainWindow : Window
     {
         Snapshots = snapshots; _updatedAt = DateTimeOffset.Now;
         if (!partial) FirstReadEnded();
+        if (_lead is null && !partial) _app.PublishModuleUsage(snapshots);
         DetectThresholds();
         RenderCompact(); RenderUsage();
     }
@@ -814,8 +816,6 @@ public partial class MainWindow : Window
             if (_columnCarousel is not null) { _columnElapsed = _columnCarousel.Elapsed; _columnCarousel.SetRunning(false, false); }
             if (_columnReadings.Count > 0) _stripElapsed = _columnReadings[0].Elapsed;
             foreach (var reading in _columnReadings) reading.SetRunning(false, false);
-            _focusBadge = null;
-            _focusBadgeDial = null;
             _compactEqualizer = null; _compactMarquee = null; _quotaCarousel = null; _stripCarousel = null; _compactClock = null; _compactStrip = null;
             _columnCarousel = null; _columnReadings.Clear(); _columnStrips.Clear();
             if (FocusCompactOnly && _alert is not null) { _alertTimer.Stop(); _alert = null; }
@@ -915,12 +915,13 @@ public partial class MainWindow : Window
     {
         if (expanded && IsSuppressed || _poweringOff) return;
         if (ReminderAlertId is not null && IsSuppressed) ClearReminderAlert();
-        bool reminderAlert = expanded && ReminderAlertId is not null;
+        var inputSelection = expanded ? _inputMethodSelection : null;
+        bool reminderAlert = expanded && inputSelection is null && ReminderAlertId is not null;
         if (expanded && !_expanded) EndBoot();
         // Only the panel under the pointer is open; the others close at once and give up the Escape key.
         if (expanded && !_preview)
             foreach (var other in _app.Decks.Where(deck => deck != this && deck._expanded && !deck._preview).ToList()) other.SetExpanded(false);
-        if (expanded && !_expanded && !_preview && !reminderAlert) ApplyDefaultMusicPage();
+        if (expanded && !_expanded && !_preview && !reminderAlert && inputSelection is null) ApplyDefaultMusicPage();
         // A hand-over cut short by closing the panel leaves nothing behind for the next opening.
         if (expanded && !_expanded) _handover.Drop();
         // Opening over a notice: the notice goes in the same frame and the panel grows from the island, which kept its outline.
@@ -931,6 +932,9 @@ public partial class MainWindow : Window
         // host's own state, as a new screen context closes the panel without passing here.
         if (expanded != _host.Open) _host.Front(expanded);
         _expanded = expanded;
+        // Modules read whether the panel is open (App.HostState.cs), and their views know whether they are on screen.
+        _app.DeckStateChanged();
+        RefreshModulePresentation();
         // The notice center hears of it after this call (BrimDeck): an open panel shows arriving notices on its page, not on the
         // island, and one that arrives while the panel closes waits for it to have closed (DeckLeaving).
         if (wasExpanded && !expanded && !_preview) _app.Notices?.DeckLeaving(this, true);
@@ -946,7 +950,7 @@ public partial class MainWindow : Window
         var shape = Collapsed;
         var style = shape.Style;
         bool line = style == CompactStyle.Line, indicator = !expanded && line;
-        double wantedHeight = reminderAlert ? 84 : DeckPages.Size(Settings, CurrentPage).Height;
+        double wantedHeight = inputSelection?.Height ?? (reminderAlert ? 84 : DeckPages.Size(Settings, CurrentPage).Height);
         var panel = PanelFor(wantedHeight);
         double panelTop = panel.Top, headerExtra = panel.HeaderExtra;
         double pageHeight = PageHeight(wantedHeight, panel);
@@ -956,7 +960,7 @@ public partial class MainWindow : Window
         bool across = _frame.Across;
         // A floating panel, and one on another edge than the top, is taller than its page by headerExtra, the space above its header;
         // on a side edge that runs along the edge.
-        double contentWidth = reminderAlert ? Math.Min(480, (across ? FrameHeight : FrameWidth) / _scale) : _pageWidth;
+        double contentWidth = inputSelection?.Width ?? (reminderAlert ? Math.Min(480, (across ? FrameHeight : FrameWidth) / _scale) : _pageWidth);
         double pageWidth = across ? pageHeight * _scale + headerExtra : contentWidth * _scale, widestPage = across ? pageWidth : _widestPage * _scale;
         double width = expanded ? pageWidth : shape.Surface.Width;
         double height = expanded ? (across ? contentWidth * _scale : pageHeight * _scale + headerExtra) : shape.Surface.Height;
@@ -986,7 +990,7 @@ public partial class MainWindow : Window
         if (across) ExpandedContent.Width = contentWidth;
         ExpandedContent.Height = pageHeight;
         ReminderAlertContent.Visibility = reminderAlert ? Visibility.Visible : Visibility.Collapsed;
-        if (expanded) ContentCanvas.Visibility = Toolbar.Visibility = reminderAlert ? Visibility.Hidden : Visibility.Visible;
+        if (expanded) ContentCanvas.Visibility = Toolbar.Visibility = reminderAlert || inputSelection is not null ? Visibility.Hidden : Visibility.Visible;
         // The page and its header start headerExtra below the panel's top edge. The header row keeps its own height, so its
         // controls keep their size tier. Collapsing keeps the offset the content had, so it fades out without moving.
         if (expanded) ExpandedContent.Margin = new Thickness(0, headerExtra, 0, 0);
@@ -1212,11 +1216,11 @@ public partial class MainWindow : Window
     private static bool PressedByKeyboard => Mouse.Captured is ButtonBase && Mouse.LeftButton == MouseButtonState.Released
         && Mouse.RightButton == MouseButtonState.Released && Mouse.MiddleButton == MouseButtonState.Released;
     private void Island_MouseLeave(object sender, MouseEventArgs e)
-    { if (_expanded) PointerChanged(false); }
+    { if (_expanded && _inputMethodSelection is null) PointerChanged(false); }
     internal void TrackPointer()
     {
         CheckMoveOvertaken();
-        if (_preview && _previewExpanded || IsSuppressed || !IsVisible || PresentationSource.FromVisual(Stage) is null || Resizing || BootHoldsPointer) return;
+        if (_inputMethodSelection is not null || _preview && _previewExpanded || IsSuppressed || !IsVisible || PresentationSource.FromVisual(Stage) is null || Resizing || BootHoldsPointer) return;
         var cursor = WindowsHost.Cursor();
         // Move mode: the panel does not open (MainWindow.Move.cs).
         if (_moveArmed) { TrackMove(cursor); return; }

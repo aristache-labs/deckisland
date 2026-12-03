@@ -18,20 +18,20 @@ internal sealed record NoticeLook(
 {
     private static (int Generation, double Dpi, NoticeLook Look)? _cached;
 
-    public static NoticeLook Current(double dpiScale = 1)
+    public static NoticeLook Current(PanelLook panel, double dpiScale = 1)
     {
         if (SystemParameters.HighContrast) return HighContrastLook();
-        if (_cached is { } cached && cached.Generation == PanelTheme.Generation && cached.Dpi == dpiScale) return cached.Look;
-        var palette = PanelTheme.Current;
+        if (_cached is { } cached && cached.Generation == panel.Generation && cached.Dpi == dpiScale) return cached.Look;
+        var palette = panel.Current;
         var effects = palette.Effects;
         var look = new NoticeLook(
-            PanelTheme.ColorOf("surface"), PanelTheme.SurfaceGradient(palette), PanelTheme.Scanlines(palette, dpiScale), PanelTheme.RimBrush(palette), effects.RimWidth,
-            PanelTheme.ColorOf("shadow"), effects.ShadowBlur, effects.ShadowDepth, effects.ShadowOpacity,
-            PanelTheme.Hex("textPrimary"), PanelTheme.Hex("textSecondary"), PanelTheme.Hex("textTertiary"),
-            PanelTheme.Hex("fill"), PanelTheme.Hex("hover"), PanelTheme.Hex("pressed"), PanelTheme.Hex("accent"), PanelTheme.Hex("onAccent"), PanelTheme.Hex("danger"),
+            panel.ColorOf(effects.Glass is null ? "surface" : "popup"), PanelTheme.SurfaceGradient(palette), PanelTheme.Scanlines(palette, dpiScale), effects.Glass is null ? PanelTheme.RimBrush(palette) : UI.Brush(panel.Hex("popupBorder")), effects.RimWidth,
+            panel.ColorOf("shadow"), effects.ShadowBlur, effects.ShadowDepth, effects.ShadowOpacity,
+            panel.Hex("textPrimary"), panel.Hex("textSecondary"), panel.Hex("textTertiary"),
+            panel.Hex("fill"), panel.Hex("hover"), panel.Hex("pressed"), panel.Hex("accent"), panel.Hex("onAccent"), panel.Hex("danger"),
             // A theme without depth whose shadow is drawn anyway gives its surface a glow rather than a shadow.
             Glow: effects.ShadowDepth <= 0 && effects.ShadowOpacity > 0, HighContrast: false);
-        _cached = (PanelTheme.Generation, dpiScale, look);
+        _cached = (panel.Generation, dpiScale, look);
         return look;
     }
 

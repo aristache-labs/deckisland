@@ -38,7 +38,7 @@ public partial class App : Application
     internal AgentCenter Agents { get; private set; } = null!;
     public MainWindow Deck { get; private set; } = null!;
     private readonly Dictionary<string, MainWindow> _otherDecks = [];
-    public IEnumerable<MainWindow> Decks => _otherDecks.Values.Prepend(Deck);
+    public IEnumerable<MainWindow> Decks => Deck is { } primary ? _otherDecks.Values.Prepend(primary) : _otherDecks.Values;
     public IReadOnlyList<DisplayInfo> Displays { get; private set; } = [];
     private bool _arrangePending;
     // Every panel shows the one set of players, and their lyrics are looked up once.
@@ -83,6 +83,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        SoftPanels.Install(this);
         // Menus and tooltips take the text rendering of what they open from as they open (PanelTheme.Text). A tooltip opened by
         // the service has no placement target, so its owner is noted as the service raises ToolTipOpening on it.
         EventManager.RegisterClassHandler(typeof(FrameworkElement), FrameworkElement.ToolTipOpeningEvent,
@@ -139,6 +140,8 @@ public partial class App : Application
             kimiQuotaCache: Path.Combine(folder, KimiQuotaCache.FileName), cursorPriceCache: Path.Combine(folder, CursorPrices.FileName));
         LastSeen = new UsageLastSeen(Path.Combine(folder, UsageLastSeen.FileName));
         WindowDrags = new WindowDrags();
+        InitializeModules();
+        InitializeModulePages();
         Shelf = new ShelfService(folder, Dispatcher); Shelf.Apply(Settings);
         ClipboardSync = new ClipboardSyncService(this, folder); ClipboardSync.Apply();
         InitializeCapture();
@@ -148,6 +151,7 @@ public partial class App : Application
         Agenda = new AgendaCenter(Store.DirectoryPath, Dispatcher, Settings);
         Agenda.Changed += AgendaRemindersChanged;
         Deck = new MainWindow(this); MainWindow = Deck;
+        InitializeModuleStartup();
         Displays = Native.Displays.Current(); AssignDisplays();
         // From here each step is on its own (Step): the app keeps running after an error at the start, and one step failing
         // used to skip every later one, which left a panel with no tray icon, no saving and no answer to a second start.
@@ -159,6 +163,7 @@ public partial class App : Application
         Step(InitializeCalendar);
         Step(InitializeHud);
         Step(InitializeHotkeys);
+        Step(InitializeInputMethods);
         Step(() => _dataKey = DataKey());
         Step(ApplyProfileRules);
         Step(StartBackgroundUpdates);
@@ -178,6 +183,7 @@ public partial class App : Application
         if (e.Args.Contains("--settings")) OpenSettings();
         // An update that kept this version says why on the About page.
         else if (Updates.RestartFailed) OpenUpdateSettings();
+        _ = Dispatcher.BeginInvoke(DispatcherPriority.Background, () => { _ = ConfigureModulesAsync(refresh: true); });
     }
     // A resident app must not vanish without a trace. Unhandled errors are appended to crash.log in the data folder;
     // errors on the UI thread are logged and the app keeps running, and unobserved task errors are only logged.
@@ -287,6 +293,7 @@ public partial class App : Application
         bool syncEnabled = settings.UsageAutoSync && !Settings.UsageAutoSync;
         // A panel whose collapsed style changes morphs its surface into the new form (MainWindow.MorphShape).
         var styles = Decks.ToDictionary(deck => deck, deck => deck.PanelSettings.Style);
+        bool themeChanged = !string.Equals(PanelThemes.NormalizeId(settings.PanelTheme), PanelThemes.NormalizeId(Settings.PanelTheme), StringComparison.Ordinal);
         bool memoryChanged = settings.MemoryMode != Settings.MemoryMode;
         bool profileChanged = settings.CurrentProfile != Settings.CurrentProfile || settings.ReturnProfile != Settings.ReturnProfile || !settings.Profiles.Select(p => (p.Id, p.Name)).SequenceEqual(Settings.Profiles.Select(p => (p.Id, p.Name)));
         Profiles.Keep(settings);
@@ -317,6 +324,8 @@ public partial class App : Application
         // Statuses and notes are worded when the data is read, so a new language reads the data again.
         bool languageChanged = Loc.Normalize(settings.Language) != Loc.Language;
         if (languageChanged) UseLanguage();
+        // A theme the user changed ends every module's temporary accent: the user always has the last word.
+        if (themeChanged) { ModuleAccents.Clear(); PanelTheme.AccentOverride = ModuleAccents.Current; }
         PanelTheme.Use(settings);
         ScheduleDaylight();
         AssignDisplays();
@@ -330,6 +339,11 @@ public partial class App : Application
         Mail.ApplySettings();
         Agenda.ApplySettings();
         var dataKey = DataKey(); bool dataChanged = dataKey != _dataKey; _dataKey = dataKey;
+        if (InputMethods is not null) ConfigureInputMethods();
+        if (!Settings.InputMethods.Enabled) ClearInputMethodPresentation();
+        Modules.Publish(new DeckIsland.Modules.ModulePreferencesChanged());
+        Modules.Publish(new DeckIsland.Modules.ModuleUiChanged());
+        _ = ConfigureModulesAsync();
         QueueSave();
         CollapsedChanged();
         ApplyProfileRules();
@@ -363,6 +377,8 @@ public partial class App : Application
     {
         var previous = PanelTheme.Current;
         bool wasHigh = PanelTheme.HighContrast;
+        // The system's own light/dark switch counts as the user's theme: it ends every module's temporary accent.
+        if (systemChanged) { ModuleAccents.Clear(); PanelTheme.AccentOverride = ModuleAccents.Current; }
         bool changed = PanelTheme.Use(Settings, reload, systemChanged);
         // A panel that shows another profile has a look of its own, which changes on its own.
         var own = Decks.Where(deck => deck.UseLook(reload, systemChanged)).ToList();
@@ -375,6 +391,8 @@ public partial class App : Application
         // Into or out of high contrast the theme itself has not changed, so the clock's gradient stays as the user left it.
         if (changed && systemChanged && !wasHigh && !PanelTheme.HighContrast && PanelThemes.CarryGradient(previous, PanelTheme.Current, Settings)) QueueSave();
         foreach (var deck in Decks.ToList()) if (changed || own.Contains(deck)) deck.ApplySettings();
+        Modules?.Publish(new DeckIsland.Modules.ModuleUiChanged());
+        DeckStateChanged();
         if (changed && !reload) _settingsWindow?.PanelThemeChanged();
         else if (systemChanged) _settingsWindow?.PanelThemeChanged(onlyThemePage: true);
     }
@@ -413,6 +431,8 @@ public partial class App : Application
             ApplyToDecks(styles);
             StartMedia(); UpdateMonitorExtras(); Shelf.Apply(ShelfSettings());
             _settingsWindow?.DisplaysChanged();
+            // Every panel has its monitor now: the new layout is one change as modules see it.
+            DisplaysSettled();
         });
     }
     // Gives the main panel its monitor and opens or closes the panels of the other monitors. A panel that keeps its
@@ -440,7 +460,7 @@ public partial class App : Application
     }
     internal void StartMedia()
     {
-        bool wanted = ShownSettings.Any(settings => settings.MediaWanted) || DockWantsMedia;
+        bool wanted = ShownSettings.Any(settings => settings.MediaWanted) || DockWantsMedia || ModuleMediaSource.SubscriberCount > 0;
         if (wanted && Media is null)
         {
             // Switched off a moment ago and still kept: the players, the song and its cover are as they were, and the panels take
@@ -463,7 +483,7 @@ public partial class App : Application
         if (Settings.AppleMusicFullControl && Media is { AppleMusicFullControl: false } media) media.EnableAppleMusicFullControl();
         if (Media is not null) { Media.Ignored = Settings.IgnoredMediaApps; Media.NeteaseAutoFullControl = Settings.NeteaseAutoFullControl; Media.NeteaseFileControlWanted = Settings.NeteaseFullControl; Media.KugouFullControlWanted = Settings.KugouFullControl; }
     }
-    private void RaiseMediaChanged() => MediaChanged?.Invoke();
+    private void RaiseMediaChanged() { PublishModuleMedia(); MediaChanged?.Invoke(); }
     // Audio levels are read while any panel shows music: the player's while it shows a song's bars, the whole system's while
     // it shows collapsed bars at all times and no song plays.
     internal void PresentMedia(MainWindow deck, bool active, bool system)
@@ -505,7 +525,7 @@ public partial class App : Application
         // the current list at once instead of "Reading processes…" until the first list comes.
         var pageDemand = PageDemand();
         bool listing = (pageDemand & ExpandedDemand.Processes) != 0 || DockWantsProcesses;
-        bool wanted = pageDemand != ExpandedDemand.None || _stripMonitor.Count > 0 || DockWantsMonitor;
+        bool wanted = pageDemand != ExpandedDemand.None || _stripMonitor.Count > 0 || DockWantsMonitor || ModuleSystemSource.SubscriberCount > 0;
         if (Exiting || Monitor is null && !wanted) return;
         // The sampler reads the choice of graphics adapter on its own thread, where each part is read whole.
         Monitor ??= CreateMonitor();
@@ -517,7 +537,7 @@ public partial class App : Application
     {
         var monitor = new SystemSampler(Dispatcher, () => (Settings.MonitorGpu, Settings.MonitorGpuName));
         monitor.UsePlan(MemoryPlan);
-        monitor.Updated += snapshot => MonitorUpdated?.Invoke(snapshot);
+        monitor.Updated += snapshot => { PublishModuleSystem(snapshot); MonitorUpdated?.Invoke(snapshot); };
         // A choice saved under an older key is kept under the adapter's key from now on (GpuChoice.Resolve).
         monitor.GpuKeyUpgraded += (old, key) => { if (Settings.MonitorGpu == old) { Settings.MonitorGpu = key; QueueSave(); } };
         return monitor;
@@ -561,6 +581,8 @@ public partial class App : Application
     // priming them again. The saver mode lets them go when the page closes.
     private DispatcherTimer? _pageLinger;
     private bool _pageExtras, _pagePower, _pageFrames;
+    // Also when a module subscribes to the system readings or lets them go (App.HostApis).
+    private void UpdateSystemDemand() { LingerPageExtras(); ApplyMonitorDemand(lingered: false); }
     private void LingerPageExtras()
     {
         if (_presentingMonitor.Count > 0)
@@ -665,7 +687,9 @@ public partial class App : Application
     public void ExitApplication()
     {
         if (Exiting) return;
+        PauseModulesForExit();
         Exiting = true; Lifetime.Cancel(); _settingsWindow?.RememberSize(); FlushSettings(); Notices?.Flush();
+        DisposeInputMethods();
         // A recording is finished so its file plays (the encoder writes the index at the end).
         if (Recording is not null) _ = StopRecording();
         _settingsWindow?.Hide();
@@ -685,16 +709,16 @@ public partial class App : Application
     }
     protected override void OnExit(ExitEventArgs e)
     {
+        PauseModulesForExit(); DisposeModules();
         StopDock();
         EndVaultSession();
         StopHud();
-        _focusTick.Stop();
         _weatherTimer.Stop();
         CancelWeather();
-        Exiting = true; Lifetime.Cancel(); Mail?.Dispose(); Agenda?.Dispose(); Notices?.Dispose(); _save.Stop(); _trim?.Stop(); _release?.Stop(); FinishWriting(); StopBackgroundUpdates(); DisplayPower.Uninstall(); Microsoft.Win32.SystemEvents.UserPreferenceChanged -= SystemThemeChanged; _tray?.Dispose(); DisposeHotkeys(); WindowDrags?.Dispose(); _listener?.Unregister(null); _settingsEvent?.Dispose();
+        Exiting = true; Lifetime.Cancel(); Mail?.Dispose(); Agenda?.Dispose(); Notices?.Dispose(); _save.Stop(); _trim?.Stop(); _release?.Stop(); FinishWriting(); StopBackgroundUpdates(); DisplayPower.Uninstall(); Microsoft.Win32.SystemEvents.UserPreferenceChanged -= SystemThemeChanged; _tray?.Dispose(); DisposeHotkeys(); DisposeInputMethods(); WindowDrags?.Dispose(); _listener?.Unregister(null); _settingsEvent?.Dispose();
         ClipboardSync?.Dispose();
         if (Shelf is not null) { Shelf.Exit(); Shelf.Dispose(); }
-        Media?.Dispose(); _restingMedia?.Dispose(); Monitor?.Dispose(); SensorGuard.Finish(); Devices?.Dispose(); DeviceReadStore.Finish(); Lyrics?.Dispose(); Prices?.Dispose(); Rates?.Dispose(); _mutex?.Dispose(); base.OnExit(e);
+        Media?.Dispose(); _restingMedia?.Dispose(); Monitor?.Dispose(); SensorGuard.Finish(); Devices?.Dispose(); DeviceReadStore.Finish(); Lyrics?.Dispose(); Prices?.Dispose(); Rates?.Dispose(); CompleteModuleStartupOnExit(); _mutex?.Dispose(); base.OnExit(e);
     }
     [DllImport("shell32", CharSet = CharSet.Unicode)] private static extern int SetCurrentProcessExplicitAppUserModelID(string id);
 }

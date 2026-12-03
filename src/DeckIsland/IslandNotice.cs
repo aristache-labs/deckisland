@@ -68,7 +68,9 @@ internal sealed partial class IslandNotice : Window
     private readonly PromptTimer _hoverOpen, _replay;
     private AttentionItem? _item;
     private CollapsedShape _shape = null!;
-    private NoticeLook _look = NoticeLook.Current();
+    private NoticeLook _look;
+    private GlassSurface? _noticeGlass;
+    private bool _noticeGlassShown;
     // The display's scale the window was last dressed for.
     private double _dpi = 1;
     // The stage and the island in the frame of the edge the island hangs from (_frame), as Collapsed.Surface is given.
@@ -96,7 +98,7 @@ internal sealed partial class IslandNotice : Window
 
     public IslandNotice(MainWindow deck, App app)
     {
-        _deck = deck; _app = app;
+        _deck = deck; _app = app; _look = NoticeLook.Current(deck.Look);
         WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ResizeMode = ResizeMode.NoResize;
         Topmost = true; ShowActivated = false; ShowInTaskbar = false; Title = "DeckIsland notices"; UseLayoutRounding = true;
         Content = _stage;
@@ -134,7 +136,7 @@ internal sealed partial class IslandNotice : Window
         _hit.MouseRightButtonUp += (_, e) => e.Handled = true;
         SourceInitialized += (_, _) => WindowsHost.ConfigureOverlay(this, _app.Settings.WindowCapture);
         _app.Notices.Icons.Loaded += IconLoaded;
-        Closed += (_, _) => { StopMotion(); _scrollStop?.Invoke(); _hoverOpen.Stop(); _replay.Stop(); _app.Notices.Icons.Loaded -= IconLoaded; _item = null; };
+        Closed += (_, _) => { CloseNoticeGlass(); StopMotion(); _scrollStop?.Invoke(); _hoverOpen.Stop(); _replay.Stop(); _app.Notices.Icons.Loaded -= IconLoaded; _item = null; };
         DpiChanged += (_, _) => { if (_item is not null && !_leaving) Dress(); };
     }
 
@@ -305,6 +307,7 @@ internal sealed partial class IslandNotice : Window
     // A layered window keeps its last picture while hidden and shows it for a frame when shown again: emptied first, then hidden.
     private void Empty()
     {
+        CloseNoticeGlass();
         _stage.Opacity = 0;
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Render, () => { if (_item is null && !_leaving) Hide(); });
     }
@@ -490,7 +493,8 @@ internal sealed partial class IslandNotice : Window
     private void Dress()
     {
         double dpi = PresentationSource.FromVisual(this) is null ? (WindowsHost.MonitorScreen(_deck.HotkeyMonitor) ?? WindowsHost.PrimaryScreen()).Scale : VisualTreeHelper.GetDpi(this).DpiScaleX;
-        _look = NoticeLook.Current(dpi); _dpi = dpi;
+        _look = NoticeLook.Current(_deck.Look, dpi); _dpi = dpi;
+        UpdateNoticeGlass();
         // The words are smoothed as the island's own: in grayscale over a see-through surface, unsmoothed in a pixel theme
         // (MainWindow.ApplySurface, PanelTheme.Text). ClearType over a surface that shows the desktop through it leaves colored fringes.
         var smoothing = _deck.Island is { } island ? TextOptions.GetTextRenderingMode(island) : TextRenderingMode.Auto;
@@ -498,7 +502,7 @@ internal sealed partial class IslandNotice : Window
         else TextOptions.SetTextRenderingMode(_stage, smoothing);
         _fill = null; _rim = null; _edgeBrushes = null; _rimBrush = null; _gradient = null;
         // The island's shadow, from a copy of its body behind it; a see-through surface would show that copy, so it has none.
-        _shadow.Effect = _look.ShadowOpacity <= 0 || _look.HighContrast || _look.Surface.A < 255 ? null : new DropShadowEffect
+        _shadow.Effect = _noticeGlassShown || _look.ShadowOpacity <= 0 || _look.HighContrast || _look.Surface.A < 255 ? null : new DropShadowEffect
         {
             Color = _look.Shadow, BlurRadius = Math.Max(0, _look.ShadowBlur), ShadowDepth = _look.ShadowDepth, Direction = 270,
             Opacity = _look.ShadowOpacity, RenderingBias = RenderingBias.Performance
@@ -766,14 +770,43 @@ internal sealed partial class IslandNotice : Window
 
     // The island at rest. What the liquid pushes out of it is drawn over its edge (DrawParts), so it is not drawn again while
     // the liquid moves; the indicator's thread is (DrawLine).
+    private void UpdateNoticeGlass()
+    {
+        if (!IsVisible || _item is null || _shape is null || _part is not null || Form == IslandForm.Line
+            || !PanelTheme.GlassAvailable || _deck.Look.Current.Effects.Glass is null)
+        {
+            CloseNoticeGlass();
+            return;
+        }
+        if (_noticeGlass is null)
+        {
+            _noticeGlass = new GlassSurface();
+            _noticeGlass.Lost += () =>
+            {
+                CloseNoticeGlass();
+                _body.DrawNow();
+            };
+        }
+        var corners = new CornerRadius(_shape.TopRadius, _shape.TopRadius, _shape.BottomRadius, _shape.BottomRadius);
+        _noticeGlassShown = FloatingGlass.Show(_noticeGlass, _stage, _island, corners, _shape.Shoulder,
+            _deck.Look, _stage.Opacity, _deck.PanelSettings.GlassTransparency);
+    }
+
+    private void CloseNoticeGlass()
+    {
+        _noticeGlass?.Dispose();
+        _noticeGlass = null;
+        _noticeGlassShown = false;
+    }
+
     private void DrawBody(DrawingContext drawing)
     {
         if (Form == IslandForm.Line) { DrawLine(drawing); return; }
         var body = RestOutline();
         // In a part's place only that part of the island is drawn, over the part the island shows there.
         if (_part is { } part) drawing.PushClip(new RectangleGeometry(part));
-        drawing.DrawGeometry(Fill, null, body);
-        if (_look.Gradient is { } gradient) drawing.DrawGeometry(gradient, null, body);
+        drawing.DrawGeometry(_noticeGlassShown ? Brushes.Transparent : Fill, null, body);
+        if (!_noticeGlassShown && _look.Gradient is { } gradient) drawing.DrawGeometry(gradient, null, body);
         if (_look.Pattern is { } pattern) drawing.DrawGeometry(pattern, null, body);
         if (_look.RimWidth > 0)
         {

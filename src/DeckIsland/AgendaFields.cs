@@ -744,7 +744,9 @@ internal sealed class OpenerPopup : Popup
         StaysOpen = true; AllowsTransparency = true; PopupAnimation = PopupAnimation.None;
         Placement = PlacementMode.Custom;
         CustomPopupPlacementCallback = Place;
-        Closed += (_, _) => { _presses?.Dispose(); _presses = null; };
+        Action? closeGlass = null;
+        Opened += (_, _) => closeGlass = FloatingGlass.Attach(Child as Border, PlacementTarget as FrameworkElement);
+        Closed += (_, _) => { closeGlass?.Invoke(); closeGlass = null; _presses?.Dispose(); _presses = null; };
     }
 
     // The places offered, in screen pixels from the opener's top-left corner: above it, then below it.

@@ -57,7 +57,7 @@ internal static class CompactStylePreview
             surface.Children.Add(shadow);
             screen.Children.Add(surface);
             var island = Shape();
-            PanelTheme.Dress(island, palette);
+            PanelTheme.Main.Dress(island, palette);
             var detail = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             foreach (var (app, percent) in new[] { (ProviderId.Claude, 47d), (ProviderId.Codex, 23), (ProviderId.Antigravity, 16), (ProviderId.Cursor, 37) })
             {
@@ -94,7 +94,7 @@ internal static class CompactStylePreview
         };
         var shadow = Shadow(Shape(), palette);
         var island = Shape();
-        PanelTheme.Dress(island, palette);
+        PanelTheme.Main.Dress(island, palette);
         var rings = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         foreach (var (app, percent) in new[] { (ProviderId.Claude, 47d), (ProviderId.Codex, 23), (ProviderId.Antigravity, 16), (ProviderId.Cursor, 37) })
         {
@@ -123,7 +123,7 @@ internal static class CompactStylePreview
             MaterialOpacity = 1, Width = 136, Height = 64, CornerRadius = new CornerRadius(12), Background = UI.Brush(Hex("surface")),
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, -14, -26), Child = corner
         };
-        PanelTheme.Dress(panel, palette);
+        PanelTheme.Main.Dress(panel, palette);
         // Room around the capsule for a wide glow to fade out before the card's edge.
         var scene = new Grid { Width = width + 48, Height = ThemeHeight, IsHitTestVisible = false, ClipToBounds = true };
         scene.Children.Add(panel); scene.Children.Add(shadow); scene.Children.Add(island);

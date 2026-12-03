@@ -33,12 +33,19 @@ internal static class PopupMotion
         if (Places.TryGetValue(popup, out _)) return;
         var placed = new Placed();
         Places.Add(popup, placed);
+        Action? closeGlass = null;
         popup.Opened += (_, _) =>
         {
             Soft.Enter(popup.Child);
+            closeGlass = FloatingGlass.Attach(popup.Child as Border, Anchor(popup) as FrameworkElement);
+            if (closeGlass is not null) return;
             Prepare(placed, () => popup.IsOpen ? popup.Child : null, () => Anchor(popup));
         };
-        popup.Closed += (_, _) => Leave(popup.Child as FrameworkElement, placed);
+        popup.Closed += (_, _) =>
+        {
+            if (closeGlass is null) Leave(popup.Child as FrameworkElement, placed);
+            else { closeGlass(); closeGlass = null; }
+        };
     }
 
     // What a pop-up is placed against: its target, or, as a template's pop-up has none (a combo box's list), the element it lies in.
@@ -53,7 +60,17 @@ internal static class PopupMotion
 
     // A context menu enters by its surface (chrome), so its own bounds stay put for the pointer checks of its owner. Windows
     // fades a menu out itself as it closes, so it needs no picture leaving.
-    public static void Attach(ContextMenu menu, Func<UIElement?> chrome) => menu.Opened += (_, _) => Soft.Enter(chrome());
+    public static void Attach(ContextMenu menu, Func<UIElement?> chrome)
+    {
+        Action? closeGlass = null;
+        menu.Opened += (_, _) =>
+        {
+            var surface = chrome();
+            Soft.Enter(surface);
+            closeGlass = FloatingGlass.Attach(surface as Border, menu.PlacementTarget as FrameworkElement);
+        };
+        menu.Closed += (_, _) => { closeGlass?.Invoke(); closeGlass = null; };
+    }
 
     // Once the content is laid out, a pop-up for its picture is opened beneath it, placed against the content's window rather
     // than its anchor: choosing an option often rebuilds the page and takes the anchor away in the same click. The place is the

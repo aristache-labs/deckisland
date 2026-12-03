@@ -4,6 +4,7 @@
 artifacts/
 .artifacts/
 BrimDeck-Example/
+BrimDeck-Modules/
 
 # Local environment variables
 .env

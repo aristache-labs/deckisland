@@ -13,7 +13,7 @@ namespace DeckIsland;
 // brim-notify's pipe; the WSL agents come with step 13), keeps the recent notices (NoticeHub, saved by NoticeHistory), and decides with the
 // AttentionCoordinator which panel briefly shows what. Track changes go through the same coordinator, so the two never cover
 // each other. Everything here runs on the UI thread; the sources hand over to it.
-internal sealed class NoticeCenter : IDisposable
+internal sealed partial class NoticeCenter : IDisposable
 {
     public const string TestAppKey = "deckisland:test";
     private readonly App _app;
@@ -277,11 +277,12 @@ internal sealed class NoticeCenter : IDisposable
         return new()
         {
             // One conversation's messages (the application and the title) merge into one notice.
-            Lane = lane, Kind = AttentionKind.Notice, Key = notice.Id, Group = AttentionCoordinator.GroupOf(notice.AppKey, notice.Title),
+            Lane = lane, Kind = AttentionKind.Notice, Key = notice.Id, Group = AttentionCoordinator.GroupOf(notice.AppKey, notice.Origin == NoticeOrigin.Module ? notice.Id : notice.Title),
             Priority = notice.Priority, Payload = notice, Refresh = refresh, Level = show.Level, Style = show.Style, Limit = show.Stay,
             // A ringing call is as urgent as an alarm; the user can still make its application low priority (NoticeHub).
             Urgent = NoticeClock.Alerting(notice.Timing, now) || notice.Call && notice.Priority != NoticePriority.Low,
-            Duration = TimeSpan.FromSeconds(show.Style.Seconds)
+            Duration = notice.ModuleStayMilliseconds is { } stay && Settings.NoticeRule(notice.AppKey)?.Styles is null
+                ? TimeSpan.FromMilliseconds(stay) : TimeSpan.FromSeconds(show.Style.Seconds)
         };
     }
 
@@ -511,11 +512,21 @@ internal sealed class NoticeCenter : IDisposable
     // The buttons its sender gave that can still do something: one that answers the sender only while the sender waits (or
     // the WSL agent can pass it on), one that copies or opens always. step 10: a planner reminder's buttons (AgendaReminders.Owns).
     public IReadOnlyList<NoticeAction> Buttons(Notice notice)
-        => [.. notice.Actions.Where(action => action.Key != "default" && (action.Kind != NoticeActionKind.Reply || (notice.Capabilities & NoticeCapabilities.Actions) != 0 || AgendaReminders.Owns(notice)))];
+        => notice.Origin == NoticeOrigin.Module
+            ? CanUseTimeActions(notice) ? notice.Actions : []
+            : [.. notice.Actions.Where(action => action.Key != "default" && (action.Kind != NoticeActionKind.Reply || (notice.Capabilities & NoticeCapabilities.Actions) != 0 || AgendaReminders.Owns(notice)))];
 
     // Does what the button says. False when it could not (the clipboard was held, nothing opened the target); the notice then stays.
     public async Task<bool> RunAsync(Notice notice, NoticeAction action)
     {
+        if (notice.Origin == NoticeOrigin.Module)
+        {
+            if (Hub.Find(notice.Id) is not { } current || !CanUseTimeActions(current)
+                || !await _app.RunModuleNoticeAction(current, action)) return false;
+            Hub.MarkViewed(current.Id);
+            Withdraw(current.Id);
+            return true;
+        }
         Hub.MarkViewed(notice.Id);
         bool done;
         switch (action.Kind)
@@ -582,12 +593,14 @@ internal sealed class NoticeCenter : IDisposable
     // step 13: the WSL distributions' states join this line.
     private string StatusLine() => $"Windows: {WindowsState}{(WindowsFailure.Length > 0 ? " (" + WindowsFailure + ")" : "")}" + (Quiet ? "; held back" : "");
 
-    private bool Admit(string link)
+    private bool Admit(string link) => Admit(link, IntakeLimit, IntakeWindow);
+
+    private bool Admit(string link, int limit, TimeSpan window)
     {
         var now = DateTimeOffset.UtcNow;
         if (!_intake.TryGetValue(link, out var times)) _intake[link] = times = new Queue<DateTimeOffset>();
-        while (times.Count > 0 && now - times.Peek() >= IntakeWindow) times.Dequeue();
-        if (times.Count >= IntakeLimit) return false;
+        while (times.Count > 0 && now - times.Peek() >= window) times.Dequeue();
+        if (times.Count >= limit) return false;
         times.Enqueue(now);
         return true;
     }
@@ -681,7 +694,7 @@ internal sealed class NoticeCenter : IDisposable
     {
         if (!item.IsNotice) return true;
         if (!_enabled) return false;
-        if (item.Payload is Notice notice && Hub.Find(notice.Id) is null) return false;
+        if (item.Payload is Notice notice && (Hub.Find(notice.Id) is null || ModulePresentationBlocked(notice))) return false;
         return _app.Decks.FirstOrDefault(d => d.NoticeLane == item.Lane) is { CanShowNotices: true, ShowsNewNotices: true };
     }
 
@@ -691,7 +704,7 @@ internal sealed class NoticeCenter : IDisposable
     private void DropMissing()
     {
         var now = DateTimeOffset.UtcNow;
-        bool Missing(AttentionItem item) => item.Payload is Notice notice && (Hub.Find(notice.Id) is null || item.Persistent && Level(notice, now) != NoticeLevel.Persistent);
+        bool Missing(AttentionItem item) => item.Payload is Notice notice && (Hub.Find(notice.Id) is null || ModulePresentationBlocked(notice) || item.Persistent && Level(notice, now) != NoticeLevel.Persistent);
         foreach (var deck in _app.Decks)
             if (Attention.Current(deck.NoticeLane) is { } current && Missing(current) || Attention.Queued(deck.NoticeLane).Any(Missing))
             {
@@ -917,7 +930,7 @@ internal sealed class NoticeCenter : IDisposable
     // Waits for the next reminder, at most DueRecheck at a time. Nothing runs while nothing is due.
     private void ScheduleDue()
     {
-        var next = _enabled && !_disposed ? Hub.NextDue() : null;
+        var next = _enabled && !_disposed ? Hub.NextDue(CanRemind) : null;
         if (next is not { } at) { _timeDue.Stop(); _dueFor = null; return; }
         if (_timeDue.IsEnabled && _dueFor == at) return;
         _dueFor = at;
@@ -931,7 +944,7 @@ internal sealed class NoticeCenter : IDisposable
         _timeDue.Stop(); _dueFor = null;
         if (!_enabled) return;
         // A reminder that fired changes the hub, which schedules the next one; after a recheck with nothing due it is scheduled here.
-        foreach (var notice in Hub.FireDue(DateTimeOffset.UtcNow)) Present(notice, refresh: false);
+        foreach (var notice in Hub.FireDue(DateTimeOffset.UtcNow, CanRemind)) Present(notice, refresh: false);
         ScheduleDue();
     }
 
@@ -973,16 +986,24 @@ internal sealed class NoticeCenter : IDisposable
     private static TimeSpan ToNextSecond() => TimeSpan.FromMilliseconds(1000 - DateTimeOffset.UtcNow.Millisecond + 5);
 
     // What DeckIsland itself can do with a notice it keeps time for (stop, cancel, remind again).
-    public IReadOnlyList<NoticeAction> TimeActions(Notice notice) => NoticeClock.Actions(notice.Timing, DateTimeOffset.UtcNow);
+    public IReadOnlyList<NoticeAction> TimeActions(Notice notice) => CanUseTimeActions(notice)
+        ? NoticeClock.Actions(notice.Timing, DateTimeOffset.UtcNow) : [];
 
     public void TimeAction(Notice notice, string key)
     {
+        if (Hub.Find(notice.Id) is not { } current || !CanUseTimeActions(current)) return;
+        notice = current;
         var now = DateTimeOffset.UtcNow;
         Hub.MarkViewed(notice.Id);
         switch (key)
         {
             case NoticeClock.StopAction or NoticeClock.CancelAction:
-                if (Hub.StopTimer(notice.Id, now)) RefreshShown(notice);
+                if (notice.Origin == NoticeOrigin.Module)
+                {
+                    if (NoticeClock.Actions(notice.Timing, now).Any(action => action.Key == key))
+                        FinishModule(notice, complete: true, cancelled: key == NoticeClock.CancelAction);
+                }
+                else if (Hub.StopTimer(notice.Id, now)) RefreshShown(notice);
                 break;
             case NoticeClock.SnoozeAction:
                 if (Hub.Snooze(notice.Id, NoticeClock.Snooze, now)) Withdraw(notice.Id);
@@ -1193,6 +1214,7 @@ internal sealed class NoticeCenter : IDisposable
                 // Agents' notices kept by a version that gave them no icon get the tool's now.
                 foreach (var kept in read.Notices) kept.IconRef ??= AgentIcons.ForNotice(kept.ReplaceKey);
                 Hub.Load(read.Notices, read.Apps, DateTimeOffset.UtcNow);
+                ModuleNoticeOwnersChanged();
                 // The coding agents' sessions kept with them come back too (AgentCenter).
                 LoadedAgents = read.Agents;
                 AgentsLoaded?.Invoke(read.Agents);
