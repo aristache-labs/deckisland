@@ -74,13 +74,13 @@ public partial class MainWindow
                 Typography.SetNumeralAlignment(countdown, FontNumeralAlignment.Tabular);
                 var face = new Grid { Children = { new System.Windows.Shapes.Ellipse { Stroke = UI.Brush(Look.Hex("popupBorder")), }, glyph, countdown } };
                 string label = Loc.T("提醒", "Reminders");
-                var bell = WidgetSurface(face, label, () => SelectPage(DeckPage.Reminders));
+                var bell = WidgetSurface(face, label, () => OpenPlanner(new DeckIsland.Core.Agenda.AgendaReveal(DateOnly.FromDateTime(DateTime.Today), DeckIsland.Core.Agenda.AgendaView.Events, From: this)));
                 bell.ToolTip = label;
                 // The bell shows the time left to the soonest reminder instead of the glyph, when one is waiting.
                 _widgetUpdates.Add(() =>
                 {
                     var now = DateTimeOffset.Now;
-                    var next = Settings.Reminders.Where(reminder => reminder.Due > now).MinBy(reminder => reminder.Due);
+                    var next = _app.OrderedReminders.Where(reminder => reminder.Due > now).MinBy(reminder => reminder.Due);
                     glyph.Visibility = next is null ? Visibility.Visible : Visibility.Collapsed;
                     countdown.Visibility = next is null ? Visibility.Collapsed : Visibility.Visible;
                     if (next is null) { countdown.Text = ""; AutomationProperties.SetName(bell, label); bell.ToolTip = label; return; }

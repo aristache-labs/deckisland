@@ -1,7 +1,9 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\DeckIsland.Core\DeckIsland.Core.csproj" />
+    <ProjectReference Include="..\DeckIsland.Cli\DeckIsland.Cli.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="BrimOutput" />
   </ItemGroup>
 
   <ItemGroup>
@@ -18,6 +20,8 @@
     <Resource Include="Assets\Fonts\*.ttf" />
     <Resource Include="Assets\Weather\*.png" />
     <Resource Include="Assets\QuotaAgents\*.png" />
+    <EmbeddedResource Include="Assets\Mail\*.png" LogicalName="DeckIsland.Mail.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Assets\Agents\*.png" LogicalName="DeckIsland.Agents.%(Filename)%(Extension)" />
     <Resource Include="Assets\DeckIsland.ico" />
     <Content Include="ThirdPartyNotices.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
@@ -49,6 +53,20 @@
   </ItemGroup>
 
   <Import Project="ReleaseVersion.targets" />
+
+  <!-- The release script publishes brim separately. Local builds also need its app host and runtime files beside DeckIsland. -->
+  <Target Name="CopyBrimToBuildOutput" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(UseAppHost)' != 'false'">
+    <ItemGroup>
+      <BrimBuildFile Include="@(BrimOutput->'%(RootDir)%(Directory)%(Filename).exe')" />
+      <BrimBuildFile Include="@(BrimOutput)" />
+      <BrimBuildFile Include="@(BrimOutput->'%(RootDir)%(Directory)%(Filename).deps.json')" />
+      <BrimBuildFile Include="@(BrimOutput->'%(RootDir)%(Directory)%(Filename).runtimeconfig.json')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(BrimBuildFile)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <FileWrites Include="@(BrimBuildFile->'$(OutDir)%(Filename)%(Extension)')" />
+    </ItemGroup>
+  </Target>
 
   <!-- The release build publishes the sensor service first and passes its SHA-256 here: the copy downloaded when the user turns
        enhanced sensors on must match it (Native.SensorSetup). A build without it uses DeckIsland.Sensors.exe beside DeckIsland.exe. -->

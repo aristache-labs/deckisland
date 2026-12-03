@@ -120,11 +120,16 @@ public partial class MainWindow
     }
     private void ApplyDefaultMusicPage()
     {
+        // Opened for a page of its own (the recent notices from a notice on the island), the panel keeps that page.
+        if (_keepPageOnOpen) return;
         // A page hotkey opens on its page and remembers it, as choosing it on the page switch does (MainWindow.Hotkeys.cs).
         // Opened from the file transfer's count on the island, the panel opens on the clipboard and file transfer page.
         var wanted = _hotkeyPage ?? (DeckPages.Shown(Settings, DeckPage.Clipboard) && OpensOnTransfer() ? DeckPage.Clipboard : (DeckPage?)null)
             ?? (DeckPages.Shown(Settings, DeckPage.ScreenTime) && PointerOnScreenTime() ? DeckPage.ScreenTime : (DeckPage?)null)
-            ?? (DeckPages.Shown(Settings, DeckPage.Calendar) && (OpensOnCalendarNotice() || PointerOnNextEvent()) ? DeckPage.Calendar : (DeckPage?)null) ?? DeckPages.Opening(Settings.DefaultPage) ?? _page;
+            // From the unread notices' count, on the page that lists them.
+            ?? (DeckPages.Shown(Settings, DeckPage.Notifications) && (PointerOnNotices() || PointerOnAgents()) ? DeckPage.Notifications : (DeckPage?)null)
+            ?? (DeckPages.Shown(Settings, DeckPage.Calendar) && (OpensOnCalendarNotice() || PointerAgendaView() is not null) ? DeckPage.Calendar : (DeckPage?)null) ?? DeckPages.Opening(Settings.DefaultPage) ?? _page;
+        if (wanted == DeckPage.Calendar && PointerAgendaView() is { } view) OpenAgendaFromStrip(view);
         if (wanted != _page && DeckPages.Shown(Settings, wanted)) SelectPage(wanted, remember: _hotkeyPage is not null);
         // The clipboard page builds nothing while the panel is closed (RenderShelf), the page switch just above included: it is
         // built now, as the panel opens on it.
@@ -136,7 +141,13 @@ public partial class MainWindow
     {
         if (!DeckPages.Shown(Settings, page)) return;
         bool changed = CurrentPage != page;
-        if (changed) { CloseSourceMenu(); PageToolTips.CloseWithin(PageContent(CurrentPage)); }
+        if (changed)
+        {
+            CloseSourceMenu();
+            PageToolTips.CloseWithin(PageContent(CurrentPage));
+            if (CurrentPage == DeckPage.Calendar) LeaveAgenda();
+            if (CurrentPage == DeckPage.Notifications) CloseNoticeForm();
+        }
         if (changed && _expanded && !_preview)
         {
             // Start before resizing: the shrinking surface can immediately fire MouseLeave.
@@ -148,9 +159,14 @@ public partial class MainWindow
         var from = PageContent(before);
         var picture = animate ? PageHandover.Capture(from) : null;
         var place = PageHandover.Place(from);
+        // The notice the page puts in front counts as read before the page is built (ShowPage builds it): marked after, the whole
+        // page was built a second time in the middle of the switch.
+        if (page == DeckPage.Notifications && changed && _expanded) NoticesPageShown();
         ShowPage(page, animatePage: changed && _expanded && !_preview);
         bool back = Settings.PageOrder.IndexOf(page) < Settings.PageOrder.IndexOf(before);
         _handover.Send(picture, place, PageContent(page), back ? Handover.Back : Handover.Forward);
+        // Chosen again while it shows (a notice opened on an open panel): the page starts again from what is unread now.
+        if (page == DeckPage.Notifications && !changed && _expanded) NoticesPageShown();
     }
     // The page chosen on another display's panel (App.PageChosen).
     internal void FollowPage(DeckPage page) { if (CurrentPage != page) SelectPage(page, remember: false); }
@@ -284,6 +300,7 @@ public partial class MainWindow
         KeepHeaderGap();
         OrderPageButtons();
         if (!IsShelfPage) { ShelfToolbar.Visibility = Visibility.Collapsed; ShelfSearchButton.Visibility = Visibility.Collapsed; }
+        UpdateNoticeBadge();
         PortsButton.Visibility = IsMonitorPage ? Visibility.Visible : Visibility.Collapsed;
         PortsButton.ToolTip = Loc.T("监听端口", "Listening ports"); AutomationProperties.SetName(PortsButton, Loc.T("监听端口", "Listening ports"));
         if (!IsMonitorPage) ShowPorts(false);
@@ -1316,14 +1333,16 @@ public partial class MainWindow
         var devices = Show(CompactPart.Devices) ? CompactDevices(scale) : null;
         var weather = Show(CompactPart.Weather) ? CompactWeather(scale) : null;
         var screenTime = Show(CompactPart.ScreenTime) ? CompactScreenTime(scale) : null;
-        var nextEvent = Show(CompactPart.NextEvent) ? CompactNextEvent(scale) : null;
+        var nextEvent = Show(CompactPart.NextEvent) ? CompactAgenda(scale) : null;
+        // The unread notices' icons and count (MainWindow.NoticeStrip.cs); with no width of their own they shrink a step at a time.
+        var notices = Show(CompactPart.Notices) ? CompactAttention(scale, 0) : null;
         // The date (Minimal only) takes the focus slot: a running session leaves Minimal showing only the session.
         var focus = CaptureBadge(scale) ?? (Show(CompactPart.Focus) ? CompactFocus(scale) : CompactDate(scale));
         int spacing = Settings.CompactPartSpacing(EffectiveStyle);
         double unit = CompactMusicLayout.PartGap(scale, spacing);
         double devicesWidth = devices is null ? 0 : DevicePixels.Up(devices.PreferredWidth, dpi);
         double transferWidth = transfer?.Width ?? 0;
-        double fixedFace = FixedFace(unit, clock?.ReservedWidth ?? 0, transferWidth, devicesWidth, focus?.Width ?? 0, weather?.Width ?? 0, screenTime?.Width ?? 0, nextEvent?.Width ?? 0);
+        double fixedFace = FixedFace(unit, clock?.ReservedWidth ?? 0, transferWidth, devicesWidth, focus?.Width ?? 0, weather?.Width ?? 0, screenTime?.Width ?? 0, nextEvent?.Width ?? 0, notices?.Width ?? 0);
         // The system readings ask for the width of everything chosen, on whole device pixels; the whole ones that fit their region show.
         var strip = !FocusCompactOnly && Show(CompactPart.Monitor) && ShowsStrip ? new MonitorStrip(StripReadings, MonitorThemeColors.Strip(Settings, Look), scale,
             !(media && showCover) && !equalizer && apps.Count == 0 && text.Length == 0 && clock is null && transfer is null && devices is null, _stripPresence, dpi, _stripUnavailable = _stripAdmission.Hidden, _stripAdmission,
@@ -1383,10 +1402,10 @@ public partial class MainWindow
         double titleFloor = hasText ? Math.Min(shortest, titleWanted) : 0;
         var ringWidths = apps.Select(_ => layout.RingSize).ToList();
         bool hasRings = ringWidths.Count > 0, hasReadings = readingWidths.Count > 0;
-        bool hasWeather = weather is not null && hasFixed, hasScreenTime = screenTime is not null && hasFixed, hasNextEvent = nextEvent is not null && hasFixed;
+        bool hasWeather = weather is not null && hasFixed, hasScreenTime = screenTime is not null && hasFixed, hasNextEvent = nextEvent is not null && hasFixed, hasNotices = notices is not null && hasFixed;
         bool hasFocus = focus is not null && hasFixed;
-        int parts = (hasFocus ? 1 : 0) + (hasWeather ? 1 : 0) + (hasScreenTime ? 1 : 0) + (hasNextEvent ? 1 : 0) + (hasCover ? 1 : 0) + (hasEqualizer ? 1 : 0) + (hasClock ? 1 : 0) + (hasTransfer ? 1 : 0) + (hasDevices ? 1 : 0) + (hasText ? 1 : 0) + (hasRings ? 1 : 0) + (hasReadings ? 1 : 0);
-        double others = (hasFocus ? focus!.Width : 0) + (hasWeather ? weather!.Width : 0) + (hasScreenTime ? screenTime!.Width : 0) + (hasNextEvent ? nextEvent!.Width : 0) + (hasCover ? layout.CoverSize : 0) + (hasEqualizer ? layout.EqualizerSize : 0) + (hasClock ? clock!.ReservedWidth : 0) + (hasTransfer ? transferWidth : 0) + (hasDevices ? devicesWidth : 0) + Math.Max(0, parts - 1) * unit;
+        int parts = (hasFocus ? 1 : 0) + (hasWeather ? 1 : 0) + (hasScreenTime ? 1 : 0) + (hasNextEvent ? 1 : 0) + (hasNotices ? 1 : 0) + (hasCover ? 1 : 0) + (hasEqualizer ? 1 : 0) + (hasClock ? 1 : 0) + (hasTransfer ? 1 : 0) + (hasDevices ? 1 : 0) + (hasText ? 1 : 0) + (hasRings ? 1 : 0) + (hasReadings ? 1 : 0);
+        double others = (hasFocus ? focus!.Width : 0) + (hasWeather ? weather!.Width : 0) + (hasScreenTime ? screenTime!.Width : 0) + (hasNextEvent ? nextEvent!.Width : 0) + (hasNotices ? notices!.Width : 0) + (hasCover ? layout.CoverSize : 0) + (hasEqualizer ? layout.EqualizerSize : 0) + (hasClock ? clock!.ReservedWidth : 0) + (hasTransfer ? transferWidth : 0) + (hasDevices ? devicesWidth : 0) + Math.Max(0, parts - 1) * unit;
         double pool = SnapDown(contentWidth, dpi) - others - titleShare;
         // Too short for both narrowest windows, the title gives way down to its shortest.
         double needed = CompactSpacing.Minimum(ringWidths, layout.RingGap) + CompactSpacing.Minimum(readingWidths, strip?.Gap ?? 0);
@@ -1424,6 +1443,7 @@ public partial class MainWindow
             else if (part == CompactPart.Weather && hasWeather) shown.Add((part, new(weather!.Width)));
             else if (part == CompactPart.ScreenTime && hasScreenTime) shown.Add((part, new(screenTime!.Width)));
             else if (part == CompactPart.NextEvent && hasNextEvent) shown.Add((part, new(nextEvent!.Width)));
+            else if (part == CompactPart.Notices && hasNotices) shown.Add((part, new(notices!.Width)));
             else if (part == CompactPart.Devices && hasDevices) shown.Add((part, new(devicesWidth)));
         }
         int title = shown.FindIndex(entry => entry.Part is CompactPart.Music);
@@ -1459,6 +1479,9 @@ public partial class MainWindow
                 case CompactPart.NextEvent:
                     if (room < nextEvent!.Width || left + nextEvent.Width > grid.Width + .01) continue;
                     element = CompactRegion(nextEvent, room, nextEvent.Width, nextEvent.Height, row, RegionAnchor.Left, dpi); break;
+                case CompactPart.Notices:
+                    if (room < notices!.Width || left + notices.Width > grid.Width + .01) continue;
+                    element = CompactRegion(notices, room, notices.Width, notices.Height, row, RegionAnchor.Left, dpi); break;
                 case CompactPart.Devices:
                     devices!.Width = devicesWidth;
                     element = CompactRegion(devices, room, devicesWidth, devices.Height, row, RegionAnchor.Left, dpi); break;

@@ -136,7 +136,7 @@ public sealed partial class SettingsWindow
             _calendarEditing = null;
             ShowPage(_page);
             await _app.RefreshCalendar();
-            if (_page == ConnectionsSettingsPage) ShowPage(_page);
+            if (_page == MailSettingsPage) ShowPage(_page);
         }, primary: true);
         cancel.Margin = new Thickness(0, 0, 8, 0);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 4, 0, 10), Children = { cancel, save } };

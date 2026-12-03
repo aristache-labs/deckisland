@@ -1,7 +1,9 @@
+using DeckIsland.Core.Agenda;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using DeckIsland.Core.Notices;
 
 namespace DeckIsland.Core;
 
@@ -90,14 +92,15 @@ public enum QuotaRingStyle { Nested = 0, Single = 1 }
 // 9 was the retired Reminders part, still found in saved files, so Date is 10.
 // FPS and usage in the collapsed row: never, while an app is full screen, or always.
 public enum GamingMode { Off, FullScreen, Always }
-public enum CompactPart { Rings, Music, Monitor, Equalizer, Clock, Transfer, Devices, Weather, Focus, Date = 10, ScreenTime = 11, NextEvent = 12 }
+// Notices: the unread notices' count (MainWindow.NoticeStrip.cs, ported from BrimDeck).
+public enum CompactPart { Rings, Music, Monitor, Equalizer, Clock, Transfer, Devices, Weather, Focus, Date = 10, ScreenTime = 11, NextEvent = 12, Notices = 13 }
 public static class CompactParts
 {
     // The order of new settings and of restoring the defaults: the equalizer and the clock come last.
-    public static IReadOnlyList<CompactPart> Default { get; } = [CompactPart.Rings, CompactPart.Music, CompactPart.Monitor, CompactPart.Transfer, CompactPart.Devices, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Weather, CompactPart.ScreenTime, CompactPart.NextEvent, CompactPart.Focus];
+    public static IReadOnlyList<CompactPart> Default { get; } = [CompactPart.Rings, CompactPart.Music, CompactPart.Monitor, CompactPart.Transfer, CompactPart.Devices, CompactPart.Notices, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Weather, CompactPart.ScreenTime, CompactPart.NextEvent, CompactPart.Focus];
     // The order in which parts missing from a saved file are added after its own. A file saved before the equalizer and the clock
     // were put in order adds them after its parts, the clock last, where they stood; the devices' batteries (1.3.0) join last.
-    private static readonly IReadOnlyList<CompactPart> Missing = [CompactPart.Rings, CompactPart.Music, CompactPart.Monitor, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Transfer, CompactPart.Devices, CompactPart.Weather, CompactPart.Focus, CompactPart.ScreenTime, CompactPart.NextEvent];
+    private static readonly IReadOnlyList<CompactPart> Missing = [CompactPart.Rings, CompactPart.Music, CompactPart.Monitor, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Transfer, CompactPart.Devices, CompactPart.Weather, CompactPart.Focus, CompactPart.ScreenTime, CompactPart.NextEvent, CompactPart.Notices];
     // Each known part once, in the saved order; a part missing from the file takes its place after the others.
     public static List<CompactPart> Normalize(IEnumerable<CompactPart>? order) => [.. (order ?? []).Where(part => Enum.IsDefined(part)).Concat(Missing).Distinct()];
 }
@@ -796,7 +799,6 @@ public sealed class DeckSettings
     public bool NotificationsPage { get; set; } = true;
     public double NotificationsWidth { get; set; } = 490;
     public double NotificationsHeight { get; set; } = 280;
-    public bool NotificationClockTimes { get; set; }
     // The Calls tab, the call timer (how long the microphone has been open) and the readout when the microphone is muted or unmuted.
     public bool CallsPage { get; set; } = true;
     private const double DefaultCallsWidth = 450, DefaultCallsHeight = 200;
@@ -861,6 +863,53 @@ public sealed class DeckSettings
     // The most a notification whose text scrolls (HudScroll) stays, in seconds.
     public int NotificationScrollSeconds { get; set; } = 10;
     public bool KeepNoticesLonger { get; set; }
+    // Dynamic notices (see Notices/), ported from BrimDeck. MirrorNotifications, NotificationSeconds and KeepNoticesLonger are the
+    // older mirror's switches, which SettingsMigrations.NoticesFromMirror carries over. Arriving notices show on the collapsed
+    // island (NoticeIsland) and the expanded panel has the notices page (NotificationsPage); notices are received while either
+    // switch of any profile is on (NoticesEnabled); each source has its own switch besides.
+    public bool NoticeIsland { get; set; } = true;
+    [JsonIgnore] public bool NoticesEnabled => NoticeIsland || NotificationsPage || (Profiles ?? []).Any(profile => profile.Id != CurrentProfile && profile.Values is { } values
+        && (Switched(values, nameof(NoticeIsland)) || Switched(values, nameof(NotificationsPage))));
+    private static bool Switched(JsonObject values, string name) => values[name] is System.Text.Json.Nodes.JsonValue value && value.TryGetValue(out bool on) && on;
+    // The WSL distributions whose notices are received (by name). None by default: not every PC has WSL, and the agent is
+    // copied into a distribution only once the user chooses it.
+    public List<string> NoticeWslDistros { get; set; } = [];
+    // brim notify list and remove reach every notice, an application's notifications included, and remove takes a Windows one
+    // out of Windows' notification center too. Off by default: any program of the user can run brim (NoticeEntries).
+    public bool NoticeCommandAccess { get; set; }
+    // How each level looks on the island; an application may have its own (NoticeAppRule.Styles).
+    public NoticeLevelStyles NoticeStyles { get; set; } = new();
+    // How long a level-3 notice stays on the island at most, in seconds (its sender may ask for less), MinNoticeStay to MaxNoticeStay.
+    public int NoticeStaySeconds { get; set; } = 60;
+    public const int MinNoticeStay = 10, MaxNoticeStay = 180;
+    // How loud the notices' sounds play, 0 to 100 (NoticeSounds.Gain); 0 plays none.
+    public int NoticeSoundVolume { get; set; } = NoticeSounds.DefaultVolume;
+    // The collapsed count of unread notices shows the icons of the applications they came from before the number; off, a bell.
+    public bool NoticeStripIcons { get; set; } = true;
+    // The notices' part shows the coding agents' sessions too, before the unread notices.
+    public bool NoticeStripAgents { get; set; } = true;
+    // The sessions' icons and the applications' icons stack in one group; off, two groups side by side, each with its own words.
+    public bool NoticeAgentsMerged { get; set; }
+    // With the panel opening on hover, a notice on the notch or the capsule does not open it while the pointer rests on it, so that
+    // the notice's buttons can be clicked (NoticeActions.OnIsland).
+    public bool NoticeHoverStays { get; set; }
+    // Recognises a verification code in a notice and offers a button that copies it (NoticeCodes).
+    public bool NoticeCodeCopy { get; set; } = true;
+    // With NoticeCodeCopy on, the code is also hidden behind dots wherever the notice is shown.
+    public bool NoticeCodes { get; set; }
+    // Whether a recognised code is hidden: both switches on.
+    [JsonIgnore] public bool CodesHidden => NoticeCodeCopy && NoticeCodes;
+    // Holds notices back during a Windows focus session or presentation mode.
+    public bool NoticeRespectFocus { get; set; } = true;
+    // Notices are held back until this time (DeckIsland's own pause); null when not paused.
+    public DateTimeOffset? NoticesPausedUntil { get; set; }
+    // The recent notices are saved for NoticeHistoryHours; with NoticeHistory off they are kept in memory only, until DeckIsland exits.
+    public bool NoticeHistory { get; set; } = true;
+    public int NoticeHistoryHours { get; set; } = 24;
+    public List<NoticeAppRule> NoticeApps { get; set; } = [];
+    public NoticeAppRule? NoticeRule(string appKey) => NoticeApps.FirstOrDefault(rule => rule.Key == appKey);
+    // Whether a source's notices are received: a listed-only source while it is listed, any other source unless switched off.
+    public bool NoticeReceives(string appKey) => NoticeRule(appKey) is { } rule ? rule.Enabled : !NoticeKeys.ListedOnly(appKey);
     public bool HudVolume { get; set; } = true;
     public bool HudBrightness { get; set; } = true;
     public bool HudBattery { get; set; } = true;
@@ -921,6 +970,64 @@ public sealed class DeckSettings
     public bool NotchNextEvent { get; set; } = true;
     public bool CapsuleNextEvent { get; set; } = true;
     public bool ShowsNextEvent(CompactStyle style) => style == CompactStyle.Notch ? NotchNextEvent : style == CompactStyle.Capsule && CapsuleNextEvent;
+    // The notch and the capsule each show the unread notices (CompactPart.Notices); shown only while there is any. Off by default.
+    // The count needs the page that lists the notices (DeckPage.Notifications).
+    public bool NotchNotices { get; set; }
+    public bool CapsuleNotices { get; set; }
+    // The coding agents found on this PC the last time the settings looked (AgentHarnesses ids), listed again without looking.
+    // The planner's habits. AgendaWeekStart: the first day of its weeks. AgendaEventMinutes: how long a new event lasts
+    // (AgendaCalendar.EventLengths). AgendaRemindTimed and AgendaRemindAllDay: a new event's reminder, in minutes before its start
+    // as AgendaEvent.Remind counts them, null for none (AgendaReminders). AgendaSnoozeMinutes: how long the island's button puts a
+    // reminder off (AgendaReminders.SnoozeChoices). AgendaLeftTodos: what becomes of unfinished to-dos of earlier days.
+    // AgendaDoneTodos: where a day's ticked to-dos show. AgendaFromNotices: a notice that names a time offers to add it as an
+    // event; off, the time is not looked for, and the notice can still be added by hand.
+    public AgendaStripMode AgendaStripMode { get; set; }
+    public bool AgendaStripEvents { get; set; } = true;
+    public bool AgendaStripTodos { get; set; } = true;
+    public bool AgendaStripNote { get; set; } = true;
+    public AgendaStripEventForm AgendaStripEventForm { get; set; }
+    public AgendaStripTodoForm AgendaStripTodoForm { get; set; }
+    public AgendaView AgendaView { get; set; }
+    public bool AgendaBlocks { get; set; }
+    public AgendaWeekStart AgendaWeekStart { get; set; }
+    public int AgendaEventMinutes { get; set; } = AgendaCalendar.DefaultEventLength;
+    public int? AgendaRemindTimed { get; set; } = AgendaReminders.DefaultTimed;
+    public int? AgendaRemindAllDay { get; set; } = AgendaReminders.DefaultAllDay;
+    public int AgendaSnoozeMinutes { get; set; } = AgendaReminders.DefaultSnooze;
+    public AgendaLeftTodos AgendaLeftTodos { get; set; }
+    public AgendaDoneTodos AgendaDoneTodos { get; set; }
+    public bool AgendaFromNotices { get; set; } = true;
+    // A new event's reminder as the settings have it: for a timed event or for an all-day one.
+    public int? AgendaRemind(bool allDay) => allDay ? AgendaRemindAllDay : AgendaRemindTimed;
+
+    public List<Mail.MailAccount> MailAccounts { get; set; } = [];
+
+    public List<string> AgentHarnessesFound { get; set; } = [];
+    // The coding agents (AgentHarnesses ids) whose approvals, and whose questions, are answered on the island although the tool
+    // then shows no prompt of its own while the island waits (AgentHarness.HoldsApprovals, HoldsQuestions). A tool not listed
+    // asks in its own window as it always does, and the island only tells that it waits.
+    public List<string> AgentApprovalsHeld { get; set; } = [];
+    public List<string> AgentQuestionsHeld { get; set; } = [];
+    // The coding agents (AgentHarnesses ids) a session of which has reported since their hooks were last installed or
+    // updated: the settings page says "connected" for these, and what is still to do in the tool for the others.
+    public List<string> AgentHarnessesSeen { get; set; } = [];
+    // How the coding agents' moments show on the island (DeckIsland.Core.Agents.AgentStyle): the default first, then the
+    // user's own. AgentStyleOf names the style of each tool that does not use the default, by AgentHarnesses id.
+    public List<DeckIsland.Core.Agents.AgentStyle> AgentStyles { get; set; } = [DeckIsland.Core.Agents.AgentStyle.Default()];
+    public Dictionary<string, string> AgentStyleOf { get; set; } = new(StringComparer.Ordinal);
+
+    // The style a tool's moments show with: its own choice, else the default. A tool the settings do not know (one connected
+    // by hand) uses the default.
+    public DeckIsland.Core.Agents.AgentStyle AgentStyleFor(string? harness)
+    {
+        var styles = AgentStyles is { Count: > 0 } ? AgentStyles : [DeckIsland.Core.Agents.AgentStyle.Default()];
+        return harness is not null && AgentStyleOf is not null && AgentStyleOf.TryGetValue(harness, out var id) && styles.FirstOrDefault(style => style.Id == id) is { } chosen ? chosen : styles[0];
+    }
+    // The expanded page shows a line under memory and network with the frame rate of the program in front, its name and its display's
+    // refresh rate (FrameRates). Off by default; read only while the page is open, and only where the user may read Windows' frame
+    // The coding agents show within the notices' part (NoticeStripAgents).
+    public bool ShowsAgents(CompactStyle style) => NoticeStripAgents && style switch { CompactStyle.Notch => NotchNotices, CompactStyle.Capsule => CapsuleNotices, _ => false };
+    public bool ShowsNotices(CompactStyle style) => DeckPages.Shown(this, DeckPage.Notifications) && style switch { CompactStyle.Notch => NotchNotices, CompactStyle.Capsule => CapsuleNotices, _ => false };
 
     public bool DevicesPage { get; set; } = true;
     public double DevicesWidth { get; set; } = 460;
@@ -1121,6 +1228,16 @@ public sealed class DeckSettings
         copy.FullscreenRules = FullscreenRules.Select(rule => rule with { }).ToList();
         copy.IgnoredMediaApps = [.. IgnoredMediaApps ?? []];
         copy.DeviceChoices = [.. (DeviceChoices ?? []).Select(device => device.Copy())];
+        copy.NoticeWslDistros = [.. NoticeWslDistros ?? []];
+        copy.NoticeApps = (NoticeApps ?? []).Select(rule => rule.Copy()).ToList();
+        copy.NoticeStyles = (NoticeStyles ?? new()).Copy();
+        copy.MailAccounts = (MailAccounts ?? []).Select(account => account.Copy()).ToList();
+        copy.AgentHarnessesFound = [.. AgentHarnessesFound ?? []];
+        copy.AgentApprovalsHeld = [.. AgentApprovalsHeld ?? []];
+        copy.AgentQuestionsHeld = [.. AgentQuestionsHeld ?? []];
+        copy.AgentHarnessesSeen = [.. AgentHarnessesSeen ?? []];
+        copy.AgentStyles = [.. (AgentStyles ?? []).Select(style => style.Copy())];
+        copy.AgentStyleOf = new(AgentStyleOf ?? [], StringComparer.Ordinal);
         copy.Profiles = [.. (Profiles ?? []).Select(profile => profile.Copy())];
         copy.ProfileRules = [.. (ProfileRules ?? []).Select(rule => rule.Copy())];
         return copy;
@@ -1389,6 +1506,45 @@ public sealed class DeckSettings
         DisplayMonitors = (DisplayMonitors ?? []).OfType<ChosenDisplay>().Where(d => !string.IsNullOrWhiteSpace(d.Id))
             .Select(d => d with { Id = d.Id.Trim(), Name = (d.Name ?? "").Trim() }).DistinctBy(d => d.Id).ToList();
         if (Display == DisplayPlacement.Chosen && DisplayMonitors.Count == 0) Display = DisplayPlacement.Primary;
+        NoticeWslDistros = (NoticeWslDistros ?? []).Where(name => name is not null).Select(name => name.Trim()).Where(NoticeIntake.IsDistroName).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        NoticeStaySeconds = Math.Clamp(NoticeStaySeconds, MinNoticeStay, MaxNoticeStay);
+        NoticeStyles ??= new();
+        NoticeStyles.Normalize();
+        if (!Enum.IsDefined(AgendaStripMode)) AgendaStripMode = AgendaStripMode.Auto;
+        if (!Enum.IsDefined(AgendaStripEventForm)) AgendaStripEventForm = AgendaStripEventForm.Title;
+        if (!Enum.IsDefined(AgendaStripTodoForm)) AgendaStripTodoForm = AgendaStripTodoForm.Count;
+        if (!Enum.IsDefined(AgendaView)) AgendaView = AgendaView.Events;
+        if (!Enum.IsDefined(AgendaWeekStart)) AgendaWeekStart = AgendaWeekStart.Monday;
+        if (!AgendaCalendar.EventLengths.Contains(AgendaEventMinutes)) AgendaEventMinutes = AgendaCalendar.DefaultEventLength;
+        // A reminder out of range for its kind of event is none, as an event's own is (AgendaReminders.Normalize).
+        AgendaRemindTimed = AgendaReminders.Normalize(AgendaRemindTimed, false);
+        AgendaRemindAllDay = AgendaReminders.Normalize(AgendaRemindAllDay, true);
+        if (!AgendaReminders.SnoozeChoices.Contains(AgendaSnoozeMinutes)) AgendaSnoozeMinutes = AgendaReminders.DefaultSnooze;
+        if (!Enum.IsDefined(AgendaLeftTodos)) AgendaLeftTodos = AgendaLeftTodos.Ask;
+        if (!Enum.IsDefined(AgendaDoneTodos)) AgendaDoneTodos = AgendaDoneTodos.Stay;
+        MailAccounts = Mail.MailAccount.Normalize(MailAccounts);
+        AgentHarnessesFound = [.. (AgentHarnessesFound ?? []).Where(id => id is { Length: > 0 }).Distinct(StringComparer.Ordinal)];
+        AgentApprovalsHeld = [.. (AgentApprovalsHeld ?? []).Where(id => id is { Length: > 0 }).Distinct(StringComparer.Ordinal)];
+        AgentQuestionsHeld = [.. (AgentQuestionsHeld ?? []).Where(id => id is { Length: > 0 }).Distinct(StringComparer.Ordinal)];
+        AgentHarnessesSeen = [.. (AgentHarnessesSeen ?? []).Where(id => id is { Length: > 0 }).Distinct(StringComparer.Ordinal)];
+        AgentStyles = DeckIsland.Core.Agents.AgentStyle.Normalize(AgentStyles);
+        // A tool keeps its choice only while that style exists and is not the default, which needs no entry.
+        AgentStyleOf = (AgentStyleOf ?? []).Where(pair => pair.Key is { Length: > 0 } && pair.Value != DeckIsland.Core.Agents.AgentStyle.DefaultId && AgentStyles.Any(style => style.Id == pair.Value))
+            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+        NoticeSoundVolume = Math.Clamp(NoticeSoundVolume, 0, 100);
+        NoticeHistoryHours = Math.Clamp(NoticeHistoryHours, 1, 24 * 30);
+        NoticeApps = (NoticeApps ?? []).Where(rule => rule is not null && !string.IsNullOrWhiteSpace(rule.Key)).DistinctBy(rule => rule.Key).Take(500).ToList();
+        foreach (var rule in NoticeApps)
+        {
+            rule.Name = (rule.Name ?? "").Trim();
+            rule.AccentColor = AppPresets.NormalizeColor(rule.AccentColor);
+            // The levels are fixed: a level chosen before only says whether the notices show on the island.
+            rule.Level = rule.Level == NoticeLevel.Silent ? NoticeLevel.Silent : NoticeLevel.Auto;
+            rule.Styles?.Normalize();
+            // Looks put aside are only kept while the general ones are followed.
+            if (rule.Styles is not null) rule.SavedStyles = null;
+            rule.SavedStyles?.Normalize();
+        }
         Core.Profiles.Normalize(this);
     }
 }

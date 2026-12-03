@@ -74,24 +74,3 @@ public static class HudFormat
     public static bool Ignored(IEnumerable<string> ignored, string name) =>
         ignored.Any(item => string.Equals(item.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? item[..^4] : item, name, StringComparison.OrdinalIgnoreCase));
 }
-
-// The notices the island has shown: the last 24, newest first.
-public sealed record NoticeItem(string App, string Title, string Body, DateTimeOffset At, byte[]? Picture = null, string? AppId = null);
-
-public sealed class NoticeLog
-{
-    public const int Capacity = 24;
-    private readonly List<NoticeItem> _items = [];
-
-    public IReadOnlyList<NoticeItem> Items => _items;
-
-    public void Add(NoticeItem item)
-    {
-        _items.Insert(0, item);
-        if (_items.Count > Capacity) _items.RemoveRange(Capacity, _items.Count - Capacity);
-    }
-
-    public void Remove(NoticeItem item) => _items.Remove(item);
-
-    public void Clear() => _items.Clear();
-}

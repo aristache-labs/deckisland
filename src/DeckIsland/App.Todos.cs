@@ -1,4 +1,5 @@
 using DeckIsland.Core;
+using DeckIsland.Core.Agenda;
 
 namespace DeckIsland;
 
@@ -15,11 +16,12 @@ public partial class App
 
     internal event Action? TodosChanged;
 
+    internal string TodayNote => Agenda.Book.Note(DateOnly.FromDateTime(DateTime.Today)) ?? "";
+
     // The note is kept as it is typed; the widget draws it again on its next tick.
     internal void SetNote(string text)
     {
-        Settings.NoteText = text.Length <= DeckSettings.MaxNoteLength ? text : text[..DeckSettings.MaxNoteLength];
-        QueueSave();
+        Agenda.Book.SetNote(DateOnly.FromDateTime(DateTime.Today), text.Length <= DeckSettings.MaxNoteLength ? text : text[..DeckSettings.MaxNoteLength]);
     }
 
     // The Scratchpad's drafts and language are kept as they change, like the note.

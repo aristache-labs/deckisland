@@ -82,7 +82,10 @@ public partial class MainWindow
         // The crescent fills its whole box where the other marks leave air around them (the sun's rays, a cloud's curves), so at
         // the same height it read larger than the rings and text beside it.
         if (icon == "☾") iconHeight = CompactMusicLayout.Whole(iconHeight * MoonShrink);
-        var mark = WeatherLineIcon(icon, iconHeight, text.Foreground, matchHeight: nested);
+        var picture = Settings.ColourfulWeatherCard && !Look.HighContrast ? ColourfulWeatherIcon(icon, animate: false) : null;
+        var mark = picture is not null
+            ? new Viewbox { Width = iconHeight, Height = iconHeight, VerticalAlignment = VerticalAlignment.Center, Child = picture }
+            : WeatherLineIcon(icon, iconHeight, text.Foreground, matchHeight: nested);
         if (nested && mark is Path path && path.Data.Bounds is { Height: > 0 } bounds)
             path.Width = Math.Min(statusSize, path.StrokeThickness + (iconHeight - path.StrokeThickness) * bounds.Width / bounds.Height);
         mark.Margin = vertical ? new Thickness(0, 0, 0, 2 * scale) : new Thickness(0, 0, (Settings.QuotaRingStyle == QuotaRingStyle.Nested ? 5 : 3) * scale, 0);

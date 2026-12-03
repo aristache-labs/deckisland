@@ -35,6 +35,7 @@ internal static class UI
     public static string Primary => PanelTheme.Hex("textPrimary");
     public static string Secondary => PanelTheme.Hex("textSecondary");
     public static string Tertiary => PanelTheme.Hex("textTertiary");
+    public static string Reminder => PanelTheme.Hex("reminder");
     public static string Hairline => PanelTheme.Hex("hairline");
     public static string Track => PanelTheme.Hex("track");
     public static string Fill => PanelTheme.Hex("fill");
@@ -85,6 +86,19 @@ internal static class UI
         [new CustomPopupPlacement(new Point(target.Width - popup.Width, target.Height + ToolTipGap), PopupPrimaryAxis.Horizontal)];
     public static ToolTip LeftwardToolTip(object content) => new() { Content = content, Placement = PlacementMode.Custom, CustomPopupPlacementCallback = Leftward };
     // A single line whose height is exactly the given value, independent of the font's own line box.
+    // A single line whose visible ink is centred in a box of the given height. Chinese text falls back to Microsoft YaHei UI inside
+    // a line laid out for Segoe UI, which leaves its ink off centre in a short button; this moves it by the ink's own bounds.
+    public static TextBlock InkCentered(string text, double size, double height, string color, FontWeight? weight = null)
+    {
+        var block = Line(text, size, color, weight);
+        block.FontFamily = PanelFont;
+        block.VerticalAlignment = VerticalAlignment.Top;
+        var ink = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            new Typeface(PanelFont, FontStyles.Normal, weight ?? FontWeights.Normal, FontStretches.Normal), size, System.Windows.Media.Brushes.Black, 1).BuildGeometry(new Point()).Bounds;
+        block.Margin = new Thickness(0, ink.IsEmpty ? 0 : (height - ink.Height) / 2 - ink.Top, 0, 0);
+        return block;
+    }
+
     public static TextBlock Fixed(string text, double size, double lineHeight, string color, FontWeight? weight = null, FontFamily? font = null)
     {
         var block = Centered(text, size, color, weight, font);

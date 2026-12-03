@@ -90,7 +90,6 @@ public partial class MainWindow
         ReminderAlertId = null;
         _reminderAlertSnooze = null;
         ReminderAlertContent.Child = null;
-        _app.StopReminderAlarm();
     }
 
     private void ReminderChanged()

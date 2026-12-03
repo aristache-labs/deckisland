@@ -173,7 +173,7 @@ public partial class MainWindow
     {
         if (UsageContent is null) return;
         CalendarContent.Visibility = CurrentPage == DeckPage.Calendar ? Visibility.Visible : Visibility.Collapsed;
-        if (CurrentPage == DeckPage.Calendar) { RenderCalendar(); return; }
+        if (CurrentPage == DeckPage.Calendar) { RenderAgendaPage(); return; }
         ScreenTimeContent.Visibility = CurrentPage == DeckPage.ScreenTime ? Visibility.Visible : Visibility.Collapsed;
         if (CurrentPage == DeckPage.ScreenTime) { RenderScreenTime(); return; }
         VaultContent.Visibility = CurrentPage == DeckPage.Vault ? Visibility.Visible : Visibility.Collapsed;
@@ -193,8 +193,9 @@ public partial class MainWindow
         if (CurrentPage == DeckPage.Terminal) { RenderTerminal(); return; }
         CallsContent.Visibility = CurrentPage == DeckPage.Calls ? Visibility.Visible : Visibility.Collapsed;
         if (CurrentPage == DeckPage.Calls) { NotificationsContent.Visibility = RemindersContent.Visibility = Visibility.Collapsed; RenderCalls(); return; }
-        NotificationsContent.Visibility = CurrentPage == DeckPage.Notifications ? Visibility.Visible : Visibility.Collapsed;
-        if (CurrentPage == DeckPage.Notifications) { RemindersContent.Visibility = Visibility.Collapsed; RenderNotifications(); return; }
+        // The notices page shows its own content (ShowPageContent): whether it was hidden tells it that it is coming into view.
+        if (CurrentPage == DeckPage.Notifications) { RemindersContent.Visibility = Visibility.Collapsed; RenderNoticesPage(); return; }
+        NotificationsContent.Visibility = Visibility.Collapsed;
         RemindersContent.Visibility = CurrentPage == DeckPage.Reminders ? Visibility.Visible : Visibility.Collapsed;
         if (CurrentPage == DeckPage.Reminders) { RenderReminders(); return; }
         if (IsMusicPage) { RenderMusic(); return; }

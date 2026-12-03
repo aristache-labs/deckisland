@@ -203,9 +203,9 @@ public partial class SettingsWindow
     }
 
     // A slider and its number box together, the same length on every slider row.
-    private Grid InlineSlider(string title, double value, double min, double max, double tick, string unit, Action<double> changed, string? help = null, bool keepPreview = false)
+    private Grid InlineSlider(string title, double value, double min, double max, double tick, string unit, Action<double> changed, string? help = null, bool keepPreview = false, double[]? steps = null)
     {
-        var controls = NumericControls(title, value, min, max, tick, unit, changed);
+        var controls = NumericControls(title, value, min, max, tick, unit, changed, steps);
         if (keepPreview) { KeepPreview(controls.Slider); KeepPreview(controls.Number); }
         var panel = new Grid { Width = SliderColumn };
         panel.ColumnDefinitions.Add(new ColumnDefinition());

@@ -55,7 +55,8 @@ public partial class MainWindow
         var devices = Show(CompactPart.Devices) ? CompactDevices(scale) : null;
         var weather = Show(CompactPart.Weather) ? CompactWeather(scale, vertical: true) : null;
         var screenTime = Show(CompactPart.ScreenTime) ? CompactScreenTime(scale, vertical: true) : null;
-        var nextEvent = Show(CompactPart.NextEvent) ? CompactNextEvent(scale, vertical: true) : null;
+        var nextEvent = Show(CompactPart.NextEvent) ? CompactAgendaColumn(scale, column) : null;
+        var notices = Show(CompactPart.Notices) ? CompactAttention(scale, 0) : null;
         // The date (Minimal only) takes the focus slot: a running session leaves Minimal showing only the session.
         var focus = CaptureBadge(scale) ?? (Show(CompactPart.Focus) ? CompactFocus(scale) : CompactDate(scale));
         var layout = CompactMusicLayout.Calculate(10000, scale, media, apps.Count, text.Length > 0, FixedFace(CompactMusicLayout.Gap(scale), clock?.ReservedWidth ?? 0, transfer?.Width ?? 0, devices?.PreferredWidth ?? 0), 0, equalizer, Settings.EqualizerBars, ring: QuotaRing.Diameter(Settings.QuotaRingStyle));
@@ -136,6 +137,11 @@ public partial class MainWindow
                     Add(focus, focus.Height); break;
                 case CompactPart.NextEvent when nextEvent is not null && nextEvent.Width <= column:
                     Add(nextEvent, nextEvent.Height); break;
+                case CompactPart.Notices when notices is not null:
+                    // Narrower steps of the count until it fits the column (CompactAttention's levels).
+                    for (int level = 1; level < AttentionLevels && notices.Width > column + .5; level++) notices = CompactAttention(scale, level) ?? notices;
+                    if (notices.Width <= column) Add(notices, notices.Height);
+                    break;
                 case CompactPart.ScreenTime when screenTime is not null && screenTime.Width <= column:
                     Add(screenTime, screenTime.Height); break;
                 case CompactPart.Weather when weather is not null && weather.Width <= column:

@@ -32,6 +32,10 @@ public partial class App : Application
     public AppUpdates Updates { get; internal set; } = null!;
     // The main panel. It owns the tray icon, reads the usage data and takes the settings preview; every other chosen
     // monitor gets a panel that shows the same data.
+    internal AgendaCenter Agenda { get; private set; } = null!;
+    internal MailCenter Mail { get; private set; } = null!;
+    internal NoticeCenter Notices { get; private set; } = null!;
+    internal AgentCenter Agents { get; private set; } = null!;
     public MainWindow Deck { get; private set; } = null!;
     private readonly Dictionary<string, MainWindow> _otherDecks = [];
     public IEnumerable<MainWindow> Decks => _otherDecks.Values.Prepend(Deck);
@@ -138,12 +142,19 @@ public partial class App : Application
         Shelf = new ShelfService(folder, Dispatcher); Shelf.Apply(Settings);
         ClipboardSync = new ClipboardSyncService(this, folder); ClipboardSync.Apply();
         InitializeCapture();
+        Notices = new NoticeCenter(this);
+        Agents = new AgentCenter(Notices);
+        Mail = new MailCenter(this);
+        Agenda = new AgendaCenter(Store.DirectoryPath, Dispatcher, Settings);
+        Agenda.Changed += AgendaRemindersChanged;
         Deck = new MainWindow(this); MainWindow = Deck;
         Displays = Native.Displays.Current(); AssignDisplays();
         // From here each step is on its own (Step): the app keeps running after an error at the start, and one step failing
         // used to skip every later one, which left a panel with no tray icon, no saving and no answer to a second start.
         Step(Deck.Show);
-        Step(InitializeReminders);
+        Step(Notices.ApplySettings);
+        Step(Mail.ApplySettings);
+        Step(() => Agenda.Notices = Notices);
         Step(InitializeScreenTime);
         Step(InitializeCalendar);
         Step(InitializeHud);
@@ -263,12 +274,22 @@ public partial class App : Application
                 { _settingsWindow?.SaveStatus(Loc.T("密钥文件无法更新，请检查本机设置目录后重试。", "The key file could not be updated. Check the local settings folder and try again."), true); return; }
             }
         }
+        settings.Normalize();
+        foreach (var removed in Settings.MailAccounts.Where(account => settings.MailAccounts.All(next => next.Id != account.Id)))
+        {
+            try { Secrets.Delete(removed.Id); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+            {
+                _settingsWindow?.SaveStatus(Loc.T("无法删除本机保存的邮箱凭据。", "The saved mailbox credential could not be deleted."), true);
+                return;
+            }
+        }
         bool syncEnabled = settings.UsageAutoSync && !Settings.UsageAutoSync;
         // A panel whose collapsed style changes morphs its surface into the new form (MainWindow.MorphShape).
         var styles = Decks.ToDictionary(deck => deck, deck => deck.PanelSettings.Style);
         bool memoryChanged = settings.MemoryMode != Settings.MemoryMode;
         bool profileChanged = settings.CurrentProfile != Settings.CurrentProfile || settings.ReturnProfile != Settings.ReturnProfile || !settings.Profiles.Select(p => (p.Id, p.Name)).SequenceEqual(Settings.Profiles.Select(p => (p.Id, p.Name)));
-        settings.Normalize(); Profiles.Keep(settings);
+        Profiles.Keep(settings);
         // A device's reading turned on again may be tried afresh, what went wrong on it forgotten (DeviceReadBook.Resume).
         var readOff = DeviceLists.ReadOff(settings.DeviceChoices).ToList();
         var resumed = DeviceReadSwitches.Off.Except(readOff, StringComparer.OrdinalIgnoreCase).ToList();
@@ -305,6 +326,9 @@ public partial class App : Application
         // A panel whose collapsed row changes asks again as it is built (PresentMonitor).
         UpdateMonitorExtras();
         ApplyToDecks(styles);
+        Notices.ApplySettings();
+        Mail.ApplySettings();
+        Agenda.ApplySettings();
         var dataKey = DataKey(); bool dataChanged = dataKey != _dataKey; _dataKey = dataKey;
         QueueSave();
         CollapsedChanged();
@@ -641,7 +665,7 @@ public partial class App : Application
     public void ExitApplication()
     {
         if (Exiting) return;
-        Exiting = true; Lifetime.Cancel(); _settingsWindow?.RememberSize(); FlushSettings();
+        Exiting = true; Lifetime.Cancel(); _settingsWindow?.RememberSize(); FlushSettings(); Notices?.Flush();
         // A recording is finished so its file plays (the encoder writes the index at the end).
         if (Recording is not null) _ = StopRecording();
         _settingsWindow?.Hide();
@@ -663,13 +687,11 @@ public partial class App : Application
     {
         StopDock();
         EndVaultSession();
-        _reminderTimer.Stop();
         StopHud();
-        StopReminderAlarm();
         _focusTick.Stop();
         _weatherTimer.Stop();
         CancelWeather();
-        Exiting = true; Lifetime.Cancel(); _save.Stop(); _trim?.Stop(); _release?.Stop(); FinishWriting(); StopBackgroundUpdates(); DisplayPower.Uninstall(); Microsoft.Win32.SystemEvents.UserPreferenceChanged -= SystemThemeChanged; _tray?.Dispose(); DisposeHotkeys(); WindowDrags?.Dispose(); _listener?.Unregister(null); _settingsEvent?.Dispose();
+        Exiting = true; Lifetime.Cancel(); Mail?.Dispose(); Agenda?.Dispose(); Notices?.Dispose(); _save.Stop(); _trim?.Stop(); _release?.Stop(); FinishWriting(); StopBackgroundUpdates(); DisplayPower.Uninstall(); Microsoft.Win32.SystemEvents.UserPreferenceChanged -= SystemThemeChanged; _tray?.Dispose(); DisposeHotkeys(); WindowDrags?.Dispose(); _listener?.Unregister(null); _settingsEvent?.Dispose();
         ClipboardSync?.Dispose();
         if (Shelf is not null) { Shelf.Exit(); Shelf.Dispose(); }
         Media?.Dispose(); _restingMedia?.Dispose(); Monitor?.Dispose(); SensorGuard.Finish(); Devices?.Dispose(); DeviceReadStore.Finish(); Lyrics?.Dispose(); Prices?.Dispose(); Rates?.Dispose(); _mutex?.Dispose(); base.OnExit(e);

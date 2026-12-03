@@ -75,6 +75,8 @@
     <Compile Include="..\..\src\DeckIsland\CompactStylePreview.cs" Link="CompactStylePreview.cs" />
     <Compile Include="..\..\src\DeckIsland\UI.cs" Link="UI.cs" />
     <Compile Include="..\..\src\DeckIsland\PanelTheme.cs" Link="PanelTheme.cs" />
+    <!-- The notices page's header, row and fade panels (laid out by WPF in NoticePanelTests). -->
+    <Compile Include="..\..\src\DeckIsland\NoticePanels.cs" Link="NoticePanels.cs" />
     <Compile Include="..\..\src\DeckIsland\SettingsPalette.cs" Link="SettingsPalette.cs" />
     <Compile Include="..\..\src\DeckIsland\PageToolTips.cs" Link="PageToolTips.cs" />
   </ItemGroup>
