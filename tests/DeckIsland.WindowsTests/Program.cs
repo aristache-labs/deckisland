@@ -27,6 +27,7 @@ internal static class Program
             if (args is ["--only", "paste"]) { PasteInputChecks.Run(Check); return Finish(); }
             if (args is ["--only", "notices"]) { NoticePanelTests.Run(Check); return Finish(); }
             if (args is ["--only", "vault"]) { VaultChecks.Run(Check); return Finish(); }
+            if (args is ["--only", "inputmethods"]) { InputMethodChecks.Run(Check); return Finish(); }
             if (args is ["--only", "settings"]) { SettingsFocusTests.Run(Check); DeckIsland.MainWindow.CheckPageCapsuleFit(Check); return Finish(); }
             if (args is ["--only", "popup"]) { PopupGhostChecks.Run(Check); return Finish(); }
             if (args is ["--only", "callmic"]) { CallMicMeterChecks.Run(Check); return Finish(); }
@@ -51,6 +52,7 @@ internal static class Program
             RingLetterChecks.Run(Check);
             SettingsFocusTests.Run(Check);
             VaultChecks.Run(Check);
+            InputMethodChecks.Run(Check);
             ThemeCardChecks.Run(Check);
             PopupGhostChecks.Run(Check);
             GlassChecks.Run(Check);

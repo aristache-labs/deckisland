@@ -159,6 +159,7 @@ public partial class App : Application
         Step(InitializeCalendar);
         Step(InitializeHud);
         Step(InitializeHotkeys);
+        Step(InitializeInputMethods);
         Step(() => _dataKey = DataKey());
         Step(ApplyProfileRules);
         Step(StartBackgroundUpdates);
@@ -330,6 +331,8 @@ public partial class App : Application
         Mail.ApplySettings();
         Agenda.ApplySettings();
         var dataKey = DataKey(); bool dataChanged = dataKey != _dataKey; _dataKey = dataKey;
+        if (InputMethods is not null) ConfigureInputMethods();
+        if (!Settings.InputMethods.Enabled) ClearInputMethodPresentation();
         QueueSave();
         CollapsedChanged();
         ApplyProfileRules();
@@ -666,6 +669,7 @@ public partial class App : Application
     {
         if (Exiting) return;
         Exiting = true; Lifetime.Cancel(); _settingsWindow?.RememberSize(); FlushSettings(); Notices?.Flush();
+        DisposeInputMethods();
         // A recording is finished so its file plays (the encoder writes the index at the end).
         if (Recording is not null) _ = StopRecording();
         _settingsWindow?.Hide();
@@ -691,7 +695,7 @@ public partial class App : Application
         _focusTick.Stop();
         _weatherTimer.Stop();
         CancelWeather();
-        Exiting = true; Lifetime.Cancel(); Mail?.Dispose(); Agenda?.Dispose(); Notices?.Dispose(); _save.Stop(); _trim?.Stop(); _release?.Stop(); FinishWriting(); StopBackgroundUpdates(); DisplayPower.Uninstall(); Microsoft.Win32.SystemEvents.UserPreferenceChanged -= SystemThemeChanged; _tray?.Dispose(); DisposeHotkeys(); WindowDrags?.Dispose(); _listener?.Unregister(null); _settingsEvent?.Dispose();
+        Exiting = true; Lifetime.Cancel(); Mail?.Dispose(); Agenda?.Dispose(); Notices?.Dispose(); _save.Stop(); _trim?.Stop(); _release?.Stop(); FinishWriting(); StopBackgroundUpdates(); DisplayPower.Uninstall(); Microsoft.Win32.SystemEvents.UserPreferenceChanged -= SystemThemeChanged; _tray?.Dispose(); DisposeHotkeys(); DisposeInputMethods(); WindowDrags?.Dispose(); _listener?.Unregister(null); _settingsEvent?.Dispose();
         ClipboardSync?.Dispose();
         if (Shelf is not null) { Shelf.Exit(); Shelf.Dispose(); }
         Media?.Dispose(); _restingMedia?.Dispose(); Monitor?.Dispose(); SensorGuard.Finish(); Devices?.Dispose(); DeviceReadStore.Finish(); Lyrics?.Dispose(); Prices?.Dispose(); Rates?.Dispose(); _mutex?.Dispose(); base.OnExit(e);

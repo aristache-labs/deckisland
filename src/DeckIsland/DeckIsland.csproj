@@ -53,6 +53,7 @@
   </ItemGroup>
 
   <Import Project="ReleaseVersion.targets" />
+  <Import Project="InputMethods.Native.targets" />
 
   <!-- The release script publishes brim separately. Local builds also need its app host and runtime files beside DeckIsland. -->
   <Target Name="CopyBrimToBuildOutput" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(UseAppHost)' != 'false'">

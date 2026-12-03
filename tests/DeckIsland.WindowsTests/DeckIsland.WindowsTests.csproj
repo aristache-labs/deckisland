@@ -79,5 +79,14 @@
     <Compile Include="..\..\src\DeckIsland\NoticePanels.cs" Link="NoticePanels.cs" />
     <Compile Include="..\..\src\DeckIsland\SettingsPalette.cs" Link="SettingsPalette.cs" />
     <Compile Include="..\..\src\DeckIsland\PageToolTips.cs" Link="PageToolTips.cs" />
+    <!-- Input methods (ported from BrimDeck): TSF profiles, the native adapter's ABI and the shortcut hook. -->
+    <Compile Include="..\..\src\DeckIsland\Native\InputMethodProfiles.cs" Link="InputMethodProfiles.cs" />
+    <Compile Include="..\..\src\DeckIsland\Native\TargetInputMethod.cs" Link="TargetInputMethod.cs" />
+    <Compile Include="..\..\src\DeckIsland\Native\InputMethodShortcut.cs" Link="InputMethodShortcut.cs" />
+    <Compile Include="..\..\src\DeckIsland\InputMethodGesture.cs" Link="InputMethodGesture.cs" />
+    <Compile Include="..\..\src\DeckIsland\HotkeyGesture.cs" Link="HotkeyGesture.cs" />
+    <Compile Include="..\..\src\DeckIsland\InputMethodController.cs" Link="InputMethodController.cs" />
+    <Compile Include="..\..\src\DeckIsland\InputMethodController.Notifications.cs" Link="InputMethodController.Notifications.cs" />
   </ItemGroup>
+  <Import Project="..\..\src\DeckIsland\InputMethods.Native.targets" />
 </Project>

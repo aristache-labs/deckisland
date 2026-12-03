@@ -776,6 +776,7 @@ public sealed class DeckSettings
     public List<City> WeatherCities { get; set; } = [];
     public int WeatherSelected { get; set; } = -1;
     public WeatherSettings Weather { get; set; } = new();
+    public InputMethodSettings InputMethods { get; set; } = new();
     // The older names, still used by the dock, the widgets and the system monitor: views of the settings above, not saved.
     [JsonIgnore] public bool ManualWeatherLocation { get => WeatherSelected >= 0; set { if (!value) WeatherSelected = -1; } }
     [JsonIgnore] public bool WeatherFahrenheit
@@ -1254,6 +1255,8 @@ public sealed class DeckSettings
         copy.DisplayMonitors = [.. DisplayMonitors ?? []];
         copy.ThemeChoices = (ThemeChoices ?? []).ToDictionary(pair => pair.Key, pair => pair.Value.Copy());
         copy.FullscreenRules = FullscreenRules.Select(rule => rule with { }).ToList();
+        copy.InputMethods = new() { Enabled = InputMethods?.Enabled == true, Mode = InputMethods?.Mode ?? InputMethodMode.Control, Shortcut = InputMethods?.Shortcut ?? "Win+Space",
+            Profiles = (InputMethods?.Profiles ?? []).Select(p => new InputMethodChoice { Id = p.Id, Name = p.Name, Enabled = p.Enabled }).ToList() };
         copy.IgnoredMediaApps = [.. IgnoredMediaApps ?? []];
         copy.DeviceChoices = [.. (DeviceChoices ?? []).Select(device => device.Copy())];
         copy.NoticeWslDistros = [.. NoticeWslDistros ?? []];
@@ -1313,6 +1316,7 @@ public sealed class DeckSettings
         int selectedAt = selectedBefore >= 0 ? kept.FindIndex(entry => entry.Original == selectedBefore) : -1;
         WeatherSelected = selectedAt >= 0 && selectedAt < WeatherCities.Count ? selectedAt : -1;
         Weather ??= new(); Weather.Normalize();
+        InputMethods ??= new(); InputMethods.Normalize();
         // Without the current location the page shows a saved city: the first one when none is chosen.
         if (!Weather.UseLocation && WeatherSelected < 0 && WeatherCities.Count > 0) WeatherSelected = 0;
         WidgetsWidth = double.IsFinite(WidgetsWidth) ? Math.Clamp(WidgetsWidth, DeckPages.MinWidth, DeckPages.MaxWidth) : 540;
