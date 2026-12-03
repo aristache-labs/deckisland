@@ -30,11 +30,11 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     private ScrollViewer _scroll = null!;
     private static string[] _pages => [Loc.T("常规", "General"), Loc.T("收起外观", "Collapsed view"), Loc.T("展开外观", "Expanded view"),
         Loc.T("配额与统计", "Quotas and usage"), Loc.T("模型价格", "Model prices"), Loc.T("样式", "Style"), Loc.T("播放器", "Players"), Loc.T("关于 DeckIsland", "About DeckIsland"), Loc.T("面板主题", "Panel theme"), Loc.T("显示与读数", "Display and readings"), Loc.T("增强传感器", "Enhanced sensors"), Loc.T("快捷键", "Shortcuts"), Loc.T("显示与设备", "Display and devices"),
-        Loc.T("剪贴板", "Clipboard"), Loc.T("文件中转", "File transfer"), Loc.T("快捷操作", "Quick actions"), Loc.T("显示器与配置", "Displays and profiles"), Loc.T("页面布局", "Page layout"), Loc.T("剪贴板同步", "Clipboard sync"), Loc.T("天气", "Weather"), Loc.T("专注计时器", "Focus timer"), Loc.T("提醒", "Reminders"), Loc.T("小组件与标签页", "Widgets & Tabs"), Loc.T("状态提示与实时活动", "HUDs and live activities"), Loc.T("通话", "Calls"), Loc.T("代码草稿", "Scratchpad"), Loc.T("换算", "Converter"), Loc.T("终端", "Terminal"), Loc.T("连接", "Connections"), "DeckIsland Dock", Loc.T("通用", "General"), Loc.T("Agent", "Agents"), Loc.T("邮箱", "Mailboxes"), Loc.T("日程与待办", "Events and to-dos")];
+        Loc.T("剪贴板", "Clipboard"), Loc.T("文件中转", "File transfer"), Loc.T("快捷操作", "Quick actions"), Loc.T("显示器与配置", "Displays and profiles"), Loc.T("页面布局", "Page layout"), Loc.T("剪贴板同步", "Clipboard sync"), Loc.T("天气", "Weather"), Loc.T("专注计时器", "Focus timer"), Loc.T("提醒", "Reminders"), Loc.T("小组件与标签页", "Widgets & Tabs"), Loc.T("状态提示与实时活动", "HUDs and live activities"), Loc.T("通话", "Calls"), Loc.T("代码草稿", "Scratchpad"), Loc.T("换算", "Converter"), Loc.T("终端", "Terminal"), Loc.T("连接", "Connections"), "DeckIsland Dock", Loc.T("通用", "General"), Loc.T("Agent", "Agents"), Loc.T("邮箱", "Mailboxes"), Loc.T("日程与待办", "Events and to-dos"), Loc.T("应用", "Apps")];
     // The order of the pages in the navigation; the theme page (ThemePage) and the shortcuts (HotkeysPage) are listed with the
     // basic pages, and the system monitor's page (MonitorSettingsPage) has its own group after music, then the clipboard's
     // pages (the layout first), before About. The profiles page (ProfilesPage) closes the basic pages.
-    private static readonly int[] PageOrder = [0, 1, 2, WidgetsSettingsPage, HudSettingsPage, CallsSettingsPage, ThemePage, HotkeysPage, ProfilesPage, 3, 4, 5, 6, MusicGesturesPage, MonitorSettingsPage, SensorsPage, ShelfLayoutSettingsPage, ClipboardSettingsPage, TransferSettingsPage, ClipboardSyncSettingsPage, DevicesSettingsPage, NoticesSettingsPage, AgentsSettingsPage, MailSettingsPage, AgendaSettingsPage, DockSettingsPage, 7];
+    private static readonly int[] PageOrder = [0, 1, 2, WidgetsSettingsPage, HudSettingsPage, CallsSettingsPage, ThemePage, HotkeysPage, ProfilesPage, 3, 4, 5, 6, MusicGesturesPage, MonitorSettingsPage, SensorsPage, ShelfLayoutSettingsPage, ClipboardSettingsPage, TransferSettingsPage, ClipboardSyncSettingsPage, DevicesSettingsPage, NoticesSettingsPage, NoticeAppsSettingsPage, AgentsSettingsPage, MailSettingsPage, AgendaSettingsPage, DockSettingsPage, 7];
     private int _page;
     private bool _preview;
     private StackPanel? _appRows;
@@ -354,7 +354,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         }
         // The About page is titled by the wordmark itself, so the name does not appear twice.
         var head = new DockPanel { Margin = new Thickness(0,0,0,page == 7 ? 10 : 20) };
-        if (page is < 4 or 5 or 6 or ThemePage or MonitorSettingsPage or HotkeysPage or DevicesSettingsPage or ClipboardSettingsPage or ShelfLayoutSettingsPage or MusicGesturesPage or NoticesSettingsPage)
+        if (page is < 4 or 5 or 6 or ThemePage or MonitorSettingsPage or HotkeysPage or DevicesSettingsPage or ClipboardSettingsPage or ShelfLayoutSettingsPage or MusicGesturesPage or NoticesSettingsPage or NoticeAppsSettingsPage)
         {
             // Resets every setting on the page, so it asks first (SW-09, S-03); it keeps the look of the other "restore defaults" links.
             var reset=ActionButton(Loc.T("恢复默认", "Restore defaults"),()=>{ if(Confirm(Loc.T("恢复默认", "Restore defaults"),ResetConfirmText(page),Loc.T("恢复默认", "Restore defaults")))ResetPage(); }); reset.FontSize=11; DockPanel.SetDock(reset,Dock.Right); head.Children.Add(reset);
@@ -385,9 +385,10 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         if (page == ProfilesPage) PageHeader(head, Loc.T("保存多套设置，按显示器或应用自动切换。", "Keep sets of settings and switch between them by display or app."));
         if (page == HudSettingsPage) PageHeader(head, Loc.T("电脑上有变化时的简短提示，以及进行中的事情。", "Short readouts when something on your PC changes, and things in progress."));
         if (page == NoticesSettingsPage) PageHeader(head, Loc.T("通知在灵动岛上的样子、提示音、免打扰和历史。", "How notices look on the island, their sounds, quiet times and history."));
+        if (page == NoticeAppsSettingsPage) PageHeader(head, Loc.T("Windows 通知的读取、单独设置的应用，以及命令行发来的提示。", "Reading Windows notifications, the apps set apart, and notices sent from the command line."));
         if (page == WidgetsSettingsPage) PageHeader(head, Loc.T("选择小组件页显示哪些小组件并逐一设置，以及代码草稿、换算和终端标签页。", "Choose what the widget page shows, set each widget up, and the Scratchpad, Converter and Terminal tabs."));
         if (page == 2) PageHeader(head, Loc.T("展开面板显示哪些页面、它们的尺寸以及如何响应。", "Which pages the open island shows, how big they are and how it responds."));
-        switch(page) { case WidgetsSettingsPage: WidgetsSettings(); break; case HudSettingsPage: HudSettings(); break; case NoticesSettingsPage: NoticesPage(); break; case AgentsSettingsPage: AgentsSettings(); break; case MailSettingsPage: MailSettings(); break; case AgendaSettingsPage: AgendaSettings(); break; case CallsSettingsPage: CallsSettings(); break; case ConnectionsSettingsPage: ConnectionsSettings(); break; case ConverterSettingsPage: ConverterSettings(); break; case TerminalSettingsPage: TerminalSettings(); break; case 0: General(); break; case 1: Compact(); break; case 2: Expanded(); break; case 3: Pages(); break; case 4: ModelPrices(); break; case 5: MusicStyle(); break; case 6: Players(); break; case 7: About(); break; case ThemePage: ThemesPage(); break; case MonitorSettingsPage: MonitorSettings(); break; case SensorsPage: SensorsSettings(); break; case HotkeysPage: HotkeysSettings(); break; case DevicesSettingsPage: DevicesSettings(); break; case ClipboardSettingsPage: ClipboardSettings(); break; case TransferSettingsPage: TransferSettings(); break; case ClipboardSyncSettingsPage: ClipboardSyncSettings(); break; case ShelfLayoutSettingsPage: ShelfLayoutSettings(); break; case MusicGesturesPage: MusicGesturesSettings(); break; case ProfilesPage: ProfilesSettings(); break; case DockSettingsPage: DockSettings(); break; }
+        switch(page) { case WidgetsSettingsPage: WidgetsSettings(); break; case HudSettingsPage: HudSettings(); break; case NoticesSettingsPage: NoticesPage(); break; case NoticeAppsSettingsPage: NoticeAppsPage(); break; case AgentsSettingsPage: AgentsSettings(); break; case MailSettingsPage: MailSettings(); break; case AgendaSettingsPage: AgendaSettings(); break; case CallsSettingsPage: CallsSettings(); break; case ConnectionsSettingsPage: ConnectionsSettings(); break; case ConverterSettingsPage: ConverterSettings(); break; case TerminalSettingsPage: TerminalSettings(); break; case 0: General(); break; case 1: Compact(); break; case 2: Expanded(); break; case 3: Pages(); break; case 4: ModelPrices(); break; case 5: MusicStyle(); break; case 6: Players(); break; case 7: About(); break; case ThemePage: ThemesPage(); break; case MonitorSettingsPage: MonitorSettings(); break; case SensorsPage: SensorsSettings(); break; case HotkeysPage: HotkeysSettings(); break; case DevicesSettingsPage: DevicesSettings(); break; case ClipboardSettingsPage: ClipboardSettings(); break; case TransferSettingsPage: TransferSettings(); break; case ClipboardSyncSettingsPage: ClipboardSyncSettings(); break; case ShelfLayoutSettingsPage: ShelfLayoutSettings(); break; case MusicGesturesPage: MusicGesturesSettings(); break; case ProfilesPage: ProfilesSettings(); break; case DockSettingsPage: DockSettings(); break; }
         if (_content.Children[^1] is Border lastGroup) lastGroup.Margin = new Thickness(lastGroup.Margin.Left, lastGroup.Margin.Top, lastGroup.Margin.Right, 0);
         // Apply the offset before the frame is drawn, so the rebuilt page never shows its top for a frame.
         if (keep > 0) { _scroll.UpdateLayout(); _scroll.ScrollToVerticalOffset(keep); _scroll.UpdateLayout(); }
@@ -404,7 +405,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         7 => "#A78BFA", ThemePage => "#F472B6", MonitorSettingsPage or SensorsPage => DeckPages.IconColor(DeckPage.Monitor), HotkeysPage => "#FBBF24",
         DevicesSettingsPage => DeckPages.IconColor(DeckPage.Devices), ClipboardSettingsPage or TransferSettingsPage or ShelfLayoutSettingsPage or ClipboardSyncSettingsPage => DeckPages.IconColor(DeckPage.Clipboard),
         ProfilesPage => "#FB923C", WeatherSettingsPage => DeckPages.IconColor(DeckPage.Weather), FocusSettingsPage => "#F97316", RemindersSettingsPage => DeckPages.IconColor(DeckPage.Reminders),
-        WidgetsSettingsPage => DeckPages.IconColor(DeckPage.Widgets), HudSettingsPage => "#22D3EE", NoticesSettingsPage or AgentsSettingsPage or MailSettingsPage => DeckPages.IconColor(DeckPage.Notifications), CallsSettingsPage => DeckPages.IconColor(DeckPage.Calls),
+        WidgetsSettingsPage => DeckPages.IconColor(DeckPage.Widgets), HudSettingsPage => "#22D3EE", NoticesSettingsPage or NoticeAppsSettingsPage or AgentsSettingsPage or MailSettingsPage => DeckPages.IconColor(DeckPage.Notifications), CallsSettingsPage => DeckPages.IconColor(DeckPage.Calls),
         ScratchpadSettingsPage => DeckPages.IconColor(DeckPage.Scratchpad), ConverterSettingsPage => DeckPages.IconColor(DeckPage.Converter), TerminalSettingsPage => DeckPages.IconColor(DeckPage.Terminal),
         ConnectionsSettingsPage => "#2DD4BF", DockSettingsPage => "#38BDF8", _ => "#94A3B8"
     };
@@ -429,6 +430,8 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         HudSettingsPage => "M 3,3 H13 A1,1 0 0 1 14,4 V10 A1,1 0 0 1 13,11 H7 L4,14 V11 H3 A1,1 0 0 1 2,10 V4 A1,1 0 0 1 3,3 Z",
         AgendaSettingsPage => "M 3,4 H 13 V 13 H 3 Z M 5,2 V 6 M 11,2 V 6 M 3,7 H 13",
         MailSettingsPage => "M 2,4 H 14 V 12 H 2 Z M 2,5 L 8,9 L 14,5",
+        // Three squares and a plus as wide as one of them: the listed applications and one to add.
+        NoticeAppsSettingsPage => "M 1.5,1.5 H 6.5 V 6.5 H 1.5 Z M 1.5,9.5 H 6.5 V 14.5 H 1.5 Z M 9.5,9.5 H 14.5 V 14.5 H 9.5 Z M 12,1.5 V 6.5 M 9.5,4 H 14.5",
         AgentsSettingsPage => "M 3,4 H 13 V 12 H 3 Z M 5,7 L 7,9 L 5,11 M 9,10 H 11",
         NoticesSettingsPage => "M 2.3,12.3 H 13.7 M 3.5,12.3 V 6 A 4.5,4.5 0 0 1 12.5,6 V 12.3 M 6.4,13 A 1.6,1.6 0 0 0 9.6,13",
         RemindersSettingsPage => "M 2,11 C 4,9 4,8 4,6 A 4,4 0 0 1 12,6 C 12,8 12,9 14,11 Z M 6,14 A 2,2 0 0 0 10,14",
@@ -772,6 +775,8 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     // What the "restore defaults" confirmation says. The quota page also puts the application list back (ResetPage, case 3), which removes the applications
     // the user added and their quota sources, the largest loss of any page, so it says so.
     private string ResetConfirmText(int page) => Loc.T($"将把“{_pages[page]}”页的全部设置恢复为默认值。", $"This puts every setting on the {_pages[page]} page back to its default.")
+        + (page == NoticeAppsSettingsPage ? Loc.T("\n\n你添加的应用、各应用的接收、岛上提示与单独设置的样式，以及命令行来源都会移除；Windows 里各应用的横幅开关不会改动。",
+            "\n\nThe apps you added, each one's receive, island and own-look choices, and the command line's sources are removed; Windows' own banner switches are left as they are.") : "")
         + (page == 3 ? Loc.T("\n\n应用列表也会换回默认：你添加的应用、各应用的额度来源与自定义设置都会消失。", "\n\nThe application list also goes back to the default: the applications you added, and each one's quota source and custom settings, are removed.") : "");
     private void ResetPage()
     {
@@ -811,6 +816,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
                 // The collapsed view's switch (NoticeIsland) stays as it is; the agents' two switches go back with the rest, as BrimDeck's do.
                 case NoticesSettingsPage:s.NoticeStyles=new();s.NoticeStaySeconds=defaults.NoticeStaySeconds;s.NoticeSoundVolume=defaults.NoticeSoundVolume;s.NoticeStripIcons=defaults.NoticeStripIcons;s.NoticeStripAgents=defaults.NoticeStripAgents;s.NoticeAgentsMerged=defaults.NoticeAgentsMerged;s.NoticeHoverStays=defaults.NoticeHoverStays;
                     s.NoticeRespectFocus=defaults.NoticeRespectFocus;s.NoticesPausedUntil=null;s.NoticeHistory=defaults.NoticeHistory;s.NoticeHistoryHours=defaults.NoticeHistoryHours;break;
+                case NoticeAppsSettingsPage:s.NoticeApps.RemoveAll(rule=>DeckIsland.Core.Notices.NoticeKeys.OnAppList(rule.Key)||ProgramSource(rule.Key)&&!AgentSource(_app.Notices,rule.Key));s.NoticeCommandAccess=defaults.NoticeCommandAccess;break;
                 case ShelfLayoutSettingsPage:s.ShelfShown=defaults.ShelfShown;s.ShelfArrangement=defaults.ShelfArrangement;s.ShelfSameSideStack=defaults.ShelfSameSideStack;s.ShelfFileShare=defaults.ShelfFileShare;s.ShelfHoverSwitch=defaults.ShelfHoverSwitch;s.ShelfMiddleSwitch=defaults.ShelfMiddleSwitch;s.ShelfSwipeSwitch=defaults.ShelfSwipeSwitch;break;
                 // The categories and phrases are the user's own data, not settings; the other page has nothing to restore.
                 case ClipboardSettingsPage:s.ClipboardDecode=defaults.ClipboardDecode;s.ClipboardPresentationMode=defaults.ClipboardPresentationMode;s.ClipboardRecord=defaults.ClipboardRecord;s.ClipboardExcluded=[];s.ClipboardKeepHistory=defaults.ClipboardKeepHistory;s.ClipboardKeepFor=defaults.ClipboardKeepFor;break;
@@ -1376,7 +1382,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     // The Collapsed view page is laid out in General's cards (Card): there a section title heads the card its next group
     // opens, and a group with no title of its own joins the card above it.
     private bool CardPage => _page is 1 or 2 or 3 or 5 or 6 or 7 or MusicGesturesPage or MonitorSettingsPage or SensorsPage or ShelfLayoutSettingsPage or ClipboardSettingsPage
-        or TransferSettingsPage or ClipboardSyncSettingsPage or DevicesSettingsPage or WidgetsSettingsPage or HudSettingsPage or NoticesSettingsPage or AgentsSettingsPage or MailSettingsPage or AgendaSettingsPage or CallsSettingsPage or ConnectionsSettingsPage or ScratchpadSettingsPage or ConverterSettingsPage or TerminalSettingsPage or ThemePage or HotkeysPage or ProfilesPage or DockSettingsPage;
+        or TransferSettingsPage or ClipboardSyncSettingsPage or DevicesSettingsPage or WidgetsSettingsPage or HudSettingsPage or NoticesSettingsPage or NoticeAppsSettingsPage or AgentsSettingsPage or MailSettingsPage or AgendaSettingsPage or CallsSettingsPage or ConnectionsSettingsPage or ScratchpadSettingsPage or ConverterSettingsPage or TerminalSettingsPage or ThemePage or HotkeysPage or ProfilesPage or DockSettingsPage;
     private (string Title, string Description, FrameworkElement? Action, Func<string>? Help)? _cardTitle;
     private StackPanel? _cardBody;
 

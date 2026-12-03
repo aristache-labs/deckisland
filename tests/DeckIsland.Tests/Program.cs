@@ -40,6 +40,7 @@ try
     NoticeLoopFollowupTests.Run(Check);
     NoticeRobustTests.Run(Check);
     NoticeBannerTests.Run(root, Check);
+    NoticeAppsPageTests.Run(Check);
     NoticeOpsTests.Run(Check);
     NoticeGlyphTests.Run(Check);
     NoticeGlowTests.Run(Check);

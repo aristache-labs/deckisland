@@ -64,12 +64,27 @@ DeckIsland reads the current user's notifications in Windows' notification cente
 
 - **Package identity**: Windows only lets a program with a package identity read notifications. DeckIsland's installer does not provide one yet: run `scripts\notifications\register.ps1` (see its header; it needs the Windows SDK and an elevated PowerShell, and creates and trusts a self-signed certificate on this PC), then restart DeckIsland. Until then the page says "No package identity".
 - **Event log mode and polling**: DeckIsland follows Windows' push notification log for new notifications where it can, and otherwise checks for new ones at short intervals; the settings page shows which is in use.
-- **Windows' own banners**: Windows keeps showing its banner for each app alongside DeckIsland's copy. To see a notification only on the island, turn off "Show notification banners" for the app in Windows Settings › System › Notifications and keep its notifications on.
-- Per-app switches in DeckIsland (an Apps page with "Island", "Receive" and "System banner", and a custom notice style per app) are not available yet; use Windows' own notification settings to silence an app.
+- **Windows' own banners**: Windows keeps showing its banner for each app alongside DeckIsland's copy. To see a notification only on the island, turn off "Show notification banners" for the app in Windows Settings › System › Notifications and keep its notifications on. The [Apps page](#apps-page) has the same switch per app.
 - Notices from Edge web apps, browser site notifications and desktop programs without a Start menu shortcut are named after the app or site where Windows gives enough to tell. Notices that are voice or video calls get the call mark and show at once like an alarm.
 - Emoji are drawn monochrome and some joined sequences may show as a box; this is a platform limit.
 
 WSL desktop notifications and notices from WSL distributions are not available yet; WSL support is planned.
+
+## Apps page
+
+Settings › Notices › Apps starts with the Windows notification access (the "Allow access" and "Open Windows settings" buttons, and "Receiving Windows notifications" once it works).
+
+**Other apps.** The notifications every Windows app sends are received and shown as Settings › Notices › General sets, with no setup. To set one app apart, click **Add app** and choose it from the apps that sent notices lately (with when and the words of the last one), from the running programs, or browse for an executable. A program chosen that way may send its notices under another name, in which case its row does nothing. A listed app has these columns:
+
+- **Island**: off keeps its notices off the island, but in the notices list.
+- **Receive**: off drops its notices; DeckIsland does not show them anywhere. Windows' own notifications are not affected.
+- **System banner**: the same switch as the app's "Show notification banners" in Windows Settings, shown as it is now. Switching it writes `ShowBanner` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\<app id>` at once and it stays after DeckIsland exits; nothing is restarted. The notice still goes to Windows' notification center, where DeckIsland reads it. Its note under the name says when the switch could not be changed or the app's notifications are off in Windows. DeckIsland does not set it back when the app is removed from the list.
+- The arrow opens the app's own notice style: General style, or Custom (a copy of the General page's looks, set for this app only, with each kind of its notices).
+- The cross removes the app from the list and back to the defaults.
+
+**Command line and programs.** "Copy command line path" copies where `brim.exe` is, and "Manage sources" lists the sources that have sent through `brim` (`-s` or `BRIM_SOURCE`), latest first, to set each apart with the same Island and Receive switches and its own style. A source is listed only once it has sent a notice. The switch "Let the command line list and remove all notices" lets `brim notify list` and `remove` reach every notice, not just the ones the command line sent; any program on this PC can use it. Where DeckIsland's folder is not in PATH, a row offers to add it for the current user.
+
+Restore defaults on the page removes the added apps and sources and turns the switch off; Windows' own banner switches stay as they are.
 
 ## The brim command
 

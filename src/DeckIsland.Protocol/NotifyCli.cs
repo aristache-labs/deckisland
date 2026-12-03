@@ -238,7 +238,7 @@ public static class NotifyCli
         }
         if (command.JsonOutput) { Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(listing, Readable.NoticeListing)); return 0; }
         if (listing.Scope != NoticeScopes.All)
-            Console.Error.WriteLine("Only the notices of brim and other programs are listed. To list every notice, turn on \"Let brim list and remove all notices\" in DeckIsland's settings (Notices › Apps › Compatibility).");
+            Console.Error.WriteLine("Only the notices of brim and other programs are listed. To list every notice, turn on \"Let the command line list and remove all notices\" in DeckIsland's settings (Notices › Apps).");
         if (listing.Notices.Count == 0) { Console.Error.WriteLine("No notices."); return 0; }
         foreach (var notice in listing.Notices) Console.WriteLine(Line(notice));
         return 0;

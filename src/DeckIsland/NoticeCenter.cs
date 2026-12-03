@@ -80,7 +80,8 @@ internal sealed class NoticeCenter : IDisposable
     // Where the imported sounds are: "sounds" in the data folder.
     public string SoundFolder => Path.Combine(_app.Store.DirectoryPath, NoticeSounds.Folder);
     public NoticeIcons Icons { get; }
-    // step 7: Windows' own banner switch of each application (NoticeBannerRegistry) comes with the "Apps" settings page.
+    // Windows' own banner switch of each application (NoticeBanners), read and written by the Apps settings page.
+    internal IBannerRegistry BannerRegistry { get; } = new NoticeBannerRegistry();
     public NoticeHistoryState HistoryState { get; private set; } = NoticeHistoryState.Empty;
     public NoticeSourceState WindowsState => _enabled ? _windows.State : NoticeSourceState.Off;
     // Why the Windows source failed (the exception's message, never a notice's words); empty while it does not fail.
@@ -102,6 +103,14 @@ internal sealed class NoticeCenter : IDisposable
         // step 13: icons inside WSL are read only while that distribution's agent runs; until the WSL bridge, never.
         Icons = new NoticeIcons(_dispatcher, _windows.LogoAsync, _ => false);
         Hub = new NoticeHub(key => _app.Settings.NoticeRule(key), key => _app.Settings.NoticeReceives(key));
+        // Banners an earlier version turned off and could not give back before it stopped (NoticeBanners); the ledger lives next to
+        // settings.json and is gone once everything in it is restored.
+        string dataFolder = app.Store.DirectoryPath;
+        _ = Task.Run(() =>
+        {
+            try { NoticeBannerRegistry.RestoreAll(dataFolder); }
+            catch (Exception ex) { Log(ex); }
+        });
         _quiet = new NoticeQuiet(_dispatcher);
         _quiet.Changed += UpdateQuiet;
         _attentionTimer = new PromptTimer(_dispatcher, () => { _attentionTimer!.Stop(); _attentionAt = null; Apply(Attention.Tick(DateTimeOffset.UtcNow)); });

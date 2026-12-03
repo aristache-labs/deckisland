@@ -53,7 +53,7 @@ public static class BrimCommandLine
               --no-history       Only show it on the island; do not list it among the recent notices
               --json FILE        Read the whole message as JSON from a file, or from standard input with "-"
 
-        Without "Let brim list and remove all notices" in DeckIsland's settings (Notices › Apps › Compatibility), list and
+        Without "Let the command line list and remove all notices" in DeckIsland's settings (Notices › Apps), list and
         remove reach only the notices of brim and other programs. With it, they reach every notice, and remove also takes a
         Windows notice out of Windows' notification center.
 

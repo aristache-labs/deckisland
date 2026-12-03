@@ -12,8 +12,8 @@ using DeckIsland.Native;
 namespace DeckIsland;
 
 // Ported from BrimDeck (Apache-2.0), SettingsNotices.cs: the General page of the "通知" group (NoticesSettingsPage), in this
-// order: whether Windows lets DeckIsland read notifications (BrimDeck shows it on the Apps page; step 7 moves it there), the
-// collapsed widget of unread notices, how the two levels look, 闪动 (level 2) and 常驻 (level 3) (level 1 is DeckIsland's own and
+// order: the collapsed widget of unread notices (whether Windows lets DeckIsland read notifications is on the Apps page,
+// SettingsNotices.Apps.cs), how the two levels look, 闪动 (level 2) and 常驻 (level 3) (level 1 is DeckIsland's own and
 // fixed; the levels themselves are fixed, NoticeLevels.Resolve), the sounds' volume, the quiet times and the history. Whether
 // notices show at all is each profile's switch under 收起外观 (NoticeIslandSection). Source states change while a page is open
 // (access granted, a pause running out); their lines follow NoticeCenter.Changed without rebuilding the page.
@@ -37,7 +37,6 @@ public sealed partial class SettingsWindow
         var center = _app.Notices;
         _noticeStatusLines.Clear();
         NoticeIslandOffRow();
-        NoticeAccessSection(center);
         NoticeStripSection();
         foreach (var level in Levels)
         {
@@ -70,22 +69,6 @@ public sealed partial class SettingsWindow
         if (S.NoticeIsland) return;
         var note = TextLine(Loc.T("使用这份配置的屏幕不显示提示，可在“收起外观”中开启", "Screens using this profile show no notices; turn it on under Collapsed view"), 11.5, TextSecondary);
         Group(Row(Loc.T("当前配置未开启“提示新通知”", "\"Show new notices\" is off in this profile"), ActionButton(Loc.T("收起外观", "Collapsed view"), () => ShowPage(1)), note));
-    }
-
-    // step 7: BrimDeck lists this row and Windows' banner switches on the Apps page; until then it heads this page, with the way to
-    // keep a notice off Windows' own banner.
-    private void NoticeAccessSection(NoticeCenter center)
-    {
-        SectionTitle(Loc.T("Windows 通知", "Windows notifications"), description: Loc.T("灵动岛读取的 Windows 应用通知。", "The Windows apps' notifications the island reads."));
-        var receiving = StatusLine(() => _app.NotificationAccess == NotificationAccess.Ready ? (Loc.T("正在接收 Windows 应用通知", "Receiving Windows notifications"), false) : ("", false));
-        var status = new Border { Child = receiving, Padding = new Thickness(0, 12, 0, 12) };
-        void Follow() => status.Visibility = receiving.Visibility;
-        Follow(); _noticeStatusLines.Add(Follow);
-        Group(AccessRow(center), status,
-            Row(Loc.T("仅在灵动岛显示", "Only in the island"),
-                Outline(ActionButton(Loc.T("打开 Windows 设置", "Open Windows settings"), () => UI.OpenUrl("ms-settings:notifications"))),
-                TextLine(Loc.T("Windows 仍会为每个应用显示自己的横幅。要只在灵动岛看到某个应用的通知，请在该应用的 Windows 通知设置中关闭“显示通知横幅”，保持通知开启。",
-                    "Windows still shows its own banner for each app. To see an app's notices only in the island, turn off Show notification banners for it in Windows' notification settings. Leave its notifications on."), 11, TextSecondary)));
     }
 
     // The collapsed widget of unread notices: switched on for the notch and the capsule under 收起外观 › 显示内容, set here. Last,
@@ -396,13 +379,15 @@ public sealed partial class SettingsWindow
         Group([.. rows]);
     }
 
-    // The status lines follow the sources while the page is shown.
+    // The status lines follow the sources while the page is shown; the banner switches read Windows again whenever the settings
+    // window comes forward, so one changed in Windows Settings meanwhile shows as it is.
     private void WatchNotices(NoticeCenter center)
     {
         var watcher = new Border();
         Action refresh = () => { foreach (var line in _noticeStatusLines.ToList()) line(); };
-        watcher.Loaded += (_, _) => center.Changed += refresh;
-        watcher.Unloaded += (_, _) => center.Changed -= refresh;
+        EventHandler banners = (_, _) => { foreach (var read in _bannerSwitches.ToList()) read(); };
+        watcher.Loaded += (_, _) => { center.Changed += refresh; Activated += banners; };
+        watcher.Unloaded += (_, _) => { center.Changed -= refresh; Activated -= banners; };
         Target.Children.Add(watcher);
     }
 
