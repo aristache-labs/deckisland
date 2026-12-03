@@ -11,7 +11,7 @@ public static class NoticeToolbarFit
     // The track's padding (both sides), a word's padding (both sides), "全部"'s padding in the icon form, an icon button, the gap
     // between icon buttons; the gap between the filter and the buttons at its right, and the gap kept between the search box and the title.
     public const double TrackPadding = 4, WordPadding = 16, AllPadding = 12, IconWidth = 26, IconGap = 1, LeadGap = 8, TitleGap = 20;
-    public const double SearchButton = 28, BoxMost = 240;
+    public const double SearchButton = 28, BoxMost = 400;
 
     public readonly record struct Plan(NoticeFilterForm Form, double FilterWidth);
 
@@ -34,6 +34,6 @@ public static class NoticeToolbarFit
     }
 
     // The search box in the title row: from the magnifier leftward over the buttons, up to BoxMost, stopping TitleGap short of
-    // the title and its count (headWidth: their width, with the gap between them); never narrower than the magnifier.
-    public static double Box(double row, double headWidth) => Math.Max(SearchButton, Math.Min(BoxMost, row - headWidth - TitleGap));
+    // the title word (titleWidth); it covers the count and the buttons; never narrower than the magnifier.
+    public static double Box(double row, double titleWidth) => Math.Max(SearchButton, Math.Min(BoxMost, row - titleWidth - TitleGap));
 }

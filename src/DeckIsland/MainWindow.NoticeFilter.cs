@@ -141,6 +141,7 @@ public partial class MainWindow
         }
         else if (_noticeSearchClosing) button.Visibility = Visibility.Collapsed;
         else { host.Visibility = Visibility.Collapsed; button.Visibility = Visibility.Visible; }
+        ClipNoticeCount();
         if (typing && _noticeSearching && !box.IsKeyboardFocusWithin)
         {
             box.Focus(); Keyboard.Focus(box);
@@ -149,14 +150,25 @@ public partial class MainWindow
         }
     }
 
-    // The width of the title and its count side by side.
+    // The width of the title word: the box stops short of it (NoticeToolbarFit.Box), and covers the count and the buttons.
     private double HeadTextWidth()
     {
-        var open = new Size(double.PositiveInfinity, double.PositiveInfinity);
-        double title = 0, count = 0;
-        if (_noticeTitle is { } t) { t.Measure(open); title = t.DesiredSize.Width; }
-        if (_noticeCount is { } c) { c.Measure(open); count = c.DesiredSize.Width; }
-        return title + NoticeLines.Gap + count;
+        if (_noticeTitle is not { } title) return 0;
+        title.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return title.DesiredSize.Width;
+    }
+
+    // The count shows only left of the box: its part under the box is cut off as the box grows and uncovered as it shrinks (the
+    // box's and the count's SizeChanged). A count under the title (a narrow column) is not under the box.
+    private void ClipNoticeCount()
+    {
+        if (_noticeCount is not { } count) return;
+        if (!_noticeSearching && !_noticeSearchClosing || _noticeSearchHost is not { Visibility: Visibility.Visible } host || _noticeHeadHost is not { } headHost
+            || !headHost.IsAncestorOf(count)) { count.Clip = null; return; }
+        var at = count.TranslatePoint(new Point(0, 0), headHost);
+        if (at.Y > NoticeLines.HeadLine / 2) { count.Clip = null; return; }
+        double shown = Math.Clamp(headHost.ActualWidth - host.ActualWidth - at.X - 4, 0, count.ActualWidth);
+        count.Clip = new RectangleGeometry(new Rect(0, 0, shown, Math.Max(1, count.ActualHeight)));
     }
 
     // The magnifier, drawn as the header's glyph buttons are; made once.
@@ -289,6 +301,7 @@ public partial class MainWindow
             if (Listed(center).FirstOrDefault() is { } first) PickNotice(first);
         };
         // A press on the box while it shrinks opens it again from where it is.
+        host.SizeChanged += (_, _) => ClipNoticeCount();
         host.PreviewMouseLeftButtonDown += (_, _) => { if (_noticeSearchClosing) OpenNoticeSearch(); };
         _noticeSearchBox = box; _noticeSearchHint = hint; _noticeSearchHost = host; _noticeSearchClear = clear;
         WatchNoticeSearchPress();

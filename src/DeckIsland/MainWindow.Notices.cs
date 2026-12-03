@@ -1559,6 +1559,7 @@ public partial class MainWindow
         head.Children.Add(countText);
         head.Children.Add(NoticeTools(center, sessionsHead));
         _noticeHeadHost = headHost; _noticeTitle = titleText; _noticeCount = countText;
+        countText.SizeChanged += (_, _) => ClipNoticeCount();
         RenderNoticeToolbar();
         if (sessionsHead && sessions.Count > 0) column.Children.Add(SessionSummary(sessions.Values));
 
@@ -1761,8 +1762,8 @@ public partial class MainWindow
     {
         var tools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         if (center.WindowsState != NoticeSourceState.Off && !sessionsHead)
-            tools.Children.Add(IconToggle("", Loc.T("同步 Windows 通知", "Sync Windows notifications"), () => _ = SyncWindowsNotices()));
-        tools.Children.Add(IconToggle(center.Paused ? "" : "", center.Paused ? Loc.T("恢复提醒", "Resume") : Loc.T("暂停提醒 1 小时", "Pause for 1 h"),
+            tools.Children.Add(IconToggle(SyncIcon, Loc.T("同步 Windows 通知", "Sync Windows notifications"), () => _ = SyncWindowsNotices()));
+        tools.Children.Add(IconToggle(center.Paused ? PlayIcon : MoonIcon, center.Paused ? Loc.T("恢复提醒", "Resume") : Loc.T("暂停提醒 1 小时", "Pause for 1 h"),
             () => { center.Pause(center.Paused ? null : TimeSpan.FromHours(1)); RenderNotices(); }));
         return _noticeTools = tools;
     }
@@ -1785,10 +1786,17 @@ public partial class MainWindow
             : Loc.T(Inline(label).TrimStart() + $"中没有找到“{query}”", $"Nothing found for “{query}” in {label}");
     }
 
-    private static Button IconToggle(string glyph, string name, Action click)
+    // Drawn icons (24 unit boxes, round strokes: Lucide, ISC) in place of font glyphs, which can draw as nothing or alike: the moon
+    // pauses, the play triangle resumes, the arrows sync.
+    private const string MoonIcon = "M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z", PlayIcon = "M6 4v16l14-8z",
+        SyncIcon = "M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8 M3 3v5h5 M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16 M16 16h5v5";
+
+    private static Button IconToggle(string icon, string name, Action click)
     {
         var face = new Border { CornerRadius = new CornerRadius(6), Width = 24, Height = 20, Background = UI.Brush("Transparent") };
-        face.Child = new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 12, Foreground = UI.Brush(UI.Secondary), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var drawn = AgendaDraw.Icon(icon, 13, UI.Secondary, stroke: 2);
+        drawn.HorizontalAlignment = HorizontalAlignment.Center; drawn.VerticalAlignment = VerticalAlignment.Center;
+        face.Child = drawn;
         var button = new Button { Content = face, Cursor = Cursors.Hand, ToolTip = name, FocusVisualStyle = (Style)Application.Current.FindResource("PanelKeyboardFocus"), Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) } };
         Feel(button, (over, down) => face.Background = UI.Brush(down ? PanelTheme.Hex("pressed") : over ? PanelTheme.Hex("hover") : "Transparent"));
         button.Click += (_, _) => click();

@@ -153,7 +153,7 @@ internal static class NoticeFilterTests
         check("fit: the agents head has no buttons, the filter keeps the whole row", NoticeToolbarFit.Fit(180, 0, words).Form == NoticeFilterForm.Text);
         check("fit: no filter offered, none shown", NoticeToolbarFit.Fit(370, trailing, []).Form == NoticeFilterForm.None);
         check("fit: the icon form is \"全部\" with its padding and 27 per icon", NoticeToolbarFit.IconsWidth(23, 3) == 4 + 23 + 12 + 3 * 27);
-        check("fit: the box is 240 at most and stops 20 short of the title", NoticeToolbarFit.Box(370, 100) == 240 && NoticeToolbarFit.Box(300, 100) == 180);
+        check("fit: the box stops 20 short of the title word and is 400 at most", NoticeToolbarFit.Box(370, 50) == 300 && NoticeToolbarFit.Box(900, 50) == NoticeToolbarFit.BoxMost);
         check("fit: the box never gets narrower than the magnifier", NoticeToolbarFit.Box(200, 190) == NoticeToolbarFit.SearchButton);
     }
 
