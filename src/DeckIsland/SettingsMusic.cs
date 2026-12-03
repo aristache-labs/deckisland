@@ -130,7 +130,7 @@ public sealed partial class SettingsWindow
             CompactPart.Focus => (Loc.T("专注计时器", "Focus timer"), notch ? S.NotchFocus : S.CapsuleFocus, null),
             CompactPart.Weather => (Loc.T("天气", "Weather"), notch ? S.NotchWeather : S.CapsuleWeather, null),
             CompactPart.NextEvent => (Loc.T("日程与待办", "Events and to-dos"), notch ? S.NotchNextEvent : S.CapsuleNextEvent,
-                Loc.T("日程开始前显示时间和标题。提前多久在“连接”设置页中选择。单击打开日历页。", "Shows the time and title before an event starts. How long before is chosen under Connections. Clicking it opens the Calendar page.")),
+                Loc.T("日程开始前显示时间和标题。提前多久在“邮箱”设置页中选择。单击打开日历页。", "Shows the time and title before an event starts. How long before is chosen under Mailboxes. Clicking it opens the Calendar page.")),
             CompactPart.ScreenTime => (Loc.T("屏幕使用时间", "Screen Time"), notch ? S.NotchScreenTime : S.CapsuleScreenTime,
                 Loc.T("显示今天的屏幕使用时间。单击打开屏幕使用时间页。", "Shows today's Screen Time. Clicking it opens the Screen Time page.")),
             CompactPart.Devices => (Loc.T("设备电量", "Device batteries"), S.ShowsDevices(style),

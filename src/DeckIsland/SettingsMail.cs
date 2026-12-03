@@ -77,6 +77,9 @@ public sealed partial class SettingsWindow
             Toggle(Loc.T("遮住验证码", "Hide verification codes"), S.NoticeCodes, value => Change(s => s.NoticeCodes = value), enabled: S.NoticeCodeCopy,
                 help: Loc.T("用圆点遮住识别到的验证码，只能用按钮复制。", "Hides a recognized code with dots; it can only be copied with the button.")));
 
+        // Calendars (ICS links) live here too, with the mailboxes.
+        ConnectionsSettings();
+
         // The rows follow their connections, and when mail last came, while the page shows.
         var watcher = new Border();
         Action refresh = () => { foreach (var row in _mailRows.ToList()) row(); };
