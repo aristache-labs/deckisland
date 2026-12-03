@@ -29,17 +29,19 @@ public partial class MainWindow
     internal bool IsOpenForHotkey => _expanded && !_preview;
     internal bool IsHotkeyPinned => _hotkeyPinned;
 
-    // page: the page to open on (a page hotkey), in place of the page chosen for opening (ApplyDefaultMusicPage).
-    internal void OpenFromHotkey(DeckPage? page = null)
+    // page: the page to open on (a page hotkey), in place of the page chosen for opening (ApplyDefaultMusicPage). byKey: the
+    // hotkey itself; false when the pointer or a click asked for the same opening (a notice on the island), which leaves the
+    // keyboard where it is.
+    internal void OpenFromHotkey(DeckPage? page = null, bool byKey = true)
     {
         if (_expanded) return;
         _hotkeyPage = page;
-        try { Open(); } finally { _hotkeyPage = null; }
+        try { Open(byKey); } finally { _hotkeyPage = null; }
     }
 
     private DeckPage? _hotkeyPage;
 
-    private void Open()
+    private void Open(bool byKey)
     {
         // A collapsed preview of the settings ends as hovering would end it; a preview of the open panel is left alone.
         if (_preview) { if (_previewExpanded) return; _app.EndPreviewFromDeck(); }
@@ -50,7 +52,7 @@ public partial class MainWindow
         _hotkeyPinned = true;
         SetExpanded(true, keyboard: true);
         if (!_expanded) { _hotkeyPinned = false; if (_hotkeyOpened) { _hotkeyOpened = false; ApplySettings(); } }
-        else if (PanelTakesKeyboard) TakeKeyboard();
+        else if (byKey && PanelTakesKeyboard) TakeKeyboard();
     }
 
     // The panel becomes a window that can be active, takes the foreground and puts the focus on the button of the page shown.

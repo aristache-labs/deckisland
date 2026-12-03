@@ -135,6 +135,8 @@ public sealed partial class SettingsWindow
                 Loc.T("显示今天的屏幕使用时间。单击打开屏幕使用时间页。", "Shows today's Screen Time. Clicking it opens the Screen Time page.")),
             CompactPart.Devices => (Loc.T("设备电量", "Device batteries"), S.ShowsDevices(style),
                 Loc.T("显示哪些设备、是否显示数字，在“设备电量”设置页中选择。", "Which devices show, and whether with figures, is chosen on the device batteries settings page.")),
+            CompactPart.Notices => (Loc.T("通知", "Notices"), notch ? S.NotchNotices : S.CapsuleNotices,
+                Loc.T("显示未读通知的应用图标和数量，没有未读通知时不显示。", "Shows the apps with unread notices and how many, and nothing while every notice has been seen.")),
             _ => (Loc.T("系统监控", "System monitor"), S.ShowsMonitor(style), null)
         };
         void Show(bool on) => Change(s =>
@@ -150,6 +152,7 @@ public sealed partial class SettingsWindow
                 case CompactPart.ScreenTime: if (notch) s.NotchScreenTime = on; else s.CapsuleScreenTime = on; break;
                 case CompactPart.NextEvent: if (notch) s.NotchNextEvent = on; else s.CapsuleNextEvent = on; break;
                 case CompactPart.Devices: if (notch) s.NotchDevices = on; else s.CapsuleDevices = on; break;
+                case CompactPart.Notices: if (notch) s.NotchNotices = on; else s.CapsuleNotices = on; break;
                 default: if (notch) s.NotchMonitor = on; else s.CapsuleMonitor = on; break;
             }
         });

@@ -8,8 +8,8 @@ namespace DeckIsland;
 
 public enum NotificationAccess { Starting, Ready, NeedsPackage, NeedsAccess, Denied, Unavailable }
 
-// The notice center (NoticeCenter, ported from BrimDeck) reads Windows' notifications and brim's pipe. Until IslandNotice
-// (step 4) and the new notices page (step 6) arrive, its notices show through the island's HUD and the Notifications page.
+// The notice center (NoticeCenter, ported from BrimDeck) reads Windows' notifications and brim's pipe; arriving notices show on
+// the island (IslandNotice). Until the new notices page (step 6) arrives, the Notifications page lists them.
 public partial class App
 {
     // What the settings page says about reading Windows' notifications. The sparse package (scripts/notifications/register.ps1)
@@ -41,11 +41,9 @@ public partial class App
     internal void DismissNotice(NoticeItem item) { if (item.Id is { } id && Notices.Hub.Find(id) is { } notice) Notices.Delete(notice); }
     private void BridgeNotices() => NoticesChanged?.Invoke();
 
-    // ----- The island's HUD (step 4 replaces it with IslandNotice) -----
-
-    // Application logos by app id, read once each (WindowsNoticeSource.LogoAsync); null while being read or when there is none.
+    // Application logos by app id for the Notifications page, read once each (WindowsNoticeSource.LogoAsync); null while being
+    // read or when there is none. step 6: the notices page draws NoticeIcons instead.
     private readonly Dictionary<string, byte[]?> _noticeLogos = new(StringComparer.OrdinalIgnoreCase);
-    private string? _noticeHud;
 
     private byte[]? Logo(Notice notice)
     {
@@ -64,38 +62,5 @@ public partial class App
         if (logo is null || Exiting) return;
         _noticeLogos[appId] = logo;
         NoticesChanged?.Invoke();
-        // The notice showing now gets its picture.
-        foreach (var deck in Decks)
-            if (Notices.Attention.Current(deck.NoticeLane) is { IsNotice: true, Payload: Notice shown } item && shown.AppId == appId) { _noticeHud = null; ShowNoticeHud(item); break; }
-    }
-
-    // Called by each panel the coordinator shows the item on; the HUD is one for every panel, so it shows once.
-    internal void ShowNoticeHud(AttentionItem item, bool update = false)
-    {
-        string key = "notice:" + item.Key;
-        var hold = item.Persistent ? item.Limit ?? AttentionCoordinator.PersistentLimit : item.Duration;
-        if (item.Payload is Notice notice)
-        {
-            if (_noticeHud == key && !update) return;
-            _noticeHud = key;
-            string title = notice.Title.Length > 0 ? notice.Title : notice.AppName, body = notice.Body.Length > 0 ? notice.Body : notice.AppName;
-            ShowHud(new(key, HudIcon.Notice, title, Hold: hold, Lit: true, Label: $"{notice.AppName}: {notice.Title} {notice.Body}".Trim(), Body: body, Picture: Logo(notice)));
-        }
-        else if (item.Payload is int arrived && _noticeHud != key)
-        {
-            // What arrived while notices were held back (quiet times, pause), in one line.
-            _noticeHud = key;
-            string text = Loc.T($"{arrived} 条新通知", arrived == 1 ? "1 new notice" : $"{arrived} new notices");
-            ShowHud(new(key, HudIcon.Notice, text, Hold: hold, Lit: true, Label: text));
-        }
-    }
-
-    // Ended on a panel: the HUD goes once no panel shows the item any more (it was handled, deleted, or its time ran out).
-    internal void EndNoticeHud(AttentionItem item)
-    {
-        if (Decks.Any(deck => Notices.Attention.Current(deck.NoticeLane)?.Key == item.Key)) return;
-        string key = "notice:" + item.Key;
-        if (_noticeHud == key) _noticeHud = null;
-        ClearHud(key);
     }
 }

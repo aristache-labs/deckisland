@@ -81,7 +81,30 @@ internal static class NoticeGlyphTests
             && !Together(Made(mailAccount, "someone@qq.com", "Luohuidong"), Made(mailAccount, "someone@qq.com", "Luohuidong"))
             && !Together(Made(NoticeKeys.Windows("Claude"), "Claude", "DeckIsland"), Made(NoticeKeys.Windows("Claude"), "Claude", "DeckIsland")));
 
-        // Deferred to step 4: the glyph colors on the themes need the success and caution theme colors DeckIsland's themes do not have yet.
+        // Colors on every built-in theme and on a custom theme with a light gradient and weak state colors.
+        var custom = PanelThemes.Build("glyph-test", PanelThemes.Parse("""
+            {"base":"light","colors":{"surface":"#F4F1EA","danger":"#FFB3B3","accent":"#C8E6FF","fill":"#0F000000"},
+             "apps":{"warning":"#FFE680"},"effects":{"surfaceGradient":["#FFFFFF","#E9F2FF"]}}
+            """));
+        var palettes = PanelThemes.BuiltIns.Select(PanelThemes.Resolve).Append(custom).ToList();
+        var weak = new List<string>();
+        foreach (var palette in palettes)
+        {
+            var colors = NoticeGlyphColors.FromPalette(palette);
+            foreach (var tone in Enum.GetValues<NoticeGlyphTone>())
+            {
+                var color = colors.Tone(tone);
+                if (!color.IsOpaque || color.MinimumContrast(colors.Backdrops) < NoticeGlyphColors.Minimum - .01) weak.Add(palette.Id + ":" + tone);
+                // A badge's mark is drawn in the surface color on the state color.
+                if (ThemeColor.Contrast(colors.BadgeInk, color) < NoticeGlyphColors.Minimum - .01) weak.Add(palette.Id + ":ink-" + tone);
+            }
+            foreach (var preset in AppPresets.Palette.Append("#FFFFFF").Append("#000000").Append("#FFE000"))
+                if (colors.OnPlate(ThemeColor.Parse(preset)).MinimumContrast(colors.Backdrops) < NoticeGlyphColors.Minimum - .01) weak.Add(palette.Id + ":app" + preset);
+        }
+        check("Notice glyph colors keep 3:1 on every theme's surface and plate (" + string.Join(", ", weak.Take(6)) + ")", weak.Count == 0 && palettes.Count >= 9);
+        var lightTheme = NoticeGlyphColors.FromPalette(PanelThemes.Resolve(PanelThemes.BuiltIn(PanelThemes.Light)!));
+        var darkTheme = NoticeGlyphColors.FromPalette(PanelThemes.Resolve(PanelThemes.BuiltIn(PanelThemes.Dark)!));
+        check("Notice glyph colors follow the theme", lightTheme.Primary != darkTheme.Primary && lightTheme.Surface != darkTheme.Surface && !lightTheme.HighContrast);
 
         // High contrast: system colors only, and a scheme whose highlight does not stand out falls back to the text color.
         (string Window, string Text, string Control, string Highlight, string HighlightText)[] schemes =

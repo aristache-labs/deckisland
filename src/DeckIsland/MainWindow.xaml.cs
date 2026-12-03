@@ -226,6 +226,7 @@ public partial class MainWindow : Window
             _app.Step(ApplySettings);
             _app.Step(Boot);
             _trackPointer = true; UpdatePointerTracking();
+            SubscribeNotices();
             ScheduleClock(); _clock.Start(); StartMusic();
             if (_lead is null) { _app.AssignDisplays(); RestoreLastSeen(); await RefreshAutomaticallyAsync(); }
         };
@@ -263,6 +264,7 @@ public partial class MainWindow : Window
             return IntPtr.Zero;
         });
         Closed += (_, _) => { CloseGlass(); DisposeMusic(); };
+        Closed += (_, _) => CloseNotices();
     }
 
     private readonly TaskbarMirror _taskbarMirror;
@@ -413,6 +415,7 @@ public partial class MainWindow : Window
         UpdateGlassTheme();
         // A panel holding the keyboard stays one that can be active, whatever the setting (PanelKeyboard).
         WindowsHost.SetCapturable(this, Settings.WindowCapture || PanelKeys.Holding);
+        if (_noticeWindow is not null) WindowsHost.SetCapturable(_noticeWindow, Settings.WindowCapture);
         // Made ordinary, at startup too, the panel goes beneath the window in use like a closed one; so does an ordinary panel
         // whose indicator is no longer called for.
         if (Topmost != KeepsAbove) { Topmost = KeepsAbove; if (!Topmost && !_expanded) _host.Front(false); }
@@ -463,6 +466,10 @@ public partial class MainWindow : Window
         if (IsSuppressed)
         {
             _hover.Stop(); _leave.Stop(); _pointerInside = false;
+            // Nothing briefly shows on a hidden panel; what shows ends now, and arriving notices wait in the recent notices.
+            _app.Notices?.DeckHidden(this);
+            // Hiding is immediate, so the notice window goes at once too, rather than playing its return over a full-screen app.
+            _noticeWindow?.Vanish();
             // A boot cut short here never reaches its own reset: the dot's lift and squash would hold their last frame and
             // squash the whole surface once it shows again (without a boot).
             ++_boot; _bootWaiting = false; _bootEnds = 0; _bootDot = false;
@@ -484,6 +491,7 @@ public partial class MainWindow : Window
         }
         UpdatePointerTracking();
         RenderUsage();
+        NoticesLayoutChanged();
         CheckMoveOvertaken();
         ReportMoveShape();
     }
@@ -588,8 +596,13 @@ public partial class MainWindow : Window
     private double? _openCentre;
     // The content changed what it asks for: the collapsed surface moves to the new width with its usual animation, and the window
     // grows first when the surface would be wider than it.
+    // While a notice shows on the island (from its arrival until the island is uncovered again), the island keeps its width: a
+    // new width laid the notice out again in one frame and restarted its motion. The width is taken once the island is
+    // uncovered (SetIslandCovered).
     private void FitCompactToContent()
     {
+        if (NoticeHoldsWidth) { _fitAfterNotice = true; return; }
+        _fitAfterNotice = false;
         var before = Collapsed;
         UpdateCollapsedGeometry();
         if (Equals(Collapsed.Surface, before.Surface)) return;
@@ -882,6 +895,7 @@ public partial class MainWindow : Window
         ResetShelf();
         HotkeyPanelCollapsed();
         ReplayCompactTitle();
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, RefreshNoticeStrip);
         _app.RequestTrim();
     }
 
@@ -900,11 +914,18 @@ public partial class MainWindow : Window
         if (expanded && !_expanded && !_preview && !reminderAlert) ApplyDefaultMusicPage();
         // A hand-over cut short by closing the panel leaves nothing behind for the next opening.
         if (expanded && !_expanded) _handover.Drop();
+        // Opening over a notice: the notice goes in the same frame and the panel grows from the island, which kept its outline.
+        if (expanded && !_expanded && !instant && !_preview) _noticeWindow?.HandOver();
+        if (expanded) _noticeWindow?.Abort();
         bool wasExpanded = _expanded;
         // An ordinary panel comes in front of the other windows while it is open (DeckSettings.AlwaysOnTop). Compared with the
         // host's own state, as a new screen context closes the panel without passing here.
         if (expanded != _host.Open) _host.Front(expanded);
         _expanded = expanded;
+        // The notice center hears of it after this call (BrimDeck): an open panel shows arriving notices on its page, not on the
+        // island, and one that arrives while the panel closes waits for it to have closed (DeckLeaving).
+        if (wasExpanded && !expanded && !_preview) _app.Notices?.DeckLeaving(this, true);
+        if (wasExpanded != expanded && !_preview) Dispatcher.BeginInvoke(() => _app.Notices?.DeckExpanded(this, _expanded));
         PlaceSensorIndicator();
         PlaceTerminal();
         // The smooth memory mode holds off full collections while a panel is open (App.UpdateCollectionLatency).
@@ -1016,6 +1037,8 @@ public partial class MainWindow : Window
         }
         if (morphing) duration = (int)(duration * 1.3);
         if (turning || carried > 0) _turn.Started(now, duration, expanded, width, height);
+        if (expanded) _collapseEnds = 0;
+        else if (wasExpanded || carried > 0) _collapseEnds = duration > 0 ? now + duration : 0;
         // The surface at rest taking the width its content asks for (a lyric line of another length with MusicLyricAutoWidth):
         // a change in place, not a closing, so it eases in and out from the first frame over the whole move. On the closing's
         // drawer curve, after its delay, it covered most of the way in the first frames and read as a jump. A new width while the
@@ -1218,6 +1241,9 @@ public partial class MainWindow : Window
             else if (!_pointerInside && inside && _leave.IsEnabled) PointerChanged(true);
             return;
         }
+        // A notice over the island takes the pointer itself (IslandNotice); the panel only keeps track, so that a notice ending
+        // under a resting pointer does not open the panel.
+        if (NoticeCovering) { _cursorInCompact = inCompact; if (_pointerInside) PointerChanged(false); return; }
         // A window dragged to the top of the screen for Snap Layouts passes the surface. Neither the drag nor the release
         // there counts as an entry: the panel opens only once the pointer has left the area and come back.
         _dragHold = _app.WindowDrags.Active || _dragHold && inCompact;
@@ -1242,7 +1268,9 @@ public partial class MainWindow : Window
         {
             WatchOutsidePress(false);
             _popupReturnArea = null;
-            _leave.Stop(); if (_expanded || IsSuppressed) return;
+            _leave.Stop();
+            if (_expanded && !_preview) _app.Notices?.DeckLeaving(this, false);
+            if (_expanded || IsSuppressed) return;
             _hover.Stop(); if (Settings.ClickToExpand) return;
             _hover.Interval = TimeSpan.FromMilliseconds(Math.Max(1, Settings.OpenDelay)); _hover.Start();
         }
@@ -1255,6 +1283,9 @@ public partial class MainWindow : Window
             // A press outside closes the panel at once (MainWindow.OutsidePress.cs).
             int delay = _pressedOutside ? 1 : Math.Max(_popupReturnArea is null ? 1 : 50, Settings.CloseDelay);
             _leftAt = Environment.TickCount64;
+            // Notices arriving from now on show from the island once the panel has closed, not only on its page. A pinned panel
+            // stays open, so they stay on its page.
+            if (!ToolPinHolds && !IsHotkeyPinned) _app.Notices?.DeckLeaving(this, true);
             _leave.Stop(); _leave.Interval = TimeSpan.FromMilliseconds(delay); _leave.Start();
         }
     }

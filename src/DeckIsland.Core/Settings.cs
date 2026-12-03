@@ -91,14 +91,15 @@ public enum QuotaRingStyle { Nested = 0, Single = 1 }
 // 9 was the retired Reminders part, still found in saved files, so Date is 10.
 // FPS and usage in the collapsed row: never, while an app is full screen, or always.
 public enum GamingMode { Off, FullScreen, Always }
-public enum CompactPart { Rings, Music, Monitor, Equalizer, Clock, Transfer, Devices, Weather, Focus, Date = 10, ScreenTime = 11, NextEvent = 12 }
+// Notices: the unread notices' count (MainWindow.NoticeStrip.cs, ported from BrimDeck).
+public enum CompactPart { Rings, Music, Monitor, Equalizer, Clock, Transfer, Devices, Weather, Focus, Date = 10, ScreenTime = 11, NextEvent = 12, Notices = 13 }
 public static class CompactParts
 {
     // The order of new settings and of restoring the defaults: the equalizer and the clock come last.
-    public static IReadOnlyList<CompactPart> Default { get; } = [CompactPart.Rings, CompactPart.Music, CompactPart.Monitor, CompactPart.Transfer, CompactPart.Devices, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Weather, CompactPart.ScreenTime, CompactPart.NextEvent, CompactPart.Focus];
+    public static IReadOnlyList<CompactPart> Default { get; } = [CompactPart.Rings, CompactPart.Music, CompactPart.Monitor, CompactPart.Transfer, CompactPart.Devices, CompactPart.Notices, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Weather, CompactPart.ScreenTime, CompactPart.NextEvent, CompactPart.Focus];
     // The order in which parts missing from a saved file are added after its own. A file saved before the equalizer and the clock
     // were put in order adds them after its parts, the clock last, where they stood; the devices' batteries (1.3.0) join last.
-    private static readonly IReadOnlyList<CompactPart> Missing = [CompactPart.Rings, CompactPart.Music, CompactPart.Monitor, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Transfer, CompactPart.Devices, CompactPart.Weather, CompactPart.Focus, CompactPart.ScreenTime, CompactPart.NextEvent];
+    private static readonly IReadOnlyList<CompactPart> Missing = [CompactPart.Rings, CompactPart.Music, CompactPart.Monitor, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Transfer, CompactPart.Devices, CompactPart.Weather, CompactPart.Focus, CompactPart.ScreenTime, CompactPart.NextEvent, CompactPart.Notices];
     // Each known part once, in the saved order; a part missing from the file takes its place after the others.
     public static List<CompactPart> Normalize(IEnumerable<CompactPart>? order) => [.. (order ?? []).Where(part => Enum.IsDefined(part)).Concat(Missing).Distinct()];
 }
@@ -969,6 +970,11 @@ public sealed class DeckSettings
     public bool NotchNextEvent { get; set; } = true;
     public bool CapsuleNextEvent { get; set; } = true;
     public bool ShowsNextEvent(CompactStyle style) => style == CompactStyle.Notch ? NotchNextEvent : style == CompactStyle.Capsule && CapsuleNextEvent;
+    // The notch and the capsule each show the unread notices (CompactPart.Notices); shown only while there is any. Off by default.
+    // The count needs the page that lists the notices (step 6: BrimDeck's notices page; until then Notifications).
+    public bool NotchNotices { get; set; }
+    public bool CapsuleNotices { get; set; }
+    public bool ShowsNotices(CompactStyle style) => DeckPages.Shown(this, DeckPage.Notifications) && style switch { CompactStyle.Notch => NotchNotices, CompactStyle.Capsule => CapsuleNotices, _ => false };
 
     public bool DevicesPage { get; set; } = true;
     public double DevicesWidth { get; set; } = 460;

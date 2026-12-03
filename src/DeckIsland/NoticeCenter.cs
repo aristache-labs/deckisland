@@ -72,7 +72,13 @@ internal sealed class NoticeCenter : IDisposable
 
     public NoticeHub Hub { get; }
     public AttentionCoordinator Attention { get; } = new();
-    // step 4: the notices' sounds (NoticeSoundPlayer, NoticeSoundPace) and the icon cache (NoticeIcons) come with IslandNotice.
+    // The notices' sounds (NoticeSounds): a notice of level 2 plays its sound once as an island starts to show it, one of level 3
+    // loops for as long as an island shows it. The settings try a chosen sound through it.
+    public NoticeSoundPlayer Sounds { get; }
+    private readonly NoticeSoundPace _soundPace = new();
+    // Where the imported sounds are: "sounds" in the data folder.
+    public string SoundFolder => Path.Combine(_app.Store.DirectoryPath, NoticeSounds.Folder);
+    public NoticeIcons Icons { get; }
     // step 7: Windows' own banner switch of each application (NoticeBannerRegistry) comes with the "Apps" settings page.
     public NoticeHistoryState HistoryState { get; private set; } = NoticeHistoryState.Empty;
     public NoticeSourceState WindowsState => _enabled ? _windows.State : NoticeSourceState.Off;
@@ -91,6 +97,9 @@ internal sealed class NoticeCenter : IDisposable
     public NoticeCenter(App app)
     {
         _app = app; _dispatcher = app.Dispatcher;
+        Sounds = new NoticeSoundPlayer(() => SoundFolder, () => _app.Settings.NoticeSoundVolume, Log);
+        // step 13: icons inside WSL are read only while that distribution's agent runs; until the WSL bridge, never.
+        Icons = new NoticeIcons(_dispatcher, _windows.LogoAsync, _ => false);
         Hub = new NoticeHub(key => _app.Settings.NoticeRule(key), key => _app.Settings.NoticeReceives(key));
         _quiet = new NoticeQuiet(_dispatcher);
         _quiet.Changed += UpdateQuiet;
@@ -167,10 +176,11 @@ internal sealed class NoticeCenter : IDisposable
         DropMissing();
         UpdateQuiet();
         ScheduleDue();
+        SyncLoop();
         Changed?.Invoke();
     }
 
-    // An application's logo as Windows gives it (step 4: NoticeIcons caches it; until then App.Logo does).
+    // An application's logo as Windows gives it, for the Notifications page (step 6: the notices page draws NoticeIcons instead).
     internal Task<byte[]?> WindowsLogoAsync(string appId) => _windows.LogoAsync(appId);
 
     // Asks Windows for access to its notifications (from the settings page) and reads the list once access is granted.
@@ -286,7 +296,9 @@ internal sealed class NoticeCenter : IDisposable
         if (Attention.Suppressed) { Attention.Submit(Item("", notice), now); return; }
         var lanes = Lanes();
         foreach (var lane in lanes) Apply(Attention.Submit(Item(lane, notice, refresh), now));
-        // step 4: a panel on any screen is open and staying open: the notice's sound plays once (PlayOnce).
+        // A panel on any screen is open and staying open: the notice shows on no island, only on the panel's page, and its sound
+        // plays once, a loop too (nothing ends it on the page).
+        if (!refresh && lanes.Count > 0 && Attention.AnyOpen) PlayOnce(Item(lanes[0], notice));
     }
 
     // The panels that show an arriving notice: each one whose profile shows notices (NoticeIsland) and that can show one now. A
@@ -577,11 +589,31 @@ internal sealed class NoticeCenter : IDisposable
             if (change.Ended is { } ended) deck.AttentionEnded(ended);
             // Shown is not seen: a notice counts as viewed only once its details open, the pointer rests on it or its page
             // lists it (the user may be away while it shows).
-            // step 4: a notice that starts to show plays its sound once (PlayOnce), and the loop follows (SyncLoop).
-            if (change.Started is { } started) deck.AttentionStarted(started);
+            if (change.Started is { } started) { deck.AttentionStarted(started); if (!started.Persistent) PlayOnce(started); }
             if (change.Updated is { } updated) deck.AttentionUpdated(updated);
         }
+        SyncLoop();
         Schedule();
+    }
+
+    // The sound of a notice that starts to show, played once: at most one a second, once for a notice whatever the number of
+    // islands that show it, and never over a loop (NoticeSoundPace).
+    private void PlayOnce(AttentionItem item)
+    {
+        if (NoticeSounds.For(item) is not { Length: > 0 } sound) return;
+        if (_soundPace.Admit(item.Key + ":" + item.Level, Sounds.Looping, DateTimeOffset.UtcNow)) Sounds.Once(sound);
+    }
+
+    // The loop follows what the islands show, not the steps that led there: it plays while an island shows a notice that stays
+    // until handled and has a sound (the first panel's, when two show different ones), and stops when none does, however that
+    // notice ended.
+    private void SyncLoop()
+    {
+        string? loop = null;
+        if (!_disposed)
+            foreach (var deck in _app.Decks)
+                if (Attention.Current(deck.NoticeLane) is { Persistent: true } item && NoticeSounds.For(item) is { Length: > 0 } sound) { loop = sound; break; }
+        Sounds.Loop(loop);
     }
 
     private void Schedule()
@@ -620,7 +652,7 @@ internal sealed class NoticeCenter : IDisposable
     public void DeckExpanded(MainWindow deck, bool expanded) { Apply(Attention.SetBusy(deck.NoticeLane, expanded, DateTimeOffset.UtcNow)); EndOverdue(); }
     // The pointer left the open panel, or came back to it (AttentionCoordinator.SetLeaving).
     public void DeckLeaving(MainWindow deck, bool leaving) { Attention.SetLeaving(deck.NoticeLane, leaving); EndOverdue(); }
-    public void DeckRetired(MainWindow deck) { Attention.RemoveLane(deck.NoticeLane); Schedule(); EndOverdue(); }
+    public void DeckRetired(MainWindow deck) { Attention.RemoveLane(deck.NoticeLane); SyncLoop(); Schedule(); EndOverdue(); }
     // A panel stopped being able to show anything (hidden by the user or a full-screen rule): what it shows ends, and its
     // waiting notices are not shown later (they stay in the recent list; CanShow refuses them while the panel is hidden).
     public void DeckHidden(MainWindow deck)
@@ -994,8 +1026,8 @@ internal sealed class NoticeCenter : IDisposable
     // Application icons are kept beside the saved notices only while notices are kept (memory only leaves nothing on disk),
     // and only once the folder was checked and found Trusted (N1): a refused folder is neither written to nor read from, and
     // one not created yet is created by Prepare, private, never by an icon's write with the parent's rights.
-    // step 4: the icon cache's folder (NoticeIcons.Folder) follows here.
-    private void UseIconFolder() { }
+    private void UseIconFolder()
+        => Icons.Folder = _keepHistory && _folderTrust == NoticeStorage.FolderTrust.Trusted && _history is { } history ? history.DirectoryPath : "";
 
     private void DeleteFiles(NoticeHistory history) => Remove(() => { history.Delete(); NoticeIcons.DeleteStored(history.DirectoryPath); });
 
@@ -1179,6 +1211,7 @@ internal sealed class NoticeCenter : IDisposable
         Flush();
         _attentionTimer.Stop(); _saveTimer.Stop(); _maintenance.Stop(); _quietCheck.Stop(); _resumeLimit.Stop(); _timeDue.Stop(); _liveTick.Stop();
         _changeTimer.Stop(); _refreshTimer.Stop();
+        Sounds.Dispose();
         Microsoft.Win32.SystemEvents.TimeChanged -= ClockMoved;
         Microsoft.Win32.SystemEvents.PowerModeChanged -= PowerChanged;
         _quiet.Dispose();

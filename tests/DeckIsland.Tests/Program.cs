@@ -42,6 +42,9 @@ try
     NoticeOpsTests.Run(Check);
     NoticeGlyphTests.Run(Check);
     NoticeGlowTests.Run(Check);
+    NoticeThemeFitTests.Run(Check);
+    IslandLiquidTests.Run(Check);
+    AuditFollowupTests.Run(Check);
     ReminderTests.Run(Check);
     FocusTimerTests.Run(Check);
     var vaultOtp = VaultOtp.Parse("otpauth://totp/Test:user?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=8");

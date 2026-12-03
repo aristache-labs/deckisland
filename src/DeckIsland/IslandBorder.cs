@@ -315,9 +315,10 @@ public sealed class IslandBorder : Border
         return geometry;
     }
 
-    // The island's smooth outline for a size, shoulder and corners; insetBy draws it that far inside the bounds (Inset). Written by
+    // The island's smooth outline for a size, shoulder and corners; insetBy draws it that far inside the bounds (Inset). Dynamic
+    // notices draw the same outline (IslandNotice), so that they start and end exactly on the island. Written by
     // GlassBoundaryMath.WriteOutline, as the glass layer's clip is, so the two always agree. Frozen.
-    internal static Geometry BuildOutline(double w, double h, double shoulderRadius, CornerRadius corners, double insetBy)
+    internal static Geometry BuildOutline(double w, double h, double shoulderRadius, CornerRadius corners, double insetBy = 0)
     {
         if (!(w > 0) || !(h > 0)) return Geometry.Empty;
         var o = GlassBoundaryMath.Measure(w, h, shoulderRadius, corners.TopLeft, corners.TopRight, corners.BottomRight, corners.BottomLeft, insetBy);
