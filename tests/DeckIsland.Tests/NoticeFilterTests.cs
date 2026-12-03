@@ -8,6 +8,7 @@ internal static class NoticeFilterTests
     public static void Run(Action<string, bool> check)
     {
         Families(check);
+        QuotaWarning(check);
         Matching(check);
         Hits(check);
         Listing(check);
@@ -53,6 +54,19 @@ internal static class NoticeFilterTests
             NoticeFamilies.Settle(NoticeFamily.Mail, [NoticeFamily.All, NoticeFamily.Apps, NoticeFamily.Agents]) == NoticeFamily.All
             && NoticeFamilies.Settle(NoticeFamily.Agents, [NoticeFamily.All, NoticeFamily.Apps, NoticeFamily.Agents]) == NoticeFamily.Agents
             && NoticeFamilies.Settle(NoticeFamily.Apps, []) == NoticeFamily.All);
+    }
+
+    private static void QuotaWarning(Action<string, bool> check)
+    {
+        var entry = new AppEntry { QuotaSource = ProviderId.Claude };
+        var metric = new UsageMetric(MetricKind.Percent, "5-hour");
+        var now = DateTimeOffset.UtcNow;
+        var input = QuotaNotices.Record(new(entry, metric, 93), metric.Label, true, now);
+        var outcome = new NoticeHub().Receive(input, now);
+        check("Quota warnings are listed under Apps with a ring and do not duplicate the compact alert",
+            outcome is { Present: false, Notice: { Category: NoticeCategory.Warning } notice }
+            && NoticeFamilies.Of(notice) == NoticeFamily.Apps && notice.Body.Contains("7%")
+            && QuotaNotices.TryRead(notice, out var id, out double used) && id == entry.InstanceId && used == 93);
     }
 
     private static void Matching(Action<string, bool> check)

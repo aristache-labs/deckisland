@@ -850,7 +850,11 @@ public partial class MainWindow : Window
         var rise = _levels.Update(Settings, Snapshots);
         CompactAlertInfo? risen = rise is null ? null : new CompactAlertInfo(rise.Entry, rise.Entry.Name, MetricLabel(rise.Metric) + " ", Math.Clamp(rise.Used, 0, 100), rise.Metric.ResetAt);
         // Levels are still tracked while notices are off, so switching them back on does not replay an earlier rise.
-        if (risen is not null && Settings.QuotaAlerts && !IsSuppressed) ShowAlert(risen);
+        if (rise is null || risen is null || !Settings.QuotaAlerts) return;
+        // The existing compact quota alert handles arrival; the primary panel records one entry in Notices.
+        if (ReferenceEquals(_app.Deck, this))
+            _app.Notices.Post(DeckIsland.Core.Notices.QuotaNotices.Record(rise, MetricLabel(rise.Metric), Settings.QuotaRingRemaining, DateTimeOffset.Now));
+        if (!IsSuppressed) ShowAlert(risen);
     }
 
     internal void ShowAlert(AppEntry entry, string label, double used, DateTimeOffset? resetAt)

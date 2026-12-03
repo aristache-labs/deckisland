@@ -711,7 +711,6 @@ public partial class MainWindow
     private static string CallColor => PanelTheme.Hex("success");
     private static string WaitColor => PanelTheme.Hex("caution");
     private static string WorkColor => PanelTheme.Hex("working");
-    private static string UnreadColor => UI.Accent;
     // A call stays in front for this long after it arrived.
     private static readonly TimeSpan CallFocus = TimeSpan.FromMinutes(2);
     // The notice put in front (by a click in the list, or from the island); the list shows only unread ones.
@@ -1883,7 +1882,7 @@ public partial class MainWindow
         Ellipse? dot = null;
         var (count, fresh) = ConversationOf(notice);
         if (fresh)
-            icon.Children.Add(dot = new Ellipse { Width = 9, Height = 9, Fill = UI.Brush(notice.Call ? CallColor : UnreadColor), StrokeThickness = 2,
+            icon.Children.Add(dot = new Ellipse { Width = 9, Height = 9, Fill = UI.Brush(notice.Call ? CallColor : Look.Hex("accent")), StrokeThickness = 2,
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -3, -3, 0), IsHitTestVisible = false });
         grid.Children.Add(icon);
         // The title, the time and a line of preview; the time moves under a title it would leave too short (NoticeRowTexts).
@@ -1914,7 +1913,7 @@ public partial class MainWindow
         if (preview.Length > PreviewLength) preview = preview[..(char.IsHighSurrogate(preview[PreviewLength - 1]) ? PreviewLength - 1 : PreviewLength)];
         var second = new TextBlock { FontFamily = UI.PanelFont, FontSize = 12, LineHeight = NoticeLines.RowPreviewLine, Foreground = UI.Brush(UI.Secondary), TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
         var (status, color) = session is not null ? SessionWord(session) : notice.Call ? (Loc.T("来电", "Call"), CallColor) : notice.Category == NoticeCategory.Error ? (NoticeText.CategoryName(notice.Category), PanelTheme.Hex("danger"))
-            : notice.Category == NoticeCategory.Warning ? (NoticeText.CategoryName(notice.Category), WaitColor) : ("", "");
+            : notice.Category == NoticeCategory.Warning ? (NoticeText.CategoryName(notice.Category), Look.Hex("caution")) : ("", "");
         if (status.Length > 0) second.Inlines.Add(new System.Windows.Documents.Run(status + " · ") { Foreground = UI.Brush(color) });
         if (NoticeClock.Live(notice.Timing, now, TimeZoneInfo.Local) is { } live) second.Inlines.Add(new System.Windows.Documents.Run(live + " · ") { Foreground = UI.Brush(UI.Reminder) });
         AddNoticeAgendaMark(second, notice, now);
@@ -1929,7 +1928,7 @@ public partial class MainWindow
         void Paint()
         {
             string? fill = down ? "pressed" : selected ? "fillSelected" : over ? "hover" : null;
-            row.Background = UI.Brush(fill is null ? "Transparent" : PanelTheme.Hex(fill));
+            row.Background = UI.Brush(fill is null ? "Transparent" : Look.Hex(fill));
             when.Foreground = UI.Brush(fill is null ? UI.Tertiary : UI.Secondary);
             dot?.Stroke = UI.Brush(RowGround(fill));
         }
@@ -1963,10 +1962,10 @@ public partial class MainWindow
     }
 
     // What a row's fill looks like over the panel, as an opaque color: the color behind the unread dot's ring.
-    private static string RowGround(string? fill)
+    private string RowGround(string? fill)
     {
-        var surface = PanelTheme.Current.Surface;
-        return (fill is null ? surface : PanelTheme.Current[fill].Over(surface)).ToString();
+        var surface = Look.Current.Surface;
+        return (fill is null ? surface : Look.Current[fill].Over(surface)).ToString();
     }
 
     // Everything a row shows but its relative time (RowTime).
@@ -2001,8 +2000,12 @@ public partial class MainWindow
 
     private void PaintGlow(Border glow, Notice notice)
     {
-        var color = PanelTheme.Readable(_app.Notices.Icons.GlowFor(notice, Settings.NoticeRule(notice.AppKey), NoticeLetter.ShowsPicture(notice, Settings)) ?? PanelTheme.ColorOf("textSecondary"));
-        byte center = NoticeGlow.Center(new ThemeColor(255, color.R, color.G, color.B), PanelTheme.Current);
+        if (Look.HighContrast) { glow.Background = null; return; }
+        Color tone = QuotaNotices.TryRead(notice, out var entry, out _) ? QuotaNoticeColor(entry)
+            : _app.Notices.Icons.GlowFor(notice, Settings.NoticeRule(notice.AppKey), NoticeLetter.ShowsPicture(notice, Settings))
+                ?? Look.ColorOf("textSecondary");
+        var color = Look.Readable(tone);
+        byte center = NoticeGlow.Center(new ThemeColor(255, color.R, color.G, color.B), Look.Current);
         var stops = new GradientStopCollection();
         foreach (var (offset, share) in NoticeGlow.Stops) stops.Add(new GradientStop(Color.FromArgb((byte)Math.Round(center * share), color.R, color.G, color.B), offset));
         var brush = new RadialGradientBrush(stops); brush.Freeze();
@@ -2038,7 +2041,22 @@ public partial class MainWindow
         double size = plate.Width;
         bool cover = size >= 48;
         plate.Children.Clear();
-        // BrimDeck's quota notices show their ring here (QuotaNotices); DeckIsland's quota alerts are not notices.
+        if (QuotaNotices.TryRead(notice, out var entry, out var used))
+        {
+            var color = QuotaNoticeColor(entry);
+            double ringSize = Math.Round(size * .6);
+            var ring = UI.Ring(Settings.QuotaRingRemaining ? 100 - used : used, color.ToString(),
+                ringSize, Math.Max(1.5, ringSize * .12), look: Look);
+            ring.HorizontalAlignment = HorizontalAlignment.Center;
+            ring.VerticalAlignment = VerticalAlignment.Center;
+            plate.Children.Add(new Border
+            {
+                CornerRadius = new CornerRadius(Look.Corner(Math.Round(size * .28))),
+                Background = new SolidColorBrush(Color.FromArgb(40, color.R, color.G, color.B))
+            });
+            plate.Children.Add(ring);
+            return true;
+        }
         // A contact's avatar, round, as Windows shows it; on the focus's cover the application's icon sits on its corner.
         if (NoticeLetter.ShowsPicture(notice, Settings) && _app.Notices.Icons.Get(notice.Picture, out _) is { } avatar)
         {
@@ -2066,6 +2084,9 @@ public partial class MainWindow
         plate.Children.Add(picture);
         return true;
     }
+
+    private Color QuotaNoticeColor(Guid entry)
+        => Settings.Entry(entry) is { } app ? (Color)ColorConverter.ConvertFromString(Look.QuotaTheme(app)) : Look.ColorOf("accent");
 
     // A small flat button of the panel's kind.
     private static Button PageButton(string text, Action click)
