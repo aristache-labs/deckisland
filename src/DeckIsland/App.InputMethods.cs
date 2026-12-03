@@ -14,7 +14,6 @@ public partial class App
     internal InputMethodController InputMethods { get; private set; } = null!;
     private readonly DispatcherTimer _inputMethodWatch = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private MainWindow? _inputMethodDeck;
-    private InputMethodSelector? _inputMethodSelector;
 
     private void InitializeInputMethods()
     {
@@ -22,7 +21,7 @@ public partial class App
         InputMethods.Started += target =>
         {
             var deck = InputMethodPanel(target);
-            if (_inputMethodDeck != deck) _inputMethodSelector?.Dismiss();
+            if (_inputMethodDeck != deck) _inputMethodDeck?.EndInputMethodSelection();
             _inputMethodDeck = deck; ClearHud(InputMethodHudKey);
         };
         InputMethods.Selecting += (target, cycle) =>
@@ -30,10 +29,9 @@ public partial class App
             var deck = InputMethodPanel(target);
             if (deck?.CanPresentInputMethods != true) return;
             _inputMethodDeck = deck;
-            _inputMethodSelector ??= new InputMethodSelector();
-            _inputMethodSelector.Present(cycle, deck, InputMethodGesture.Hint(InputMethods.Shortcut));
+            deck.ShowInputMethodSelection(cycle, InputMethodGesture.Hint(InputMethods.Shortcut));
         };
-        InputMethods.Released += () => _inputMethodSelector?.Dismiss();
+        InputMethods.Released += () => _inputMethodDeck?.EndInputMethodSelection();
         InputMethods.Finished += (name, success) => { if (_inputMethodDeck?.CanPresentInputMethods == true) ShowInputMethodResult(name, success); };
         InputMethods.Notified += (target, profile) =>
         {
@@ -53,7 +51,7 @@ public partial class App
 
     private void ClearInputMethodPresentation()
     {
-        _inputMethodSelector?.Dismiss();
+        _inputMethodDeck?.EndInputMethodSelection();
         ClearHud(InputMethodHudKey);
     }
 
@@ -76,6 +74,6 @@ public partial class App
         _inputMethodWatch.Stop();
         Microsoft.Win32.SystemEvents.SessionSwitch -= InputMethodSessionChanged;
         InputMethods?.Dispose();
-        _inputMethodSelector?.Close(); _inputMethodSelector = null;
+        _inputMethodDeck?.EndInputMethodSelection(); _inputMethodDeck = null;
     }
 }
