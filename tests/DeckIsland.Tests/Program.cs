@@ -65,6 +65,12 @@ try
     await CommandCodeUsageTests.Run(root, Check);
     AgentShowTests.Run(Check);
     AgentHookTests.Run(Check);
+    AgendaTests.Run(root, Check);
+    AgendaMigrationTests.Run(Check);
+    AgendaStripTests.Run(Check);
+    AgendaReminderTests.Run(root, Check);
+    AgendaHabitTests.Run(Check);
+    NoticeAgendaTests.Run(Check);
     await MailTests.Run(Check);
     AgentApprovalButtonsTests.Run(Check);
     AgentConnectTests.Run(Check);

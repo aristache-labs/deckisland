@@ -1,3 +1,4 @@
+using DeckIsland.Core.Agenda;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -974,6 +975,23 @@ public sealed class DeckSettings
     public bool NotchNotices { get; set; }
     public bool CapsuleNotices { get; set; }
     // The coding agents found on this PC the last time the settings looked (AgentHarnesses ids), listed again without looking.
+    // The planner's habits. AgendaWeekStart: the first day of its weeks. AgendaEventMinutes: how long a new event lasts
+    // (AgendaCalendar.EventLengths). AgendaRemindTimed and AgendaRemindAllDay: a new event's reminder, in minutes before its start
+    // as AgendaEvent.Remind counts them, null for none (AgendaReminders). AgendaSnoozeMinutes: how long the island's button puts a
+    // reminder off (AgendaReminders.SnoozeChoices). AgendaLeftTodos: what becomes of unfinished to-dos of earlier days.
+    // AgendaDoneTodos: where a day's ticked to-dos show. AgendaFromNotices: a notice that names a time offers to add it as an
+    // event; off, the time is not looked for, and the notice can still be added by hand.
+    public AgendaWeekStart AgendaWeekStart { get; set; }
+    public int AgendaEventMinutes { get; set; } = AgendaCalendar.DefaultEventLength;
+    public int? AgendaRemindTimed { get; set; } = AgendaReminders.DefaultTimed;
+    public int? AgendaRemindAllDay { get; set; } = AgendaReminders.DefaultAllDay;
+    public int AgendaSnoozeMinutes { get; set; } = AgendaReminders.DefaultSnooze;
+    public AgendaLeftTodos AgendaLeftTodos { get; set; }
+    public AgendaDoneTodos AgendaDoneTodos { get; set; }
+    public bool AgendaFromNotices { get; set; } = true;
+    // A new event's reminder as the settings have it: for a timed event or for an all-day one.
+    public int? AgendaRemind(bool allDay) => allDay ? AgendaRemindAllDay : AgendaRemindTimed;
+
     public List<Mail.MailAccount> MailAccounts { get; set; } = [];
 
     public List<string> AgentHarnessesFound { get; set; } = [];
@@ -1484,6 +1502,14 @@ public sealed class DeckSettings
         NoticeStaySeconds = Math.Clamp(NoticeStaySeconds, MinNoticeStay, MaxNoticeStay);
         NoticeStyles ??= new();
         NoticeStyles.Normalize();
+        if (!Enum.IsDefined(AgendaWeekStart)) AgendaWeekStart = AgendaWeekStart.Monday;
+        if (!AgendaCalendar.EventLengths.Contains(AgendaEventMinutes)) AgendaEventMinutes = AgendaCalendar.DefaultEventLength;
+        // A reminder out of range for its kind of event is none, as an event's own is (AgendaReminders.Normalize).
+        AgendaRemindTimed = AgendaReminders.Normalize(AgendaRemindTimed, false);
+        AgendaRemindAllDay = AgendaReminders.Normalize(AgendaRemindAllDay, true);
+        if (!AgendaReminders.SnoozeChoices.Contains(AgendaSnoozeMinutes)) AgendaSnoozeMinutes = AgendaReminders.DefaultSnooze;
+        if (!Enum.IsDefined(AgendaLeftTodos)) AgendaLeftTodos = AgendaLeftTodos.Ask;
+        if (!Enum.IsDefined(AgendaDoneTodos)) AgendaDoneTodos = AgendaDoneTodos.Stay;
         MailAccounts = Mail.MailAccount.Normalize(MailAccounts);
         AgentHarnessesFound = [.. (AgentHarnessesFound ?? []).Where(id => id is { Length: > 0 }).Distinct(StringComparer.Ordinal)];
         AgentApprovalsHeld = [.. (AgentApprovalsHeld ?? []).Where(id => id is { Length: > 0 }).Distinct(StringComparer.Ordinal)];
