@@ -113,7 +113,7 @@ internal static class AgendaDraw
         string fill = main ? look.Primary : look.Fill;
         var label = Label(text, 12, main ? look.Hex("surface") : danger ? look.Hex("danger") : look.Primary, FontWeights.SemiBold);
         label.HorizontalAlignment = HorizontalAlignment.Center;
-        var face = new Border { Height = 24, CornerRadius = new CornerRadius(look.Corner(12)), Padding = new Thickness(12, 0, 12, 0), Background = UI.Brush(fill), Child = label };
+        var face = new Border { Height = 24, CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 0, 12, 0), Background = UI.Brush(fill), Child = label };
         label.FitHeight(face, 24);
         var button = Bare(face, text, click, (over, down) =>
         {
@@ -1252,7 +1252,20 @@ internal sealed class AgendaEventForm : Border
         // on a line of their own under them where they do not fit beside them.
         var foot = new AgendaSplitRow { Margin = new Thickness(0, 6, 0, 0), Children = { new AgendaWrapRow { Children = { Repeat, Remind } }, buttons } };
         _titleRow = new AgendaLeadRow { Children = { Title } };
-        Child = new StackPanel { Children = { _titleRow, times, foot } };
+        if (compact) Child = new StackPanel { Children = { _titleRow, times, foot } };
+        else
+        {
+            // The planner's form: times, all day, repeat and reminder on one line that wraps where the width is short; the buttons
+            // under them at the right. Detached from the compact layout above, whose panels cannot be reused.
+            ((Panel)foot.Children[0]).Children.Clear(); foot.Children.Clear(); times.Children.Clear();
+            foreach (var kid in new UIElement[] { StartTime, _dash, EndDay, EndTime, allDayRow })
+                (VisualTreeHelper.GetParent(kid) as Panel ?? LogicalTreeHelper.GetParent(kid) as Panel)?.Children.Remove(kid);
+            StartTime.Margin = new Thickness(0); EndDay.Margin = new Thickness(0); EndTime.Margin = new Thickness(0);
+            allDayRow.Margin = new Thickness(6, 0, 0, 0);
+            var fields = new AgendaWrapRow { Margin = new Thickness(0, 8, 0, 0), Children = { new StackPanel { Orientation = Orientation.Horizontal, Children = { StartTime, _dash } }, EndDay, EndTime, allDayRow, Repeat, Remind } };
+            buttons.HorizontalAlignment = HorizontalAlignment.Right; buttons.Margin = new Thickness(0, 8, 0, 0);
+            Child = new StackPanel { Children = { _titleRow, fields, buttons } };
+        }
 
         Title.Changed += Check; StartTime.Changed += Check; EndTime.Changed += Check; EndDay.Changed += Check; Remind.Changed += Check;
         Remind.Entered += Submit;
