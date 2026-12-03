@@ -33,6 +33,7 @@ public partial class App : Application
     // The main panel. It owns the tray icon, reads the usage data and takes the settings preview; every other chosen
     // monitor gets a panel that shows the same data.
     internal NoticeCenter Notices { get; private set; } = null!;
+    internal AgentCenter Agents { get; private set; } = null!;
     public MainWindow Deck { get; private set; } = null!;
     private readonly Dictionary<string, MainWindow> _otherDecks = [];
     public IEnumerable<MainWindow> Decks => _otherDecks.Values.Prepend(Deck);
@@ -140,6 +141,7 @@ public partial class App : Application
         ClipboardSync = new ClipboardSyncService(this, folder); ClipboardSync.Apply();
         InitializeCapture();
         Notices = new NoticeCenter(this);
+        Agents = new AgentCenter(Notices);
         Deck = new MainWindow(this); MainWindow = Deck;
         Displays = Native.Displays.Current(); AssignDisplays();
         // From here each step is on its own (Step): the app keeps running after an error at the start, and one step failing

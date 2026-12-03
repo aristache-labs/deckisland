@@ -32,8 +32,7 @@ public partial class MainWindow
     {
         if (_app.Notices is not { } center || !Settings.ShowsNotices(EffectiveStyle)) return (0, []);
         var hub = center.Hub;
-        // step 8: a coding agent's notices count once for their session (BrimDeck's UnreadCount).
-        int count = hub.UnviewedCount;
+        int count = UnreadCount(hub);
         if (count == 0) return (0, []);
         var apps = Settings.NoticeStripIcons
             // An unread call comes first, in front of the applications.
@@ -58,7 +57,7 @@ public partial class MainWindow
     // An icon arrived; the row shows it in place of the application's letter.
     private void NoticeStripIconLoaded(string iconRef)
     {
-        if (!_expanded && _compactNotices is not null && _noticeStripIcons.Contains(iconRef)) RenderCompact();
+        if (!_expanded && (_compactNotices is not null || _compactAgents is not null) && _noticeStripIcons.Contains(iconRef)) RenderCompact();
     }
 
     // single: only the newest application's icon (CompactAttention's last step for a short surface).

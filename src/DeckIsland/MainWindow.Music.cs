@@ -127,7 +127,7 @@ public partial class MainWindow
         var wanted = _hotkeyPage ?? (DeckPages.Shown(Settings, DeckPage.Clipboard) && OpensOnTransfer() ? DeckPage.Clipboard : (DeckPage?)null)
             ?? (DeckPages.Shown(Settings, DeckPage.ScreenTime) && PointerOnScreenTime() ? DeckPage.ScreenTime : (DeckPage?)null)
             // From the unread notices' count, on the page that lists them.
-            ?? (DeckPages.Shown(Settings, DeckPage.Notifications) && PointerOnNotices() ? DeckPage.Notifications : (DeckPage?)null)
+            ?? (DeckPages.Shown(Settings, DeckPage.Notifications) && (PointerOnNotices() || PointerOnAgents()) ? DeckPage.Notifications : (DeckPage?)null)
             ?? (DeckPages.Shown(Settings, DeckPage.Calendar) && (OpensOnCalendarNotice() || PointerOnNextEvent()) ? DeckPage.Calendar : (DeckPage?)null) ?? DeckPages.Opening(Settings.DefaultPage) ?? _page;
         if (wanted != _page && DeckPages.Shown(Settings, wanted)) SelectPage(wanted, remember: _hotkeyPage is not null);
         // The clipboard page builds nothing while the panel is closed (RenderShelf), the page switch just above included: it is

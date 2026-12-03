@@ -84,7 +84,26 @@ internal sealed class NoticeIcons(System.Windows.Threading.Dispatcher dispatcher
 
     private async Task<byte[]?> ReadAsync(string iconRef)
     {
-        // step 8: a coding tool's icon (AgentIcons, "agent:<harness>") is read from its sources here, kept as a Windows logo is.
+        // A coding tool's icon (AgentIcons): the first of its sources that gives one, kept as a Windows logo is, so its saved
+        // notices still show it once the tool is gone.
+        if (AgentIcons.Sources(iconRef) is { } sources)
+        {
+            var stored = StoredPath(iconRef);
+            foreach (var source in sources)
+            {
+                // The built-in icon, the last source, is not kept: it is there whenever asked for, and a tool installed later
+                // reads its own again. A copy kept from an earlier source comes before it (the tool removed since); a tool whose
+                // only source is the built-in icon shows that, not a copy an earlier version kept (Codex's white mark).
+                if (source.StartsWith("brand:", StringComparison.Ordinal))
+                    return (stored is not null && sources.Length > 1 ? ReadImageFile(stored) : null) ?? AppBrandIcons.Read(source[6..]);
+                var bytes = source.StartsWith("aumid:", StringComparison.Ordinal) ? await windowsLogo(source[6..])
+                    : source.StartsWith("exe:", StringComparison.Ordinal) ? await ReadProgram(source[4..]) : null;
+                if (bytes is null) continue;
+                if (stored is not null) TryWrite(stored, bytes);
+                return bytes;
+            }
+            return stored is not null ? ReadImageFile(stored) : null;
+        }
         if (iconRef.StartsWith("aumid:", StringComparison.Ordinal))
         {
             string appId = iconRef[6..];
@@ -97,9 +116,8 @@ internal sealed class NoticeIcons(System.Windows.Threading.Dispatcher dispatcher
             }
             return stored is not null ? ReadImageFile(stored) : null;
         }
-        // step 8/9: the built-in brand icons ("brand:", AppBrandIcons: the agents' and the mail services') come with those steps;
-        // the chat applications' are not ported.
-        if (iconRef.StartsWith("brand:", StringComparison.Ordinal)) return null;
+        // The built-in brand icons (AppBrandIcons): the coding tools'; step 9 adds the mail services'. The chat applications' are not ported.
+        if (iconRef.StartsWith("brand:", StringComparison.Ordinal)) return AppBrandIcons.Read(iconRef[6..]);
         if (iconRef.StartsWith("file:", StringComparison.Ordinal)) return ReadLocal(iconRef[5..]);
         if (iconRef.StartsWith("exe:", StringComparison.Ordinal)) return await ReadProgram(iconRef[4..]);
         if (WslDistribution(iconRef) is { } distro)

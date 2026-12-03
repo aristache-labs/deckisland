@@ -973,6 +973,32 @@ public sealed class DeckSettings
     // The count needs the page that lists the notices (DeckPage.Notifications).
     public bool NotchNotices { get; set; }
     public bool CapsuleNotices { get; set; }
+    // The coding agents found on this PC the last time the settings looked (AgentHarnesses ids), listed again without looking.
+    public List<string> AgentHarnessesFound { get; set; } = [];
+    // The coding agents (AgentHarnesses ids) whose approvals, and whose questions, are answered on the island although the tool
+    // then shows no prompt of its own while the island waits (AgentHarness.HoldsApprovals, HoldsQuestions). A tool not listed
+    // asks in its own window as it always does, and the island only tells that it waits.
+    public List<string> AgentApprovalsHeld { get; set; } = [];
+    public List<string> AgentQuestionsHeld { get; set; } = [];
+    // The coding agents (AgentHarnesses ids) a session of which has reported since their hooks were last installed or
+    // updated: the settings page says "connected" for these, and what is still to do in the tool for the others.
+    public List<string> AgentHarnessesSeen { get; set; } = [];
+    // How the coding agents' moments show on the island (DeckIsland.Core.Agents.AgentStyle): the default first, then the
+    // user's own. AgentStyleOf names the style of each tool that does not use the default, by AgentHarnesses id.
+    public List<DeckIsland.Core.Agents.AgentStyle> AgentStyles { get; set; } = [DeckIsland.Core.Agents.AgentStyle.Default()];
+    public Dictionary<string, string> AgentStyleOf { get; set; } = new(StringComparer.Ordinal);
+
+    // The style a tool's moments show with: its own choice, else the default. A tool the settings do not know (one connected
+    // by hand) uses the default.
+    public DeckIsland.Core.Agents.AgentStyle AgentStyleFor(string? harness)
+    {
+        var styles = AgentStyles is { Count: > 0 } ? AgentStyles : [DeckIsland.Core.Agents.AgentStyle.Default()];
+        return harness is not null && AgentStyleOf is not null && AgentStyleOf.TryGetValue(harness, out var id) && styles.FirstOrDefault(style => style.Id == id) is { } chosen ? chosen : styles[0];
+    }
+    // The expanded page shows a line under memory and network with the frame rate of the program in front, its name and its display's
+    // refresh rate (FrameRates). Off by default; read only while the page is open, and only where the user may read Windows' frame
+    // The coding agents show within the notices' part (NoticeStripAgents).
+    public bool ShowsAgents(CompactStyle style) => NoticeStripAgents && style switch { CompactStyle.Notch => NotchNotices, CompactStyle.Capsule => CapsuleNotices, _ => false };
     public bool ShowsNotices(CompactStyle style) => DeckPages.Shown(this, DeckPage.Notifications) && style switch { CompactStyle.Notch => NotchNotices, CompactStyle.Capsule => CapsuleNotices, _ => false };
 
     public bool DevicesPage { get; set; } = true;
@@ -1177,6 +1203,12 @@ public sealed class DeckSettings
         copy.NoticeWslDistros = [.. NoticeWslDistros ?? []];
         copy.NoticeApps = (NoticeApps ?? []).Select(rule => rule.Copy()).ToList();
         copy.NoticeStyles = (NoticeStyles ?? new()).Copy();
+        copy.AgentHarnessesFound = [.. AgentHarnessesFound ?? []];
+        copy.AgentApprovalsHeld = [.. AgentApprovalsHeld ?? []];
+        copy.AgentQuestionsHeld = [.. AgentQuestionsHeld ?? []];
+        copy.AgentHarnessesSeen = [.. AgentHarnessesSeen ?? []];
+        copy.AgentStyles = [.. (AgentStyles ?? []).Select(style => style.Copy())];
+        copy.AgentStyleOf = new(AgentStyleOf ?? [], StringComparer.Ordinal);
         copy.Profiles = [.. (Profiles ?? []).Select(profile => profile.Copy())];
         copy.ProfileRules = [.. (ProfileRules ?? []).Select(rule => rule.Copy())];
         return copy;
@@ -1449,6 +1481,14 @@ public sealed class DeckSettings
         NoticeStaySeconds = Math.Clamp(NoticeStaySeconds, MinNoticeStay, MaxNoticeStay);
         NoticeStyles ??= new();
         NoticeStyles.Normalize();
+        AgentHarnessesFound = [.. (AgentHarnessesFound ?? []).Where(id => id is { Length: > 0 }).Distinct(StringComparer.Ordinal)];
+        AgentApprovalsHeld = [.. (AgentApprovalsHeld ?? []).Where(id => id is { Length: > 0 }).Distinct(StringComparer.Ordinal)];
+        AgentQuestionsHeld = [.. (AgentQuestionsHeld ?? []).Where(id => id is { Length: > 0 }).Distinct(StringComparer.Ordinal)];
+        AgentHarnessesSeen = [.. (AgentHarnessesSeen ?? []).Where(id => id is { Length: > 0 }).Distinct(StringComparer.Ordinal)];
+        AgentStyles = DeckIsland.Core.Agents.AgentStyle.Normalize(AgentStyles);
+        // A tool keeps its choice only while that style exists and is not the default, which needs no entry.
+        AgentStyleOf = (AgentStyleOf ?? []).Where(pair => pair.Key is { Length: > 0 } && pair.Value != DeckIsland.Core.Agents.AgentStyle.DefaultId && AgentStyles.Any(style => style.Id == pair.Value))
+            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
         NoticeSoundVolume = Math.Clamp(NoticeSoundVolume, 0, 100);
         NoticeHistoryHours = Math.Clamp(NoticeHistoryHours, 1, 24 * 30);
         NoticeApps = (NoticeApps ?? []).Where(rule => rule is not null && !string.IsNullOrWhiteSpace(rule.Key)).DistinctBy(rule => rule.Key).Take(500).ToList();

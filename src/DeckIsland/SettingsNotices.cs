@@ -11,6 +11,8 @@ using DeckIsland.Native;
 
 namespace DeckIsland;
 
+// step 8c: BrimDeck's Settings > Notices > Agents page (SettingsAgents*.cs: the tool table, notice styles per moment, "Find installed
+// tools", "Other tools") and the per-tool hook installers' UI are not here yet; nothing calls AgentHookFiles.Install or Remove.
 // Ported from BrimDeck (Apache-2.0), SettingsNotices.cs: the General page of the "通知" group (NoticesSettingsPage), in this
 // order: whether Windows lets DeckIsland read notifications (BrimDeck shows it on the Apps page; step 7 moves it there), the
 // collapsed widget of unread notices, how the two levels look, 闪动 (level 2) and 常驻 (level 3) (level 1 is DeckIsland's own and
@@ -96,8 +98,10 @@ public sealed partial class SettingsWindow
         SectionTitle(Loc.T("收起外观", "Collapsed view"));
         Group(Toggle(Loc.T("显示应用图标", "Show app icons"), S.NoticeStripIcons, value => Change(s => s.NoticeStripIcons = value),
                 help: Loc.T("在未读数量前显示应用图标，最多 5 个。关闭后显示铃铛。", "Shows up to 5 app icons before the unread count. Off, a bell shows.")),
-            // step 8: BrimDeck's "Show agent sessions" (NoticeStripAgents) and "Stack as one group" (NoticeAgentsMerged) rows come
-            // back with the agents' sessions, which they set; nothing reads either setting before then.
+            Toggle(Loc.T("显示 Agent 会话", "Show agent sessions"), S.NoticeStripAgents, value => { Change(s => s.NoticeStripAgents = value); ShowPage(NoticesSettingsPage); },
+                help: Loc.T("显示 Agent 正在运行、等待处理和刚完成的会话。", "Shows the agents' sessions that are working, waiting for you or just finished.")),
+            Toggle(Loc.T("合并为一组", "Stack as one group"), S.NoticeAgentsMerged, value => Change(s => s.NoticeAgentsMerged = value), enabled: S.NoticeStripAgents,
+                help: Loc.T("Agent 会话与应用图标放在同一组。关闭后分为两组，Agent 在前。", "Puts the agents' sessions and the app icons in one group. Off, two groups, the agents first.")),
             Toggle(Loc.T("有通知时悬停不展开", "No hover expand during a notice"), S.NoticeHoverStays, value => Change(s => s.NoticeHoverStays = value), enabled: !S.ClickToExpand,
                 help: Loc.T("仅在悬停展开时生效。有通知时，鼠标移到刘海或胶囊上不会展开面板，可以直接点击上面的“打开”按钮打开应用。通知消失后恢复悬停展开。",
                     "Works only when the panel opens on hover. While a notice shows, hovering the notch or capsule does not open the panel, so its \"Open\" button can be clicked to open the app. Hovering opens the panel again once the notice is gone.")));

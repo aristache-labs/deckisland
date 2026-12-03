@@ -1316,7 +1316,7 @@ internal sealed partial class IslandNotice : Window
         if (Track is { } track) return MusicVisuals.Cover(track.Cover, size, Math.Round(size * .22), look: PanelTheme.Main);
         var notice = Notice;
         // BrimDeck's quota notices show their ring here (QuotaNotices); DeckIsland's quota alerts are not notices.
-        // A coding agent's question or approval has a mark of its own (IslandNotice.Marks.cs, step 8).
+        // A coding agent's question or approval has a mark of its own (IslandNotice.Marks.cs).
         if (OwnMark(size) is { } mark) return mark;
         if (notice is not null && NoticeLetter.ShowsPicture(notice, Settings) && Center.Icons.Get(notice.Picture, out _) is { } avatar) return NoticeLetter.Round(avatar, size);
         var image = _item?.Kind == AttentionKind.Summary ? null : Center.Icons.Get(notice?.IconRef, out _);

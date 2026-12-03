@@ -63,6 +63,11 @@ try
     await PiUsageTests.Run(root, Check);
     await CodeAgentUsageTests.Run(root, Check);
     await CommandCodeUsageTests.Run(root, Check);
+    AgentShowTests.Run(Check);
+    AgentHookTests.Run(Check);
+    AgentApprovalButtonsTests.Run(Check);
+    AgentConnectTests.Run(Check);
+    CommandPathTests.Run(Check);
     await WorkBuddyUsageTests.Run(root, Check);
     await MiMoUsageTests.Run(root, Check);
     await MiMoApiTests.Run(root, Check);

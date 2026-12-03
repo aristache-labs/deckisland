@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\DeckIsland.Core\DeckIsland.Core.csproj" />
@@ -18,6 +18,7 @@
     <Resource Include="Assets\Fonts\*.ttf" />
     <Resource Include="Assets\Weather\*.png" />
     <Resource Include="Assets\QuotaAgents\*.png" />
+    <EmbeddedResource Include="Assets\Agents\*.png" LogicalName="DeckIsland.Agents.%(Filename)%(Extension)" />
     <Resource Include="Assets\DeckIsland.ico" />
     <Content Include="ThirdPartyNotices.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

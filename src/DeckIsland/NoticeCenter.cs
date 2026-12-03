@@ -236,6 +236,7 @@ internal sealed class NoticeCenter : IDisposable
         // A notice deleted or cleared away while its sender waits is not answered any more.
         if (_waits.Count > 0) foreach (var id in _waits.Keys.Where(id => Hub.Find(id) is null).ToList()) EndWait(id, NoticeWaits.Dismissed);
         // An example gone from the list takes the look it was sent with along.
+        if (_samples.Count > 0) foreach (var key in _samples.Keys.Where(key => Hub.Notices.All(notice => notice.InstanceKey != key)).ToList()) _samples.Remove(key);
         if (_lookSamples.Count > 0) foreach (var key in _lookSamples.Keys.Where(key => Hub.Notices.All(notice => notice.InstanceKey != key)).ToList()) _lookSamples.Remove(key);
         DropMissing(); ScheduleDue();
         if (_changeTimer.IsEnabled) { _changeWaiting = true; return; }
@@ -276,9 +277,10 @@ internal sealed class NoticeCenter : IDisposable
 
     // How the notice shows on the island now: by the user's rule for its application and what its sender asked. How long a
     // staying one stays is the island's own time; a sender's wait for an answer runs its own (BeginWait).
-    // step 8: AgentShows.Of with the coding agents' moment looks (and SendAgentSample's) replaces General here.
+    // For a coding agent's moment it is by its tool's style (or the style an example was sent with).
     internal NoticeShow Show(Notice notice, DateTimeOffset now)
-        => _lookSamples.TryGetValue(notice.InstanceKey, out var fixedShow) ? fixedShow : AgentShows.General(notice, Settings.NoticeRule(notice.AppKey), Settings, now);
+        => _lookSamples.TryGetValue(notice.InstanceKey, out var fixedShow) ? fixedShow : AgentShows.Of(notice, Settings.NoticeRule(notice.AppKey), Settings, now,
+            _samples.TryGetValue(notice.InstanceKey, out var sample) ? sample : AgentShows.LookOf(notice, Settings));
 
     // How strongly the notice shows on the island now (Show).
     internal NoticeLevel Level(Notice notice, DateTimeOffset now) => Show(notice, now).Level;
@@ -330,14 +332,19 @@ internal sealed class NoticeCenter : IDisposable
             if (message.Type != NoticeTypes.Notify) return Refuse("unknown-type");
             if (!Admit("pipe")) return Refuse("rate-limited");
             var input = NoticeIntake.FromPipe(message);
-            // step 8: a coding agent's approval or question that its hook waits on is planned here (AgentShows.Wait, AgentAsks.Tell),
-            // and its notices get the tool's icon (AgentIcons.ForNotice).
+            // A coding agent's approval or question that its hook waits on (AgentShows.Wait; the hook asks no time of its own):
+            // only told, its hook hears at once that nobody waits and the tool asks in its own window; else the hook waits as long
+            // as the notice is on the island, or, beside the tool's own prompt, as long as a sender may.
+            var agentWait = AgentShows.Wait(Settings, message, Settings.NoticeRule(input.AppKey));
+            if (agentWait?.Kind == AgentWaitKind.Tell) { AgentAsks.Tell(message); input = NoticeIntake.FromPipe(message); }
+            // A coding agent's hook names no icon: its notices carry the tool's own (AgentIcons).
+            if (input.IconRef is null && AgentIcons.ForNotice(input.ReplaceKey) is { } agentIcon) input = input with { IconRef = agentIcon };
             var outcome = Receive(input);
             var reply = Reply(outcome, message.EventId);
             // The sender waits for how its notice ends (NoticeMessage.Wait): the connection is kept, and gets the result.
             if (!input.Awaited || outcome is not { Notice: { } notice, Receipt: NoticeReceipt.Accepted or NoticeReceipt.Updated }) return new(reply);
             reply.Waiting = true;
-            var wait = BeginWait(notice);
+            var wait = agentWait is { Kind: not AgentWaitKind.Tell } planned ? BeginWait(notice, planned.For, untilClosed: planned.Kind == AgentWaitKind.Island) : BeginWait(notice);
             return new NoticePipeServer.Answer(reply, wait.Task, () => _dispatcher.BeginInvoke(() => Abandon(notice.Id, wait)));
         });
     }
@@ -800,7 +807,73 @@ internal sealed class NoticeCenter : IDisposable
         if (Receive(input).Notice is null) _lookSamples.Remove(input.InstanceKey);
     }
 
-    // step 8: SendAgentSample, the example of a coding agent's moment, comes with the Agents settings page.
+    // The looks the examples of a coding agent's moments were sent with (SendAgentSample), by their notices' instance keys: an
+    // example shows with the style it was sent with, whichever style its tool uses. Gone with the notice (HubChanged).
+    private readonly Dictionary<string, AgentMomentLook> _samples = new(StringComparer.Ordinal);
+
+    // An example of a coding agent's moment, as the real one shows with that style: its words and buttons are a real one's
+    // (AgentHook), its key an agent's, so that the island gives it the tool's icon and marks. It is a test notice of DeckIsland's
+    // own (TestAppKey), never saved, and waited for by nobody outside: its buttons and options only close it. tool: whose name
+    // and icon it shows, Claude Code's when none is given. A moment that does not show on the island sends nothing.
+    public void SendAgentSample(AgentStyle style, AgentMoment moment, AgentHarness? tool)
+    {
+        var look = style.Of(moment).Copy();
+        if (look.Show == AgentShow.None || _disposed) return;
+        string harness = tool?.Id ?? "claude", name = tool?.Name ?? "Claude Code", session = "sample-" + Guid.NewGuid().ToString("N");
+        string key = moment switch
+        {
+            AgentMoment.Start => AgentKeys.Start(harness, session), AgentMoment.Done => AgentKeysWire.Done(harness, session), _ => AgentKeys.For(harness, session)
+        };
+        string project = Loc.T("示例项目", "sample-project");
+        var input = new NoticeInput
+        {
+            Origin = NoticeOrigin.Test, AppKey = TestAppKey, AppName = name, InstanceKey = "test:" + session, ReplaceKey = key, IconRef = AgentIcons.ForNotice(key),
+            Context = project, Transient = true
+        };
+        input = moment switch
+        {
+            AgentMoment.Start => input with
+            {
+                Title = Loc.T("开始处理指令", "Working on a prompt"), Category = NoticeCategory.Info,
+                Body = Loc.T("修复登录页的表单校验，并补充对应的测试", "Fix the form checks on the sign-in page and add tests for them")
+            },
+            AgentMoment.Done => input with
+            {
+                Title = Loc.T("已完成", "Done"), Category = NoticeCategory.Success,
+                Body = Loc.T("已修复登录页的表单校验，并补充了对应的测试。", "Fixed the form checks on the sign-in page and added tests for them.")
+            },
+            AgentMoment.Approval => input with
+            {
+                Title = Loc.T("请求运行命令", "Wants to run a command"), Category = NoticeCategory.Warning, Code = "npm test",
+                Awaited = true, Capabilities = NoticeCapabilities.Actions,
+                Actions = [new("allow", Loc.T("允许", "Allow"), Primary: true), new("deny", Loc.T("拒绝", "Deny"))]
+            },
+            _ => input with
+            {
+                Title = Loc.T("需要你选择", "Needs your choice"), Category = NoticeCategory.Info,
+                Body = Loc.T("接下来先处理哪一项？", "What should come next?"), Awaited = true, Capabilities = NoticeCapabilities.Actions,
+                Questions =
+                [
+                    new NoticeQuestion
+                    {
+                        Id = "0", Question = Loc.T("接下来先处理哪一项？", "What should come next?"), AllowOther = true,
+                        Options =
+                        [
+                            new NoticeOption { Key = "0", Label = Loc.T("编写测试", "Write the tests") },
+                            new NoticeOption { Key = "1", Label = Loc.T("修复警告", "Fix the warnings") },
+                            new NoticeOption { Key = "2", Label = Loc.T("更新文档", "Update the docs") }
+                        ]
+                    }
+                ]
+            }
+        };
+        _samples[input.InstanceKey] = look;
+        var outcome = Receive(input);
+        if (outcome.Notice is not { } notice) { _samples.Remove(input.InstanceKey); return; }
+        // Its buttons answer a wait of DeckIsland's own, which lasts as long as the example is on the island.
+        if (input.Awaited) BeginWait(notice, Show(notice, DateTimeOffset.UtcNow) is { Level: not NoticeLevel.Silent } shown ? shown.OnIsland : null);
+    }
+
 
     // Changes the settings as the settings window does (App.UpdateSettings), once the work under way on the UI thread is done
     // (a report from the pipe, say). edit changes a copy and says whether it changed anything; nothing is applied otherwise.
@@ -811,7 +884,23 @@ internal sealed class NoticeCenter : IDisposable
         if (edit(settings)) _app.UpdateSettings(settings);
     });
 
-    // step 8: PostAgentPrompt, a coding agent's new prompt as a notice, comes with AgentCenter.
+    // A session of a coding agent took a new prompt (AgentCenter; first: the session's first, which starts it): it shows when
+    // the tool's style shows it (AgentStyle.Start), as a notice of the tool (its name, its icon, the project) whose words are
+    // the prompt, under a key of the session's own and waited for by nobody. The session's notice of its prompt before goes
+    // first, so that the same words sent again ("继续") show again, as an update with the same words would not. With the
+    // moment not shown, nothing is posted at all.
+    public void PostAgentPrompt(string harness, string session, string name, string project, string prompt, bool first)
+    {
+        if (!_enabled || _disposed || Settings.AgentStyleFor(harness).Start.Show == AgentShow.None) return;
+        string key = AgentKeys.Start(harness, session), app = NoticeKeys.Cli(null, name);
+        if (Hub.Notices.FirstOrDefault(notice => notice.AppKey == app && notice.ReplaceKey == key) is { } earlier) Delete(earlier);
+        Receive(new NoticeInput
+        {
+            Origin = NoticeOrigin.Cli, AppKey = app, AppName = name, InstanceKey = "cli::" + name + ":" + key, ReplaceKey = key, IconRef = AgentIcons.ForNotice(key),
+            Title = first ? Loc.T("会话开始", "Session started") : Loc.T("开始处理指令", "Working on a prompt"), Body = prompt, Context = project, Category = NoticeCategory.Info
+        });
+    }
+
 
     // ----- Time-kind notices -----
 
@@ -1091,7 +1180,8 @@ internal sealed class NoticeCenter : IDisposable
             bool arrived = Hub.Notices.Count > 0;
             if (read.State == NoticeHistoryState.Loaded)
             {
-                // step 8: agents' notices kept by a version that gave them no icon get the tool's now (AgentIcons.ForNotice).
+                // Agents' notices kept by a version that gave them no icon get the tool's now.
+                foreach (var kept in read.Notices) kept.IconRef ??= AgentIcons.ForNotice(kept.ReplaceKey);
                 Hub.Load(read.Notices, read.Apps, DateTimeOffset.UtcNow);
                 // The coding agents' sessions kept with them come back too (AgentCenter).
                 LoadedAgents = read.Agents;

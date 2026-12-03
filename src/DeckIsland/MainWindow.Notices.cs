@@ -52,7 +52,10 @@ public partial class MainWindow
         if (_retiring || _noticesSubscribed || _app.Notices is null) return;
         _noticesSubscribed = true;
         _app.Notices.Changed += NoticesChanged;
-        // step 8: AgentHookPresence.Changed (whether the source filter offers "Agent"), SubscribeAgents, SubscribeSessions.
+        // Hooks found installed or removed change whether the source filter offers "Agent".
+        AgentHookPresence.Changed += NoticesChanged;
+        SubscribeAgents();
+        SubscribeSessions();
         // step 11: SubscribeAgenda.
         _app.Notices.Icons.Loaded += NoticeIconLoaded;
         PrepareNoticeWindow();
@@ -74,8 +77,10 @@ public partial class MainWindow
 
     private void CloseNotices()
     {
-        if (_noticesSubscribed) { _app.Notices.Changed -= NoticesChanged; _app.Notices.Icons.Loaded -= NoticeIconLoaded; }
+        if (_noticesSubscribed) { _app.Notices.Changed -= NoticesChanged; _app.Notices.Icons.Loaded -= NoticeIconLoaded; AgentHookPresence.Changed -= NoticesChanged; }
         _noticesSubscribed = false;
+        UnsubscribeAgents();
+        UnsubscribeSessions();
         _noticePrebuild?.Stop(); _noticePrebuildAt = 0;
         if (_app.Notices is not null) { _liveRows.Clear(); WatchPageLive(); }
         _noticeWindow?.Close(); _noticeWindow = null;
@@ -196,9 +201,11 @@ public partial class MainWindow
     // shows now.
     private void RefreshNoticeStrip()
     {
-        if (_expanded || !Settings.ShowsNotices(EffectiveStyle)) return;
-        var (count, apps) = NoticeStripContent();
-        if (NoticeStripKey(count, apps) != _noticeStripShown) RenderCompact();
+        if (_expanded) return;
+        var style = EffectiveStyle;
+        bool stale = Settings.ShowsNotices(style) && NoticeStripContent() is var (count, apps) && NoticeStripKey(count, apps) != _noticeStripShown
+            || Settings.ShowsAgents(style) && AgentStripKey(AgentStripContent()) != _agentStripShown;
+        if (stale) RenderCompact();
     }
 
     // The island moved or changed style, or the theme changed: a shown notice follows.
@@ -317,7 +324,8 @@ public partial class MainWindow
     // until then.
     private void NoticesPageShown()
     {
-        // step 8: AgentHookPresence.Refresh(Settings.AgentHarnessesFound, Dispatcher), whether the filter offers "Agent".
+        // Whether the filter offers "Agent": hooks installed (read in the background).
+        AgentHookPresence.Refresh(Settings.AgentHarnessesFound, Dispatcher);
         TakeFreshNotices();
         ResetNoticePages();
         SettleNoticeFocus();
