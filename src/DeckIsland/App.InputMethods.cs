@@ -1,5 +1,5 @@
 // Input methods: ported from BrimDeck (MoFeng2223/BrimDeck), adapted to DeckIsland.
-// While the shortcut is held the vertical list floats over the island's display (InputMethodSelector); the chosen or noticed
+// While the shortcut is held the vertical list opens at the island's edge (InputMethodSelector); the chosen or noticed
 // input method then shows for 650 ms as the island's own readout (ShowHud), the capsule BrimDeck draws in its transient notice.
 using System.Windows.Threading;
 using DeckIsland.Core;
