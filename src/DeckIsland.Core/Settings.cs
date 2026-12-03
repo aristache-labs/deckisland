@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using DeckIsland.Core.Notices;
 
 namespace DeckIsland.Core;
 
@@ -861,6 +862,53 @@ public sealed class DeckSettings
     // The most a notification whose text scrolls (HudScroll) stays, in seconds.
     public int NotificationScrollSeconds { get; set; } = 10;
     public bool KeepNoticesLonger { get; set; }
+    // Dynamic notices (see Notices/), ported from BrimDeck. MirrorNotifications, NotificationSeconds and KeepNoticesLonger are the
+    // older mirror's switches, which SettingsMigrations.NoticesFromMirror carries over. Arriving notices show on the collapsed
+    // island (NoticeIsland) and the expanded panel has the notices page (NotificationsPage); notices are received while either
+    // switch of any profile is on (NoticesEnabled); each source has its own switch besides.
+    public bool NoticeIsland { get; set; } = true;
+    [JsonIgnore] public bool NoticesEnabled => NoticeIsland || NotificationsPage || (Profiles ?? []).Any(profile => profile.Id != CurrentProfile && profile.Values is { } values
+        && (Switched(values, nameof(NoticeIsland)) || Switched(values, nameof(NotificationsPage))));
+    private static bool Switched(JsonObject values, string name) => values[name] is System.Text.Json.Nodes.JsonValue value && value.TryGetValue(out bool on) && on;
+    // The WSL distributions whose notices are received (by name). None by default: not every PC has WSL, and the agent is
+    // copied into a distribution only once the user chooses it.
+    public List<string> NoticeWslDistros { get; set; } = [];
+    // brim notify list and remove reach every notice, an application's notifications included, and remove takes a Windows one
+    // out of Windows' notification center too. Off by default: any program of the user can run brim (NoticeEntries).
+    public bool NoticeCommandAccess { get; set; }
+    // How each level looks on the island; an application may have its own (NoticeAppRule.Styles).
+    public NoticeLevelStyles NoticeStyles { get; set; } = new();
+    // How long a level-3 notice stays on the island at most, in seconds (its sender may ask for less), MinNoticeStay to MaxNoticeStay.
+    public int NoticeStaySeconds { get; set; } = 60;
+    public const int MinNoticeStay = 10, MaxNoticeStay = 180;
+    // How loud the notices' sounds play, 0 to 100 (NoticeSounds.Gain); 0 plays none.
+    public int NoticeSoundVolume { get; set; } = NoticeSounds.DefaultVolume;
+    // The collapsed count of unread notices shows the icons of the applications they came from before the number; off, a bell.
+    public bool NoticeStripIcons { get; set; } = true;
+    // The notices' part shows the coding agents' sessions too, before the unread notices.
+    public bool NoticeStripAgents { get; set; } = true;
+    // The sessions' icons and the applications' icons stack in one group; off, two groups side by side, each with its own words.
+    public bool NoticeAgentsMerged { get; set; }
+    // With the panel opening on hover, a notice on the notch or the capsule does not open it while the pointer rests on it, so that
+    // the notice's buttons can be clicked (NoticeActions.OnIsland).
+    public bool NoticeHoverStays { get; set; }
+    // Recognises a verification code in a notice and offers a button that copies it (NoticeCodes).
+    public bool NoticeCodeCopy { get; set; } = true;
+    // With NoticeCodeCopy on, the code is also hidden behind dots wherever the notice is shown.
+    public bool NoticeCodes { get; set; }
+    // Whether a recognised code is hidden: both switches on.
+    [JsonIgnore] public bool CodesHidden => NoticeCodeCopy && NoticeCodes;
+    // Holds notices back during a Windows focus session or presentation mode.
+    public bool NoticeRespectFocus { get; set; } = true;
+    // Notices are held back until this time (DeckIsland's own pause); null when not paused.
+    public DateTimeOffset? NoticesPausedUntil { get; set; }
+    // The recent notices are saved for NoticeHistoryHours; with NoticeHistory off they are kept in memory only, until DeckIsland exits.
+    public bool NoticeHistory { get; set; } = true;
+    public int NoticeHistoryHours { get; set; } = 24;
+    public List<NoticeAppRule> NoticeApps { get; set; } = [];
+    public NoticeAppRule? NoticeRule(string appKey) => NoticeApps.FirstOrDefault(rule => rule.Key == appKey);
+    // Whether a source's notices are received: a listed-only source while it is listed, any other source unless switched off.
+    public bool NoticeReceives(string appKey) => NoticeRule(appKey) is { } rule ? rule.Enabled : !NoticeKeys.ListedOnly(appKey);
     public bool HudVolume { get; set; } = true;
     public bool HudBrightness { get; set; } = true;
     public bool HudBattery { get; set; } = true;
@@ -1121,6 +1169,9 @@ public sealed class DeckSettings
         copy.FullscreenRules = FullscreenRules.Select(rule => rule with { }).ToList();
         copy.IgnoredMediaApps = [.. IgnoredMediaApps ?? []];
         copy.DeviceChoices = [.. (DeviceChoices ?? []).Select(device => device.Copy())];
+        copy.NoticeWslDistros = [.. NoticeWslDistros ?? []];
+        copy.NoticeApps = (NoticeApps ?? []).Select(rule => rule.Copy()).ToList();
+        copy.NoticeStyles = (NoticeStyles ?? new()).Copy();
         copy.Profiles = [.. (Profiles ?? []).Select(profile => profile.Copy())];
         copy.ProfileRules = [.. (ProfileRules ?? []).Select(rule => rule.Copy())];
         return copy;
@@ -1389,6 +1440,24 @@ public sealed class DeckSettings
         DisplayMonitors = (DisplayMonitors ?? []).OfType<ChosenDisplay>().Where(d => !string.IsNullOrWhiteSpace(d.Id))
             .Select(d => d with { Id = d.Id.Trim(), Name = (d.Name ?? "").Trim() }).DistinctBy(d => d.Id).ToList();
         if (Display == DisplayPlacement.Chosen && DisplayMonitors.Count == 0) Display = DisplayPlacement.Primary;
+        NoticeWslDistros = (NoticeWslDistros ?? []).Where(name => name is not null).Select(name => name.Trim()).Where(NoticeIntake.IsDistroName).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        NoticeStaySeconds = Math.Clamp(NoticeStaySeconds, MinNoticeStay, MaxNoticeStay);
+        NoticeStyles ??= new();
+        NoticeStyles.Normalize();
+        NoticeSoundVolume = Math.Clamp(NoticeSoundVolume, 0, 100);
+        NoticeHistoryHours = Math.Clamp(NoticeHistoryHours, 1, 24 * 30);
+        NoticeApps = (NoticeApps ?? []).Where(rule => rule is not null && !string.IsNullOrWhiteSpace(rule.Key)).DistinctBy(rule => rule.Key).Take(500).ToList();
+        foreach (var rule in NoticeApps)
+        {
+            rule.Name = (rule.Name ?? "").Trim();
+            rule.AccentColor = AppPresets.NormalizeColor(rule.AccentColor);
+            // The levels are fixed: a level chosen before only says whether the notices show on the island.
+            rule.Level = rule.Level == NoticeLevel.Silent ? NoticeLevel.Silent : NoticeLevel.Auto;
+            rule.Styles?.Normalize();
+            // Looks put aside are only kept while the general ones are followed.
+            if (rule.Styles is not null) rule.SavedStyles = null;
+            rule.SavedStyles?.Normalize();
+        }
         Core.Profiles.Normalize(this);
     }
 }

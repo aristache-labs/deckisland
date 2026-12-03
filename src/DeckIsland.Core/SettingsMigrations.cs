@@ -32,6 +32,7 @@ public static class SettingsMigrations
         foreach (var (version, apply) in Steps)
             if (version > saved && version <= running) { apply(root); foreach (var values in profiles) apply(values); }
         MemoryModeFromSwitch(root);
+        NoticesFromMirror(root, profiles);
         var settings = root.Deserialize<DeckSettings>() ?? new();
         settings.Normalize();
         return settings;
@@ -123,6 +124,21 @@ public static class SettingsMigrations
     {
         if (root.ContainsKey("MemoryMode") || root["TrimMemoryWhenIdle"] is not NodeValue trim || !trim.TryGetValue(out bool on)) return;
         root["MemoryMode"] = (int)(on ? MemoryMode.Saver : MemoryMode.Balanced);
+    }
+
+    // The notices ported from BrimDeck replace the older mirror of Windows notifications. Its switch (MirrorNotifications, a
+    // profile's) becomes NoticeIsland, and how long a mirrored notice showed (NotificationSeconds, doubled by KeepNoticesLonger)
+    // becomes how long a Flash notice shows (NoticeStyles, shared by every profile). Not a step, as MemoryModeFromSwitch: it runs on
+    // a file that has the old member and not the new one, which only a version before the port writes, so it runs once.
+    private static void NoticesFromMirror(JsonObject root, IEnumerable<JsonObject> profiles)
+    {
+        foreach (var values in profiles.Prepend(root))
+            if (!values.ContainsKey("NoticeIsland") && values.ContainsKey("MirrorNotifications")) values["NoticeIsland"] = Flag(values, "MirrorNotifications");
+        if (root.ContainsKey("NoticeStyles") || root["NotificationSeconds"] is not NodeValue shown || !shown.TryGetValue(out int seconds)) return;
+        bool longer = root["KeepNoticesLonger"] is NodeValue keep && keep.TryGetValue(out bool on) && on;
+        var styles = new Notices.NoticeLevelStyles();
+        styles.Flash.Seconds = Notices.NoticeStyle.Step(seconds * (longer ? 2 : 1));
+        root["NoticeStyles"] = JsonSerializer.SerializeToNode(styles);
     }
 
     private static bool Flag(JsonObject root, string name) => root[name] is not NodeValue value || !value.TryGetValue(out bool flag) || flag;

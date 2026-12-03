@@ -19,6 +19,26 @@ var root = Path.Combine(Path.GetTempPath(), "DeckIsland-Tests-" + Guid.NewGuid()
 Directory.CreateDirectory(root);
 try
 {
+    await NoticeProtocolTests.Run(Check);
+    NoticeMomentsTests.Run(Check);
+    NoticeArchTests.Run(Check);
+    NoticeCoreTests.Run(root, Check);
+    NoticeLevelTests.Run(root, Check);
+    NoticeSoundTests.Run(Check);
+    NoticeCodeTests.Run(root, Check);
+    NoticeWindowsAppTests.Run(Check);
+    NoticeFocusTests.Run(Check);
+    NoticePageFocusTests.Run(Check);
+    NoticeFilterTests.Run(Check);
+    NoticeWindowsSyncTests.Run(Check);
+    NoticeTimeTests.Run(Check);
+    NoticeEventLogTests.Run(Check);
+    NoticeLoopFollowupTests.Run(Check);
+    NoticeRobustTests.Run(Check);
+    NoticeBannerTests.Run(root, Check);
+    NoticeOpsTests.Run(Check);
+    NoticeGlyphTests.Run(Check);
+    NoticeGlowTests.Run(Check);
     ReminderTests.Run(Check);
     FocusTimerTests.Run(Check);
     var vaultOtp = VaultOtp.Parse("otpauth://totp/Test:user?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=8");

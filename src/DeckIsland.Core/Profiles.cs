@@ -80,7 +80,10 @@ public static class Profiles
         nameof(DeckSettings.VaultLockMinutes),
         nameof(DeckSettings.WeatherEnabled), nameof(DeckSettings.ManualWeatherLocation), nameof(DeckSettings.WeatherFahrenheit), nameof(DeckSettings.WeatherCity),
         nameof(DeckSettings.Profiles), nameof(DeckSettings.CurrentProfile), nameof(DeckSettings.ReturnProfile), nameof(DeckSettings.ProfileRules),
-        nameof(DeckSettings.FullscreenExceptions), nameof(DeckSettings.MouseWheelPages)
+        nameof(DeckSettings.FullscreenExceptions), nameof(DeckSettings.MouseWheelPages),
+        nameof(DeckSettings.NoticeWslDistros), nameof(DeckSettings.NoticeCommandAccess), nameof(DeckSettings.NoticeStyles), nameof(DeckSettings.NoticeStaySeconds), nameof(DeckSettings.NoticeSoundVolume), nameof(DeckSettings.NoticeStripIcons), nameof(DeckSettings.NoticeStripAgents), nameof(DeckSettings.NoticeAgentsMerged), nameof(DeckSettings.NoticeHoverStays),
+        nameof(DeckSettings.NoticeCodeCopy), nameof(DeckSettings.NoticeCodes), nameof(DeckSettings.NoticeRespectFocus), nameof(DeckSettings.NoticesPausedUntil),
+        nameof(DeckSettings.NoticeHistory), nameof(DeckSettings.NoticeHistoryHours), nameof(DeckSettings.NoticeApps)
     };
 
     public static bool IsProfileKey(string key) => !GlobalKeys.Contains(key);
