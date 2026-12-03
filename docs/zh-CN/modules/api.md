@@ -36,6 +36,7 @@
 | `host.control.media` | Service | 播放或暂停媒体 / Play or pause media | 10 | `host.control.media` | `windows-desktop` | `activation` | `DeckIsland.Modules.Abstractions`: `DeckIsland.Modules.IModuleMediaControl` |
 | `host.control.accent` | Service | 临时强调色 / Temporary accent | 10 | `host.control.accent` | `windows-desktop` | `activation` | `DeckIsland.Modules.Abstractions`: `DeckIsland.Modules.IModuleAccentControl` |
 | `notifications.show` | Service | 显示岛内提醒 / Show island notices | 1 | `notifications.show` | `windows-desktop` | `activation` | `DeckIsland.Modules.Abstractions`: `DeckIsland.Modules.IModuleNotifications` |
+| `notifications.live` | Service | 发送灵动通知 / Send live notices | 11 | `notifications.show` | `windows-desktop` | `activation` | `DeckIsland.Modules.Abstractions`: `DeckIsland.Modules.IModuleLiveNotifications` |
 | `ui.presentation` | Service | 刷新模组界面 / Refresh module presentation | 5 | 无 | `windows-desktop` | `activation` | `DeckIsland.Modules.Abstractions`: `DeckIsland.Modules.IModulePresentation` |
 | `commands.invoke` | Service | 调用自己的命令 / Invoke own commands | 9 | 无 | `windows-desktop` | `activation` | `DeckIsland.Modules.Abstractions`: `DeckIsland.Modules.IModuleCommands` |
 | `ui.commands` | Contribution | 插件命令 / Commands | 9 | 无 | `windows-desktop` | `activation` | `DeckIsland.Modules.Abstractions`: `DeckIsland.Modules.IModuleCommand` |
@@ -1146,7 +1147,8 @@
 | 成员签名 |
 | --- |
 | `const int Major = 1` |
-| `const int Minor = 10` |
+| `const int Minor = 11` |
+| `const string NotificationsLive = "notifications.live"` |
 | `const string HostInfo = "host.info"` |
 | `const string UsageRead = "usage.read"` |
 | `const string MediaRead = "media.read"` |
@@ -1568,6 +1570,119 @@
 | `Info = 0` |
 | `Success = 1` |
 | `Warning = 2` |
+
+### `IModuleLiveNotifications`
+
+程序集：`DeckIsland.Modules.Abstractions`；命名空间：`DeckIsland.Modules`。
+
+| 成员签名 |
+| --- |
+| `ModuleLiveNoticeResult Cancel(string key)` |
+| `ModuleLiveNoticeResult Complete(string key)` |
+| `ModuleLiveNoticeResult Send(ModuleLiveNotice notice)` |
+
+### `ModuleLiveNotice`
+
+程序集：`DeckIsland.Modules.Abstractions`；命名空间：`DeckIsland.Modules`。
+
+| 成员签名 |
+| --- |
+| `ModuleLiveNotice(string Key, string Title, string Body)` |
+| `string Body { get; init; }` |
+| `IReadOnlyList<ModuleNoticeButton> Buttons { get; init; }` |
+| `ModuleNoticeCategory Category { get; init; }` |
+| `string? IconAsset { get; init; }` |
+| `string Key { get; init; }` |
+| `bool PersistAcrossRestart { get; init; }` |
+| `ModuleNoticePriority Priority { get; init; }` |
+| `double? ProgressPercent { get; init; }` |
+| `ModuleNoticeTiming? Timing { get; init; }` |
+| `string Title { get; init; }` |
+
+### `ModuleLiveNoticeResult`
+
+程序集：`DeckIsland.Modules.Abstractions`；命名空间：`DeckIsland.Modules`。
+
+| 成员签名 |
+| --- |
+| `Accepted = 0` |
+| `Updated = 1` |
+| `Filtered = 2` |
+| `RateLimited = 3` |
+| `Unavailable = 4` |
+| `NotReady = 5` |
+| `NotFound = 6` |
+| `Expired = 7` |
+
+### `ModuleNoticeCategory`
+
+程序集：`DeckIsland.Modules.Abstractions`；命名空间：`DeckIsland.Modules`。
+
+| 成员签名 |
+| --- |
+| `Message = 0` |
+| `Task = 1` |
+| `Success = 2` |
+| `Warning = 3` |
+| `Error = 4` |
+| `Info = 5` |
+
+### `ModuleNoticePriority`
+
+程序集：`DeckIsland.Modules.Abstractions`；命名空间：`DeckIsland.Modules`。
+
+| 成员签名 |
+| --- |
+| `Low = 0` |
+| `Normal = 1` |
+| `High = 2` |
+
+### `ModuleNoticeButton`
+
+程序集：`DeckIsland.Modules.Abstractions`；命名空间：`DeckIsland.Modules`。
+
+| 成员签名 |
+| --- |
+| `ModuleNoticeButton(string Key, string Label, string CommandId)` |
+| `string CommandId { get; init; }` |
+| `string Key { get; init; }` |
+| `string Label { get; init; }` |
+| `IReadOnlyDictionary<string, string>? Parameters { get; init; }` |
+
+### `ModuleNoticeTiming`
+
+程序集：`DeckIsland.Modules.Abstractions`；命名空间：`DeckIsland.Modules`。
+
+| 成员签名 |
+| --- |
+
+### `ModuleNoticeCountdown`
+
+程序集：`DeckIsland.Modules.Abstractions`；命名空间：`DeckIsland.Modules`。
+
+| 成员签名 |
+| --- |
+| `ModuleNoticeCountdown(TimeSpan Duration)` |
+| `TimeSpan Duration { get; init; }` |
+
+### `ModuleNoticeStopwatch`
+
+程序集：`DeckIsland.Modules.Abstractions`；命名空间：`DeckIsland.Modules`。
+
+| 成员签名 |
+| --- |
+| `ModuleNoticeStopwatch()` |
+
+### `ModuleNoticeSchedule`
+
+程序集：`DeckIsland.Modules.Abstractions`；命名空间：`DeckIsland.Modules`。
+
+| 成员签名 |
+| --- |
+| `ModuleNoticeSchedule(DateTimeOffset StartsAt, TimeSpan Lead)` |
+| `DateTimeOffset? EndsAt { get; init; }` |
+| `TimeSpan Lead { get; init; }` |
+| `DateTimeOffset StartsAt { get; init; }` |
 
 ### `ModuleCapability`
 
