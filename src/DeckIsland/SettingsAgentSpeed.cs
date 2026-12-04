@@ -89,11 +89,17 @@ public sealed partial class SettingsWindow
                 Change(s => { if (s.SpeedOrbs.FirstOrDefault(x => x.Id == id) is { } def) def.Unit = unit; });
                 ShowPage(AgentSpeedSettingsPage);
             }));
-            unitSwitch.HorizontalAlignment = HorizontalAlignment.Left; unitSwitch.Margin = new Thickness(0, 6, 0, 0);
-            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), Children = { TextLine(SpeedOrbName(o), 14, TextPrimary, FontWeights.SemiBold), TextLine(SpeedStyleName(o.Style), 12, TextTertiary), unitSwitch } };
+            // A small switch in the card's bottom right corner.
+            if ((unitSwitch.Child as Grid)?.Children.OfType<System.Windows.Controls.Primitives.UniformGrid>().FirstOrDefault() is { } units)
+            {
+                units.Width = double.NaN;
+                foreach (var choice in units.Children.OfType<RadioButton>()) { choice.FontSize = 10.5; choice.Padding = new Thickness(7, 2, 7, 2); }
+            }
+            unitSwitch.HorizontalAlignment = HorizontalAlignment.Right; unitSwitch.VerticalAlignment = VerticalAlignment.Bottom;
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), Children = { TextLine(SpeedOrbName(o), 14, TextPrimary, FontWeights.SemiBold), TextLine(SpeedStyleName(o.Style), 12, TextTertiary) } };
             foreach (var line in text.Children.OfType<TextBlock>()) line.TextTrimming = TextTrimming.CharacterEllipsis;
-            var content = new StackPanel { Orientation = Orientation.Horizontal, Children = { preview, text } };
-            var card = new RadioButton { Style = (Style)FindResource("SettingsTile"), Margin = new Thickness(4, 0, 4, 8), GroupName = "SpeedOrb", IsChecked = index == _speedOrbIndex, Content = content, HorizontalContentAlignment = HorizontalAlignment.Left };
+            var content = new Grid { Children = { new StackPanel { Orientation = Orientation.Horizontal, Children = { preview, text } }, unitSwitch } };
+            var card = new RadioButton { Style = (Style)FindResource("SettingsTile"), Margin = new Thickness(4, 0, 4, 8), GroupName = "SpeedOrb", IsChecked = index == _speedOrbIndex, Content = content, HorizontalContentAlignment = HorizontalAlignment.Stretch };
             AutomationProperties.SetName(card, SpeedOrbName(o));
             card.Checked += (_, _) => { if (_speedOrbIndex != index) { _speedOrbIndex = index; ShowPage(AgentSpeedSettingsPage); } };
             grid.Children.Add(card);
@@ -116,9 +122,9 @@ public sealed partial class SettingsWindow
         duplicate.Foreground = UI.Brush(orbs.Count < DeckSettings.SpeedOrbMax ? TextPrimary : TextTertiary);
         var copyIcon = Stroke("M 5.5,5.5 H 13.5 V 13.5 H 5.5 Z M 3,10.5 V 2.5 H 10.5", 14, 14, TextSecondary);
         copyIcon.StrokeThickness = 1.2; copyIcon.Margin = new Thickness(0, 0, 6, 0); copyIcon.VerticalAlignment = VerticalAlignment.Center;
-        duplicate.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { copyIcon, new TextBlock { Text = Loc.T("复制", "Duplicate"), VerticalAlignment = VerticalAlignment.Center } } };
+
         var bar = new Border { Width = 1, Height = 16, Background = UI.Brush(Divider), Margin = new Thickness(10, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
-        left.Children.Add(add); left.Children.Add(remove); left.Children.Add(bar); left.Children.Add(duplicate);
+        left.Children.Add(add); left.Children.Add(remove); left.Children.Add(bar); left.Children.Add(copyIcon); left.Children.Add(duplicate);
         var split = Link(Loc.T("按来源拆分", "Split by source"), () =>
         {
             // Only the chosen orb: it becomes one orb per source it counts (every source, for "all"); the others stay.
