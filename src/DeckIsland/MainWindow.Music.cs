@@ -1356,7 +1356,7 @@ public partial class MainWindow
         var moduleWidths = order.OfType<string>().Select(id => CompactContribution(id, scale, FrameWidth, FrameHeight)?.Width ?? 0)
             .Where(width => width > 0).ToArray();
         double moduleWidth = moduleWidths.Sum() + Math.Max(0, moduleWidths.Length - 1) * unit;
-        double fixedFace = FixedFace(unit, clock?.ReservedWidth ?? 0, transferWidth, devicesWidth, focus?.Width ?? 0, weather?.Width ?? 0, screenTime?.Width ?? 0, nextEvent?.Width ?? 0, notices?.Width ?? 0);
+        double fixedFace = FixedFace(unit, clock?.ReservedWidth ?? 0, transferWidth, devicesWidth, focus?.Width ?? 0, weather?.Width ?? 0, screenTime?.Width ?? 0, nextEvent?.Width ?? 0, notices?.Width ?? 0, agentSpeed?.Width ?? 0);
         // The system readings ask for the width of everything chosen, on whole device pixels; the whole ones that fit their region show.
         var strip = !FocusCompactOnly && Show(CompactPart.Monitor) && ShowsStrip ? new MonitorStrip(StripReadings, MonitorThemeColors.Strip(Settings, Look), scale,
             !(media && showCover) && !equalizer && apps.Count == 0 && text.Length == 0 && clock is null && transfer is null && devices is null, _stripPresence, dpi, _stripUnavailable = _stripAdmission.Hidden, _stripAdmission,
@@ -1383,7 +1383,7 @@ public partial class MainWindow
             wanted = CompactMusicLayout.FollowWidth(natural, wanted, FollowContentLimit(shape));
         }
         // Weather can use space left by the existing parts without raising the minimum fixed width.
-        double existingFixedFace = FixedFace(unit, clock?.ReservedWidth ?? 0, transferWidth, devicesWidth, focus?.Width ?? 0);
+        double existingFixedFace = FixedFace(unit, clock?.ReservedWidth ?? 0, transferWidth, devicesWidth, focus?.Width ?? 0, agentSpeed?.Width ?? 0);
         // The surface is never narrower than what the row must show (CompactMusicLayout.RequiredWidth); like the width it asks
         // for, this leaves out the track notice, so the surface does not move for it.
         var readingWidths = strip?.ItemWidths() ?? [];

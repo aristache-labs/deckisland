@@ -34,6 +34,8 @@ internal sealed class SpeedOrb : FrameworkElement
     public string Number { get; set; } = "";
     public string Unit { get; set; } = "";
     public string Title { get; set; } = "";
+    // What the small ring shows instead of its unit while it is not empty (the live value).
+    public string Label { get; set; } = "";
     public double Side { get => _side; set { _side = value; InvalidateMeasure(); } }
 
     protected override Size MeasureOverride(Size available) => new(_side, _side);
@@ -224,8 +226,12 @@ internal sealed class SpeedOrb : FrameworkElement
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         if (Number.Length == 0)
         {
-            // Only the unit, inside a small ring.
-            var only = new FormattedText(Unit, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), s * 0.21, Frozen(Color.FromArgb(235, 255, 255, 255)), dpi);
+            // Only a short text inside a small ring: the live value, or else the unit, shrunk to fit.
+            var text = Label.Length > 0 ? Label : Unit;
+            var size = s * (Label.Length > 0 ? 0.3 : 0.21);
+            FormattedText Make(double em) => new(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), em, Frozen(Color.FromArgb(240, 255, 255, 255)), dpi);
+            var only = Make(size);
+            if (only.Width > s * 0.6) only = Make(size * s * 0.6 / only.Width);
             dc.DrawText(only, new Point(centre.X - only.Width / 2, centre.Y - only.Height / 2));
             return;
         }

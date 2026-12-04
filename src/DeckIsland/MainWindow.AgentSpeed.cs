@@ -18,7 +18,9 @@ public partial class MainWindow
     private readonly SpeedTierTracker _speedTiers = new();
     private readonly SpeedPeakDetector _speedPeaks = new();
     private SpeedOrb? _speedOrb;
-    private TextBlock? _speedFigure;
+    private const double SpeedValueSeconds = 15, SpeedUnitSeconds = 3;
+    private bool _speedWasActive;
+    private long _speedCycleStart;
     private FrameworkElement? _compactSpeed;
     private bool _speedHooked, _speedHidden, _speedFaded;
     private long _speedDemoStart;
@@ -34,20 +36,12 @@ public partial class MainWindow
         if (!_speedTimer.IsEnabled) _speedTimer.Start();
         if (_speedHidden) return null;
 
-        var size = CompactMusicLayout.CollapsedTextSize(Settings.QuotaRingStyle, scale, 12.5) * 0.9;
-        var face = Fonts.Face(UiFontRole.Panel);
-        // The ring takes the bar's whole height, so its style and effects can be seen; the unit sits inside it.
+        // The ring takes the bar's whole height, so its style and effects can be seen; it shows the unit, and the live value
+        // while the agents write, the two taking turns (UpdateSpeed).
         var side = Math.Round(30 * scale);
         _speedOrb = new SpeedOrb { Side = side, OrbStyle = Settings.SpeedStyle, Intensity = Settings.SpeedIntensity, Animate = Settings.Animations, VerticalAlignment = VerticalAlignment.Center };
-        _speedFigure = new TextBlock { FontFamily = face.FontFamily, FontWeight = FontWeights.SemiBold, FontSize = size, Foreground = UI.Brush(Look.Primary), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.NoWrap };
-        // A fixed width for the figure, so a changing number never moves the row.
-        var sample = new TextBlock { FontFamily = face.FontFamily, FontWeight = FontWeights.SemiBold, FontSize = size, Text = Settings.SpeedUnit == SpeedUnit.Cost ? "≥.0000" : "888" };
-        sample.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        _speedFigure.Width = Math.Ceiling(sample.DesiredSize.Width) + 2;
-        _speedFigure.TextAlignment = vertical ? TextAlignment.Center : TextAlignment.Right;
-        var content = new StackPanel { Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal, Children = { _speedFigure, _speedOrb } };
-        _speedFigure.Margin = vertical ? new Thickness(0, 0, 0, 2 * scale) : new Thickness(0, 0, 4 * scale, 0);
-        if (vertical) _speedOrb.HorizontalAlignment = _speedFigure.HorizontalAlignment = HorizontalAlignment.Center;
+        var content = new StackPanel { Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal, Children = { _speedOrb } };
+        if (vertical) _speedOrb.HorizontalAlignment = HorizontalAlignment.Center;
         UpdateSpeed(Speed());
         content.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         content.Width = Math.Ceiling(content.DesiredSize.Width + 2 * scale);
@@ -114,7 +108,7 @@ public partial class MainWindow
 
     private void UpdateSpeed(SpeedSnapshot snapshot)
     {
-        if (_speedOrb is null || _speedFigure is null) return;
+        if (_speedOrb is null) return;
         var redline = Settings.SpeedRedline;
         var now = Environment.TickCount64;
         var tier = _speedTiers.Update(snapshot.Live, redline, now);
@@ -123,13 +117,21 @@ public partial class MainWindow
             _speedOrb.Pulse(Math.Log10(Math.Max(1, snapshot.Today.Output - _speedOutput)) / 4);
         _speedRequests = snapshot.Today.Requests; _speedOutput = snapshot.Today.Output;
         if (Settings.SpeedCelebratePeaks && _speedPeaks.Update(snapshot.Live, now)) _speedOrb.Peak();
+        string value, unit;
         if (Settings.SpeedUnit == SpeedUnit.Cost)
         {
             var (amount, symbol) = _app.SpeedMoney(snapshot.CostPerSecondUsd, Shared.ConverterBaseCurrency);
-            _speedFigure.Text = (snapshot.CostKnownShare < 0.995 && amount > 0 ? "≥" : "") + SpeedFormat.Money(amount);
-            _speedOrb.Unit = symbol + "/s";
+            value = (snapshot.CostKnownShare < 0.995 && amount > 0 ? "≥" : "") + SpeedFormat.Money(amount);
+            unit = symbol + "/s";
         }
-        else { _speedFigure.Text = SpeedFormat.Tokens(snapshot.Live); _speedOrb.Unit = "tok/s"; }
+        else { value = SpeedFormat.Tokens(snapshot.Live); unit = "tok/s"; }
+        // Idle: the unit alone. While counting: the value for 15 s, the unit for 3 s, and so on; counting starts on the value.
+        var counting = snapshot.Live >= SpeedHeat.CruiseThreshold || snapshot.Generating > 0;
+        if (counting && !_speedWasActive) _speedCycleStart = now;
+        _speedWasActive = counting;
+        var phase = (now - _speedCycleStart) / 1000.0 % (SpeedValueSeconds + SpeedUnitSeconds);
+        _speedOrb.Unit = unit;
+        _speedOrb.Label = counting && phase < SpeedValueSeconds ? value : "";
     }
 }
 
