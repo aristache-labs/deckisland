@@ -364,7 +364,7 @@ internal sealed class ScreenRecorder
     }
 
     // GraphicsCaptureAccess.RequestAccessAsync(Borderless), through its interfaces (the projection this app builds against predates
-    // it). The package must declare graphicsCaptureWithoutBorder (scripts/notifications/AppxManifest.xml). Any failure leaves the border.
+    // it). Windows grants it only to an app with a package identity that declares graphicsCaptureWithoutBorder. Any failure leaves the border.
     private static void AskBorderless()
     {
         nint name = 0, statics = 0, operation = 0, info = 0;

@@ -2,9 +2,8 @@ using System.Runtime.InteropServices;
 
 namespace DeckIsland.Native;
 
-// Gives one window its own taskbar identity with the program's icon. A process that carries a package id (the notification
-// package, scripts/notifications) groups every window under the package and draws the package logo; the settings window then
-// showed as an empty grey tile whatever icon it set. A window id of its own makes the taskbar use the window's icon.
+// A process that carries a package id groups every window under the package and draws the package logo; the settings window
+// then showed as an empty grey tile whatever icon it set. A window id of its own makes the taskbar use the window's icon.
 internal static class WindowTaskbarIdentity
 {
     private static readonly Guid AppUserModel = new("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");

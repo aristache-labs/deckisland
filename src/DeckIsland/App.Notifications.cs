@@ -12,8 +12,7 @@ public enum NotificationAccess { Starting, Ready, NeedsPackage, NeedsAccess, Den
 // the island (IslandNotice) and on the notices page (MainWindow.Notices.cs).
 public partial class App
 {
-    // What the settings page says about reading Windows' notifications. The sparse package (scripts/notifications/register.ps1)
-    // still gives DeckIsland its identity; without it Windows may refuse access altogether.
+    // What the settings page says about reading Windows' notifications. Without a package identity Windows may still refuse access; the page then says so.
     internal NotificationAccess NotificationAccess => Notices?.WindowsState switch
     {
         NoticeSourceState.EventLog or NoticeSourceState.Polling => NotificationAccess.Ready,
