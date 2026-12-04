@@ -25,7 +25,9 @@ Copy-Item (Join-Path $PSScriptRoot 'AppxManifest.xml') $work
 
 # The manifest's logo, drawn from the program's own icon.
 Add-Type -AssemblyName System.Drawing
-$icon = [System.Drawing.Icon]::ExtractAssociatedIcon((Join-Path $AppFolder 'DeckIsland.exe'))
+# The 256 px frame of the repository's icon, so the logo is sharp when the taskbar and Task Manager scale it.
+$source = Join-Path $PSScriptRoot '..\..\src\DeckIsland\Assets\DeckIsland.ico'
+$icon = if (Test-Path $source) { New-Object System.Drawing.Icon $source, 256, 256 } else { [System.Drawing.Icon]::ExtractAssociatedIcon((Join-Path $AppFolder 'DeckIsland.exe')) }
 $bitmap = New-Object System.Drawing.Bitmap 150, 150
 $graphics = [System.Drawing.Graphics]::FromImage($bitmap); $graphics.DrawIcon($icon, (New-Object System.Drawing.Rectangle 0, 0, 150, 150)); $graphics.Dispose()
 $bitmap.Save((Join-Path $work 'logo.png'), [System.Drawing.Imaging.ImageFormat]::Png); $bitmap.Dispose()
