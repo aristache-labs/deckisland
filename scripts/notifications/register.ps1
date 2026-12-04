@@ -31,9 +31,18 @@ $icon = if (Test-Path $source) { New-Object System.Drawing.Icon $source, 256, 25
 $bitmap = New-Object System.Drawing.Bitmap 150, 150
 $graphics = [System.Drawing.Graphics]::FromImage($bitmap); $graphics.DrawIcon($icon, (New-Object System.Drawing.Rectangle 0, 0, 150, 150)); $graphics.Dispose()
 $bitmap.Save((Join-Path $work 'logo.png'), [System.Drawing.Imaging.ImageFormat]::Png); $bitmap.Dispose()
+# Task Manager and the taskbar ask for the logo at small sizes: give each one, plain and unplated, so none is left to a generic icon.
+foreach ($size in 16, 20, 24, 30, 32, 36, 40, 44, 48, 60, 64, 72, 80, 96, 256) {
+  $scaled = New-Object System.Drawing.Bitmap $size, $size
+  $pen = [System.Drawing.Graphics]::FromImage($scaled); $pen.InterpolationMode = 'HighQualityBicubic'
+  $pen.DrawIcon($icon, (New-Object System.Drawing.Rectangle 0, 0, $size, $size)); $pen.Dispose()
+  foreach ($name in "logo.targetsize-$size.png", "logo.targetsize-${size}_altform-unplated.png") { $scaled.Save((Join-Path $work $name), [System.Drawing.Imaging.ImageFormat]::Png) }
+  $scaled.Dispose()
+}
 
-$cert = New-SelfSignedCertificate -Type Custom -Subject 'CN=DeckIsland Dev' -KeyUsage DigitalSignature -FriendlyName 'DeckIsland Dev' `
-  -CertStoreLocation 'Cert:\CurrentUser\My' -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+$cert = Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -eq 'CN=DeckIsland Dev' | Select-Object -First 1
+if (-not $cert) { $cert = New-SelfSignedCertificate -Type Custom -Subject 'CN=DeckIsland Dev' -KeyUsage DigitalSignature -FriendlyName 'DeckIsland Dev' `
+  -CertStoreLocation 'Cert:\CurrentUser\My' -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}') }
 $cer = Join-Path $work 'deckisland.cer'
 Export-Certificate -Cert $cert -FilePath $cer | Out-Null
 Import-Certificate -FilePath $cer -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople' | Out-Null
