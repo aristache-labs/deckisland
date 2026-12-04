@@ -94,6 +94,16 @@ public enum QuotaRingStyle { Nested = 0, Single = 1 }
 // FPS and usage in the collapsed row: never, while an app is full screen, or always.
 public enum GamingMode { Off, FullScreen, Always }
 // Notices: the unread notices' count (MainWindow.NoticeStrip.cs, ported from BrimDeck).
+// One orb of the collapsed row (AgentSpeed/): the sources it counts (none = all of them, also those added later), its look and its unit.
+public sealed class SpeedOrbDef
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
+    public List<string> Sources { get; set; } = [];
+    public SpeedStyle Style { get; set; } = SpeedStyle.Led;
+    public SpeedUnit Unit { get; set; } = SpeedUnit.Tokens;
+    public bool Counts(string source) => Sources.Count == 0 || Sources.Contains(source);
+    public SpeedOrbDef Copy() => new() { Id = Id, Sources = [.. Sources], Style = Style, Unit = Unit };
+}
 public enum SpeedStyle { Led, Needle, Liquid, Reactor, Minimal }
 public enum SpeedUnit { Tokens, Cost }
 public enum SpeedIdle { Keep, Fade, Hide }
@@ -1006,6 +1016,9 @@ public sealed class DeckSettings
     public bool NotchAgentSpeed { get; set; }
     public bool CapsuleAgentSpeed { get; set; }
     public bool ShowsAgentSpeed(CompactStyle style) => style == CompactStyle.Notch ? NotchAgentSpeed : style == CompactStyle.Capsule && CapsuleAgentSpeed;
+    // The orbs, at most SpeedOrbMax; the first starts from the single orb of before (SpeedSource, SpeedStyle and SpeedUnit below).
+    public const int SpeedOrbMax = 6;
+    public List<SpeedOrbDef> SpeedOrbs { get; set; } = [];
     public string SpeedSource { get; set; } = "all";
     public SpeedStyle SpeedStyle { get; set; } = SpeedStyle.Led;
     public SpeedUnit SpeedUnit { get; set; } = SpeedUnit.Tokens;
@@ -1013,6 +1026,8 @@ public sealed class DeckSettings
     public SpeedIntensity SpeedIntensity { get; set; } = SpeedIntensity.Soft;
     public bool SpeedCelebratePeaks { get; set; } = true;
     public bool SpeedPulses { get; set; } = true;
+    // Every 20 s each orb shows its source's name for 3 s in place of its figure, so orbs can be told apart.
+    public bool SpeedNames { get; set; } = true;
     public int SpeedRedline { get; set; } = 2000;
     // Today's screen time in the collapsed row: an hourglass and the total.
     public bool NotchScreenTime { get; set; } = true;
@@ -1359,6 +1374,7 @@ public sealed class DeckSettings
         copy.AgentHarnessesSeen = [.. AgentHarnessesSeen ?? []];
         copy.AgentStyles = [.. (AgentStyles ?? []).Select(style => style.Copy())];
         copy.AgentStyleOf = new(AgentStyleOf ?? [], StringComparer.Ordinal);
+        copy.SpeedOrbs = [.. (SpeedOrbs ?? []).Select(orb => orb.Copy())];
         copy.Profiles = [.. (Profiles ?? []).Select(profile => profile.Copy())];
         copy.ProfileRules = [.. (ProfileRules ?? []).Select(rule => rule.Copy())];
         return copy;
@@ -1366,6 +1382,9 @@ public sealed class DeckSettings
     public void Normalize()
     {
         SpeedRedline = (int)AgentSpeed.SpeedHeat.ClampRedline(SpeedRedline);
+        SpeedOrbs = (SpeedOrbs ?? []).Where(orb => orb is not null).GroupBy(orb => orb.Id).Select(g => g.First()).Take(SpeedOrbMax).ToList();
+        foreach (var orb in SpeedOrbs) orb.Sources = (orb.Sources ?? []).Where(s => s.Length > 0).Distinct().ToList();
+        if (SpeedOrbs.Count == 0) SpeedOrbs = [new SpeedOrbDef { Sources = SpeedSource is "all" or "" ? [] : [SpeedSource], Style = SpeedStyle, Unit = SpeedUnit }];
         if (string.IsNullOrWhiteSpace(SpeedSource)) SpeedSource = "all";
         // Saved per-theme choices: one entry per theme id as the panel names it, each with its lists present.
         ThemeChoices = (ThemeChoices ?? []).Where(pair => pair.Value is not null && pair.Key.Length > 0).GroupBy(pair => PanelThemes.NormalizeId(pair.Key))
