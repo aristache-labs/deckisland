@@ -57,6 +57,7 @@ public partial class MainWindow
         var devices = Show(CompactPart.Devices) ? CompactDevices(scale) : null;
         var weather = Show(CompactPart.Weather) ? CompactWeather(scale, vertical: true) : null;
         var screenTime = Show(CompactPart.ScreenTime) ? CompactScreenTime(scale, vertical: true) : null;
+        var agentSpeed = Show(CompactPart.AgentSpeed) ? CompactAgentSpeed(scale, vertical: true) : null;
         var nextEvent = Show(CompactPart.NextEvent) ? CompactAgendaColumn(scale, column) : null;
         var notices = Show(CompactPart.Notices) ? CompactAttention(scale, 0) : null;
         // The date (Minimal only) takes the focus slot: a running session leaves Minimal showing only the session.
@@ -151,6 +152,8 @@ public partial class MainWindow
                     break;
                 case CompactPart.ScreenTime when screenTime is not null && screenTime.Width <= column:
                     Add(screenTime, screenTime.Height); break;
+                case CompactPart.AgentSpeed when agentSpeed is not null && agentSpeed.Width <= column:
+                    Add(agentSpeed, agentSpeed.Height); break;
                 case CompactPart.Weather when weather is not null && weather.Width <= column:
                     weatherLine = lines.Count;
                     Add(weather, weather.Height); break;

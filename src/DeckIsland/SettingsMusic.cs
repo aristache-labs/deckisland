@@ -148,6 +148,8 @@ public sealed partial class SettingsWindow
                 Loc.T("日程开始前显示时间和标题。提前多久在“邮箱”设置页中选择。单击打开日历页。", "Shows the time and title before an event starts. How long before is chosen under Mailboxes. Clicking it opens the Calendar page.")),
             CompactPart.ScreenTime => (Loc.T("屏幕使用时间", "Screen Time"), notch ? S.NotchScreenTime : S.CapsuleScreenTime,
                 Loc.T("显示今天的屏幕使用时间。单击打开屏幕使用时间页。", "Shows today's Screen Time. Clicking it opens the Screen Time page.")),
+            CompactPart.AgentSpeed => (Loc.T("智能体速度", "Agent speed"), notch ? S.NotchAgentSpeed : S.CapsuleAgentSpeed,
+                Loc.T("显示智能体实时的 token 速度。来源、样式和单位在“智能体速度”设置页中选择。", "Shows the live token speed of your agents. The source, style and unit are chosen on the Agent speed settings page.")),
             CompactPart.Devices => (Loc.T("设备电量", "Device batteries"), S.ShowsDevices(style),
                 Loc.T("显示哪些设备、是否显示数字，在“设备电量”设置页中选择。", "Which devices show, and whether with figures, is chosen on the device batteries settings page.")),
             CompactPart.Notices => (Loc.T("通知", "Notices"), notch ? S.NotchNotices : S.CapsuleNotices,
@@ -165,6 +167,7 @@ public sealed partial class SettingsWindow
                 case CompactPart.Focus: if (notch) s.NotchFocus = on; else s.CapsuleFocus = on; break;
                 case CompactPart.Weather: if (notch) s.NotchWeather = on; else s.CapsuleWeather = on; break;
                 case CompactPart.ScreenTime: if (notch) s.NotchScreenTime = on; else s.CapsuleScreenTime = on; break;
+                case CompactPart.AgentSpeed: if (notch) s.NotchAgentSpeed = on; else s.CapsuleAgentSpeed = on; break;
                 case CompactPart.NextEvent: if (notch) s.NotchNextEvent = on; else s.CapsuleNextEvent = on; break;
                 case CompactPart.Devices: if (notch) s.NotchDevices = on; else s.CapsuleDevices = on; break;
                 case CompactPart.Notices: if (notch) s.NotchNotices = on; else s.CapsuleNotices = on; break;

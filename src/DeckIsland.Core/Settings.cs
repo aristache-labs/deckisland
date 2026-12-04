@@ -94,14 +94,18 @@ public enum QuotaRingStyle { Nested = 0, Single = 1 }
 // FPS and usage in the collapsed row: never, while an app is full screen, or always.
 public enum GamingMode { Off, FullScreen, Always }
 // Notices: the unread notices' count (MainWindow.NoticeStrip.cs, ported from BrimDeck).
-public enum CompactPart { Rings, Music, Monitor, Equalizer, Clock, Transfer, Devices, Weather, Focus, Date = 10, ScreenTime = 11, NextEvent = 12, Notices = 13 }
+public enum SpeedStyle { Led, Needle, Liquid, Reactor, Minimal }
+public enum SpeedUnit { Tokens, Cost }
+public enum SpeedIdle { Keep, Fade, Hide }
+public enum SpeedIntensity { Off, Soft, Standard, Max }
+public enum CompactPart { Rings, Music, Monitor, Equalizer, Clock, Transfer, Devices, Weather, Focus, Date = 10, ScreenTime = 11, NextEvent = 12, Notices = 13, AgentSpeed = 14 }
 public static class CompactParts
 {
     // The order of new settings and of restoring the defaults: the equalizer and the clock come last.
-    public static IReadOnlyList<CompactPart> Default { get; } = [CompactPart.Rings, CompactPart.Music, CompactPart.Monitor, CompactPart.Transfer, CompactPart.Devices, CompactPart.Notices, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Weather, CompactPart.ScreenTime, CompactPart.NextEvent, CompactPart.Focus];
+    public static IReadOnlyList<CompactPart> Default { get; } = [CompactPart.Rings, CompactPart.Music, CompactPart.Monitor, CompactPart.Transfer, CompactPart.Devices, CompactPart.Notices, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Weather, CompactPart.ScreenTime, CompactPart.NextEvent, CompactPart.Focus, CompactPart.AgentSpeed];
     // The order in which parts missing from a saved file are added after its own. A file saved before the equalizer and the clock
     // were put in order adds them after its parts, the clock last, where they stood; the devices' batteries (1.3.0) join last.
-    private static readonly IReadOnlyList<CompactPart> Missing = [CompactPart.Rings, CompactPart.Music, CompactPart.Monitor, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Transfer, CompactPart.Devices, CompactPart.Weather, CompactPart.Focus, CompactPart.ScreenTime, CompactPart.NextEvent, CompactPart.Notices];
+    private static readonly IReadOnlyList<CompactPart> Missing = [CompactPart.Rings, CompactPart.Music, CompactPart.Monitor, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Transfer, CompactPart.Devices, CompactPart.Weather, CompactPart.Focus, CompactPart.ScreenTime, CompactPart.NextEvent, CompactPart.Notices, CompactPart.AgentSpeed];
     // Each known part once, in the saved order; a part missing from the file takes its place after the others.
     public static List<CompactPart> Normalize(IEnumerable<CompactPart>? order) => [.. (order ?? []).Where(part => Enum.IsDefined(part)).Concat(Missing).Distinct()];
 }
@@ -997,6 +1001,19 @@ public sealed class DeckSettings
     public double WeatherHeight { get; set; } = DefaultWeatherHeight;
     public bool ShowsWeather(CompactStyle style) => WeatherEnabled &&
         (style == CompactStyle.Notch ? NotchWeather : style == CompactStyle.Capsule && CapsuleWeather);
+    // Agent Speed (AgentSpeed/): the live token speed as an orb in the collapsed row. SpeedSource is "all" or one source id
+    // (SpeedSources); SpeedRedline is the speed at which the orb is full.
+    public bool NotchAgentSpeed { get; set; }
+    public bool CapsuleAgentSpeed { get; set; }
+    public bool ShowsAgentSpeed(CompactStyle style) => style == CompactStyle.Notch ? NotchAgentSpeed : style == CompactStyle.Capsule && CapsuleAgentSpeed;
+    public string SpeedSource { get; set; } = "all";
+    public SpeedStyle SpeedStyle { get; set; } = SpeedStyle.Led;
+    public SpeedUnit SpeedUnit { get; set; } = SpeedUnit.Tokens;
+    public SpeedIdle SpeedIdle { get; set; } = SpeedIdle.Keep;
+    public SpeedIntensity SpeedIntensity { get; set; } = SpeedIntensity.Soft;
+    public bool SpeedCelebratePeaks { get; set; } = true;
+    public bool SpeedPulses { get; set; } = true;
+    public int SpeedRedline { get; set; } = 2000;
     // Today's screen time in the collapsed row: an hourglass and the total.
     public bool NotchScreenTime { get; set; } = true;
     public bool CapsuleScreenTime { get; set; } = true;
@@ -1348,6 +1365,8 @@ public sealed class DeckSettings
     }
     public void Normalize()
     {
+        SpeedRedline = (int)AgentSpeed.SpeedHeat.ClampRedline(SpeedRedline);
+        if (string.IsNullOrWhiteSpace(SpeedSource)) SpeedSource = "all";
         // Saved per-theme choices: one entry per theme id as the panel names it, each with its lists present.
         ThemeChoices = (ThemeChoices ?? []).Where(pair => pair.Value is not null && pair.Key.Length > 0).GroupBy(pair => PanelThemes.NormalizeId(pair.Key))
             .ToDictionary(group => group.Key, group =>

@@ -1342,6 +1342,7 @@ public partial class MainWindow
         var devices = Show(CompactPart.Devices) ? CompactDevices(scale) : null;
         var weather = Show(CompactPart.Weather) ? CompactWeather(scale) : null;
         var screenTime = Show(CompactPart.ScreenTime) ? CompactScreenTime(scale) : null;
+        var agentSpeed = Show(CompactPart.AgentSpeed) ? CompactAgentSpeed(scale) : null;
         var nextEvent = Show(CompactPart.NextEvent) ? CompactAgenda(scale) : null;
         // The unread notices' icons and count (MainWindow.NoticeStrip.cs); with no width of their own they shrink a step at a time.
         var notices = Show(CompactPart.Notices) ? CompactAttention(scale, 0) : null;
@@ -1417,9 +1418,9 @@ public partial class MainWindow
         var ringWidths = apps.Select(_ => layout.RingSize).ToList();
         bool hasRings = ringWidths.Count > 0, hasReadings = readingWidths.Count > 0;
         bool hasWeather = weather is not null && hasFixed, hasScreenTime = screenTime is not null && hasFixed, hasNextEvent = nextEvent is not null && hasFixed, hasNotices = notices is not null && hasFixed;
-        bool hasFocus = focus is not null && hasFixed;
-        int parts = (hasFocus ? 1 : 0) + (hasWeather ? 1 : 0) + (hasScreenTime ? 1 : 0) + (hasNextEvent ? 1 : 0) + (hasNotices ? 1 : 0) + (hasCover ? 1 : 0) + (hasEqualizer ? 1 : 0) + (hasClock ? 1 : 0) + (hasTransfer ? 1 : 0) + (hasDevices ? 1 : 0) + (hasText ? 1 : 0) + (hasRings ? 1 : 0) + (hasReadings ? 1 : 0);
-        double others = (hasFocus ? focus!.Width : 0) + (hasWeather ? weather!.Width : 0) + (hasScreenTime ? screenTime!.Width : 0) + (hasNextEvent ? nextEvent!.Width : 0) + (hasNotices ? notices!.Width : 0) + (hasCover ? layout.CoverSize : 0) + (hasEqualizer ? layout.EqualizerSize : 0) + (hasClock ? clock!.ReservedWidth : 0) + (hasTransfer ? transferWidth : 0) + (hasDevices ? devicesWidth : 0) + Math.Max(0, parts - 1) * unit;
+        bool hasFocus = focus is not null && hasFixed, hasAgentSpeed = agentSpeed is not null && hasFixed;
+        int parts = (hasFocus ? 1 : 0) + (hasAgentSpeed ? 1 : 0) + (hasWeather ? 1 : 0) + (hasScreenTime ? 1 : 0) + (hasNextEvent ? 1 : 0) + (hasNotices ? 1 : 0) + (hasCover ? 1 : 0) + (hasEqualizer ? 1 : 0) + (hasClock ? 1 : 0) + (hasTransfer ? 1 : 0) + (hasDevices ? 1 : 0) + (hasText ? 1 : 0) + (hasRings ? 1 : 0) + (hasReadings ? 1 : 0);
+        double others = (hasFocus ? focus!.Width : 0) + (hasAgentSpeed ? agentSpeed!.Width : 0) + (hasWeather ? weather!.Width : 0) + (hasScreenTime ? screenTime!.Width : 0) + (hasNextEvent ? nextEvent!.Width : 0) + (hasNotices ? notices!.Width : 0) + (hasCover ? layout.CoverSize : 0) + (hasEqualizer ? layout.EqualizerSize : 0) + (hasClock ? clock!.ReservedWidth : 0) + (hasTransfer ? transferWidth : 0) + (hasDevices ? devicesWidth : 0) + Math.Max(0, parts - 1) * unit;
         double pool = SnapDown(contentWidth, dpi) - FixedFace(unit, others, moduleWidth) - titleShare;
         // Too short for both narrowest windows, the title gives way down to its shortest.
         double needed = CompactSpacing.Minimum(ringWidths, layout.RingGap) + CompactSpacing.Minimum(readingWidths, strip?.Gap ?? 0);
@@ -1457,6 +1458,7 @@ public partial class MainWindow
             else if (part is CompactPart.Focus or CompactPart.Date && hasFocus) shown.Add((part, new(focus!.Width)));
             else if (part is CompactPart.Weather && hasWeather) shown.Add((part, new(weather!.Width)));
             else if (part is CompactPart.ScreenTime && hasScreenTime) shown.Add((part, new(screenTime!.Width)));
+            else if (part is CompactPart.AgentSpeed && hasAgentSpeed) shown.Add((part, new(agentSpeed!.Width)));
             else if (part is CompactPart.NextEvent && hasNextEvent) shown.Add((part, new(nextEvent!.Width)));
             else if (part is CompactPart.Notices && hasNotices) shown.Add((part, new(notices!.Width)));
             else if (part is CompactPart.Devices && hasDevices) shown.Add((part, new(devicesWidth)));
@@ -1495,6 +1497,9 @@ public partial class MainWindow
                 case CompactPart.ScreenTime:
                     if (room < screenTime!.Width || left + screenTime.Width > grid.Width + .01) continue;
                     element = CompactRegion(screenTime, room, screenTime.Width, screenTime.Height, row, RegionAnchor.Left, dpi); break;
+                case CompactPart.AgentSpeed:
+                    if (room < agentSpeed!.Width || left + agentSpeed.Width > grid.Width + .01) continue;
+                    element = CompactRegion(agentSpeed, room, agentSpeed.Width, agentSpeed.Height, row, RegionAnchor.Left, dpi); break;
                 case CompactPart.NextEvent:
                     if (room < nextEvent!.Width || left + nextEvent.Width > grid.Width + .01) continue;
                     element = CompactRegion(nextEvent, room, nextEvent.Width, nextEvent.Height, row, RegionAnchor.Left, dpi); break;
