@@ -186,11 +186,14 @@ internal sealed class SpeedOrb : FrameworkElement
         dc.DrawEllipse(null, Pen(Color.FromArgb(70, colour.R, colour.G, colour.B), s * 0.03 * Weight, false), centre, outer, outer);
         var dash = new Pen(Frozen(Color.FromArgb(200, colour.R, colour.G, colour.B)), s * 0.035 * Weight) { DashStyle = new DashStyle([1.2, 1.6], _phase * 4) };
         dash.Freeze();
-        dc.DrawEllipse(null, dash, centre, outer * 0.74, outer * 0.74);
-        var core = new RadialGradientBrush(Color.FromArgb(255, WhiteHot.R, WhiteHot.G, WhiteHot.B), Color.FromArgb((byte)(60 + 195 * h), colour.R, colour.G, colour.B)) { RadiusX = 0.5, RadiusY = 0.5 };
-        core.Freeze();
-        var radius = outer * (0.18 + 0.42 * h) * (1 + 0.06 * Math.Sin(_phase * 3));
-        dc.DrawEllipse(core, null, centre, radius, radius);
+        dc.DrawEllipse(null, dash, centre, outer * 0.93, outer * 0.93);
+        // The middle stays dark so the text in it reads: the core is a glowing ring that swells with the heat, not a filled disc.
+        var ring = outer * (0.78 + 0.06 * h) * (1 + 0.02 * Math.Sin(_phase * 3));
+        var halo = new RadialGradientBrush(
+            [new GradientStop(Color.FromArgb(0, colour.R, colour.G, colour.B), 0.55), new GradientStop(Color.FromArgb((byte)(40 + 90 * h), colour.R, colour.G, colour.B), 0.85), new GradientStop(Color.FromArgb(0, colour.R, colour.G, colour.B), 1)]) { RadiusX = 0.5, RadiusY = 0.5 };
+        halo.Freeze();
+        dc.DrawEllipse(halo, null, centre, ring * 1.12, ring * 1.12);
+        dc.DrawEllipse(null, Pen(Color.FromArgb((byte)(120 + 135 * h), colour.R, colour.G, colour.B), s * 0.05 * Weight, false), centre, ring, ring);
     }
 
     private void Minimal(DrawingContext dc, Point centre, double s, double h, Color colour)
@@ -230,8 +233,10 @@ internal sealed class SpeedOrb : FrameworkElement
             var text = Label.Length > 0 ? Label : Unit;
             var size = s * (Label.Length > 0 ? 0.3 : 0.21);
             FormattedText Make(double em) => new(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), em, Frozen(Color.FromArgb(240, 255, 255, 255)), dpi);
+            // A dark disc behind the text keeps it clear of the lines of the style.
+            dc.DrawEllipse(Frozen(Color.FromArgb(235, Body.R, Body.G, Body.B)), null, centre, s * 0.29, s * 0.29);
             var only = Make(size);
-            if (only.Width > s * 0.6) only = Make(size * s * 0.6 / only.Width);
+            if (only.Width > s * 0.5) only = Make(size * s * 0.5 / only.Width);
             dc.DrawText(only, new Point(centre.X - only.Width / 2, centre.Y - only.Height / 2));
             return;
         }
