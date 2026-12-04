@@ -61,13 +61,13 @@ public enum ProviderId { Claude, Codex, Antigravity, Cursor, GlmChina, NewApi, S
 public enum SettingsTheme { System, Light, Dark }
 // Pages are saved as numbers, so new members go at the end (Focus and Reminders are legacy: kept for the numbers, never shown); their order in the page switch is DeckSettings.PageOrder.
 // Modules: the page that hosts the pages modules contribute (MainWindow.Modules.cs); shown only while a module offers one.
-public enum DeckPage { Usage, Music, Monitor, Clipboard, Devices, Weather, Focus, Reminders, Widgets, Notifications, Calls, Scratchpad, Converter, Terminal, Colour, Capture, Vault, ScreenTime, Calendar, Modules }
+public enum DeckPage { Usage, Music, Monitor, Clipboard, Devices, Weather, Focus, Reminders, Widgets, Notifications, Calls, Scratchpad, Converter, Terminal, Colour, Capture, Vault, ScreenTime, Calendar, Modules, AgentSpeed }
 // How the Capture tab lists past captures, as Explorer's View menu: Grid (small icons), List (one line, in columns), Details (one row each, with columns), Tiles.
 public enum CaptureLayout { Grid, List, Details, Tiles }
 public enum CaptureImageFormat { Png, Jpeg }
 // The bit rate a recording is encoded at, per pixel and frame (CaptureQualities).
 public enum CaptureQuality { Low, Standard, High }
-public enum DefaultDeckPage { Last, Usage, Music, Monitor, Clipboard, Devices, Weather, Focus, Reminders, Widgets, Notifications, Calls, Scratchpad, Converter, Terminal, Colour, Capture, Vault, ScreenTime, Calendar, Modules }
+public enum DefaultDeckPage { Last, Usage, Music, Monitor, Clipboard, Devices, Weather, Focus, Reminders, Widgets, Notifications, Calls, Scratchpad, Converter, Terminal, Colour, Capture, Vault, ScreenTime, Calendar, Modules, AgentSpeed }
 // What the mouse wheel does over the expanded panel. Saved as numbers, so new members go at the end.
 public enum MouseWheelAction { None, Pages, Volume }
 // What a double click on an end of the collapsed notch or capsule does: turn its auto width on or off, or start moving it
@@ -795,6 +795,12 @@ public sealed class DeckSettings
     // Modules (plugins, ported from BrimDeck): which are installed, enabled and approved, and their page on the panel.
     public ModuleSettings Modules { get; set; } = new();
     public bool ModulesPage { get; set; } = true;
+    // The Agent Speed page (AgentSpeedPanel.cs): the live speed, its last minutes, the sources, the working agents and today.
+    public bool AgentSpeedPage { get; set; } = true;
+    public double AgentSpeedWidth { get; set; } = 760;
+    public double AgentSpeedHeight { get; set; } = 340;
+    // How many seconds of the live chart the page shows: 60, 120 or 300.
+    public int AgentSpeedSpan { get; set; } = 120;
     public double ModulesWidth { get; set; } = 480;
     public double ModulesHeight { get; set; } = 266;
     // The module page last shown on the Modules page, by contribution id ("module:page").

@@ -172,6 +172,9 @@ public partial class MainWindow
     public void RenderUsage()
     {
         if (UsageContent is null) return;
+        AgentSpeedContent.Visibility = CurrentPage == DeckPage.AgentSpeed ? Visibility.Visible : Visibility.Collapsed;
+        if (CurrentPage == DeckPage.AgentSpeed) { RenderAgentSpeed(); return; }
+        StopSpeedPage();
         CalendarContent.Visibility = CurrentPage == DeckPage.Calendar ? Visibility.Visible : Visibility.Collapsed;
         if (CurrentPage == DeckPage.Calendar) { RenderAgendaPage(); return; }
         ScreenTimeContent.Visibility = CurrentPage == DeckPage.ScreenTime ? Visibility.Visible : Visibility.Collapsed;

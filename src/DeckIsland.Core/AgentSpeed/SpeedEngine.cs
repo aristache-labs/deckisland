@@ -37,6 +37,11 @@ public sealed record SpeedSnapshot(double Live, double EstimatedShare, double Co
     SpeedTotals Today, double AverageSpeed, IReadOnlyDictionary<string, double> LiveBySource,
     IReadOnlyDictionary<string, SpeedTotals> TodayBySource, IReadOnlyList<SpeedAgent> Agents)
 {
+    // Today's cost of the priced responses, in USD, in all and per source; and when today's peak was set (Unix ms, 0 before any).
+    public double TodayCostUsd { get; init; }
+    public IReadOnlyDictionary<string, double> TodayCostBySource { get; init; } = new Dictionary<string, double>();
+    public long TodayPeakAtMs { get; init; }
+
     // A made-up reading for Preview Effects.
     public static SpeedSnapshot Demo(double live) => new(live, 0, live * 0.00001, 1, live > 0 ? 1 : 0, 0, live, [], SpeedTotals.Empty, live,
         new Dictionary<string, double>(), new Dictionary<string, SpeedTotals>(), []);
@@ -72,7 +77,8 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
     private readonly Dictionary<string, SpeedResponse> _responses = [];
     private readonly Dictionary<string, SpeedAgent> _agents = [];
     private long _peakDay;
-    private double _peak;
+    // Today's peak per caller (each orb and the page count their own sources), and when it was set.
+    private readonly Dictionary<string, (double Value, long At)> _peaks = [];
 
     // Insert or replace the response with this key. A key already seen under another agent is ignored: forks and resumes copy history.
     public bool Upsert(SpeedResponse response)
@@ -103,7 +109,8 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
         }
     }
 
-    public SpeedSnapshot Snapshot(long nowMs, long todayStartMs, Func<string, bool>? source = null)
+    // peakKey names the caller whose peak this is: snapshots of different sources keep different peaks.
+    public SpeedSnapshot Snapshot(long nowMs, long todayStartMs, Func<string, bool>? source = null, string peakKey = "")
     {
         lock (_gate)
         {
@@ -126,8 +133,9 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
             }
 
             var day = todayStartMs;
-            if (day != _peakDay) { _peakDay = day; _peak = 0; }
-            _peak = Math.Max(_peak, live);
+            if (day != _peakDay) { _peakDay = day; _peaks.Clear(); }
+            var peak = _peaks.GetValueOrDefault(peakKey);
+            if (live > peak.Value) _peaks[peakKey] = peak = (live, nowMs);
 
             var buckets = new List<SpeedBucket>(BucketCount);
             var lastSecond = nowMs / 1000;
@@ -144,9 +152,11 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
             var measuredToday = today.Where(r => r.Measured).ToList();
             var duration = measuredToday.Sum(r => r.DurationMs / 1000.0);
             var known = costSegments.Count == 0 ? 1 : KnownShare(nowMs, Wanted);
+            var costBySource = today.GroupBy(r => r.Source).ToDictionary(g => g.Key, g => g.Sum(Cost));
             return new SpeedSnapshot(live, share, costRate, known,
                 agents.Count(a => a.Phase == SpeedPhase.Generating), agents.Count(a => a.Phase == SpeedPhase.Tools),
-                _peak, buckets, Totals(today), duration > 0 ? measuredToday.Sum(r => r.Output) / duration : 0, bySource, perSource, agents);
+                peak.Value, buckets, Totals(today), duration > 0 ? measuredToday.Sum(r => r.Output) / duration : 0, bySource, perSource, agents)
+            { TodayCostUsd = costBySource.Values.Sum(), TodayCostBySource = costBySource, TodayPeakAtMs = peak.At };
         }
     }
 

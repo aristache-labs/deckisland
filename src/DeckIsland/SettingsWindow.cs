@@ -634,6 +634,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
                     DeckPage.Colour => (DefaultDeckPage.Colour, Loc.T("颜色", "Colour")),
                     DeckPage.Vault => (DefaultDeckPage.Vault, "Vault"),
                     DeckPage.ScreenTime => (DefaultDeckPage.ScreenTime, Loc.T("屏幕使用时间", "Screen Time")),
+                    DeckPage.AgentSpeed => (DefaultDeckPage.AgentSpeed, Loc.T("智能体速度", "Agent speed")),
                     DeckPage.Calendar => (DefaultDeckPage.Calendar, Loc.T("日历", "Calendar")),
                     DeckPage.Capture => (DefaultDeckPage.Capture, Loc.T("截图与录屏", "Capture")),
                     DeckPage.Weather => (DefaultDeckPage.Weather, Loc.T("天气", "Weather")),
@@ -677,6 +678,8 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
                 DeckPage.Terminal => SizeRow(Loc.T("显示终端", "Show Terminal"), Loc.T("终端", "Terminal"), page, S.TerminalPage, value => { Change(s => s.TerminalPage = value); FillStarts(); }, Collect(TerminalSizeControls), pages, FillStarts),
                 DeckPage.Weather => SizeRow(Loc.T("显示天气", "Show weather"), Loc.T("天气", "weather"), page, S.WeatherPage, value => { Change(s => s.WeatherPage = value); FillStarts(); }, Collect(WeatherSizeControls), pages, FillStarts),
                 DeckPage.Devices => SizeRow(Loc.T("显示设备电量", "Show device batteries"), Loc.T("设备电量", "device batteries"), page, S.DevicesPage, value => { Change(s => s.DevicesPage = value); FillStarts(); }, Collect(DeviceSizeControls), pages, FillStarts),
+                DeckPage.AgentSpeed => SizeRow(Loc.T("显示智能体速度", "Show Agent speed"), Loc.T("智能体速度", "Agent speed"), page, S.AgentSpeedPage,
+                    value => { Change(s => s.AgentSpeedPage = value); FillStarts(); }, Collect(() => PageSizeControls(DeckPage.AgentSpeed, Loc.T("智能体速度", "Agent speed"))), pages, FillStarts),
                 DeckPage.Modules => SizeRow(Loc.T("显示模组页面（计时器等）", "Show module pages (Timers, …)"), Loc.T("模组页面", "module pages"), page, S.ModulesPage,
                     value => { Change(s => s.ModulesPage = value); FillStarts(); }, Collect(() => PageSizeControls(DeckPage.Modules, Loc.T("模组页面", "module pages"))), pages, FillStarts),
                 _ => SizeRow(Loc.T("显示 AI 用量", "Show AI usage"), Loc.T("AI 用量", "AI usage"), page, S.UsagePage, value => { Change(s => s.UsagePage = value); FillStarts(); }, Collect(UsageSizes), pages, FillStarts)

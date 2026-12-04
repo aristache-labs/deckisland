@@ -100,6 +100,7 @@
               <Grid Grid.Row="1" x:Name="ColourContent" Visibility="Collapsed"/>
               <Grid Grid.Row="1" x:Name="VaultContent" Visibility="Collapsed"/>
               <Grid Grid.Row="1" x:Name="ScreenTimeContent" Visibility="Collapsed"/>
+              <Grid Grid.Row="1" x:Name="AgentSpeedContent" Visibility="Collapsed"/>
               <Grid Grid.Row="1" x:Name="CalendarContent" Visibility="Collapsed"/>
               <Grid Grid.Row="1" x:Name="CaptureContent" Visibility="Collapsed"/>
               <Grid Grid.Row="1" x:Name="ModulesContent" Visibility="Collapsed"/>
@@ -193,6 +194,12 @@
                   <Path Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                         StrokeThickness="1.55" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                         Data="M5,22 H19 M5,2 H19 M17,22 V17.828 A2,2 0 0 0 16.414,16.414 L12,12 L7.586,16.414 A2,2 0 0 0 7,17.828 V22 M7,2 V6.172 A2,2 0 0 0 7.586,7.586 L12,12 L16.414,7.586 A2,2 0 0 0 17,6.172 V2"/>
+                </Button>
+                <!-- The live speed of the agents (AgentSpeedPanel.cs). -->
+                <Button x:Name="AgentSpeedPageButton" Style="{StaticResource PanelIconButton}" Width="28" Height="24" Click="AgentSpeedPage_Click">
+                  <Path Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                        StrokeThickness="1.55" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                        Data="M 4,18 A 9,9 0 1 1 20,18 M 12,14 L 16,9 M 12,14 L 12.01,14"/>
                 </Button>
                 <Button x:Name="CapturePageButton" Style="{StaticResource PanelIconButton}" Width="28" Height="24" Click="CapturePage_Click">
                   <Path Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"

@@ -155,7 +155,7 @@ public partial class MainWindow
     }
 
     private SpeedSnapshot Speed(SpeedOrbDef def) =>
-        _app.Speed.Snapshot(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), new DateTimeOffset(DateTime.Today).ToUnixTimeMilliseconds(), def.Sources.Count == 0 ? null : def.Counts);
+        _app.Speed.Snapshot(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), new DateTimeOffset(DateTime.Today).ToUnixTimeMilliseconds(), def.Sources.Count == 0 ? null : def.Counts, def.Id);
 
     private void TickSpeed()
     {
