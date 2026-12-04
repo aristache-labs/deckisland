@@ -24,7 +24,7 @@ New-Item -ItemType Directory $work | Out-Null
 Copy-Item (Join-Path $PSScriptRoot 'AppxManifest.xml') $work
 
 # The logos the manifest names (logo.png and its sizes) are kept in the logo folder: replace them there to change the icon.
-Copy-Item (Join-Path $PSScriptRoot 'logo\*.png') $work
+Copy-Item (Join-Path $PSScriptRoot 'logo\logo*.png') $work
 
 $cert = Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -eq 'CN=DeckIsland Dev' | Select-Object -First 1
 if (-not $cert) { $cert = New-SelfSignedCertificate -Type Custom -Subject 'CN=DeckIsland Dev' -KeyUsage DigitalSignature -FriendlyName 'DeckIsland Dev' `
