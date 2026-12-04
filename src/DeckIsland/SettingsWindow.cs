@@ -373,6 +373,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         if (page == ConnectionsSettingsPage) PageHeader(head, Loc.T("DeckIsland 读取的外部服务。", "Outside services DeckIsland reads."));
         if (page == CallsSettingsPage) PageHeader(head, Loc.T("通话时灵动岛显示的计时、静音和设备检查。", "The timer, mute and device check the island offers during calls."));
         if (page == ThemePage) PageHeader(head, Loc.T("刘海、胶囊和展开面板的配色与外观。", "The colors and look of the notch, capsule and open panel."));
+        if (page == AgentSpeedSettingsPage) PageHeader(head, Loc.T("读取智能体写在本机的记录，实时显示 token 速度。不联网、不改动记录。", "Reads the transcripts your agents already write on this PC and shows the live token speed. Nothing goes online and nothing is changed."));
         if (page == ModulesPage) PageHeader(head, Loc.T("安装、启用和管理扩展灵动岛的模组。", "Install, enable and manage modules that extend the island."));
         if (page == InputMethodsPage) PageHeader(head, Loc.T("切换输入法时在灵动岛上显示结果，或接管切换快捷键。", "Show input-method changes on the island, or take over the switching shortcut."));
         if (page == HotkeysPage) PageHeader(head, Loc.T("在任何地方都能使用的快捷键。", "Keyboard shortcuts that work from anywhere."));
@@ -1415,7 +1416,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
 
     // The Collapsed view page is laid out in General's cards (Card): there a section title heads the card its next group
     // opens, and a group with no title of its own joins the card above it.
-    private bool CardPage => _page is 1 or 2 or 3 or AgentSpeedSettingsPage or 5 or 6 or 7 or MusicGesturesPage or MonitorSettingsPage or SensorsPage or ShelfLayoutSettingsPage or ClipboardSettingsPage
+    private bool CardPage => _page is 1 or 2 or 3 or 5 or 6 or 7 or MusicGesturesPage or MonitorSettingsPage or SensorsPage or ShelfLayoutSettingsPage or ClipboardSettingsPage
         or TransferSettingsPage or ClipboardSyncSettingsPage or DevicesSettingsPage or WidgetsSettingsPage or HudSettingsPage or NoticesSettingsPage or NoticeAppsSettingsPage or AgentsSettingsPage or MailSettingsPage or AgendaSettingsPage or CallsSettingsPage or ConnectionsSettingsPage or ScratchpadSettingsPage or ConverterSettingsPage or TerminalSettingsPage or ThemePage or HotkeysPage or ProfilesPage or DockSettingsPage;
     private (string Title, string Description, FrameworkElement? Action, Func<string>? Help)? _cardTitle;
     private StackPanel? _cardBody;
