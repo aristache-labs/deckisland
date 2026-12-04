@@ -568,6 +568,7 @@ public partial class MainWindow
                     // Share write and delete: Snipping Tool saves into this folder and a read-only lock here could make its save fail.
                     using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                     var bitmap = new BitmapImage();
+                    bitmap.BeginInit(); bitmap.UriSource = new Uri(path); bitmap.DecodePixelWidth = 200; bitmap.CacheOption = BitmapCacheOption.OnLoad; bitmap.EndInit();
                     bitmap.BeginInit(); bitmap.StreamSource = stream; bitmap.DecodePixelWidth = 200; bitmap.CacheOption = BitmapCacheOption.OnLoad; bitmap.EndInit();
                     bitmap.Freeze();
                     return bitmap;
