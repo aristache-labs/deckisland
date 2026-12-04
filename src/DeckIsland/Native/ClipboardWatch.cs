@@ -27,6 +27,13 @@ internal sealed class ClipboardWatch : IDisposable
     private int _tries;
     private bool _disposed;
 
+    // A picture is often rendered by its owner on demand (Snipping Tool): asking for it while the owner is still finishing can take that
+    // app down. Each update restarts the wait, so a picture is read only once the clipboard has been quiet for this long.
+    private static readonly TimeSpan TextDelay = TimeSpan.FromMilliseconds(80), ImageDelay = TimeSpan.FromMilliseconds(1500);
+    private static readonly uint PngFormat = RegisterClipboardFormat("PNG");
+    private static bool ImageOnly() => !IsClipboardFormatAvailable(13) && !IsClipboardFormatAvailable(15)
+        && (IsClipboardFormatAvailable(PngFormat) || IsClipboardFormatAvailable(8) || IsClipboardFormatAvailable(17) || IsClipboardFormatAvailable(2));
+
     private static readonly uint ExcludeFormat = RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing");
     private static readonly uint HistoryFormat = RegisterClipboardFormat("CanIncludeInClipboardHistory");
 
@@ -46,7 +53,7 @@ internal sealed class ClipboardWatch : IDisposable
 
     private IntPtr Hook(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (message == 0x031D && !_disposed) { _tries = 0; _read.Stop(); _read.Start(); } // WM_CLIPBOARDUPDATE
+        if (message == 0x031D && !_disposed) { _tries = 0; _read.Interval = ImageOnly() ? ImageDelay : TextDelay; _read.Stop(); _read.Start(); } // WM_CLIPBOARDUPDATE
         return IntPtr.Zero;
     }
 

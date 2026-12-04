@@ -1,7 +1,7 @@
 <Window x:Class="DeckIsland.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:DeckIsland" Title="DeckIsland" WindowStyle="None"
         AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize" Topmost="True"
-        ShowActivated="False" ShowInTaskbar="False" Width="760" Height="256" Style="{StaticResource {x:Type Window}}">
+        ShowActivated="False" ShowInTaskbar="False" Icon="Assets/DeckIsland.ico" Width="760" Height="256" Style="{StaticResource {x:Type Window}}">
   <Window.Resources>
     <ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source="ModelDetailsResources.xaml"/><ResourceDictionary Source="ToolbarResources.xaml"/><ResourceDictionary Source="MusicResources.xaml"/><ResourceDictionary Source="ShelfResources.xaml"/><ResourceDictionary Source="/DeckIsland.UI;component/TimerResources.xaml"/></ResourceDictionary.MergedDictionaries></ResourceDictionary>
   </Window.Resources>

@@ -98,7 +98,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         Native.SettingsChrome.Apply(this);
         // Its own icon on the taskbar: without one, Windows drew an empty tile for it under the app's own taskbar id (App.OnStartup).
         Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/DeckIsland;component/Assets/DeckIsland.ico"));
-        SourceInitialized += (_, _) => Native.SettingsChrome.SetTheme(this, _palette.Dark);
+        SourceInitialized += (_, _) => { Native.SettingsChrome.SetTheme(this, _palette.Dark); Native.WindowTaskbarIdentity.Apply(new System.Windows.Interop.WindowInteropHelper(this).Handle, "DeckIsland.Desktop.Settings", Loc.T("DeckIsland 设置", "DeckIsland Settings")); };
         SystemEvents.UserPreferenceChanged += SystemThemeChanged;
         Deactivated += (_, _) => { EndAppDrag(false); QueuePreviewDismissal(); };
         // Back from PawnIO's installer or uninstaller: the enhanced sensors page shows what changed.

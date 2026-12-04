@@ -92,7 +92,7 @@ DeckIsland continues [BrimDeck](https://github.com/MoFeng2223/BrimDeck) by MoFen
 | Audio           | [NAudio](https://github.com/naudio/NAudio) (WASAPI) for levels, volume and the equalizer |
 | System readings | `System.Management` (WMI), performance counters, ETW, optional sensor service           |
 | Script editor   | [AvalonEdit](https://github.com/icsharpcode/AvalonEdit)                                 |
-| Notifications   | WinRT `UserNotificationListener` (needs the sparse package, see setup)                  |
+| Notifications   | WinRT `UserNotificationListener` (allow notification access if Windows asks)                  |
 | Settings        | JSON under `%LOCALAPPDATA%\DeckIsland`, with versioned migrations                       |
 | Installer       | [Inno Setup](https://jrsoftware.org/isinfo.php), plus a portable zip                    |
 | Updates         | GitHub Releases, checked from inside the app                                            |
@@ -142,7 +142,7 @@ DeckIsland sits at the top center of the screen and comes in three styles: Notch
 
 Short readouts appear in the collapsed island itself, which takes their width for the moment and then goes back: volume and brightness (a level bar), battery (charging, unplugged, low), a Bluetooth device connecting or disconnecting, Caps, Num and Scroll Lock, and downloads in your Downloads folder with their speed. A dot on the island lights while the microphone, camera or screen capture is live, with the apps listed on hover and a list of apps to ignore.
 
-Windows notifications show as a card (the app's icon, the title and the message) and are kept in a **Notifications** tab, stacked by app: press a stack to open it downward, press a notice to open its app. Reading Windows notifications needs a package identity, which `scripts/notifications/register.ps1` registers once (see [Local setup](#5-mirror-windows-notifications-optional)). Every readout can be switched off in Settings › Notifications and HUDs.
+Windows notifications show as a card (the app's icon, the title and the message) and are kept in a **Notifications** tab, stacked by app: press a stack to open it downward, press a notice to open its app. Windows may ask once to allow notification access. Every readout can be switched off in Settings › Notifications and HUDs.
 
 ### Notices, agents, mail and planner
 
@@ -244,7 +244,6 @@ For how to use it and its settings, see [Clipboard and file transfer](docs/en-US
 - **Data** - settings, themes, history and logs live in `%LOCALAPPDATA%\DeckIsland` (a former `BrimDeck` folder is copied there once). The clipboard history and the file transfer's list never leave the PC.
 - **Looks** - every color is a token of the panel theme (`surface`, `accent`, `track`...); widgets, readouts and cards take theirs from it, so a custom theme restyles all of them. The Corners setting scales every radius, within what each shape allows.
 - **Updates** - the app checks GitHub Releases, downloads the installer or the portable package, and replaces itself; a failed update puts the old version back.
-- **Sparse package** - Windows lets only an app with a package identity read notifications. `scripts/notifications` holds a sparse manifest and a script that registers it for the folder the app runs from.
 
 ---
 
@@ -293,13 +292,7 @@ Copy `artifacts/sensors/DeckIsland.Sensors.exe` to the folder `DeckIsland.exe` r
 
 ### 5. Mirror Windows notifications (optional)
 
-Registering the sparse package gives the app an identity, so it can read notifications. It installs a self-signed certificate in the machine's Trusted People store, so read the script first, and run it from an elevated PowerShell:
-
-```powershell
-.\scripts\notifications\register.ps1 -AppFolder "C:\path\to\the\folder\with\DeckIsland.exe"
-```
-
-Restart DeckIsland afterwards. Undo it with `Get-AppxPackage DeckIsland.Notifications | Remove-AppxPackage`. Register again if the app's folder changes.
+No setup is needed: DeckIsland reads Windows' notification database. If Windows asks, allow notification access.
 
 ---
 
@@ -317,7 +310,6 @@ Restart DeckIsland afterwards. Undo it with `Get-AppxPackage DeckIsland.Notifica
 | `scripts/Test-AppUpdate.ps1`                                                     | Install, fail an update, update, and uninstall a real test copy       |
 | `scripts/Test-PortableUpdate.ps1`                                                | Update a portable copy with a file held open, then normally           |
 | `scripts/Test-MigrationVersions.ps1 -TargetBranch dev`                           | Check that a settings migration step is labelled with its version     |
-| `scripts/notifications/register.ps1 -AppFolder <folder>`                         | Register the sparse package that lets the app read notifications      |
 
 > Release notes live in `releases/<version>.md`, one block per language with `<!-- lang: en-US -->` markers. The app shows the reader's language; the GitHub release shows the whole file.
 
@@ -384,7 +376,7 @@ On many PCs Windows does not provide either. Turn on enhanced sensors under Sett
 The device has to be connected and be one of the connections or models listed in [Supported devices](docs/en-US/devices.md). For a device that is not listed, you are welcome to report its model in [Issues](https://github.com/aristache-labs/deckisland/issues).
 
 **Windows notifications do not show in the island. Why?**
-The app needs a package identity first: run `scripts/notifications/register.ps1` once for the folder it runs from, restart it, and allow notification access if Windows asks. Settings › Notifications and HUDs says which of these is missing.
+Allow notification access if Windows asks. Settings › Notifications and HUDs says which of these is missing.
 
 **Animations or the equalizer bars never move. Why?**
 DeckIsland's animations and equalizer bars need two settings turned on: DeckIsland's Settings › General › Hover and animation › Animate expanding and collapsing, and Windows Settings › Accessibility › Visual effects › Animation effects. If either is off, the expand animation, the equalizer bars and scrolling text all stop.
