@@ -240,6 +240,29 @@
       </ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
+  <!-- A card to choose among others in a grid (the orbs and styles of Agent speed): the same frame as SettingsChoice, the tick inside
+       its top right corner instead of under it. -->
+  <Style x:Key="SettingsTile" TargetType="RadioButton">
+    <Setter Property="Foreground" Value="{DynamicResource SettingsTextSecondary}"/><Setter Property="FontSize" Value="12.5"/>
+    <Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource SettingsCardFocus}"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+      <Grid Background="Transparent">
+        <Border x:Name="Chrome" CornerRadius="12" BorderBrush="{DynamicResource SettingsBorder}" BorderThickness="1.5" Padding="10,8">
+          <ContentPresenter x:Name="Preview" HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
+        </Border>
+        <Border x:Name="Selection" Width="16" Height="16" CornerRadius="8" Margin="0,7,7,0" Background="{DynamicResource SettingsAccent}" HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed">
+          <Path Data="M 4,8 L 6.7,10.7 L 11.5,5.3" Stroke="White" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+        </Border>
+      </Grid>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="#74747C"/></Trigger>
+        <Trigger Property="IsChecked" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="#529DFF"/><Setter TargetName="Selection" Property="Visibility" Value="Visible"/></Trigger>
+        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Preview" Property="Opacity" Value="0.85"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
   <!-- A card that adds something, in a theme card's frame (SettingsChoice): a plus in place of the preview, 84 high as a theme
        preview is (CompactStylePreview.ThemeHeight), and the action as its name. -->
   <Style x:Key="SettingsAddCard" TargetType="Button">

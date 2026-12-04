@@ -1,14 +1,14 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using DeckIsland.Core;
 using DeckIsland.Core.AgentSpeed;
 
 namespace DeckIsland;
 
 // "智能体速度" (AgentSpeedSettingsPage), in the AI usage group: the live token speed shown as orbs on the collapsed row. Each orb
-// counts its own sources (none chosen = all of them) and has its own style and unit.
+// counts its own sources (none chosen = all of them) and has its own style and unit. Laid out as agent-speed's Floating Orb page:
+// one card each for the orbs, their sources, style and unit.
 public sealed partial class SettingsWindow
 {
     internal const int AgentSpeedSettingsPage = 39;
@@ -20,14 +20,23 @@ public sealed partial class SettingsWindow
 
     private static string SpeedSourceName(string id) => SpeedSourceChoices.FirstOrDefault(c => c.Id == id) is { Id: not null } c ? Loc.T(c.Zh, c.En) : id;
 
-    private string SpeedMoneyUnit() => S.ConverterBaseCurrency + "/s";
-
     private static string SpeedOrbName(SpeedOrbDef orb) => orb.Sources.Count == 0 ? Loc.T("所有来源", "All sources") : string.Join(" + ", orb.Sources.Select(SpeedSourceName));
+
+    private string SpeedMoneyUnit() => S.ConverterBaseCurrency + "/s";
 
     private static string SpeedStyleName(SpeedStyle style) => style switch
     {
-        SpeedStyle.Needle => Loc.T("指针转速表", "Needle tachometer"), SpeedStyle.Liquid => Loc.T("液态能量", "Liquid energy"),
-        SpeedStyle.Reactor => Loc.T("反应堆", "Reactor"), SpeedStyle.Minimal => Loc.T("极简圆环", "Minimal ring"), _ => Loc.T("LED 仪表", "LED gauge")
+        SpeedStyle.Needle => Loc.T("指针转速表", "Needle Tachometer"), SpeedStyle.Liquid => Loc.T("液态能量", "Liquid Energy"),
+        SpeedStyle.Reactor => Loc.T("反应堆", "Reactor"), SpeedStyle.Minimal => Loc.T("极简圆环", "Minimal Ring"), _ => Loc.T("LED 仪表", "Led Gauge")
+    };
+
+    private static string SpeedStyleNote(SpeedStyle style) => style switch
+    {
+        SpeedStyle.Needle => Loc.T("赛车转速表：指针冲进红区，在满速时顶住挡针。", "A racing tach: the needle sweeps into the red zone and pins at full speed."),
+        SpeedStyle.Liquid => Loc.T("发光的液体随速度升起、翻腾，在红线处沸腾。", "Glowing liquid rises and churns with speed, and boils at the redline."),
+        SpeedStyle.Reactor => Loc.T("反向旋转的能量环随速度加快，在红线处放出电弧。", "Counter-rotating energy rings spin up and throw arcs at the redline."),
+        SpeedStyle.Minimal => Loc.T("只有数字、一圈细环和标题。最安静，小尺寸下也清晰。", "Just the number, a thin ring and the title. The calmest, and clear even when small."),
+        _ => Loc.T("36 颗 LED 随速度逐个点亮。默认样式。", "36 LEDs light up as the speed climbs. The default.")
     };
 
     private void AgentSpeedSettings()
@@ -36,23 +45,20 @@ public sealed partial class SettingsWindow
         var orbs = S.SpeedOrbs;
         _speedOrbIndex = Math.Clamp(_speedOrbIndex, 0, orbs.Count - 1);
         var orb = orbs[_speedOrbIndex];
-        Target.Children.Add(OptionsCard(Loc.T("圆环", "Orbs") + "   " + orbs.Count + " / " + DeckSettings.SpeedOrbMax,
-            Loc.T("每个圆环统计自己的来源，并有自己的样式和单位。", "Each orb counts its own sources and has its own style and unit."),
+        Target.Children.Add(OptionsCard(Loc.T("折叠栏", "Collapsed bar"), Loc.T("圆环在折叠栏上的显示方式。", "How the orbs show on the collapsed bar."),
             SwitchRow(Loc.T("刘海样式中显示", "Show on the notch style"), "", S.NotchAgentSpeed, value => Change(s => s.NotchAgentSpeed = value)),
             SwitchRow(Loc.T("胶囊样式中显示", "Show on the capsule style"), "", S.CapsuleAgentSpeed, value => Change(s => s.CapsuleAgentSpeed = value)),
-            Rule(),
-            OrbList(orbs),
-            SwitchRow(Loc.T("不时显示来源名称", "Show the source name now and then"), Loc.T("每 20 秒，数字换成来源名称 3 秒，便于区分多个圆环。圆环隐藏时看不到。", "Every 20 seconds the figure gives way to the orb's source name for 3 seconds, to tell orbs apart. It can't be seen while the orbs are hidden."), S.SpeedNames, value => Change(s => s.SpeedNames = value)),
-            Rule(),
+            SwitchRow(Loc.T("不时显示来源名称", "Show the source name now and then"), Loc.T("每 20 秒，数字换成来源缩写 3 秒（CC Claude Code，CD Claude 桌面版，CX Codex），便于区分多个圆环。圆环隐藏时看不到。", "Every 20 seconds the figure gives way to the source's letters for 3 seconds (CC Claude Code, CD Claude Desktop, CX Codex), to tell orbs apart. It can't be seen while the orbs are hidden."), S.SpeedNames, value => Change(s => s.SpeedNames = value)),
             ChoiceRow(Loc.T("空闲时", "When idle"), Loc.T("60 秒没有动静后：保持不变，淡出，或隐藏；智能体一开始工作就恢复。", "After 60 seconds without activity: stay as it is, fade, or hide. It returns as soon as an agent works."),
                 ProfileCombo(Loc.T("空闲时", "When idle"), [Loc.T("保持不变", "Stay visible"), Loc.T("淡出", "Fade"), Loc.T("隐藏", "Hide")], (int)S.SpeedIdle, index => Change(s => s.SpeedIdle = (SpeedIdle)index), width: 150)),
             ChoiceRow(Loc.T("满格速度", "Full-scale speed"), Loc.T("圆环亮满时的 token/秒。", "The tokens per second at which an orb is full."),
                 ProfileCombo(Loc.T("满格速度", "Full-scale speed"), [.. SpeedRedlines.Select(v => v + " tok/s")], Math.Max(0, Array.IndexOf(SpeedRedlines, S.SpeedRedline)), index => Change(s => s.SpeedRedline = SpeedRedlines[index]), width: 150))));
-        Target.Children.Add(OptionsCard(SpeedOrbName(orb), Loc.T("所选圆环的来源、样式和单位。", "The sources, style and unit of the chosen orb."),
-            SourceChecks(orb),
-            StyleCards(orb),
-            ChoiceRow(Loc.T("单位", "Unit"), Loc.T("token/秒，或按基准货币计的费用/秒（API 等价价格，换算沿用“换算”页的基准货币）。", "Tokens per second, or cost per second in the Converter's base currency at API-equivalent prices."),
-                DockChoices("SpeedUnit" + orb.Id, [("tok/s", SpeedUnit.Tokens), (SpeedMoneyUnit(), SpeedUnit.Cost)], orb.Unit, unit => { if (orb.Unit != unit) { ChangeOrb(o => o.Unit = unit); ShowPage(AgentSpeedSettingsPage); } }))));
+        Target.Children.Add(OptionsCard(Loc.T("圆环", "Orbs") + "   " + orbs.Count + " / " + DeckSettings.SpeedOrbMax, Loc.T("每个圆环统计自己的来源，并有自己的样式和单位。", "Each orb counts its own sources and has its own style and unit."), OrbList(orbs)));
+        Target.Children.Add(OptionsCard(Loc.T("来源", "Sources"), Loc.T("“", "") + SpeedOrbName(orb) + Loc.T("”统计的来源。", ": the sources this orb counts."), SourceChecks(orb)));
+        Target.Children.Add(OptionsCard(Loc.T("样式", "Style"), "", StyleCards(orb)));
+        Target.Children.Add(OptionsCard(Loc.T("单位", "Unit"), "",
+            ChoiceRow(Loc.T("单位", "Unit"), Loc.T("token/秒，或按基准货币计的费用/秒（API 等价价格；基准货币在“换算”页设置）。", "Tokens per second, or cost per second in the Converter's base currency at API-equivalent prices."),
+                SegmentBorder(DockChoices("SpeedUnit" + orb.Id, [("tok/s", SpeedUnit.Tokens), (SpeedMoneyUnit(), SpeedUnit.Cost)], orb.Unit, unit => { if (orb.Unit != unit) { ChangeOrb(o => o.Unit = unit); ShowPage(AgentSpeedSettingsPage); } })))));
         Target.Children.Add(OptionsCard(Loc.T("效果", "Effects"), "",
             ChoiceRow(Loc.T("强度", "Intensity"), Loc.T("光晕和动画的强度。系统关闭动画时不显示效果。", "How strong the glow and motion are. With animations off, no effects show."),
                 ProfileCombo(Loc.T("强度", "Intensity"), [Loc.T("关闭", "Off"), Loc.T("柔和", "Soft"), Loc.T("标准", "Standard"), Loc.T("最大", "Max")], (int)S.SpeedIntensity, index => Change(s => s.SpeedIntensity = (SpeedIntensity)index), width: 150)),
@@ -69,26 +75,24 @@ public sealed partial class SettingsWindow
         Change(s => { if (s.SpeedOrbs.FirstOrDefault(o => o.Id == id) is { } orb) change(orb); });
     }
 
-    // The orbs as rows to choose from, with add, remove, duplicate, and the one-orb-per-source shortcuts.
+    // The orbs as cards in two or three columns, with add, remove, duplicate, and the one-orb-per-source shortcuts.
     private FrameworkElement OrbList(List<SpeedOrbDef> orbs)
     {
-        var rows = new StackPanel();
+        var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = orbs.Count > 4 ? 3 : 2, Margin = new Thickness(-4, 0, -4, 0) };
         for (var i = 0; i < orbs.Count; i++)
         {
             var index = i;
             var o = orbs[i];
-            // As agent-speed's list: the orb in its style, its name with the style under it, and its unit at the right.
-            var preview = new SpeedOrb { Side = 40, OrbStyle = o.Style, Intensity = SpeedIntensity.Off, Animate = false, Number = "0", VerticalAlignment = VerticalAlignment.Center };
+            // The orb in its style, its name with the style under it, and its unit.
+            var preview = new SpeedOrb { Side = 40, OrbStyle = o.Style, Intensity = SpeedIntensity.Off, Animate = false, VerticalAlignment = VerticalAlignment.Center };
             preview.Set(0, 2000, SpeedTier.Idle);
-            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), Children = { TextLine(SpeedOrbName(o), 14, TextPrimary, FontWeights.SemiBold), TextLine(SpeedStyleName(o.Style), 12, TextTertiary) } };
-            var unit = TextLine("0 " + (o.Unit == SpeedUnit.Cost ? SpeedMoneyUnit() : "tok/s"), 13, TextSecondary);
-            unit.VerticalAlignment = VerticalAlignment.Center; unit.Margin = new Thickness(12, 0, 6, 0);
-            var line = new DockPanel { LastChildFill = true, Children = { preview, unit, text } };
-            DockPanel.SetDock(preview, Dock.Left); DockPanel.SetDock(unit, Dock.Right);
-            var row = new RadioButton { Style = (Style)FindResource("SettingsChoice"), Margin = new Thickness(0, 0, 0, 4), GroupName = "SpeedOrb", IsChecked = index == _speedOrbIndex, Content = line, HorizontalContentAlignment = HorizontalAlignment.Stretch };
-            AutomationProperties.SetName(row, SpeedOrbName(o));
-            row.Checked += (_, _) => { if (_speedOrbIndex != index) { _speedOrbIndex = index; ShowPage(AgentSpeedSettingsPage); } };
-            rows.Children.Add(row);
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), Children = { TextLine(SpeedOrbName(o), 14, TextPrimary, FontWeights.SemiBold), TextLine(SpeedStyleName(o.Style), 12, TextTertiary), TextLine("0 " + (o.Unit == SpeedUnit.Cost ? SpeedMoneyUnit() : "tok/s"), 12, TextSecondary) } };
+            foreach (var line in text.Children.OfType<TextBlock>()) line.TextTrimming = TextTrimming.CharacterEllipsis;
+            var content = new StackPanel { Orientation = Orientation.Horizontal, Children = { preview, text } };
+            var card = new RadioButton { Style = (Style)FindResource("SettingsTile"), Margin = new Thickness(4, 0, 4, 8), GroupName = "SpeedOrb", IsChecked = index == _speedOrbIndex, Content = content, HorizontalContentAlignment = HorizontalAlignment.Left };
+            AutomationProperties.SetName(card, SpeedOrbName(o));
+            card.Checked += (_, _) => { if (_speedOrbIndex != index) { _speedOrbIndex = index; ShowPage(AgentSpeedSettingsPage); } };
+            grid.Children.Add(card);
         }
         Button Link(string label, Action act, bool enabled)
         {
@@ -122,28 +126,21 @@ public sealed partial class SettingsWindow
             _speedOrbIndex = 0; ShowPage(AgentSpeedSettingsPage);
         }, orbs.Count > 1);
         var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { split, merge } };
-        var toolbar = new Grid { Margin = new Thickness(0, 6, 0, 0), Children = { left, right } };
-        return new StackPanel { Margin = new Thickness(0, 0, 0, 10), Children = { rows, new Border { Height = 1, Background = UI.Brush(Divider), Margin = new Thickness(0, 6, 0, 0) }, toolbar } };
+        var toolbar = new Grid { Margin = new Thickness(0, 0, 0, 12), Children = { left, right } };
+        return new StackPanel { Children = { grid, toolbar } };
     }
 
     // Which sources the chosen orb counts: none ticked is all of them, also the ones added later.
     private FrameworkElement SourceChecks(SpeedOrbDef orb)
     {
-        var panel = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
-        panel.Children.Add(SettingLabel(Loc.T("来源", "Sources")));
-        CheckBox Box(string label, bool on, Action<bool> set)
-        {
-            var box = new CheckBox { Content = label, IsChecked = on, Margin = new Thickness(0, 8, 0, 0), Foreground = UI.Brush(TextPrimary) };
-            box.Checked += (_, _) => set(true); box.Unchecked += (_, _) => set(false);
-            return box;
-        }
-        panel.Children.Add(Box(Loc.T("所有来源（包括之后添加或检测到的）", "All sources (including those added or detected later)"), orb.Sources.Count == 0, on =>
+        var panel = new StackPanel();
+        panel.Children.Add(SwitchRow(Loc.T("所有来源", "All sources"), Loc.T("包括之后添加或检测到的来源。", "Includes sources that are added or detected later."), orb.Sources.Count == 0, on =>
         {
             if (on && orb.Sources.Count > 0) { ChangeOrb(o => o.Sources = []); ShowPage(AgentSpeedSettingsPage); }
             else if (!on && orb.Sources.Count == 0) ShowPage(AgentSpeedSettingsPage);
         }));
         foreach (var (id, zh, en) in SpeedSourceChoices)
-            panel.Children.Add(Box(Loc.T(zh, en), orb.Sources.Contains(id), on =>
+            panel.Children.Add(SwitchRow(Loc.T(zh, en), "", orb.Sources.Contains(id), on =>
             {
                 if (on == orb.Sources.Contains(id)) return;
                 ChangeOrb(o => { if (on) o.Sources.Add(id); else o.Sources.Remove(id); });
@@ -152,34 +149,30 @@ public sealed partial class SettingsWindow
         return panel;
     }
 
-    // One card per style, each a small live orb, with the chosen style described under them.
+    // One card per style, each a small live orb; the chosen style is described under them, its name in bold.
     private FrameworkElement StyleCards(SpeedOrbDef def)
     {
-        (SpeedStyle Style, string Note)[] styles =
-        [
-            (SpeedStyle.Led, Loc.T("36 颗 LED 随速度逐个点亮。", "36 LEDs light up as the speed climbs.")),
-            (SpeedStyle.Needle, Loc.T("刻度盘上的指针。", "A needle sweeping a dial.")),
-            (SpeedStyle.Liquid, Loc.T("液面随速度升高并晃动。", "A liquid that rises and sloshes with the speed.")),
-            (SpeedStyle.Reactor, Loc.T("旋转的环围着发亮的核心。", "Turning rings around a glowing core.")),
-            (SpeedStyle.Minimal, Loc.T("一圈简洁的进度环。", "A plain progress ring."))
-        ];
-        var note = TextLine(styles.First(x => x.Style == def.Style).Note, 12, TextTertiary);
-        note.Margin = new Thickness(0, 8, 0, 0);
-        var grid = new UniformGrid { Columns = styles.Length, Margin = new Thickness(-6, 6, -6, 0) };
-        foreach (var (style, text) in styles)
+        SpeedStyle[] styles = [SpeedStyle.Led, SpeedStyle.Needle, SpeedStyle.Liquid, SpeedStyle.Reactor, SpeedStyle.Minimal];
+        var note = new TextBlock { Margin = new Thickness(0, 10, 0, 12), FontSize = 12, Foreground = UI.Brush(TextSecondary), TextWrapping = TextWrapping.Wrap, FontFamily = SettingsFont(UiFontRole.Text) };
+        void Describe(SpeedStyle style)
+        {
+            note.Inlines.Clear();
+            note.Inlines.Add(new System.Windows.Documents.Run(SpeedStyleName(style) + ": ") { FontWeight = FontWeights.SemiBold, Foreground = UI.Brush(TextPrimary) });
+            note.Inlines.Add(new System.Windows.Documents.Run(SpeedStyleNote(style)));
+        }
+        Describe(def.Style);
+        var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = styles.Length, Margin = new Thickness(-4, 0, -4, 0) };
+        foreach (var style in styles)
         {
             var name = SpeedStyleName(style);
             var orb = new SpeedOrb { Side = 56, OrbStyle = style, Intensity = S.SpeedIntensity, Animate = false, Number = "436", Unit = "tok/s", HorizontalAlignment = HorizontalAlignment.Center };
             orb.Set(436, 2000, SpeedTier.Boost);
-            var card = new RadioButton
-            {
-                Style = (Style)FindResource("SettingsChoice"), Margin = new Thickness(6, 3, 6, 0), GroupName = "SpeedStyle", IsChecked = style == def.Style,
-                Content = new StackPanel { Children = { orb, new TextBlock { Text = name, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0), FontSize = 12, Foreground = UI.Brush(TextPrimary), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center } } }
-            };
+            var label = new TextBlock { Text = name, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 0), FontSize = 12, Foreground = UI.Brush(TextPrimary), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
+            var card = new RadioButton { Style = (Style)FindResource("SettingsTile"), Margin = new Thickness(4, 0, 4, 0), GroupName = "SpeedStyle" + def.Id, IsChecked = style == def.Style, Content = new StackPanel { Children = { orb, label } } };
             AutomationProperties.SetName(card, name);
-            card.Checked += (_, _) => { note.Text = text; if (def.Style != style) { ChangeOrb(o => o.Style = style); ShowPage(AgentSpeedSettingsPage); } };
+            card.Checked += (_, _) => { Describe(style); if (def.Style != style) { ChangeOrb(o => o.Style = style); ShowPage(AgentSpeedSettingsPage); } };
             grid.Children.Add(card);
         }
-        return new StackPanel { Margin = new Thickness(0, 0, 0, 16), Children = { SettingLabel(Loc.T("样式", "Style")), grid, note } };
+        return new StackPanel { Children = { grid, note } };
     }
 }
