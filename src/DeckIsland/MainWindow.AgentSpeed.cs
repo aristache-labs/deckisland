@@ -18,9 +18,9 @@ public partial class MainWindow
     private readonly SpeedTierTracker _speedTiers = new();
     private readonly SpeedPeakDetector _speedPeaks = new();
     private SpeedOrb? _speedOrb;
-    private const double SpeedValueSeconds = 15, SpeedUnitSeconds = 3;
-    private bool _speedWasActive;
-    private long _speedCycleStart;
+    private TextBlock? _speedFigure, _speedUnit;
+    private int _speedLength, _speedBuiltLength;
+    private long _speedShrinkSince;
     private FrameworkElement? _compactSpeed;
     private bool _speedHooked, _speedHidden, _speedFaded;
     private long _speedDemoStart;
@@ -36,13 +36,39 @@ public partial class MainWindow
         if (!_speedTimer.IsEnabled) _speedTimer.Start();
         if (_speedHidden) return null;
 
-        // The ring takes the bar's whole height, so its style and effects can be seen; it shows the unit, and the live value
-        // while the agents write, the two taking turns (UpdateSpeed).
+        // The ring takes the bar's whole height, so its style and effects can be seen. Beside it the figure and its unit, in the
+        // type of the system readings and the weather (CompactScreenTime): the figure is as wide as its digits, so nothing moves
+        // while it counts, and the row is built again when it gains or loses a digit (UpdateSpeed).
         var side = Math.Round(30 * scale);
         _speedOrb = new SpeedOrb { Side = side, OrbStyle = Settings.SpeedStyle, Intensity = Settings.SpeedIntensity, Animate = Settings.Animations, VerticalAlignment = VerticalAlignment.Center };
-        var content = new StackPanel { Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal, Children = { _speedOrb } };
-        if (vertical) _speedOrb.HorizontalAlignment = HorizontalAlignment.Center;
-        UpdateSpeed(Speed());
+        double textSize = CompactMusicLayout.CollapsedTextSize(Settings.QuotaRingStyle, scale, CompactFigureSize);
+        var face = Fonts.Face(UiFontRole.Panel);
+        double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        _speedFigure = WeatherText("", textSize); _speedUnit = WeatherText("", textSize);
+        foreach (var text in new[] { _speedFigure, _speedUnit }) { text.FontFamily = face.FontFamily; text.FontWeight = FontWeights.Normal; }
+        _speedUnit.Foreground = UI.Brush(Look.Secondary);
+        _speedUnit.FontSize = textSize * 0.56;
+        _speedFigure.TextAlignment = TextAlignment.Right;
+        _speedFigure.Margin = vertical ? new Thickness(0, 2 * scale, 0, 0) : new Thickness(5 * scale, 0, 0, 0);
+        // The figure stands level with the middle of the ring, as the readings of the system monitor do; its unit, small, follows it
+        // on the same baseline.
+        _speedFigure.TextAlignment = TextAlignment.Right; _speedFigure.Margin = new Thickness(0);
+        _speedFigure.VerticalAlignment = _speedUnit.VerticalAlignment = vertical ? VerticalAlignment.Center : VerticalAlignment.Bottom;
+        _speedUnit.Margin = vertical ? new Thickness(0) : new Thickness(2 * scale, 0, 0, Descent(face, textSize) - Descent(face, _speedUnit.FontSize));
+        var reading = new StackPanel { Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { _speedFigure, _speedUnit } };
+        reading.Margin = vertical ? new Thickness(0, 2 * scale, 0, 0) : new Thickness(5 * scale, 0, 0, 0);
+        if (vertical) _speedFigure.HorizontalAlignment = _speedUnit.HorizontalAlignment = HorizontalAlignment.Center;
+        var content = new StackPanel { Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal, Children = { _speedOrb, reading } };
+        if (vertical) { _speedOrb.HorizontalAlignment = HorizontalAlignment.Center; reading.Height = double.NaN; }
+        // UpdateSpeed asks for a new row when the figure grows past the one built; while building there is none to compare.
+        _speedBuiltLength = 0;
+        UpdateSpeed(Demo() ?? Speed());
+        _speedBuiltLength = _speedLength; _speedShrinkSince = 0;
+        // Fixed to the width of the digits it shows (every digit as wide as an 8), so counting never moves the row.
+        var sample = new TextBlock { FontFamily = face.FontFamily, FontWeight = FontWeights.Normal, FontSize = textSize, Text = System.Text.RegularExpressions.Regex.Replace(_speedFigure.Text, @"\d", "8") };
+        sample.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        _speedFigure.Width = Math.Ceiling(sample.DesiredSize.Width);
+        if (!vertical) { CenterDigits(_speedFigure, dpi); _speedUnit.RenderTransform = _speedFigure.RenderTransform; }
         content.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         content.Width = Math.Ceiling(content.DesiredSize.Width + 2 * scale);
         content.Height = Math.Ceiling(Math.Max(content.DesiredSize.Height, side));
@@ -57,6 +83,13 @@ public partial class MainWindow
     {
         _speedDemoStart = Environment.TickCount64; _speedDemoStep = 0; _speedHidden = false;
         if (Settings.ShowsAgentSpeed(EffectiveStyle)) RenderCompact();
+    }
+
+    // The room under the baseline of a text in this face, to put two sizes on one baseline.
+    private double Descent(Typeface face, double size)
+    {
+        var formatted = new FormattedText("0", System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface(face.FontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal), size, Brushes.Black, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        return formatted.Height - formatted.Baseline;
     }
 
     private SpeedSnapshot? Demo()
@@ -108,7 +141,7 @@ public partial class MainWindow
 
     private void UpdateSpeed(SpeedSnapshot snapshot)
     {
-        if (_speedOrb is null) return;
+        if (_speedOrb is null || _speedFigure is null || _speedUnit is null) return;
         var redline = Settings.SpeedRedline;
         var now = Environment.TickCount64;
         var tier = _speedTiers.Update(snapshot.Live, redline, now);
@@ -125,13 +158,15 @@ public partial class MainWindow
             unit = symbol + "/s";
         }
         else { value = SpeedFormat.Tokens(snapshot.Live); unit = "tok/s"; }
-        // Idle: the unit alone. While counting: the value for 15 s, the unit for 3 s, and so on; counting starts on the value.
-        var counting = snapshot.Live >= SpeedHeat.CruiseThreshold || snapshot.Generating > 0;
-        if (counting && !_speedWasActive) _speedCycleStart = now;
-        _speedWasActive = counting;
-        var phase = (now - _speedCycleStart) / 1000.0 % (SpeedValueSeconds + SpeedUnitSeconds);
-        _speedOrb.Unit = unit;
-        _speedOrb.Label = counting && phase < SpeedValueSeconds ? value : "";
+        _speedFigure!.Text = value; _speedUnit!.Text = unit;
+        _speedLength = value.Length;
+        // The row is built again when the figure gains a character at once, and when it has stayed shorter for 5 s (so a speed
+        // hovering at 99 and 100 does not rebuild it each time).
+        if (_speedBuiltLength == 0 || _inRenderCompact) return;
+        if (_speedLength > _speedBuiltLength) { RenderCompact(); return; }
+        if (_speedLength == _speedBuiltLength) { _speedShrinkSince = 0; return; }
+        if (_speedShrinkSince == 0) _speedShrinkSince = now;
+        else if (now - _speedShrinkSince >= 5000) RenderCompact();
     }
 }
 
