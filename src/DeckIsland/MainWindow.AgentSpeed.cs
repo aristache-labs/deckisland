@@ -29,18 +29,23 @@ public partial class MainWindow
 
     private FrameworkElement? CompactAgentSpeed(double scale, bool vertical = false)
     {
-        _compactSpeed = null; _speedOrb = null;
-        if (!Settings.ShowsAgentSpeed(EffectiveStyle)) { _speedTimer.Stop(); return null; }
+        _compactSpeed = null;
+        if (!Settings.ShowsAgentSpeed(EffectiveStyle)) { _speedTimer.Stop(); _speedOrb = null; return null; }
         _app.EnsureSpeedWatcher();
         if (!_speedHooked) { _speedTimer.Tick += (_, _) => TickSpeed(); _speedHooked = true; }
         if (!_speedTimer.IsEnabled) _speedTimer.Start();
         if (_speedHidden) return null;
 
-        // The ring takes the bar's whole height, so its style and effects can be seen. Beside it the figure and its unit, in the
+        // The orb is as large as the quota and monitor rings; its aura, waves and rays spill past it. Beside it the figure and its unit, in the
         // type of the system readings and the weather (CompactScreenTime): the figure is as wide as its digits, so nothing moves
         // while it counts, and the row is built again when it gains or loses a digit (UpdateSpeed).
-        var side = Math.Round(30 * scale);
-        _speedOrb = new SpeedOrb { Side = side, OrbStyle = Settings.SpeedStyle, Intensity = Settings.SpeedIntensity, Animate = Settings.Animations, VerticalAlignment = VerticalAlignment.Center };
+        // The orb is one element kept across the row's rebuilds, so its motion and effects go on instead of starting again from 0.
+        var side = CompactMusicLayout.StatusRingSize(Settings.QuotaRingStyle, scale);
+        var created = _speedOrb is null;
+        _speedOrb ??= new SpeedOrb { VerticalAlignment = VerticalAlignment.Center };
+        (_speedOrb.Parent as Panel)?.Children.Remove(_speedOrb);
+        _speedOrb.Side = side; _speedOrb.OrbStyle = Settings.SpeedStyle; _speedOrb.Intensity = Settings.SpeedIntensity; _speedOrb.Animate = Settings.Animations;
+        _speedOrb.HorizontalAlignment = HorizontalAlignment.Left;
         double textSize = CompactMusicLayout.CollapsedTextSize(Settings.QuotaRingStyle, scale, CompactFigureSize);
         var face = Fonts.Face(UiFontRole.Panel);
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
@@ -63,6 +68,7 @@ public partial class MainWindow
         // UpdateSpeed asks for a new row when the figure grows past the one built; while building there is none to compare.
         _speedBuiltLength = 0;
         UpdateSpeed(Demo() ?? Speed());
+        if (created) _speedOrb.Snap();
         _speedBuiltLength = _speedLength; _speedShrinkSince = 0;
         // Fixed to the width of the digits it shows (every digit as wide as an 8), so counting never moves the row.
         var sample = new TextBlock { FontFamily = face.FontFamily, FontWeight = FontWeights.Normal, FontSize = textSize, Text = System.Text.RegularExpressions.Regex.Replace(_speedFigure.Text, @"\d", "8") };

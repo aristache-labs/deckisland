@@ -1,5 +1,7 @@
-// The speed orb: five gauge styles drawn directly. Look and palette follow agent-speed's orbs
-// (https://github.com/zoefix/agent-speed, MIT, © 2026 zoefix; see ThirdPartyNotices.txt); drawing is DeckIsland's own (DrawingContext, no shaders).
+// The speed orb. Its styles and effects follow agent-speed's DESIGN spec, sections 2, 2.1 and 2a
+// (https://github.com/zoefix/agent-speed, MIT, © 2026 zoefix; see ThirdPartyNotices.txt), drawn with a DrawingContext.
+// shortcut: dark look only, normal blending for the spec's additive layers, glows as wider translucent strokes, and the
+// silk core, corona and warp streaks left out (the spec drops them below S 64, which every collapsed-bar orb is).
 using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
@@ -8,64 +10,90 @@ using DeckIsland.Core.AgentSpeed;
 
 namespace DeckIsland;
 
-internal sealed class SpeedOrb : FrameworkElement
+internal sealed partial class SpeedOrb : FrameworkElement
 {
-    private const double PulseSeconds = 0.7, PeakSeconds = 1.8, SmoothSeconds = 0.15;
+    private const double Never = 1e9, SettleSeconds = 0.15, MaxFrame = 1 / 15.0;
+    private const int ParticleCap = 220;
     private static readonly (double At, Color Color)[] Stops =
     [
-        (0.00, Color.FromRgb(0x7C, 0x87, 0x98)), (0.10, Color.FromRgb(0x2D, 0xD4, 0xBF)), (0.30, Color.FromRgb(0x38, 0xBD, 0xF8)),
-        (0.48, Color.FromRgb(0x81, 0x8C, 0xF8)), (0.64, Color.FromRgb(0xE8, 0x79, 0xF9)), (0.78, Color.FromRgb(0xFB, 0x71, 0x85)),
-        (0.90, Color.FromRgb(0xFB, 0x92, 0x3C)), (1.00, Color.FromRgb(0xFA, 0xCC, 0x15))
+        (0.00, Rgb(0x7C8798)), (0.10, Rgb(0x2DD4BF)), (0.30, Rgb(0x38BDF8)), (0.48, Rgb(0x818CF8)),
+        (0.64, Rgb(0xE879F9)), (0.78, Rgb(0xFB7185)), (0.90, Rgb(0xFB923C)), (1.00, Rgb(0xFACC15))
     ];
-    private static readonly Color WhiteHot = Color.FromRgb(0xFF, 0xF7, 0xD6), Body = Color.FromRgb(0x10, 0x13, 0x19);
+    internal static readonly Color WhiteHot = Rgb(0xFFF7D6), Gold = Rgb(0xFACC15), Slate = Rgb(0x7C8798);
+    private static readonly Random Rng = new();
+    private static readonly Dictionary<uint, SolidColorBrush> Brushes = [];
 
-    private double _target, _heat, _velocity, _overdrive, _phase;
-    private double _pulseAge = double.PositiveInfinity, _pulseStrength, _peakAge = double.PositiveInfinity;
-    private long _last;
-    private SpeedTier _tier;
     private double _side = 26;
-    // A small orb draws heavier strokes so its style and effects still read.
-    private double Weight => _side < 48 ? 1.6 : 1;
+    // Targets as the engine reports them (h_raw, o_raw) and the smoothed values every style draws with (section 1 springs).
+    private double _hRaw, _oRaw, _h, _hv, _o, _ov;
+    private SpeedTier _tier;
+    private long _last;
+    private double _time;
+    private double _waveAge = Never, _waveStrength, _waveHeat, _peakAge = Never, _flashAge = Never;
+    private double _breath, _comet, _flow;
+    private readonly List<Particle> _particles = [];
+    private readonly List<Bolt> _bolts = [];
+    private Point _c;
+    private SpeedStyle _style = SpeedStyle.Led;
 
-    public SpeedStyle OrbStyle { get; set; } = SpeedStyle.Led;
-    public SpeedIntensity Intensity { get; set; } = SpeedIntensity.Soft;
+    public SpeedStyle OrbStyle { get => _style; set { if (_style == value) return; _style = value; _particles.Clear(); _bolts.Clear(); SnapStyle(); InvalidateVisual(); } }
+    public SpeedIntensity Intensity { get; set; } = SpeedIntensity.Standard;
+    // False with the app's animations off: the orb draws as with effects Off.
     public bool Animate { get; set; } = true;
-    // The big orbs of the page and the widgets show the figure inside; the collapsed row draws it beside the orb.
+    // The big orbs of the settings cards show the figure inside; the collapsed row draws it beside the orb.
     public string Number { get; set; } = "";
     public string Unit { get; set; } = "";
     public string Title { get; set; } = "";
-    // What the small ring shows instead of its unit while it is not empty (the live value).
-    public string Label { get; set; } = "";
-    public double Side { get => _side; set { _side = value; InvalidateMeasure(); } }
+    public double Side { get => _side; set { if (_side == value) return; _side = value; InvalidateMeasure(); InvalidateVisual(); } }
+
+    private double S => _side;
+    private SpeedIntensity Level => Animate ? Intensity : SpeedIntensity.Off;
+    private bool Soft => Level >= SpeedIntensity.Soft;
+    private bool Standard => Level >= SpeedIntensity.Standard;
+    private double Lvl => Level == SpeedIntensity.Max ? 1.6 : 1;
+    // Below S 120 the spec halves the particle rates.
+    private double Lod => S < 120 ? 0.5 : 1;
+    private bool Idle => _tier == SpeedTier.Idle;
+    // The style's primary lit element brightens 25 % for 0.4 s on an effect-tier change.
+    private double TierFlash => _flashAge < 0.4 ? 1 + 0.25 * (1 - _flashAge / 0.4) : 1;
+    // hot = mix(heat(h), #FFF7D6, 0.55 + 0.45 o).
+    private Color Hot => Mix(HeatColor(_h), WhiteHot, 0.55 + 0.45 * _o);
 
     protected override Size MeasureOverride(Size available) => new(_side, _side);
 
-    public static Color HeatColor(double h)
-    {
-        h = Math.Clamp(h, 0, 1);
-        for (var i = 1; i < Stops.Length; i++)
-        {
-            if (h > Stops[i].At) continue;
-            var (a, b) = (Stops[i - 1], Stops[i]);
-            var t = (h - a.At) / (b.At - a.At);
-            return Color.FromRgb(Lerp(a.Color.R, b.Color.R, t), Lerp(a.Color.G, b.Color.G, t), Lerp(a.Color.B, b.Color.B, t));
-        }
-        return Stops[^1].Color;
-    }
-
-    private static byte Lerp(byte a, byte b, double t) => (byte)Math.Round(a + (b - a) * t);
-
     public void Set(double value, double redline, SpeedTier tier)
     {
-        _target = SpeedHeat.Heat(value, redline);
-        _overdrive = SpeedHeat.Overdrive(value, redline);
+        _hRaw = SpeedHeat.Heat(value, redline);
+        _oRaw = SpeedHeat.Overdrive(value, redline);
+        if (tier != _tier && Soft) _flashAge = 0;
         _tier = tier;
-        if (!Animate || Intensity == SpeedIntensity.Off && !Animate) { _heat = _target; InvalidateVisual(); return; }
+        if (!Animate)
+        {
+            _h = _hRaw; _o = _oRaw; _hv = _ov = 0;
+            SnapStyle();
+            InvalidateVisual();
+            return;
+        }
+        if (Math.Abs(_hRaw - _h) > 0.001 || Math.Abs(_oRaw - _o) > 0.001 || !Idle || IdleSweep() >= 0) Wake();
+    }
+
+    // A completed response: the shockwave, plus the style's accent. At most one wave per 150 ms.
+    public void Pulse(double strength)
+    {
+        if (!Soft || _waveAge < 0.15) return;
+        _waveAge = 0; _waveStrength = Math.Clamp(strength, 0.2, 1); _waveHeat = _h;
+        PulseStyle();
         Wake();
     }
 
-    public void Pulse(double strength) { if (Animate && Intensity != SpeedIntensity.Off) { _pulseAge = 0; _pulseStrength = Math.Clamp(strength, 0.2, 1); Wake(); } }
-    public void Peak() { if (Animate && Intensity != SpeedIntensity.Off) { _peakAge = 0; Wake(); } }
+    public void Peak()
+    {
+        if (!Soft) return;
+        _peakAge = 0;
+        if (Standard && OrbStyle == SpeedStyle.Led) Burst(40, 0.48);
+        PeakStyle();
+        Wake();
+    }
 
     private void Wake()
     {
@@ -77,203 +105,256 @@ internal sealed class SpeedOrb : FrameworkElement
     private bool Step()
     {
         var now = Environment.TickCount64;
-        var dt = Math.Clamp((now - _last) / 1000.0, 0, 0.05);
+        // Phases advance only on rendered frames with dt ≤ 1/15 s, so an orb that rests never jumps when it draws again.
+        var dt = Math.Clamp((now - _last) / 1000.0, 0, MaxFrame);
         _last = now;
-        // Critically damped spring: settles in about four smoothing times.
-        var omega = 2 / SmoothSeconds;
-        var x = omega * dt;
-        var exp = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
-        var change = _heat - _target;
-        var temp = (_velocity + omega * change) * dt;
-        _velocity = (_velocity - omega * temp) * exp;
-        _heat = Math.Clamp(_target + (change + temp) * exp, 0, 1);
-        _phase += dt * (0.5 + 4 * _heat);
-        _pulseAge += dt; _peakAge += dt;
+        Spring(ref _h, ref _hv, _hRaw, dt);
+        Spring(ref _o, ref _ov, _oRaw, dt);
+        _time += dt;
+        if (Soft && !Idle)
+        {
+            _breath += dt / Lerp(4, 0.7, _h);
+            _comet += dt / Lerp(6, 0.7, _h) * (1 + 0.6 * _o);
+        }
+        if (Standard) _flow += dt * (0.35 + 1.9 * _h + 1.6 * _o);
+        _waveAge += dt; _peakAge += dt; _flashAge += dt;
+        switch (OrbStyle)
+        {
+            case SpeedStyle.Led: StepLed(dt); break;
+            case SpeedStyle.Needle: StepNeedle(dt); break;
+            case SpeedStyle.Liquid: StepLiquid(dt); break;
+            case SpeedStyle.Reactor: StepReactor(dt); break;
+        }
+        StepParticles(dt);
         InvalidateVisual();
-        var effects = _pulseAge < PulseSeconds || _peakAge < PeakSeconds;
-        var moving = Math.Abs(_heat - _target) > 0.002 || Math.Abs(_velocity) > 0.002 || _target > 0 || effects;
+        var moving = Math.Abs(_h - _hRaw) > 0.001 || Math.Abs(_hv) > 0.001 || Math.Abs(_o - _oRaw) > 0.001 || Math.Abs(_ov) > 0.001
+            || _waveAge < 1 || _peakAge < 1.8 || _flashAge < 0.4 || _particles.Count > 0 || _bolts.Count > 0
+            || StyleMoving() || Continuous() || IdleSweep() >= 0;
         if (!moving) _last = 0;
         return moving;
     }
 
+    // Every style but minimal keeps moving while active and effects are on; minimal breathes only in the redline tier.
+    private bool Continuous() => Soft && !Idle && (OrbStyle != SpeedStyle.Minimal || _tier == SpeedTier.Redline);
+
+    // Critically damped spring that settles in about 0.6 s.
+    private static void Spring(ref double x, ref double v, double target, double dt)
+    {
+        var omega = 2 / SettleSeconds;
+        var k = omega * dt;
+        var exp = 1 / (1 + k + 0.48 * k * k + 0.235 * k * k * k);
+        var change = x - target;
+        var temp = (v + omega * change) * dt;
+        v = (v - omega * temp) * exp;
+        x = target + (change + temp) * exp;
+    }
+
+    // The sign of life: every 6 s on one clock for every orb, a 0.9 s event; its progress 0..1, or -1 outside it.
+    private double IdleSweep()
+    {
+        if (!Animate || !Idle || OrbStyle == SpeedStyle.Minimal) return -1;
+        var t = Environment.TickCount64 / 1000.0 % 6;
+        return t < 0.9 ? t / 0.9 : -1;
+    }
+
     protected override void OnRender(DrawingContext dc)
     {
-        double s = _side, c = s / 2;
-        var centre = new Point(c, c);
-        var h = _heat;
-        var colour = Blend(HeatColor(h), WhiteHot, _overdrive * 0.6);
-        Glow(dc, centre, s, colour, h);
-        dc.DrawEllipse(Frozen(Body), null, centre, c * 0.9, c * 0.9);
+        _c = new Point(S / 2, S / 2);
+        if (OrbStyle != SpeedStyle.Minimal) Aura(dc);
+        Body(dc);
         switch (OrbStyle)
         {
-            case SpeedStyle.Needle: Needle(dc, centre, s, h, colour); break;
-            case SpeedStyle.Liquid: Liquid(dc, centre, s, h, colour); break;
-            case SpeedStyle.Reactor: Reactor(dc, centre, s, h, colour); break;
-            case SpeedStyle.Minimal: Minimal(dc, centre, s, h, colour); break;
-            default: Led(dc, centre, s, h); break;
+            case SpeedStyle.Needle: DrawNeedle(dc); break;
+            case SpeedStyle.Liquid: DrawLiquid(dc); break;
+            case SpeedStyle.Reactor: DrawReactor(dc); break;
+            case SpeedStyle.Minimal: DrawMinimal(dc); break;
+            default: DrawLed(dc); break;
         }
-        Effects(dc, centre, s, colour);
-        if (Number.Length > 0 || Unit.Length > 0) Centre(dc, centre, s, colour);
+        DrawBolts(dc);
+        DrawParticles(dc);
+        if (OrbStyle != SpeedStyle.Minimal) Wave(dc);
+        PeakRays(dc);
+        if (Number.Length > 0) Readout(dc);
     }
 
-    private void Glow(DrawingContext dc, Point centre, double s, Color colour, double h)
+    // Layer 1: the aura, 0.5 S → 0.75 S at 0.55 h, breathing ±15 % and flaring on each pulse.
+    private void Aura(DrawingContext dc)
     {
-        var strength = Intensity switch { SpeedIntensity.Off => 0, SpeedIntensity.Soft => 0.25, SpeedIntensity.Standard => 0.4, _ => 0.55 };
-        var alpha = strength * h * (Animate ? 1 : 0.8);
-        if (alpha <= 0.01) return;
-        var brush = new RadialGradientBrush(Color.FromArgb((byte)(255 * alpha), colour.R, colour.G, colour.B), Color.FromArgb(0, colour.R, colour.G, colour.B)) { RadiusX = 0.5, RadiusY = 0.5 };
+        if (_h <= 0.003) return;
+        var breathe = Soft ? 1 + 0.15 * Math.Sin(_breath * 2 * Math.PI) : 1;
+        var flare = _waveAge < 0.7 ? 0.35 * (1 - _waveAge / 0.7) * _waveStrength : 0;
+        var colour = HeatColor(_h);
+        var brush = new RadialGradientBrush([new GradientStop(Alpha(colour, 0.55 * _h * breathe + flare * _h), 0.62), new GradientStop(Alpha(colour, 0), 1)])
+        { RadiusX = 0.5, RadiusY = 0.5 };
         brush.Freeze();
-        dc.DrawEllipse(brush, null, centre, s * 0.5, s * 0.5);
+        dc.DrawEllipse(brush, null, _c, 0.75 * S, 0.75 * S);
     }
 
-    // 36 segments over 270° from 135°, lit by heat, each in the heat colour of its place on the arc.
-    private void Led(DrawingContext dc, Point centre, double s, double h)
+    // Layer 2: the body, a vertical gradient at 88 % with a specular rim and a faint lens highlight.
+    private void Body(DrawingContext dc)
     {
-        const int Segments = 36;
-        var radius = s * 0.41;
-        var lit = h * Segments;
-        var step = 270.0 / Segments;
-        for (var i = 0; i < Segments; i++)
+        var (top, bottom) = OrbStyle switch
         {
-            var on = Math.Clamp(lit - i, 0, 1);
-            var colour = on > 0 ? Color.FromArgb((byte)(80 + 175 * on), HeatColor(i / (Segments - 1.0)).R, HeatColor(i / (Segments - 1.0)).G, HeatColor(i / (Segments - 1.0)).B)
-                : Color.FromArgb(48, 255, 255, 255);
-            var pen = Pen(colour, s * 0.065 * Weight, round: false);
-            dc.DrawLine(pen, Polar(centre, radius, 135 + i * step + 0.6), Polar(centre, radius, 135 + (i + 1) * step - 0.6));
-        }
+            SpeedStyle.Liquid => (Rgb(0x181D2B), Rgb(0x07090D)),
+            SpeedStyle.Reactor => (Rgb(0x141824), Rgb(0x06070B)),
+            _ => (Rgb(0x1B2030), Rgb(0x090B10))
+        };
+        var fill = new LinearGradientBrush(Alpha(top, 0.88), Alpha(bottom, 0.88), 90); fill.Freeze();
+        var rimBrush = new LinearGradientBrush(Alpha(Colors.White, 0.14), Alpha(Colors.White, 0), 90); rimBrush.Freeze();
+        var rim = new Pen(rimBrush, 1); rim.Freeze();
+        dc.DrawEllipse(fill, rim, _c, S / 2 - 0.5, S / 2 - 0.5);
+        if (OrbStyle is SpeedStyle.Liquid or SpeedStyle.Minimal) return;
+        var lens = new RadialGradientBrush(Alpha(Colors.White, 0.06), Alpha(Colors.White, 0)) { RadiusX = 0.5, RadiusY = 0.5 }; lens.Freeze();
+        dc.DrawEllipse(lens, null, new Point(_c.X - 0.15 * S, _c.Y - 0.17 * S), 0.2 * S, 0.2 * S);
     }
 
-    private void Needle(DrawingContext dc, Point centre, double s, double h, Color colour)
+    // Layer 7: the response shockwave 0.5 S → 0.74 S over 0.7 s, plus led's wake ring (0.5 → 0.66 S, 3.5× wider, 30 %).
+    private void Wave(DrawingContext dc)
     {
-        var radius = s * 0.4;
-        var track = Pen(Color.FromArgb(40, 255, 255, 255), s * 0.04 * Weight, true);
-        dc.DrawGeometry(null, track, Arc(centre, radius, 135, 405));
-        for (var i = 0; i <= 10; i++)
+        var duration = OrbStyle == SpeedStyle.Led ? 0.85 : 0.7;
+        if (_waveAge >= duration) return;
+        var t = _waveAge / duration;
+        var ease = 1 - Math.Pow(1 - t, 3);
+        var colour = HeatColor(_waveHeat);
+        var width = Math.Max(0.4, 2 * (1 - t) * (0.6 + 0.4 * _waveStrength));
+        dc.DrawEllipse(null, Stroke(Alpha(colour, 0.6 * (1 - t) * _waveStrength), width), _c, (0.5 + 0.24 * ease) * S, (0.5 + 0.24 * ease) * S);
+        if (OrbStyle == SpeedStyle.Led)
+            dc.DrawEllipse(null, Stroke(Alpha(colour, 0.3 * (1 - t) * _waveStrength), width * 3.5), _c, (0.5 + 0.16 * ease) * S, (0.5 + 0.16 * ease) * S);
+    }
+
+    // Layer 8: the new peak. Every style but minimal: 24 gold rays turning at 0.4 rad/s out to 0.74 S, and (led) a disc flash and
+    // a gold ring blowing out to 0.74 S in 1.4 s.
+    private void PeakRays(DrawingContext dc)
+    {
+        if (_peakAge >= 1.8 || OrbStyle == SpeedStyle.Minimal) return;
+        var t = _peakAge;
+        if (OrbStyle == SpeedStyle.Led)
         {
-            var a = 135 + 270.0 * i / 10;
-            dc.DrawLine(Pen(Color.FromArgb(i / 10.0 <= h ? (byte)200 : (byte)60, colour.R, colour.G, colour.B), s * 0.02 * Weight, false), Polar(centre, radius * 0.82, a), Polar(centre, radius * 0.95, a));
-        }
-        var angle = 135 + 270 * h;
-        dc.DrawLine(Pen(colour, s * 0.045 * Weight, true), Polar(centre, radius * 0.12, angle), Polar(centre, radius * 0.78, angle));
-        dc.DrawEllipse(Frozen(colour), null, centre, s * 0.05, s * 0.05);
-    }
-
-    private void Liquid(DrawingContext dc, Point centre, double s, double h, Color colour)
-    {
-        var r = s * 0.41;
-        var clip = new EllipseGeometry(centre, r, r); clip.Freeze();
-        dc.PushClip(clip);
-        var top = centre.Y + r - 2 * r * h;
-        var figure = new StreamGeometry();
-        using (var g = figure.Open())
-        {
-            g.BeginFigure(new Point(centre.X - r, centre.Y + r), true, true);
-            for (var x = -r; x <= r; x += Math.Max(1, r / 12))
-                g.LineTo(new Point(centre.X + x, top + Math.Sin(_phase * 2 + x / r * 4) * s * 0.025 * (0.4 + h)), true, false);
-            g.LineTo(new Point(centre.X + r, centre.Y + r), true, false);
-        }
-        figure.Freeze();
-        var fill = new LinearGradientBrush(Color.FromArgb(235, colour.R, colour.G, colour.B), Color.FromArgb(160, HeatColor(h * 0.5).R, HeatColor(h * 0.5).G, HeatColor(h * 0.5).B), 90);
-        fill.Freeze();
-        dc.DrawGeometry(fill, null, figure);
-        dc.Pop();
-        dc.DrawEllipse(null, Pen(Color.FromArgb(70, 255, 255, 255), s * 0.03 * Weight, false), centre, r, r);
-    }
-
-    private void Reactor(DrawingContext dc, Point centre, double s, double h, Color colour)
-    {
-        var outer = s * 0.41;
-        dc.DrawEllipse(null, Pen(Color.FromArgb(70, colour.R, colour.G, colour.B), s * 0.03 * Weight, false), centre, outer, outer);
-        var dash = new Pen(Frozen(Color.FromArgb(200, colour.R, colour.G, colour.B)), s * 0.035 * Weight) { DashStyle = new DashStyle([1.2, 1.6], _phase * 4) };
-        dash.Freeze();
-        dc.DrawEllipse(null, dash, centre, outer * 0.93, outer * 0.93);
-        // The middle stays dark so the text in it reads: the core is a glowing ring that swells with the heat, not a filled disc.
-        var ring = outer * (0.78 + 0.06 * h) * (1 + 0.02 * Math.Sin(_phase * 3));
-        var halo = new RadialGradientBrush(
-            [new GradientStop(Color.FromArgb(0, colour.R, colour.G, colour.B), 0.55), new GradientStop(Color.FromArgb((byte)(40 + 90 * h), colour.R, colour.G, colour.B), 0.85), new GradientStop(Color.FromArgb(0, colour.R, colour.G, colour.B), 1)]) { RadiusX = 0.5, RadiusY = 0.5 };
-        halo.Freeze();
-        dc.DrawEllipse(halo, null, centre, ring * 1.12, ring * 1.12);
-        dc.DrawEllipse(null, Pen(Color.FromArgb((byte)(120 + 135 * h), colour.R, colour.G, colour.B), s * 0.05 * Weight, false), centre, ring, ring);
-    }
-
-    private void Minimal(DrawingContext dc, Point centre, double s, double h, Color colour)
-    {
-        var radius = s * 0.4;
-        dc.DrawEllipse(null, Pen(Color.FromArgb(40, 255, 255, 255), s * 0.075 * Weight, false), centre, radius, radius);
-        if (h > 0.004) dc.DrawGeometry(null, Pen(colour, s * 0.075 * Weight, true), Arc(centre, radius, -90, -90 + 359.9 * h));
-    }
-
-    private void Effects(DrawingContext dc, Point centre, double s, Color colour)
-    {
-        if (_pulseAge < PulseSeconds)
-        {
-            var t = _pulseAge / PulseSeconds;
-            var r = s * (0.5 + 0.24 * t) * 0.9;
-            dc.DrawEllipse(null, Pen(Color.FromArgb((byte)(200 * (1 - t) * _pulseStrength), colour.R, colour.G, colour.B), s * 0.03 * Weight, false), centre, r, r);
-        }
-        if (_peakAge < PeakSeconds)
-        {
-            var t = _peakAge / PeakSeconds;
-            var alpha = (byte)(230 * (1 - t));
-            var gold = Color.FromArgb(alpha, 0xFA, 0xCC, 0x15);
-            for (var i = 0; i < 24; i++)
+            var flash = 0.75 * Math.Exp(-4.5 * t);
+            if (flash > 0.01)
             {
-                var a = i * 15.0;
-                dc.DrawLine(Pen(gold, s * 0.02, true), Polar(centre, s * (0.42 + 0.1 * t), a), Polar(centre, s * (0.46 + 0.16 * t), a));
+                var brush = new RadialGradientBrush([new GradientStop(Alpha(WhiteHot, flash), 0), new GradientStop(Alpha(WhiteHot, flash), 0.25), new GradientStop(Alpha(WhiteHot, 0), 1)]) { RadiusX = 0.5, RadiusY = 0.5 };
+                brush.Freeze();
+                dc.DrawEllipse(brush, null, _c, 0.6 * S, 0.6 * S);
+            }
+            if (t < 1.4)
+            {
+                var u = t / 1.4;
+                var r = (0.5 + 0.24 * (1 - Math.Pow(1 - u, 2))) * S;
+                dc.DrawEllipse(null, Stroke(Alpha(Rgb(0xFFC74D), 0.8 * (1 - u)), Px(0.02, 0.8)), _c, r, r);
             }
         }
+        var alpha = 0.9 * (1 - t / 1.8);
+        var turn = 0.4 * t * 180 / Math.PI;
+        var pen = Stroke(Alpha(Gold, alpha), Px(0.014, 0.7), PenLineCap.Round);
+        for (var i = 0; i < 24; i++)
+        {
+            var a = i * 15 + turn;
+            dc.DrawLine(pen, At(0.5 * S, a), At((0.5 + 0.24 * Math.Min(1, t / 0.4)) * S, a));
+        }
     }
 
-    private void Centre(DrawingContext dc, Point centre, double s, Color colour)
+    // The settings cards' readout: value 0.24 S, unit 0.072 S at 55 %.
+    private void Readout(DrawingContext dc)
     {
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        if (Number.Length == 0)
+        var face = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+        var value = new FormattedText(Number, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, face, 0.24 * S, Fill(Alpha(Colors.White, 0.96)), dpi);
+        var unit = new FormattedText(Unit.Length > 0 ? Unit : Title, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, face, Math.Max(6, 0.072 * S), Fill(Alpha(Colors.White, 0.55)), dpi);
+        var top = _c.Y - (value.Height + unit.Height) / 2;
+        dc.DrawText(value, new Point(_c.X - value.Width / 2, top));
+        dc.DrawText(unit, new Point(_c.X - unit.Width / 2, top + value.Height));
+    }
+
+    // ---- palette and drawing helpers ----
+
+    public static Color HeatColor(double h)
+    {
+        h = Math.Clamp(h, 0, 1);
+        for (var i = 1; i < Stops.Length; i++)
         {
-            // Only a short text inside a small ring: the live value, or else the unit, shrunk to fit.
-            var text = Label.Length > 0 ? Label : Unit;
-            var size = s * (Label.Length > 0 ? 0.3 : 0.21);
-            FormattedText Make(double em) => new(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), em, Frozen(Color.FromArgb(240, 255, 255, 255)), dpi);
-            // A dark disc behind the text keeps it clear of the lines of the style.
-            dc.DrawEllipse(Frozen(Color.FromArgb(235, Body.R, Body.G, Body.B)), null, centre, s * 0.29, s * 0.29);
-            var only = Make(size);
-            if (only.Width > s * 0.5) only = Make(size * s * 0.5 / only.Width);
-            dc.DrawText(only, new Point(centre.X - only.Width / 2, centre.Y - only.Height / 2));
-            return;
+            if (h > Stops[i].At) continue;
+            var (a, b) = (Stops[i - 1], Stops[i]);
+            return Mix(a.Color, b.Color, (h - a.At) / (b.At - a.At));
         }
-        var number = new FormattedText(Number, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface("Segoe UI Semibold"), s * 0.22, Brushes.White, dpi);
-        var unit = new FormattedText(Unit.Length > 0 ? Unit : Title, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface("Segoe UI Semibold"), s * 0.075, Frozen(colour), dpi);
-        var top = centre.Y - (number.Height + unit.Height) / 2;
-        dc.DrawText(number, new Point(centre.X - number.Width / 2, top));
-        dc.DrawText(unit, new Point(centre.X - unit.Width / 2, top + number.Height));
+        return Stops[^1].Color;
     }
 
-    private static Point Polar(Point centre, double radius, double degrees)
+    private static Color Rgb(uint rgb) => Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+    private static double Lerp(double a, double b, double t) => a + (b - a) * t;
+    private static double Smooth(double e0, double e1, double x) { var t = Math.Clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); }
+    private static byte Channel(byte a, byte b, double t) => (byte)Math.Round(a + (b - a) * t);
+    private static Color Mix(Color a, Color b, double t) { t = Math.Clamp(t, 0, 1); return Color.FromArgb(Channel(a.A, b.A, t), Channel(a.R, b.R, t), Channel(a.G, b.G, t), Channel(a.B, b.B, t)); }
+    private static Color Darken(Color c, double t) => Mix(c, Color.FromRgb(0, 0, 0), t);
+    private static Color Alpha(Color c, double a) => Color.FromArgb((byte)Math.Round(255 * Math.Clamp(a, 0, 1)), c.R, c.G, c.B);
+    private static double Rand(double a, double b) => a + (b - a) * Rng.NextDouble();
+    // A dial position on the 270° scale from 135°.
+    private static double Dial(double n) => 135 + 270 * n;
+    // A length as a fraction of S, never thinner than min DIPs: the collapsed orb is far below the spec's 64 pt floor.
+    private double Px(double fraction, double min) => Math.Max(fraction * S, min);
+
+    private Point At(double radius, double degrees)
     {
-        var radians = degrees * Math.PI / 180;
-        return new Point(centre.X + radius * Math.Cos(radians), centre.Y + radius * Math.Sin(radians));
+        var r = degrees * Math.PI / 180;
+        return new Point(_c.X + radius * Math.Cos(r), _c.Y + radius * Math.Sin(r));
     }
 
-    private static Geometry Arc(Point centre, double radius, double from, double to)
+    private static Brush Fill(Color c)
     {
+        var key = (uint)(c.A << 24 | c.R << 16 | c.G << 8 | c.B);
+        if (Brushes.TryGetValue(key, out var brush)) return brush;
+        if (Brushes.Count > 2048) Brushes.Clear();
+        brush = new SolidColorBrush(c); brush.Freeze();
+        return Brushes[key] = brush;
+    }
+
+    private static Pen Stroke(Color c, double width, PenLineCap cap = PenLineCap.Flat)
+    {
+        var pen = new Pen(Fill(c), Math.Max(0.3, width)) { StartLineCap = cap, EndLineCap = cap };
+        pen.Freeze();
+        return pen;
+    }
+
+    // An arc of radius r from one angle to another, clockwise.
+    private void Arc(DrawingContext dc, double r, double from, double to, Pen pen)
+    {
+        if (to - from < 0.05) return;
+        if (to - from >= 359.9) { dc.DrawEllipse(null, pen, _c, r, r); return; }
         var geometry = new StreamGeometry();
         using (var g = geometry.Open())
         {
-            g.BeginFigure(Polar(centre, radius, from), false, false);
-            g.ArcTo(Polar(centre, radius, to), new Size(radius, radius), 0, to - from > 180, SweepDirection.Clockwise, true, false);
+            g.BeginFigure(At(r, from), false, false);
+            g.ArcTo(At(r, to), new Size(r, r), 0, to - from > 180, SweepDirection.Clockwise, true, false);
         }
         geometry.Freeze();
-        return geometry;
+        dc.DrawGeometry(null, pen, geometry);
     }
 
-    private static Color Blend(Color a, Color b, double t) => Color.FromRgb(Lerp(a.R, b.R, t), Lerp(a.G, b.G, t), Lerp(a.B, b.B, t));
-
-    private static Brush Frozen(Color colour) { var brush = new SolidColorBrush(colour); brush.Freeze(); return brush; }
-
-    private static Pen Pen(Color colour, double thickness, bool round)
+    // An arc whose colour runs along it (colourAt 0 at "from", 1 at "to"), in slices; the head slice takes the cap.
+    private void GradientArc(DrawingContext dc, double r, double from, double to, double width, Func<double, Color> colourAt, int slices, PenLineCap head = PenLineCap.Flat)
     {
-        var pen = new Pen(Frozen(colour), Math.Max(0.5, thickness));
-        if (round) { pen.StartLineCap = PenLineCap.Round; pen.EndLineCap = PenLineCap.Round; }
-        pen.Freeze();
-        return pen;
+        if (to - from < 0.05) return;
+        var step = (to - from) / slices;
+        for (var i = 0; i < slices; i++)
+        {
+            var a0 = from + i * step;
+            Arc(dc, r, a0, Math.Min(to, a0 + step + 0.4), Stroke(colourAt((i + 0.5) / slices), width, i == slices - 1 ? head : PenLineCap.Flat));
+        }
+    }
+
+    // A glow: the same stroke wider and fainter, twice.
+    private void GlowArc(DrawingContext dc, double r, double from, double to, double width, Color colour, double alpha, double sigma)
+    {
+        if (alpha <= 0.01) return;
+        Arc(dc, r, from, to, Stroke(Alpha(colour, alpha * 0.18), width + 4 * sigma, PenLineCap.Round));
+        Arc(dc, r, from, to, Stroke(Alpha(colour, alpha * 0.32), width + 2 * sigma, PenLineCap.Round));
+    }
+
+    private void Glow(DrawingContext dc, Point at, double radius, Color colour, double alpha)
+    {
+        if (alpha <= 0.01 || radius <= 0) return;
+        var brush = new RadialGradientBrush(Alpha(colour, alpha), Alpha(colour, 0)) { RadiusX = 0.5, RadiusY = 0.5 };
+        brush.Freeze();
+        dc.DrawEllipse(brush, null, at, radius, radius);
     }
 }
