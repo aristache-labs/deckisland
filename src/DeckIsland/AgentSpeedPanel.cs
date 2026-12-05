@@ -103,7 +103,7 @@ public partial class MainWindow
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 300 });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 270 });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -129,7 +129,7 @@ public partial class MainWindow
         _speedPageCounts = SpeedText("", 11, Look.Secondary);
         _speedPageCounts.HorizontalAlignment = HorizontalAlignment.Center; _speedPageCounts.Margin = new Thickness(0, 4, 0, 0);
         _speedPagePreviews.Clear();
-        grid.Children.Add(At(new StackPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 18, 0), Children = { orbHost, _speedPageCounts } }, 0, 0));
+        grid.Children.Add(At(new StackPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 8, 0), Children = { orbHost, _speedPageCounts } }, 0, 0));
         // Row 2, under the orb and today: the peak and the cost side by side.
         _speedPagePills = new StackPanel();
         grid.Children.Add(At(_speedPagePills, 1, 0, 2));
@@ -397,7 +397,7 @@ public partial class MainWindow
         for (var i = 0; i < cells.Length; i++)
         {
             if (i % 2 == 0) today.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var cell = new StackPanel { Margin = new Thickness(0, 2, 56, 6), Children = { SpeedText(cells[i].Label, 11, Look.Secondary), SpeedText(cells[i].Value, 17, Look.Primary, FontWeights.SemiBold) } };
+            var cell = new StackPanel { Margin = new Thickness(0, 2, 38, 6), Children = { SpeedText(cells[i].Label, 11, Look.Secondary), SpeedText(cells[i].Value, 17, Look.Primary, FontWeights.SemiBold) } };
             today.Children.Add(At(cell, i / 2, i % 2));
         }
         // The day's peak with its time, and its cost at API prices with an info button that says what the cost is, under the orb.
