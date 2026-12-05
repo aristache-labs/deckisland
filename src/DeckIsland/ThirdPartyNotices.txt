@@ -1789,7 +1789,8 @@ Agent Speed
 https://github.com/zoefix/agent-speed
 
 The live token-speed engine, its transcript parsers and file readers (Codex, Claude, Gemini CLI, Antigravity, Kimi, Grok Build, OpenCode;
-src/AgentSpeed.Port), the performance score, the heat and title tables, and the orb styles are ported from agent-speed.
+src/AgentSpeed.Port), the performance score, the heat and title tables, the orb styles, and the Usage History window (its view in
+src/DeckIsland/AgentSpeed and its text, layout and chart logic in src/AgentSpeed.Presentation.Port) are ported from agent-speed.
 
 MIT License
 

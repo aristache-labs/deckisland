@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\DeckIsland.Core\DeckIsland.Core.csproj" />
+    <ProjectReference Include="..\AgentSpeed.Presentation.Port\AgentSpeed.Presentation.Port.csproj" />
     <ProjectReference Include="..\DeckIsland.UI\DeckIsland.UI.csproj" />
     <ProjectReference Include="..\DeckIsland.Modules\DeckIsland.Modules.csproj" />
     <ProjectReference Include="..\DeckIsland.Cli\DeckIsland.Cli.csproj"
