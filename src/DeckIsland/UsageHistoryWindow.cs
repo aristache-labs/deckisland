@@ -458,7 +458,7 @@ internal sealed class UsageHistoryWindow : Window
             + (start == end ? Loc.T(" 较前一天", " vs the day before") : Loc.T(" 较前一段", " vs previous period"));
         void Tile(string title, string value, string note, string tip, Func<HistoryDay, double?> pick, string? unit = null, bool showSpark = true, double? missing = 0)
         {
-            var spark = new UsageHistorySpark { Margin = new Thickness(0, 7, 0, 5), Height = 25 };
+            var spark = new UsageHistorySpark { Margin = new Thickness(0, 7, 0, 5), Height = 20 };
             if (!showSpark) spark.Visibility = Visibility.Collapsed;
             if (showSpark)
                 spark.Set(Enumerable.Range(0, (end - trendStart).Days + 1)
@@ -548,7 +548,7 @@ internal sealed class UsageHistoryWindow : Window
             for (var i = 0; i < tiles.Count; i++)
             {
                 (wide || i < 3 ? top : bottom).Children.Add(tiles[i]);
-                tiles[i].MinHeight = wide || i < 3 ? 136 : 0;
+                tiles[i].MinHeight = wide || i < 3 ? 136 : 100;
             }
             top.Columns = wide ? 5 : 3;
             bottom.Visibility = wide ? Visibility.Collapsed : Visibility.Visible;
