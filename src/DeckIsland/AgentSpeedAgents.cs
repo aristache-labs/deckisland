@@ -185,8 +185,8 @@ public partial class MainWindow
     private ToolTip AgentCard(FrameworkElement owner, SpeedAgent agent, SpeedPerf? perf, string colour, string sourceName) =>
         SpeedTip(owner, () => BuildCard(agent, perf, colour, sourceName));
 
-    // A tooltip beside the expanded page, on the side away from the bar: right of it when the bar is on the left edge, left of it when on
-    // the right; centred under or over the hovered element when the bar is on the top or bottom edge. Its place is worked out in screen
+    // A tooltip beside the expanded page, never over it: right of it when the bar is on the left edge, left of it when on the right; on
+    // the top or bottom edge, on the side with room. Its place is worked out in screen
     // coordinates each time it opens and then stays: nothing moves it while the pointer moves over the owner. It is its own window, so
     // the pointer passes through it, and it closes when the pointer leaves the owner.
     private ToolTip SpeedTip(FrameworkElement owner, Func<FrameworkElement> content)
@@ -209,20 +209,27 @@ public partial class MainWindow
             Rect page = Bounds(AgentSpeedContent), card0 = Bounds(owner);
             const double gap = 8;
             var screen = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
-            var x = Settings.CompactEdge(EffectiveStyle) switch
+            var edge = Settings.CompactEdge(EffectiveStyle);
+            double Clamp(double v, double lo, double hi) => Math.Clamp(v, lo, Math.Max(lo, hi));
+            // Where it can go, best first: beside the page (level with the card on a side edge, from the page's top or bottom edge
+            // otherwise), then under or over it. The first spot that is on screen and clear of the page wins; failing that, the spot
+            // that hides the least of the page.
+            Rect At(double x, double y) => new(Clamp(x, screen.Left, screen.Right - size.Width), Clamp(y, screen.Top, screen.Bottom - size.Height), size.Width, size.Height);
+            var sideY = edge switch { ScreenEdge.Top => page.Top, ScreenEdge.Bottom => page.Bottom - size.Height, _ => card0.Top };
+            var centreX = card0.Left + (card0.Width - size.Width) / 2;
+            Rect right = At(page.Right + gap, sideY), left = At(page.Left - size.Width - gap, sideY);
+            Rect below = At(centreX, page.Bottom + gap), above = At(centreX, page.Top - size.Height - gap);
+            Rect[] order = edge switch
             {
-                ScreenEdge.Left => page.Right + gap,
-                ScreenEdge.Right => page.Left - size.Width - gap,
-                _ => card0.Left + (card0.Width - size.Width) / 2
+                ScreenEdge.Left => [right, left, below, above],
+                ScreenEdge.Right => [left, right, below, above],
+                ScreenEdge.Top => [right, left, below, above],
+                _ => [right, left, above, below]
             };
-            var y = Settings.CompactEdge(EffectiveStyle) switch
-            {
-                ScreenEdge.Top => card0.Bottom + gap,
-                ScreenEdge.Bottom => card0.Top - size.Height - gap,
-                _ => card0.Top
-            };
-            tip.HorizontalOffset = Math.Clamp(x, screen.Left, Math.Max(screen.Left, screen.Right - size.Width));
-            tip.VerticalOffset = Math.Clamp(y, screen.Top, Math.Max(screen.Top, screen.Bottom - size.Height));
+            double Hidden(Rect r) { var i = Rect.Intersect(r, page); return i.IsEmpty ? 0 : i.Width * i.Height; }
+            var spot = order.FirstOrDefault(r => Hidden(r) == 0, order.MinBy(Hidden));
+            tip.HorizontalOffset = spot.X;
+            tip.VerticalOffset = spot.Y;
         };
         return tip;
     }
