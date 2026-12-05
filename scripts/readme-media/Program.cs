@@ -136,6 +136,7 @@ internal sealed class Renderer(App app, string output, string language, string[]
         Program.SetProperty(devices, "Settled", true);
         Program.SetProperty(app, "Devices", devices);
 
+        Program.Call(app, "InitializeModules", []);
         _deck = new MainWindow(app) { Opacity = 0, IsHitTestVisible = false };
         Program.SetProperty(app, "Deck", _deck);
         // The window's own Loaded handler starts media detection, pointer tracking and the first read of real data;
