@@ -15,6 +15,12 @@ if (args is ["--clipboard-tools"])
     Console.WriteLine($"Passed {passed} clipboard tool checks.");
     return;
 }
+if (args is ["--agent-speed"])
+{
+    AgentSpeedTests.Run(Check);
+    Console.WriteLine($"Passed {passed} agent speed checks.");
+    return;
+}
 var root = Path.Combine(Path.GetTempPath(), "DeckIsland-Tests-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(root);
 try
@@ -84,6 +90,7 @@ try
     await MiMoApiTests.Run(root, Check);
     MaasPricingTests.Run(root, Check);
     ModelUsageTests.Run(Check);
+    AgentSpeedTests.Run(Check);
     AntigravityUsageTests.Run(root, Check);
     WorldClocksTests.Run(Check);
     DockSettingsTests.Run(root, Check);

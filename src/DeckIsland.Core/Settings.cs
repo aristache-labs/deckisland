@@ -61,13 +61,13 @@ public enum ProviderId { Claude, Codex, Antigravity, Cursor, GlmChina, NewApi, S
 public enum SettingsTheme { System, Light, Dark }
 // Pages are saved as numbers, so new members go at the end (Focus and Reminders are legacy: kept for the numbers, never shown); their order in the page switch is DeckSettings.PageOrder.
 // Modules: the page that hosts the pages modules contribute (MainWindow.Modules.cs); shown only while a module offers one.
-public enum DeckPage { Usage, Music, Monitor, Clipboard, Devices, Weather, Focus, Reminders, Widgets, Notifications, Calls, Scratchpad, Converter, Terminal, Colour, Capture, Vault, ScreenTime, Calendar, Modules }
+public enum DeckPage { Usage, Music, Monitor, Clipboard, Devices, Weather, Focus, Reminders, Widgets, Notifications, Calls, Scratchpad, Converter, Terminal, Colour, Capture, Vault, ScreenTime, Calendar, Modules, AgentSpeed }
 // How the Capture tab lists past captures, as Explorer's View menu: Grid (small icons), List (one line, in columns), Details (one row each, with columns), Tiles.
 public enum CaptureLayout { Grid, List, Details, Tiles }
 public enum CaptureImageFormat { Png, Jpeg }
 // The bit rate a recording is encoded at, per pixel and frame (CaptureQualities).
 public enum CaptureQuality { Low, Standard, High }
-public enum DefaultDeckPage { Last, Usage, Music, Monitor, Clipboard, Devices, Weather, Focus, Reminders, Widgets, Notifications, Calls, Scratchpad, Converter, Terminal, Colour, Capture, Vault, ScreenTime, Calendar, Modules }
+public enum DefaultDeckPage { Last, Usage, Music, Monitor, Clipboard, Devices, Weather, Focus, Reminders, Widgets, Notifications, Calls, Scratchpad, Converter, Terminal, Colour, Capture, Vault, ScreenTime, Calendar, Modules, AgentSpeed }
 // What the mouse wheel does over the expanded panel. Saved as numbers, so new members go at the end.
 public enum MouseWheelAction { None, Pages, Volume }
 // What a double click on an end of the collapsed notch or capsule does: turn its auto width on or off, or start moving it
@@ -94,14 +94,28 @@ public enum QuotaRingStyle { Nested = 0, Single = 1 }
 // FPS and usage in the collapsed row: never, while an app is full screen, or always.
 public enum GamingMode { Off, FullScreen, Always }
 // Notices: the unread notices' count (MainWindow.NoticeStrip.cs, ported from BrimDeck).
-public enum CompactPart { Rings, Music, Monitor, Equalizer, Clock, Transfer, Devices, Weather, Focus, Date = 10, ScreenTime = 11, NextEvent = 12, Notices = 13 }
+// One orb of the collapsed row (AgentSpeed/): the sources it counts (none = all of them, also those added later), its look and its unit.
+public sealed class SpeedOrbDef
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
+    public List<string> Sources { get; set; } = [];
+    public SpeedStyle Style { get; set; } = SpeedStyle.Led;
+    public SpeedUnit Unit { get; set; } = SpeedUnit.Tokens;
+    public bool Counts(string source) => Sources.Count == 0 || Sources.Contains(source);
+    public SpeedOrbDef Copy() => new() { Id = Id, Sources = [.. Sources], Style = Style, Unit = Unit };
+}
+public enum SpeedStyle { Led, Needle, Liquid, Reactor, Minimal }
+public enum SpeedUnit { Tokens, Cost }
+public enum SpeedIdle { Keep, Fade, Hide }
+public enum SpeedIntensity { Off, Soft, Standard, Max }
+public enum CompactPart { Rings, Music, Monitor, Equalizer, Clock, Transfer, Devices, Weather, Focus, Date = 10, ScreenTime = 11, NextEvent = 12, Notices = 13, AgentSpeed = 14 }
 public static class CompactParts
 {
     // The order of new settings and of restoring the defaults: the equalizer and the clock come last.
-    public static IReadOnlyList<CompactPart> Default { get; } = [CompactPart.Rings, CompactPart.Music, CompactPart.Monitor, CompactPart.Transfer, CompactPart.Devices, CompactPart.Notices, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Weather, CompactPart.ScreenTime, CompactPart.NextEvent, CompactPart.Focus];
+    public static IReadOnlyList<CompactPart> Default { get; } = [CompactPart.Rings, CompactPart.Music, CompactPart.Monitor, CompactPart.Transfer, CompactPart.Devices, CompactPart.Notices, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Weather, CompactPart.ScreenTime, CompactPart.NextEvent, CompactPart.Focus, CompactPart.AgentSpeed];
     // The order in which parts missing from a saved file are added after its own. A file saved before the equalizer and the clock
     // were put in order adds them after its parts, the clock last, where they stood; the devices' batteries (1.3.0) join last.
-    private static readonly IReadOnlyList<CompactPart> Missing = [CompactPart.Rings, CompactPart.Music, CompactPart.Monitor, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Transfer, CompactPart.Devices, CompactPart.Weather, CompactPart.Focus, CompactPart.ScreenTime, CompactPart.NextEvent, CompactPart.Notices];
+    private static readonly IReadOnlyList<CompactPart> Missing = [CompactPart.Rings, CompactPart.Music, CompactPart.Monitor, CompactPart.Equalizer, CompactPart.Clock, CompactPart.Transfer, CompactPart.Devices, CompactPart.Weather, CompactPart.Focus, CompactPart.ScreenTime, CompactPart.NextEvent, CompactPart.Notices, CompactPart.AgentSpeed];
     // Each known part once, in the saved order; a part missing from the file takes its place after the others.
     public static List<CompactPart> Normalize(IEnumerable<CompactPart>? order) => [.. (order ?? []).Where(part => Enum.IsDefined(part)).Concat(Missing).Distinct()];
 }
@@ -781,6 +795,12 @@ public sealed class DeckSettings
     // Modules (plugins, ported from BrimDeck): which are installed, enabled and approved, and their page on the panel.
     public ModuleSettings Modules { get; set; } = new();
     public bool ModulesPage { get; set; } = true;
+    // The Agent Speed page (AgentSpeedPanel.cs): the live speed, its last minutes, the sources, the working agents and today.
+    public bool AgentSpeedPage { get; set; } = true;
+    public double AgentSpeedWidth { get; set; } = 720;
+    public double AgentSpeedHeight { get; set; } = 300;
+    // How many seconds of the live chart the page shows: 60, 120 or 300.
+    public int AgentSpeedSpan { get; set; } = 120;
     public double ModulesWidth { get; set; } = 480;
     public double ModulesHeight { get; set; } = 266;
     // The module page last shown on the Modules page, by contribution id ("module:page").
@@ -997,6 +1017,24 @@ public sealed class DeckSettings
     public double WeatherHeight { get; set; } = DefaultWeatherHeight;
     public bool ShowsWeather(CompactStyle style) => WeatherEnabled &&
         (style == CompactStyle.Notch ? NotchWeather : style == CompactStyle.Capsule && CapsuleWeather);
+    // Agent Speed (AgentSpeed/): the live token speed as an orb in the collapsed row. SpeedSource is "all" or one source id
+    // (SpeedSources); SpeedRedline is the speed at which the orb is full.
+    public bool NotchAgentSpeed { get; set; }
+    public bool CapsuleAgentSpeed { get; set; }
+    public bool ShowsAgentSpeed(CompactStyle style) => style == CompactStyle.Notch ? NotchAgentSpeed : style == CompactStyle.Capsule && CapsuleAgentSpeed;
+    // The orbs, at most SpeedOrbMax; the first starts from the single orb of before (SpeedSource, SpeedStyle and SpeedUnit below).
+    public const int SpeedOrbMax = 6;
+    public List<SpeedOrbDef> SpeedOrbs { get; set; } = [];
+    public string SpeedSource { get; set; } = "all";
+    public SpeedStyle SpeedStyle { get; set; } = SpeedStyle.Led;
+    public SpeedUnit SpeedUnit { get; set; } = SpeedUnit.Tokens;
+    public SpeedIdle SpeedIdle { get; set; } = SpeedIdle.Keep;
+    public SpeedIntensity SpeedIntensity { get; set; } = SpeedIntensity.Soft;
+    public bool SpeedCelebratePeaks { get; set; } = true;
+    public bool SpeedPulses { get; set; } = true;
+    // Every 20 s each orb shows its source's name for 3 s in place of its figure, so orbs can be told apart.
+    public bool SpeedNames { get; set; } = true;
+    public int SpeedRedline { get; set; } = 2000;
     // Today's screen time in the collapsed row: an hourglass and the total.
     public bool NotchScreenTime { get; set; } = true;
     public bool CapsuleScreenTime { get; set; } = true;
@@ -1342,12 +1380,18 @@ public sealed class DeckSettings
         copy.AgentHarnessesSeen = [.. AgentHarnessesSeen ?? []];
         copy.AgentStyles = [.. (AgentStyles ?? []).Select(style => style.Copy())];
         copy.AgentStyleOf = new(AgentStyleOf ?? [], StringComparer.Ordinal);
+        copy.SpeedOrbs = [.. (SpeedOrbs ?? []).Select(orb => orb.Copy())];
         copy.Profiles = [.. (Profiles ?? []).Select(profile => profile.Copy())];
         copy.ProfileRules = [.. (ProfileRules ?? []).Select(rule => rule.Copy())];
         return copy;
     }
     public void Normalize()
     {
+        SpeedRedline = (int)AgentSpeed.SpeedHeat.ClampRedline(SpeedRedline);
+        SpeedOrbs = (SpeedOrbs ?? []).Where(orb => orb is not null).GroupBy(orb => orb.Id).Select(g => g.First()).Take(SpeedOrbMax).ToList();
+        foreach (var orb in SpeedOrbs) orb.Sources = (orb.Sources ?? []).Where(s => s.Length > 0).Distinct().ToList();
+        if (SpeedOrbs.Count == 0) SpeedOrbs = [new SpeedOrbDef { Sources = SpeedSource is "all" or "" ? [] : [SpeedSource], Style = SpeedStyle, Unit = SpeedUnit }];
+        if (string.IsNullOrWhiteSpace(SpeedSource)) SpeedSource = "all";
         // Saved per-theme choices: one entry per theme id as the panel names it, each with its lists present.
         ThemeChoices = (ThemeChoices ?? []).Where(pair => pair.Value is not null && pair.Key.Length > 0).GroupBy(pair => PanelThemes.NormalizeId(pair.Key))
             .ToDictionary(group => group.Key, group =>
