@@ -47,6 +47,9 @@ public sealed class SpeedActions
         }
     }
 
+    // The agent's whole list as its parser keeps it (the last 64 actions, oldest first).
+    public void Replace(IEnumerable<SpeedAction> actions) { lock (_gate) { _list.Clear(); _list.AddRange(actions.TakeLast(Cap)); } }
+
     public List<SpeedAction> Copy() { lock (_gate) return [.. _list]; }
 }
 

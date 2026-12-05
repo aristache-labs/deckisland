@@ -1,0 +1,62 @@
+using System.Collections.ObjectModel;
+
+namespace AgentSpeed.Core;
+
+public enum SourceKind
+{
+    Codex,
+    ClaudeCode,
+    ClaudeDesktop,
+    DeepSeek,
+    OpenCode,
+    Gemini,
+
+    /// <summary>omp (oh-my-pi), METRICS 4.7.</summary>
+    Omp,
+
+    /// <summary>Google Antigravity (CLI, desktop app, IDE), METRICS 4.8.</summary>
+    Antigravity,
+
+    /// <summary>Tencent WorkBuddy, China edition (<c>~/.workbuddy</c>), METRICS 4.9.</summary>
+    WorkBuddy,
+
+    /// <summary>WorkBuddy AI, international edition (<c>~/.workbuddy-ai</c>), METRICS 4.9.</summary>
+    WorkBuddyAi,
+    ZCode,
+    Kimi,
+    GrokBuild,
+
+    /// <summary>Pi (Pi Coding Agent), the upstream of omp, METRICS 4.13.</summary>
+    Pi,
+
+    /// <summary>OpenClaw: agent databases of a Gateway on this computer, one agent per transcript window, METRICS 4.14.</summary>
+    OpenClaw,
+
+    /// <summary>Hermes Agent (Nous Research): API-call lines of its <c>logs/agent.log</c>, one agent per session id, METRICS 4.15.</summary>
+    Hermes,
+
+    /// <summary>Factory Droid: session transcripts with their settings files, one agent per transcript, METRICS 4.16.</summary>
+    Droid,
+
+    /// <summary>Devin CLI (Cognition): its SQLite session database, one agent per session, METRICS 4.17.</summary>
+    Devin,
+
+    /// <summary>Qoder IDE (Alibaba): the agent core's SQLite chat database per edition, one agent per chat session, METRICS 4.18.</summary>
+    Qoder,
+
+    /// <summary>Qoder CLI: Claude Code's transcript format in its own folders, METRICS 4.19.</summary>
+    QoderCli,
+
+    /// <summary>CodeBuddy Code (Tencent's CLI): WorkBuddy's transcript format in its own config folder, METRICS 4.20.</summary>
+    CodeBuddyCode,
+
+    /// <summary>OpenBitFun (desktop app and CLI): its usage ledger and session folders, one agent per session, METRICS 4.21.</summary>
+    OpenBitFun,
+}
+
+public enum AgentPhase
+{
+    Generating,
+    Tools,
+    Idle,
+}

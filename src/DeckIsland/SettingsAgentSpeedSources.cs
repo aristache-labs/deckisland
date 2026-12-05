@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using DeckIsland.Core;
+using AgentSpeed.Core.Monitoring;
 using DeckIsland.Core.AgentSpeed;
 
 namespace DeckIsland;
@@ -29,17 +30,24 @@ public sealed partial class SettingsWindow
         var intro = TextLine(Loc.T("每个来源可以读取多个文件夹，例如同一工具的两个版本把会话分开存放时。所有位置一起读取，每条记录只算一次。", "Each source can read several folders, for example when two builds of the same tool keep their sessions apart. All locations are read together, and each record counts once."), 12.5, TextSecondary);
         intro.TextWrapping = TextWrapping.Wrap; intro.Margin = new Thickness(0, 0, 0, 14);
         Target.Children.Add(intro);
-        Target.Children.Add(OptionsCard("Codex", "", [SourceSwitch(SpeedSources.Codex, "Codex", SpeedWatcher.CodexFormat), .. FolderRows(SpeedWatcher.CodexFormat)]));
-        Target.Children.Add(OptionsCard("Claude", "", [
-            SourceSwitch(SpeedSources.ClaudeCode, "Claude Code", SpeedWatcher.ClaudeFormat),
-            SourceSwitch(SpeedSources.ClaudeDesktop, Loc.T("Claude 桌面版", "Claude Desktop"), SpeedWatcher.ClaudeFormat),
-            .. FolderRows(SpeedWatcher.ClaudeFormat)]));
+        // One card per transcript family: a switch per source it holds, then the folders it is read from.
+        (PortFamily Family, string Title, (string Id, string Name)[] Sources)[] cards =
+        [
+            (PortFamily.Codex, "Codex", [(SpeedSources.Codex, "Codex")]),
+            (PortFamily.Claude, "Claude", [(SpeedSources.ClaudeCode, "Claude Code"), (SpeedSources.ClaudeDesktop, Loc.T("Claude 桌面版", "Claude Desktop"))]),
+            (PortFamily.Gemini, "Gemini CLI", [("gemini", "Gemini CLI")]),
+            (PortFamily.Antigravity, "Antigravity", [("antigravity", "Antigravity")]),
+            (PortFamily.Kimi, "Kimi Code CLI", [("kimi", "Kimi Code CLI")]),
+            (PortFamily.GrokBuild, "Grok Build", [("grok-build", "Grok Build")]),
+        ];
+        foreach (var (family, title, sources) in cards)
+            Target.Children.Add(OptionsCard(title, "", [.. sources.Select(x => SourceSwitch(x.Id, x.Name, family)), .. FolderRows(family)]));
     }
 
-    private FrameworkElement SourceSwitch(string id, string name, string format)
+    private FrameworkElement SourceSwitch(string id, string name, PortFamily family)
     {
         var on = !S.SpeedDisabled.Contains(id);
-        var found = _app.SpeedFound(format);
+        var found = _app.SpeedFound(family);
         var note = !on ? Loc.T("已关闭", "Off") : found == 0 ? Loc.T("没有找到会话", "No sessions found") : Loc.T($"找到 {found} 个会话", found == 1 ? "1 session found" : $"{found} sessions found");
         return SwitchRow(name, note, on, value =>
         {
@@ -49,9 +57,10 @@ public sealed partial class SettingsWindow
     }
 
     // One row per folder, then Add Folder and Reset.
-    private FrameworkElement[] FolderRows(string format)
+    private FrameworkElement[] FolderRows(PortFamily family)
     {
-        var defaults = SpeedWatcher.DefaultFolders(DataLocations.Detect(), format);
+        var format = SpeedFeed.Key(family);
+        var defaults = PortMonitor.DefaultRoots(family);
         var folders = S.SpeedFolders.TryGetValue(format, out var chosen) ? chosen : [.. defaults];
         void Save(List<string> list) { Change(s => s.SpeedFolders[format] = list); ShowPage(AgentSpeedSourcesPage); }
         var rows = new List<FrameworkElement>();

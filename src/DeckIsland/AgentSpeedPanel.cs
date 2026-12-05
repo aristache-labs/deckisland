@@ -33,8 +33,10 @@ public partial class MainWindow
     private Grid? _speedPageToday;
     private bool _speedPageHooked;
 
-    private static readonly (string Id, string Name, string Colour)[] SpeedSourceRows =
-        [(SpeedSources.Codex, "Codex", "#34D399"), (SpeedSources.ClaudeCode, "Claude Code", "#FB923C"), (SpeedSources.ClaudeDesktop, "Claude Desktop", "#A78BFA")];
+    private static (string Id, string Name, string Colour)[] SpeedSourceRows => SpeedSources.Catalog;
+
+    // The AI usage page provider that holds a source's quota windows; null for a source with none.
+    private static ProviderId? SpeedQuotaProvider(string id) => id == SpeedSources.Codex ? ProviderId.Codex : id is SpeedSources.ClaudeCode or SpeedSources.ClaudeDesktop ? ProviderId.Claude : null;
 
     private void AgentSpeedPage_Click(object sender, RoutedEventArgs e) => SelectPage(DeckPage.AgentSpeed);
 
@@ -265,13 +267,6 @@ public partial class MainWindow
         return symbol + money.ToString("0.00", CultureInfo.InvariantCulture);
     }
 
-    // Sources only Preview Effects shows: enough to see the list scroll, few enough to keep the page light.
-    private static readonly (string Id, string Name, string Colour)[] SpeedDemoSources =
-    [
-        ("dsh", "DSH", "#5B7CFA"), ("opencode", "OpenCode", "#F5B041"), ("gemini", "Gemini CLI", "#38BDF8"), ("omp", "omp", "#84CC16"),
-        ("antigravity", "Antigravity", "#EC4899"), ("workbuddy", "WorkBuddy", "#14A38B"), ("zcode", "ZCode", "#5B6CFF"), ("pi", "Pi", "#A855F7")
-    ];
-
     private Ellipse SpeedDot(string colour, double size = 7) => new() { Width = size, Height = size, Fill = UI.Brush(colour), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
 
     private void FillSpeedSources(SpeedSnapshot s, bool demo)
@@ -292,8 +287,8 @@ public partial class MainWindow
             block.Children.Add(At(title, 0, 0, 2)); block.Children.Add(At(output, 0, 2, 2)); block.Children.Add(At(rate, 0, 4));
             output.Margin = new Thickness(6, 0, 0, 0);
             // The source's quota windows, read where the AI usage page reads them (Codex's rate limits, Claude's plan usage).
-            var provider = id == SpeedSources.Codex ? ProviderId.Codex : ProviderId.Claude;
-            var snapshot = Snapshots.FirstOrDefault(p => p.Id == provider);
+            var provider = SpeedQuotaProvider(id) ?? ProviderId.Claude;
+            var snapshot = SpeedQuotaProvider(id) is null ? null : Snapshots.FirstOrDefault(p => p.Id == provider);
             var quotas = demo ? SpeedDemoQuotas(id) : snapshot?.Quotas ?? [];
             var tips = new List<FrameworkElement>();
             for (var i = 0; i < Math.Min(2, quotas.Count); i++)
@@ -306,20 +301,6 @@ public partial class MainWindow
             rows.Add(SpeedHost("src:" + id, block, tips.Count == 0 ? null
                 : host => tips[tips.Count > 1 && System.Windows.Input.Mouse.GetPosition(host).Y > host.ActualHeight * 0.66 ? 1 : 0]));
         }
-        if (demo)
-            foreach (var (id, name, colour) in SpeedDemoSources)
-            {
-                var busy = id is "dsh" or "antigravity";
-                var title = new StackPanel { Orientation = Orientation.Horizontal, Children = { SpeedDot(colour), SpeedText(name, 12.5, Look.Primary) } };
-                var count = SpeedText("2.42k · " + SpeedMoneyText(0), 11, Look.Secondary);
-                var rate = SpeedText(busy ? SpeedFormat.Tokens(s.Live * 0.35) + " tok/s" : "–", 11.5, busy ? Look.Primary : Look.Secondary, busy ? FontWeights.SemiBold : FontWeights.Normal);
-                rate.TextAlignment = TextAlignment.Right; rate.HorizontalAlignment = HorizontalAlignment.Right; count.Margin = new Thickness(6, 0, 0, 0);
-                var block = SpeedSourceGrid();
-                block.Margin = new Thickness(0, 15, 0, 0);
-                block.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                block.Children.Add(At(title, 0, 0, 2)); block.Children.Add(At(count, 0, 2, 2)); block.Children.Add(At(rate, 0, 4));
-                rows.Add(SpeedHost("src:" + id, block, null));
-            }
         if (rows.Count == 0) rows.Add(SpeedEmpty(Loc.T("今天还没有记录", "Nothing recorded today")));
         SetSpeedRows(_speedPageSources!, rows, "src:");
     }
@@ -489,7 +470,7 @@ public partial class MainWindow
             Child = new TextBlock { Text = "i", FontSize = 9, FontWeight = FontWeights.SemiBold, Foreground = UI.Brush(Look.Secondary), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
         };
         AutomationProperties.SetName(button, Loc.T("今天的费用，API 等价", "Today's cost, API-equivalent"));
-        var subscriptions = string.Join(", ", SpeedSourceRows.Where(row => Snapshots.FirstOrDefault(p => p.Id == (row.Id == SpeedSources.Codex ? ProviderId.Codex : ProviderId.Claude))?.Quotas.Count > 0).Select(row => row.Name));
+        var subscriptions = string.Join(", ", SpeedSourceRows.Where(row => SpeedQuotaProvider(row.Id) is { } quota && Snapshots.FirstOrDefault(p => p.Id == quota)?.Quotas.Count > 0).Select(row => row.Name));
         var rate = Shared.ConverterBaseCurrency == "USD" ? "" : _app.Rates.Convert(1m, "USD", Shared.ConverterBaseCurrency) is { } one
             ? "\n$1 = " + SpeedSymbol(one, Shared.ConverterBaseCurrency) + (_app.Rates.UpdatedAt is { } at ? " · " + at.LocalDateTime.ToString("d", CultureInfo.CurrentUICulture) : "") : "";
         var body = new StackPanel { MaxWidth = 300, Margin = new Thickness(12, 10, 12, 10) };

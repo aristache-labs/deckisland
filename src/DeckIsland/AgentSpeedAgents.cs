@@ -83,7 +83,7 @@ public partial class MainWindow
 
     private FrameworkElement AgentRow(SpeedSnapshot s, SpeedAgent agent, bool child, out Func<FrameworkElement> card)
     {
-        var source = SpeedSourceRows.Concat(SpeedDemoSources).FirstOrDefault(r => r.Id == agent.Source);
+        var source = SpeedSourceRows.FirstOrDefault(r => r.Id == agent.Source);
         var sourceName = source.Name ?? agent.Source;
         var colour = source.Colour ?? "#94A3B8";
         var perf = s.Perf.GetValueOrDefault(agent.Key);

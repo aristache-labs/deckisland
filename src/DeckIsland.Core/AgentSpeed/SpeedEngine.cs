@@ -4,7 +4,16 @@ namespace DeckIsland.Core.AgentSpeed;
 
 public static class SpeedSources
 {
-    public const string ClaudeCode = "claude-code", ClaudeDesktop = "claude-desktop", Codex = "codex";
+    public const string ClaudeCode = "claude-code", ClaudeDesktop = "claude-desktop", Codex = "codex", OpenCode = "opencode", Gemini = "gemini",
+        Antigravity = "antigravity", Kimi = "kimi", GrokBuild = "grok-build";
+
+    // The sources the page, the orbs and the settings know, with their colours.
+    public static readonly (string Id, string Name, string Colour)[] Catalog =
+    [
+        (Codex, "Codex", "#34D399"), (ClaudeCode, "Claude Code", "#FB923C"), (ClaudeDesktop, "Claude Desktop", "#A78BFA"),
+        (OpenCode, "OpenCode", "#F5B041"), (Gemini, "Gemini CLI", "#38BDF8"), (Antigravity, "Antigravity", "#EC4899"),
+        (Kimi, "Kimi Code CLI", "#E5707E"), (GrokBuild, "Grok Build", "#8892A4")
+    ];
 }
 
 public enum SpeedPhase { Idle, Generating, Tools }
@@ -76,9 +85,9 @@ public sealed record SpeedSnapshot(double Live, double EstimatedShare, double Co
             (SpeedSources.ClaudeCode, 0.15, "nova", "claude-sonnet-5-5", SpeedPhase.Generating),
             (SpeedSources.ClaudeCode, 0.08, "nova", "claude-haiku-5-5", SpeedPhase.Generating),
             (SpeedSources.ClaudeDesktop, 0.10, "deckisland", "claude-opus-5-5", seconds > 9 ? SpeedPhase.Tools : SpeedPhase.Generating),
-            ("antigravity", 0, "halo", "gemini-3.1-pro", SpeedPhase.Tools),
-            ("dsh", 0, "quasar", "deepseek-flash", SpeedPhase.Tools),
-            ("omp", 0, "meridian", "claude-opus-5-5", SpeedPhase.Tools)
+            (SpeedSources.Antigravity, 0, "halo", "gemini-3.1-pro", SpeedPhase.Tools),
+            (SpeedSources.Gemini, 0, "quasar", "gemini-3.1-flash", SpeedPhase.Tools),
+            (SpeedSources.Kimi, 0, "meridian", "kimi-k2.5", SpeedPhase.Tools)
         ];
         var agents = shares.Select((x, i) => new SpeedAgent("demo" + i, x.Source, x.Project, x.Model, x.Phase, 0, null, 0) { Effort = i == 0 ? "xhigh" : i == 1 ? "high" : i == 2 ? "medium" : i == 3 ? "low" : "medium", ParentKey = i is 2 or 3 ? "demo1" : null }).ToList();
         // Made-up measures per agent, so the rows and the score card have something to show.
@@ -95,7 +104,12 @@ public sealed record SpeedSnapshot(double Live, double EstimatedShare, double Co
         {
             [SpeedSources.Codex] = new((long)(18 * grown), (long)(9_400_000 * grown), (long)(41_000 * grown)),
             [SpeedSources.ClaudeCode] = new((long)(12 * grown), (long)(7_100_000 * grown), (long)(26_000 * grown)),
-            [SpeedSources.ClaudeDesktop] = new((long)(9 * grown), (long)(4_600_000 * grown), (long)(16_000 * grown))
+            [SpeedSources.ClaudeDesktop] = new((long)(9 * grown), (long)(4_600_000 * grown), (long)(16_000 * grown)),
+            [SpeedSources.OpenCode] = new((long)(5 * grown), (long)(900_000 * grown), (long)(2_400 * grown)),
+            [SpeedSources.Gemini] = new((long)(7 * grown), (long)(1_300_000 * grown), (long)(3_100 * grown)),
+            [SpeedSources.Antigravity] = new((long)(6 * grown), (long)(1_100_000 * grown), (long)(2_800 * grown)),
+            [SpeedSources.Kimi] = new((long)(4 * grown), (long)(700_000 * grown), (long)(1_900 * grown)),
+            [SpeedSources.GrokBuild] = new((long)(3 * grown), (long)(500_000 * grown), (long)(1_200 * grown))
         };
         var cost = new Dictionary<string, double> { [SpeedSources.Codex] = 0.9 * grown, [SpeedSources.ClaudeCode] = 4.1 * grown, [SpeedSources.ClaudeDesktop] = 2.3 * grown };
         var total = new SpeedTotals(perSource.Values.Sum(t => t.Requests), perSource.Values.Sum(t => t.Input), perSource.Values.Sum(t => t.Output));
@@ -166,6 +180,8 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
 
     private readonly Dictionary<string, SpeedActions> _actions = [];
     public void SetActions(string agentKey, SpeedActions actions) { lock (_gate) _actions[agentKey] = actions; }
+
+    public void RemoveAgent(string key) { lock (_gate) { _agents.Remove(key); _actions.Remove(key); } }
 
     public void SetAgent(SpeedAgent agent) { if (Enabled(agent.Source)) lock (_gate) _agents[agent.Key] = agent; }
 
