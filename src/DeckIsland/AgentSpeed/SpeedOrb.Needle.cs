@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Media;
 using DeckIsland.Core;
 using DeckIsland.Core.AgentSpeed;
-using DeckIsland.Core;
 
 namespace DeckIsland;
 

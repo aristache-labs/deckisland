@@ -21,7 +21,7 @@ internal sealed partial class SpeedOrb
     {
         public Point From, To;
         public Point[] Path = [];
-        public double Age, Life, Reshape, Jitter, Core, Glow;
+        public double Age, Life, Reshape, Jitter, Glow;
         public int Segments;
         public Color Colour = WhiteHot, CoreColour = WhiteHot;
     }
