@@ -918,6 +918,16 @@ public sealed class UsageService(IDesktopSources desktop, DataLocations? locatio
         if (snapshot.Plan.Length > 0) snapshot.PlanSource = Loc.T("Cursor 账户", "Cursor account");
         if (snapshot.Quotas.Count == 0) throw new InvalidDataException();
         if (!unified && grokBot is not null) snapshot.Quotas.Add(grokBot);
+        // The usage API may not carry the on-demand limit; the dashboard summary does. Not worth failing the quota over.
+        if (!snapshot.Quotas.Any(q => q.Label.StartsWith("按需用量", StringComparison.Ordinal)))
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, "https://cursor.com/api/usage-summary");
+                request.Headers.TryAddWithoutValidation("Cookie", CursorSession(CursorAccount(token), token));
+                using var doc = await SendAsync(_http, request, ct);
+                if (QuotaParser.OnDemand(doc.RootElement, doc.RootElement.Get("billingCycleEnd").Date()) is { } onDemand) snapshot.Quotas.Add(onDemand);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidDataException or FormatException or TaskCanceledException && !ct.IsCancellationRequested) { }
         if (unified) snapshot.UsageNote = Loc.T("Cursor Token 明细来自账户账单记录，包含 Grok Bot 与其他设备上的用量。", "Cursor token details come from the account billing records and include Grok Bot usage and usage on other devices.");
         Connected(snapshot, unified ? Loc.T("Cursor 账户 · 每周额度", "Cursor account · weekly allowance") : Loc.T("Cursor 当前账期", "Cursor current billing period"), now);
         // The week's included usage in whole cents, which prices a merged plan's records (CursorPrices).

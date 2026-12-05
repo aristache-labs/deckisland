@@ -7,6 +7,17 @@ static class CursorUsageTests
 {
     public static async Task Run(string root, Action<string, bool> check)
     {
+        // On-demand spend (cents) as its own row: from the dashboard summary and from the usage API, none when off or without a limit.
+        using (var web = JsonDocument.Parse("""{"billingCycleEnd":"2027-01-02T18:07:13.000Z","individualUsage":{"plan":{"autoPercentUsed":10.2,"apiPercentUsed":16.1},"onDemand":{"enabled":true,"used":1234,"limit":5000}}}"""))
+        using (var api = JsonDocument.Parse("""{"planUsage":{"autoPercentUsed":10.2,"apiPercentUsed":16.1},"spendLimitUsage":{"individualUsed":250,"individualLimit":1000}}"""))
+        using (var off = JsonDocument.Parse("""{"individualUsage":{"plan":{"autoPercentUsed":10.2},"onDemand":{"enabled":false,"used":0,"limit":5000}}}"""))
+        {
+            var fromWeb = QuotaParser.Cursor(web.RootElement);
+            check("Cursor on-demand spend becomes a row after the plan quotas, with dollars used and the limit",
+                fromWeb.Select(q => q.Label).SequenceEqual(["Cursor 模型", "其他模型", "按需用量 · $12.34 / $50.00"]) && Math.Abs(fromWeb[2].UsedPercent - 24.68) < 1e-9);
+            check("Cursor on-demand spend is read from the usage API's spend limit too", QuotaParser.Cursor(api.RootElement)[^1] is { Label: "按需用量 · $2.50 / $10.00", UsedPercent: 25 });
+            check("No on-demand row while on-demand is off, and the plan quotas stay as they were", QuotaParser.Cursor(off.RootElement).Select(q => q.Label).SequenceEqual(["Cursor 模型"]));
+        }
         var today = new DateTime(2026, 10, 25);
         var clock = new DateTimeOffset(today.AddHours(12));
         var desktop = new Desktop { Token = Token("auth0|A") };
