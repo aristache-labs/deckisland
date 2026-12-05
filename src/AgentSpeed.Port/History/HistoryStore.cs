@@ -469,34 +469,39 @@ internal sealed partial class HistoryStore : IDisposable
         return (bindings, tables);
     }
 
-    public Dictionary<string, double> Peaks()
+    public Dictionary<string, DayPeak> Peaks()
     {
-        using var statement = _connection.Prepare("SELECT day, peak FROM day_peaks");
-        var peaks = new Dictionary<string, double>(StringComparer.Ordinal);
+        using var statement = _connection.Prepare("SELECT day, peak, at_ms FROM day_peaks");
+        var peaks = new Dictionary<string, DayPeak>(StringComparer.Ordinal);
         while (statement.Step())
         {
             if (statement.GetString(0) is { } day)
             {
-                peaks[day] = statement.GetDouble(1);
+                peaks[day] = new DayPeak(statement.GetDouble(1), statement.GetNullableInt64(2));
             }
         }
 
         return peaks;
     }
 
-    public void SavePeaks(IReadOnlyDictionary<string, double> peaks)
+    /// <summary>A day's live peak speed and when it was set (null when not known).</summary>
+    public readonly record struct DayPeak(double Value, long? AtMs);
+
+    public void SavePeaks(IReadOnlyDictionary<string, DayPeak> peaks)
     {
         if (peaks.Count == 0)
         {
             return;
         }
 
-        using var statement = _connection.Prepare("INSERT OR REPLACE INTO day_peaks (day, peak) VALUES (?1, ?2)");
+        using var statement = _connection.Prepare("INSERT OR REPLACE INTO day_peaks (day, peak, at_ms) VALUES (?1, ?2, ?3)");
         _connection.Transaction(() =>
         {
             foreach (var (day, peak) in peaks)
             {
-                statement.Bind(1, day).Bind(2, peak).Run();
+                statement.Bind(1, day).Bind(2, peak.Value);
+                if (peak.AtMs is { } at) statement.Bind(3, at); // an unbound parameter is NULL (Run clears the bindings)
+                statement.Run();
             }
         });
     }
@@ -625,6 +630,8 @@ internal sealed partial class HistoryStore : IDisposable
                 });
             }
 
+            // Peak times came after schema 3; older rows keep their peak without one.
+            AddMissingColumns(connection, "day_peaks", ("at_ms", "INTEGER"));
             connection.Execute(TrafficSchema);
             connection.Execute(ModesSchema);
             connection.Execute(UnpricedSchema);

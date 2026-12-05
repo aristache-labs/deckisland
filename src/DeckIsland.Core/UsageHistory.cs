@@ -5,6 +5,9 @@ namespace DeckIsland.Core;
 
 public enum HistoryRange { Today, Yesterday, Days7, Days30, Days90, ThisYear, All, Custom }
 
+// The day table's sortable columns, in table order.
+public enum HistoryColumn { Date, Requests, Output, Input, Cost, Network, CacheHit, AverageSpeed, Peak, Agents }
+
 // One local day of one source (or, after Merge, of several). Input counts fresh and cached input together, as agent-speed does.
 public sealed record HistoryDay(DateTime Date, string Source, long Requests, long FreshInput, long CacheRead, long CacheWrite, long Output, decimal Cost, IReadOnlyList<string> Models)
 {
@@ -13,6 +16,11 @@ public sealed record HistoryDay(DateTime Date, string Source, long Requests, lon
     public long MeasuredOutput { get; init; }
     public long MeasuredMs { get; init; }
     public double? Peak { get; init; }
+    // When the peak was set (Unix ms); null for rows kept before peak times were stored.
+    public long? PeakAtMs { get; init; }
+    // The agents' network bytes that day (Include tools applied); null when nothing was measured, 0 for a measured zero.
+    public long? DownloadBytes { get; init; }
+    public long? UploadBytes { get; init; }
     public int Agents { get; init; }
     public long Unfinalized { get; init; }
     // Σ measured output ÷ Σ measured time, never an average of daily averages.
@@ -67,18 +75,62 @@ public static class UsageHistory
             g.Sum(r => r.CacheWrite), g.Sum(r => r.Output), g.Sum(r => r.Cost), g.SelectMany(r => r.Models).Distinct().ToArray())
         {
             Reasoning = g.Sum(r => r.Reasoning), MeasuredOutput = g.Sum(r => r.MeasuredOutput), MeasuredMs = g.Sum(r => r.MeasuredMs),
-            Peak = g.Max(r => r.Peak), Agents = g.Sum(r => r.Agents), Unfinalized = g.Sum(r => r.Unfinalized)
+            Peak = g.Max(r => r.Peak), PeakAtMs = g.MaxBy(r => r.Peak ?? double.MinValue)?.PeakAtMs,
+            DownloadBytes = SumMeasured(g.Select(r => r.DownloadBytes)), UploadBytes = SumMeasured(g.Select(r => r.UploadBytes)),
+            Agents = g.Sum(r => r.Agents), Unfinalized = g.Sum(r => r.Unfinalized)
         }).ToList();
+
+    // Null when no value was measured, else the sum of the measured ones.
+    private static long? SumMeasured(IEnumerable<long?> values) =>
+        values.Aggregate((long?)null, (total, value) => value is { } v ? (total ?? 0) + v : total);
+
+    // The day rows with each day's measured traffic attached; a day with traffic and no usage becomes a row of its own.
+    public static List<HistoryDay> WithTraffic(IEnumerable<HistoryDay> rows, IReadOnlyDictionary<DateTime, (long Rx, long Tx)> traffic, string source)
+    {
+        var byDate = rows.ToDictionary(r => r.Date);
+        foreach (var (date, (rx, tx)) in traffic)
+            byDate[date.Date] = (byDate.GetValueOrDefault(date.Date) ?? new HistoryDay(date.Date, source, 0, 0, 0, 0, 0, 0m, []))
+                with { DownloadBytes = rx, UploadBytes = tx };
+        return [.. byDate.Values.OrderBy(r => r.Date)];
+    }
+
+    // The table order: by the column's value, a missing value last in either direction, the newest date breaking ties.
+    public static List<HistoryDay> Sort(IEnumerable<HistoryDay> rows, HistoryColumn column, bool ascending)
+    {
+        static IComparable? Key(HistoryDay d, HistoryColumn column) => column switch
+        {
+            HistoryColumn.Date => d.Date,
+            HistoryColumn.Requests => d.Requests,
+            HistoryColumn.Output => d.Output,
+            HistoryColumn.Input => d.Input,
+            HistoryColumn.Cost => d.Cost,
+            HistoryColumn.Network => d.DownloadBytes is null && d.UploadBytes is null ? null : (d.DownloadBytes ?? 0) + (d.UploadBytes ?? 0),
+            HistoryColumn.CacheHit => d.CacheHitPercent,
+            HistoryColumn.AverageSpeed => d.AverageSpeed,
+            HistoryColumn.Peak => d.Peak,
+            HistoryColumn.Agents => d.Agents,
+            _ => null
+        };
+        var list = rows.ToList();
+        list.Sort((a, b) =>
+        {
+            var (x, y) = (Key(a, column), Key(b, column));
+            var order = x is null ? (y is null ? 0 : 1) : y is null ? -1 : (ascending ? 1 : -1) * x.CompareTo(y);
+            return order != 0 ? order : b.Date.CompareTo(a.Date);
+        });
+        return list;
+    }
 
     // RFC 4180 with CRLF, ISO dates and plain numbers. A field a spreadsheet could read as a formula gets a leading '.
     public static string Csv(IEnumerable<HistoryDay> rows)
     {
         var text = new StringBuilder("date,source,requests,input_tokens,cached_input_tokens,cache_write_input_tokens,output_tokens,reasoning_tokens,cache_hit_percent,"
-            + "measured_output_tokens,measured_ms,avg_speed_tok_s,peak_tok_s,agents,unfinalized,models,cost_usd\r\n");
+            + "measured_output_tokens,measured_ms,avg_speed_tok_s,peak_tok_s,agents,unfinalized,models,cost_usd,network_download_bytes,network_upload_bytes\r\n");
         foreach (var r in rows)
             text.Append(string.Join(',', Field(r.Date.ToString("yyyy-MM-dd", Invariant)), Field(r.Source), r.Requests, r.FreshInput, r.CacheRead, r.CacheWrite, r.Output, r.Reasoning,
                 r.CacheHitPercent is { } p ? p.ToString("0.0", Invariant) : "", r.MeasuredOutput, r.MeasuredMs, r.AverageSpeed is { } a ? a.ToString("0.0", Invariant) : "",
-                r.Peak is { } k ? k.ToString("0.0", Invariant) : "", r.Agents, r.Unfinalized, Field(string.Join("; ", r.Models)), r.Cost.ToString("0.0000", Invariant))).Append("\r\n");
+                r.Peak is { } k ? k.ToString("0.0", Invariant) : "", r.Agents, r.Unfinalized, Field(string.Join("; ", r.Models)), r.Cost.ToString("0.0000", Invariant),
+                r.DownloadBytes?.ToString(Invariant) ?? "", r.UploadBytes?.ToString(Invariant) ?? "")).Append("\r\n");
         return text.ToString();
     }
 

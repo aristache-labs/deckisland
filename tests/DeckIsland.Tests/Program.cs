@@ -18,6 +18,7 @@ if (args is ["--clipboard-tools"])
 if (args is ["--agent-speed"])
 {
     AgentSpeedTests.Run(Check);
+    AgentSpeedParityTests.Run(Check);
     SpeedPerfCaseTests.Run(Check);
     Console.WriteLine($"Passed {passed} agent speed checks.");
     return;
@@ -98,6 +99,7 @@ try
     MaasPricingTests.Run(root, Check);
     ModelUsageTests.Run(Check);
     AgentSpeedTests.Run(Check);
+    AgentSpeedParityTests.Run(Check);
     AntigravityUsageTests.Run(root, Check);
     WorldClocksTests.Run(Check);
     DockSettingsTests.Run(root, Check);

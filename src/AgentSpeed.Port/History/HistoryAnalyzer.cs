@@ -89,7 +89,7 @@ internal sealed partial class HistoryAnalyzer
     private readonly HistoryStore _store;
     private readonly HistoryOptions _options;
     private readonly Dictionary<string, StoredFile> _entries;
-    private readonly Dictionary<string, double> _peaks;
+    private readonly Dictionary<string, HistoryStore.DayPeak> _peaks;
 
     /// <param name="pricing">Shared with the live engine in the app, so today is priced alike (METRICS 9.6); null uses the bundled table.</param>
     public HistoryAnalyzer(HistoryStore store, HistoryOptions? options = null, PriceBook? pricing = null)
@@ -127,7 +127,7 @@ internal sealed partial class HistoryAnalyzer
     }
 
     /// <summary>Daily totals: sums over files, for the given sources (all when null), sorted by day then source name.</summary>
-    public List<DailyUsage> Days(IReadOnlySet<SourceKind>? sources = null, IReadOnlyDictionary<string, double>? livePeaks = null)
+    public List<DailyUsage> Days(IReadOnlySet<SourceKind>? sources = null, IReadOnlyDictionary<string, HistoryStore.DayPeak>? livePeaks = null)
     {
         var totals = new Dictionary<DayKey, DayAggregate>();
         var hermesAgents = new Dictionary<DayKey, HashSet<string>>();
@@ -169,16 +169,20 @@ internal sealed partial class HistoryAnalyzer
         return [.. totals
             .OrderBy(t => t.Key.Day, StringComparer.Ordinal)
             .ThenBy(t => SourceNames.Of(t.Key.Source), StringComparer.Ordinal)
-            .Select(t => t.Value.ToUsage(t.Key, Peak(t.Key.Day, livePeaks), Pricing.BoundVersion(t.Key.Day)))];
+            .Select(t =>
+            {
+                var peak = Peak(t.Key.Day, livePeaks);
+                return t.Value.ToUsage(t.Key, peak?.Value, Pricing.BoundVersion(t.Key.Day)) with { PeakAtMs = peak?.AtMs };
+            })];
     }
 
     /// <summary>Stores day peaks observed live (all sources together) where they raise the stored value.</summary>
-    public bool RecordPeaks(IReadOnlyDictionary<string, double> peaks)
+    public bool RecordPeaks(IReadOnlyDictionary<string, HistoryStore.DayPeak> peaks)
     {
-        var raised = new Dictionary<string, double>(StringComparer.Ordinal);
+        var raised = new Dictionary<string, HistoryStore.DayPeak>(StringComparer.Ordinal);
         foreach (var (day, peak) in peaks)
         {
-            if (double.IsFinite(peak) && peak > 0 && peak > _peaks.GetValueOrDefault(day))
+            if (double.IsFinite(peak.Value) && peak.Value > 0 && peak.Value > _peaks.GetValueOrDefault(day).Value)
             {
                 raised[day] = peak;
             }
@@ -289,10 +293,10 @@ internal sealed partial class HistoryAnalyzer
     }
 
     /// <summary>The day's live peak (all hosts and sources): the stored one, or the one observed live when it is higher.</summary>
-    public double? Peak(string day, IReadOnlyDictionary<string, double>? livePeaks)
+    public HistoryStore.DayPeak? Peak(string day, IReadOnlyDictionary<string, HistoryStore.DayPeak>? livePeaks)
     {
-        var stored = _peaks.TryGetValue(day, out var value) ? value : (double?)null;
-        if (livePeaks is not null && livePeaks.TryGetValue(day, out var live) && live > (stored ?? 0))
+        var stored = _peaks.TryGetValue(day, out var value) ? value : (HistoryStore.DayPeak?)null;
+        if (livePeaks is not null && livePeaks.TryGetValue(day, out var live) && live.Value > (stored?.Value ?? 0))
         {
             return live;
         }

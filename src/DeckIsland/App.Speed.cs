@@ -12,7 +12,12 @@ public partial class App
     private SpeedEngine? _speed;
     private SpeedFeed? _speedWatcher;
 
-    internal SpeedEngine Speed => _speed ??= new SpeedEngine(SpeedPrice) { Enabled = id => !Settings.SpeedDisabled.Contains(id) };
+    // Priced by the parsers from Agent Speed's versioned price book, as the history is; the AI usage page keeps Model Prices.
+    internal SpeedEngine Speed => _speed ??= new SpeedEngine
+    {
+        Enabled = id => !Settings.SpeedDisabled.Contains(id),
+        CountsCost = id => Settings.SpeedCountSubscriptions || !Settings.SpeedSubscriptions.Contains(id)
+    };
     private global::AgentSpeed.Core.Quota.QuotaMonitor? _speedQuota;
 
     // The quota windows of a source as agent-speed reads them from this computer's files (QUOTAS 3-5); null when it has none.
@@ -107,7 +112,7 @@ public partial class App
         _peakTimer.Tick += (_, _) =>
         {
             var snapshot = Speed.Snapshot(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), new DateTimeOffset(DateTime.Today).ToUnixTimeMilliseconds(), null, "history");
-            _speedHistory?.ObservePeak(snapshot.TodayPeak);
+            _speedHistory?.ObservePeak(snapshot.TodayPeak, snapshot.TodayPeakAtMs);
             UpdateTrafficAgents(snapshot);
             if (Settings.SpeedSyncPrices) _ = CheckSpeedPricesAsync(force: false);
         };
@@ -133,15 +138,6 @@ public partial class App
     }
 
     private void StopSpeed() { _speedWatcher?.Dispose(); _speedWatcher = null; _peakTimer?.Stop(); StopSpeedTraffic(); _speedQuota?.Dispose(); _speedQuota = null; _speedEstimator?.Flush(); _speedEstimator = null; _speedHistory?.Dispose(); _speedHistory = null; }
-
-    // The record's cost in USD, or null for a model without a price. A SpeedResponse counts every input token together; the
-    // price table wants the categories apart.
-    private decimal? SpeedPrice(SpeedResponse r)
-    {
-        var uncached = Math.Max(0, r.Input - r.CacheRead - r.CacheWrite);
-        var entry = new TokenEntry(r.Key, DateTimeOffset.FromUnixTimeMilliseconds(r.EndMs), r.Model, uncached, r.CacheRead, r.CacheWrite - r.CacheWrite1h, r.CacheWrite1h, r.Output);
-        return Prices?.Estimate(entry);
-    }
 
     // Money per second in the Converter's base currency; USD with a "$" when no rate is known.
     internal (decimal Amount, string Symbol) SpeedMoney(double usd, string baseCode)

@@ -16,7 +16,12 @@ public enum PortFamily { Codex, Claude, Gemini, Antigravity, Kimi, GrokBuild, Op
 
 // What the monitor reports, in plain types: the parsers' own are internal.
 public sealed record PortResponse(string Key, string Source, string AgentId, string? Model, long? StartMs, long EndMs, long Input, long CacheRead,
-    long CacheWrite, long CacheWrite1h, long Output, long Reasoning, bool Final, long? FirstMs, long? CostMicroUsd, long Requests);
+    long CacheWrite, long CacheWrite1h, long Output, long Reasoning, bool Final, long? FirstMs, long? CostMicroUsd, long Requests)
+{
+    // The provider the agent says it used and whether it ran in fast mode: what the price was chosen from (METRICS 3.2).
+    public string? Provider { get; init; }
+    public bool Fast { get; init; }
+}
 
 public sealed record PortAction(long AtMs, long? ResultMs, bool? Failed)
 {
@@ -331,12 +336,25 @@ public sealed class PortMonitor : IDisposable
     private void SpentOf(ParsedResponse response)
     {
         if (_estimator is null) return;
-        var day = DateTimeOffset.FromUnixTimeMilliseconds(response.EndMs).ToLocalTime().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        _estimator.Spent(_pricing is null ? response : response with { CostMicroUsd = _pricing.Cost(response, day) });
+        _estimator.Spent(Priced(response));
     }
 
-    private static PortResponse ToPort(ParsedResponse r) => new(r.Key, SourceId(r.Source), r.AgentId, r.Model, r.StartMs, r.EndMs, r.Tokens.Input, r.Tokens.CachedInput,
-        r.Tokens.CacheWriteInput, r.Tokens.CacheWrite1hInput, r.Tokens.Output, r.Tokens.Reasoning, r.Final, r.FirstMs, r.CostMicroUsd, r.Requests);
+    // Priced from the table bound to the response's local day, as the history prices it (METRICS 9.7); the current table stands in
+    // for a day not yet bound. Without a price book the parser's own cost is kept.
+    private ParsedResponse Priced(ParsedResponse response)
+    {
+        if (_pricing is null) return response;
+        var day = DateTimeOffset.FromUnixTimeMilliseconds(response.EndMs).ToLocalTime().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        return response with { CostMicroUsd = _pricing.Cost(response, day) };
+    }
+
+    private PortResponse ToPort(ParsedResponse response)
+    {
+        var r = Priced(response);
+        return new(r.Key, SourceId(r.Source), r.AgentId, r.Model, r.StartMs, r.EndMs, r.Tokens.Input, r.Tokens.CachedInput,
+            r.Tokens.CacheWriteInput, r.Tokens.CacheWrite1hInput, r.Tokens.Output, r.Tokens.Reasoning, r.Final, r.FirstMs, r.CostMicroUsd, r.Requests)
+        { Provider = r.Provider, Fast = r.Fast };
+    }
 
     public void Dispose() { _stop.Cancel(); _timer.Dispose(); _connections.CloseAll(); _openCode?.Dispose(); }
 

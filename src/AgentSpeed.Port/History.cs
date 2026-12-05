@@ -37,6 +37,9 @@ public sealed record DailyUsage(
     /// <summary>API-equivalent cost (METRICS 9.7); null when the day's logs were gone before costs existed.</summary>
     public CostTally? Cost { get; init; }
 
+    /// <summary>When the day's live peak was set (Unix ms); null for rows stored before peak times were kept.</summary>
+    public long? PeakAtMs { get; init; }
+
     /// <summary>The price table version bound to the day; null without cost data.</summary>
     public int? PriceVersion { get; init; }
 

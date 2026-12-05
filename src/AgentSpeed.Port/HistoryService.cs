@@ -16,7 +16,7 @@ public sealed class HistoryService : IDisposable
     private readonly string _storePath;
     private readonly object _gate = new();
     private readonly AutoResetEvent _wake = new(false);
-    private readonly Dictionary<string, double> _livePeaks = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, HistoryStore.DayPeak> _livePeaks = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _stop = new();
     private MonitorConfiguration _configuration;
     private Thread? _thread;
@@ -65,14 +65,17 @@ public sealed class HistoryService : IDisposable
     }
 
     // Today's peak speed as the live monitor saw it; it is stored with the next run (METRICS 8: peak only for days seen live).
-    public void ObservePeak(double tokensPerSecond)
+    // atMs is when it was set (Unix ms); its local day is the day the peak belongs to, so a burst seen before the page opened keeps its day.
+    public void ObservePeak(double tokensPerSecond, long? atMs = null)
     {
         if (!double.IsFinite(tokensPerSecond) || tokensPerSecond <= 0) return;
-        var day = DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        lock (_livePeaks) if (tokensPerSecond > _livePeaks.GetValueOrDefault(day)) _livePeaks[day] = tokensPerSecond;
+        var when = atMs is { } ms and > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(ms).LocalDateTime : DateTime.Now;
+        var day = when.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        lock (_livePeaks)
+            if (tokensPerSecond > _livePeaks.GetValueOrDefault(day).Value) _livePeaks[day] = new HistoryStore.DayPeak(tokensPerSecond, atMs is > 0 ? atMs : null);
     }
 
-    private Dictionary<string, double> LivePeaks() { lock (_livePeaks) return new(_livePeaks, StringComparer.Ordinal); }
+    private Dictionary<string, HistoryStore.DayPeak> LivePeaks() { lock (_livePeaks) return new(_livePeaks, StringComparer.Ordinal); }
 
     private void Run()
     {
