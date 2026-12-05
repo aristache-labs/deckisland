@@ -1,10 +1,12 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+(-(alpha|beta)\.\d+)?$')][string]$Version,
+    [ValidatePattern('^\d+\.\d+\.\d+(-(alpha|beta)\.\d+)?$')][string]$Version = ((Get-Content -Raw -Encoding utf8 -LiteralPath (Join-Path (Split-Path $PSScriptRoot -Parent) 'package.json') | ConvertFrom-Json).version),
     [string]$ReleaseNotes,
     [string]$OutputDirectory = 'artifacts/releases'
 )
 $ErrorActionPreference = 'Stop'
+# A default from package.json is not checked by ValidatePattern.
+if ($Version -notmatch '^\d+\.\d+\.\d+(-(alpha|beta)\.\d+)?$') { throw "Version '$Version' is not x.y.z (or x.y.z-alpha.n / -beta.n)." }
 $projectRoot = Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'ReleaseNotes.ps1')
 . (Join-Path $PSScriptRoot 'PortablePackage.ps1')

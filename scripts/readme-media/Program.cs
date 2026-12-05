@@ -10,6 +10,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using DeckIsland;
 using DeckIsland.Core;
+using DeckIsland.Core.Agenda;
 using DeckIsland.Native;
 
 namespace ReadmeMedia;
@@ -112,6 +113,9 @@ internal sealed class Renderer(App app, string output, string language, string[]
             """);
         Program.SetProperty(app, "Rates", new ExchangeRates(folder, offline));
         Program.SetProperty(app, "Secrets", new ProviderSecrets(folder));
+        using var agenda = (IDisposable)Activator.CreateInstance(
+            Type.GetType("DeckIsland.AgendaCenter, DeckIsland")!, [folder, Dispatcher.CurrentDispatcher, _settings])!;
+        Program.SetProperty(app, "Agenda", agenda);
         Program.SetProperty(app, "Usage", new UsageService(new NoDesktop(), DataLocations.Resolve(folder, folder, folder, folder, folder, folder), offline));
         // The panel subscribes to the lyrics as it is made; this one finds none offline and reads no Apple Music cache.
         Program.SetProperty(app, "Lyrics", new LyricsService(offline, () => [], Path.Combine(folder, "apple-music-lyrics.json")));
@@ -166,6 +170,7 @@ internal sealed class Renderer(App app, string output, string language, string[]
             if (Wants("devices")) await DevicesScene();
             if (Wants("shelf")) await ShelfScene();
             if (Wants("hero")) await Hero();
+            if (Wants("current")) await Current();
             // The Scratchpad, Converter and Terminal tabs and their settings; for checking, not for the README.
             if (scenes.Contains("tools")) await ToolTabs();
             // The "配额与统计" page: one row per application with its sources, name and colours.
@@ -216,7 +221,7 @@ internal sealed class Renderer(App app, string output, string language, string[]
                 await SettingsPage("expanded-light", 2, height: 2000, theme: SettingsTheme.Light);
                 await SettingsPage("expanded-narrow", 2, height: 2000, width: 840);
                 // Every page row open, with its sizes and quick sizes.
-                _settings.WidgetsPage = _settings.RemindersPage = _settings.FocusPage = true;
+                _settings.WidgetsPage = _settings.CalendarPage = true;
                 await SettingsPage("expanded-open", 2, height: 5200, prepare: window =>
                 {
                     // A page opened from another clears the open rows, so the page is opened first.
@@ -604,6 +609,46 @@ internal sealed class Renderer(App app, string output, string language, string[]
     }
 
     // ---------- Scenes ----------
+
+    private async Task Current()
+    {
+        const double scale = 2;
+        _settings.Animations = false;
+        _deck.SetExpanded(true, true);
+        var book = (AgendaBook)Program.GetProperty(Program.GetProperty(app, "Agenda")!, "Book")!;
+        var day = DateTime.Today;
+        book.Load(new AgendaData
+        {
+            Events =
+            [
+                new() { Id = "review", Title = "Design review", Start = day.AddHours(10), End = day.AddHours(11), Detail = "Review the new dashboard" },
+                new() { Id = "demo", Title = "Project demo", Start = day.AddHours(14), End = day.AddHours(15) },
+                new() { Id = "planning", Title = "Sprint planning", Start = day.AddDays(3).AddHours(9), End = day.AddDays(3).AddHours(10), Repeat = AgendaRepeat.Weekly }
+            ]
+        });
+        DeckPages.SetSize(_settings, DeckPage.Calendar, 840, 420);
+        _deck.ApplySettings();
+        SelectPage(DeckPage.Calendar);
+        await Save("planner", scale);
+        Program.SetProperty(app, "Exiting", true);
+        DeckPages.SetSize(_settings, DeckPage.AgentSpeed, 840, 380);
+        _deck.ApplySettings();
+        SelectPage(DeckPage.AgentSpeed);
+        Program.Call(_deck, "StartSpeedDemo", []);
+        Program.SetField(_deck, "_speedDemoStart", Environment.TickCount64 - 9_000);
+        Program.Call(_deck, "RefreshSpeedPage", []);
+        await Save("agent-speed", scale);
+        SelectPage(DeckPage.Usage);
+        _deck.SetExpanded(false, true);
+        _settings.NotchAgentSpeed = true;
+        _settings.SpeedOrbs = [new SpeedOrbDef()];
+        _deck.ApplySettings();
+        await Save("compact-agent-speed", scale);
+        _settings.NotchAgentSpeed = false;
+        _settings.Animations = true;
+        _deck.ApplySettings();
+        Program.SetProperty(app, "Exiting", false);
+    }
 
     private async Task ToolTabs()
     {

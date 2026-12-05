@@ -52,7 +52,8 @@ public partial class App
 
     internal bool WantsSpeed => ShownSettings.Any(settings => settings.ShowsAgentSpeed(CompactStyle.Notch) || settings.ShowsAgentSpeed(CompactStyle.Capsule));
 
-    internal void EnsureSpeedWatcher() { EnsureSpeedHistory(); _speedWatcher ??= new SpeedFeed(Speed, family => Settings.SpeedFolders.TryGetValue(family, out var folders) ? folders : null, _speedPrices, _speedEstimator);
+    internal void EnsureSpeedWatcher() { if (Exiting) return;
+        EnsureSpeedHistory(); _speedWatcher ??= new SpeedFeed(Speed, family => Settings.SpeedFolders.TryGetValue(family, out var folders) ? folders : null, _speedPrices, _speedEstimator);
         _speedQuota ??= new global::AgentSpeed.Core.Quota.QuotaMonitor(() => _speedWatcher!.CodexQuota.Snapshot, id => !Settings.SpeedDisabled.Contains(id), _speedEstimator, SpeedBridge.Paths.QuotaFile);
     }
 
