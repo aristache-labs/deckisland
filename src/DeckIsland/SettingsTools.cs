@@ -13,15 +13,9 @@ public sealed partial class SettingsWindow
     private void ConverterSettings()
     {
         SectionTitle(Loc.T("换算", "Converter"), description: Loc.T("单位和货币换算。", "Units and currencies."));
-        var codes = _app.Rates.Codes is { Count: > 0 } known ? known : CommonCurrencies;
-        int chosen = Math.Max(0, codes.ToList().IndexOf(S.ConverterBaseCurrency));
-        var baseCombo = ProfileCombo(Loc.T("基准货币", "Base currency"), [.. codes.Select(code => _app.Rates.NameOf(code) is var name && name != code ? $"{code} · {name}" : code)], chosen,
-            index => Change(s => s.ConverterBaseCurrency = codes[index]), width: 240);
-        Group(
-            Describe(Row(Loc.T("基准货币", "Base currency"), baseCombo,
-                help: () => Loc.T("任意两种货币都通过基准货币换算，它也是默认的货币。各央行发布日期不同，换算显示两者中较早的日期。",
-                    "Any two currencies convert through the base currency, which is also the default. The banks publish on different days, so a pair shows the older of its two dates.")),
-                Loc.T("换算经过的货币，也是默认货币。", "The pivot for every pair, and the default.")));
+        // One currency for the whole app: it is chosen on Agent speed > Cost, which also shows the rate and its date.
+        Group(Describe(Row(Loc.T("货币", "Currency"), ActionButton(S.ConverterBaseCurrency + " · " + Loc.T("在“费用”中更改", "Change in Cost"), () => ShowPage(AgentSpeedCostPage))),
+            Loc.T("换算经过的货币，也是默认货币。", "The pivot for every pair, and the default.")));
     }
 
     private void CaptureSettings()

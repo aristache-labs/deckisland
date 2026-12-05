@@ -65,7 +65,7 @@ public partial class MainWindow
         _app.EnsureSpeedWatcher();
         if (!_speedPageHooked) { _speedPageTimer.Tick += (_, _) => RefreshSpeedPage(); _speedPageHooked = true; }
         var def = SpeedPageDef;
-        var look = (Look.Generation, Loc.Language, (int)ContentCanvas.Width, (int)ContentCanvas.Height, def.Style, def.Unit, Settings.AgentSpeedSpan);
+        var look = (Look.Generation, Loc.Language, (int)ContentCanvas.Width, (int)ContentCanvas.Height, def.Style, Shared.SpeedUnit, Settings.AgentSpeedSpan);
         if (_speedPageLook != look || AgentSpeedContent.Children.Count == 0)
         {
             _speedPageLook = look;
@@ -129,8 +129,7 @@ public partial class MainWindow
         _speedPageUnit.ToolTip = Loc.T("点击切换 token/秒 与 费用/秒", "Click to switch between tokens and cost per second");
         _speedPageUnit.MouseLeftButtonUp += (_, _) =>
         {
-            var first = SpeedPageDef;
-            first.Unit = first.Unit == SpeedUnit.Tokens ? SpeedUnit.Cost : SpeedUnit.Tokens;
+            Shared.SpeedUnit = Shared.SpeedUnit == SpeedUnit.Tokens ? SpeedUnit.Cost : SpeedUnit.Tokens;
             _app.QueueSave();
             RenderAgentSpeed();
         };
@@ -225,7 +224,6 @@ public partial class MainWindow
         // opens; a closed panel only skips the drawing.
         if (CurrentPage != DeckPage.AgentSpeed) { _speedPageTimer.Stop(); return; }
         if (!_expanded || _speedPageOrb is null) return;
-        var def = SpeedPageDef;
         var demo = SpeedPageDemo(out var demoSeconds);
         var s = demo ?? _app.Speed.Snapshot(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), new DateTimeOffset(DateTime.Today).ToUnixTimeMilliseconds(), null, "page");
         _speedPageTimer.Interval = demo is null ? TimeSpan.FromSeconds(1) : TimeSpan.FromMilliseconds(250);
@@ -239,7 +237,7 @@ public partial class MainWindow
             if (_speedPageDemoStep < 8 && step >= 8 && Settings.SpeedCelebratePeaks) _speedPageOrb.Peak();
             _speedPageDemoStep = step;
         }
-        var cost = def.Unit == SpeedUnit.Cost;
+        var cost = Shared.SpeedUnit == SpeedUnit.Cost;
         var (rate, symbol) = _app.SpeedMoney(s.CostPerSecondUsd, Shared.ConverterBaseCurrency);
         // Idle, the label stands where the value will be; the unit under it is the one to click.
         _speedPageOrb.Number = tier == SpeedTier.Idle ? Loc.T("休息\n中", "OFF\nDUTY")
@@ -274,7 +272,7 @@ public partial class MainWindow
     private string SpeedMoneyText(double usd)
     {
         var (money, symbol) = _app.SpeedMoney(usd, Shared.ConverterBaseCurrency);
-        return symbol + money.ToString("0.00", CultureInfo.InvariantCulture);
+        return App.SpeedAmount(money.ToString("0.00", CultureInfo.InvariantCulture), symbol);
     }
 
     private Ellipse SpeedDot(string colour, double size = 7) => new() { Width = size, Height = size, Fill = UI.Brush(colour), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -370,12 +368,12 @@ public partial class MainWindow
         if (estimate is { CapMicroUsd: { } cap })
         {
             var (spent, symbol) = _app.SpeedMoney(usd, Shared.ConverterBaseCurrency);
-            price.Text = symbol + spent.ToString("0.00", CultureInfo.InvariantCulture) + " / ≈" + _app.SpeedMoney(cap / 1e6, Shared.ConverterBaseCurrency).Amount.ToString("0.00", CultureInfo.InvariantCulture);
+            price.Text = App.SpeedAmount(spent.ToString("0.00", CultureInfo.InvariantCulture), symbol) + " / ≈" + _app.SpeedMoney(cap / 1e6, Shared.ConverterBaseCurrency).Amount.ToString("0.00", CultureInfo.InvariantCulture);
         }
         else if (usd > 0)
         {
             var (spent, symbol) = _app.SpeedMoney(usd, Shared.ConverterBaseCurrency);
-            price.Text = symbol + spent.ToString("0.00", CultureInfo.InvariantCulture);
+            price.Text = App.SpeedAmount(spent.ToString("0.00", CultureInfo.InvariantCulture), symbol);
             if (used >= 1) price.Text += " / ≈" + _app.SpeedMoney(usd * 100 / used, Shared.ConverterBaseCurrency).Amount.ToString("0.00", CultureInfo.InvariantCulture);
         }
         var reset = SpeedText(quota.ResetAt is { } at ? ResetText(at) : "", 10.5, Look.Secondary); reset.TextAlignment = TextAlignment.Right; reset.Margin = new Thickness(6, 0, 0, 0);
@@ -548,7 +546,7 @@ public partial class MainWindow
         return button;
     }
 
-    private static string SpeedSymbol(decimal amount, string code) => App.SpeedSymbol(code) + amount.ToString("0.0000", CultureInfo.InvariantCulture);
+    private static string SpeedSymbol(decimal amount, string code) => App.SpeedAmount(amount.ToString("0.0000", CultureInfo.InvariantCulture), App.SpeedSymbol(code));
 
     private Border SpeedPill(string label, string value, string note, FrameworkElement? info)
     {

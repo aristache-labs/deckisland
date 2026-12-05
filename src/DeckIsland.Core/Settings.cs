@@ -1047,6 +1047,7 @@ public sealed class DeckSettings
     // Sources on a flat-rate plan (Settings > Agent speed > Cost): left out of costs unless SpeedCountSubscriptions is on.
     public List<string> SpeedSubscriptions { get; set; } = [AgentSpeed.SpeedSources.Codex, AgentSpeed.SpeedSources.ClaudeCode, AgentSpeed.SpeedSources.ClaudeDesktop];
     public bool SpeedCountSubscriptions { get; set; }
+    public bool SpeedSyncPrices { get; set; } = true;
     public Dictionary<string, List<string>> SpeedFolders { get; set; } = [];
     // Today's screen time in the collapsed row: an hourglass and the total.
     public bool NotchScreenTime { get; set; } = true;
@@ -1393,6 +1394,7 @@ public sealed class DeckSettings
         copy.AgentHarnessesSeen = [.. AgentHarnessesSeen ?? []];
         copy.AgentStyles = [.. (AgentStyles ?? []).Select(style => style.Copy())];
         copy.AgentStyleOf = new(AgentStyleOf ?? [], StringComparer.Ordinal);
+        copy.SpeedSubscriptions = [.. SpeedSubscriptions ?? []];
         copy.SpeedOrbs = [.. (SpeedOrbs ?? []).Select(orb => orb.Copy())];
         copy.Profiles = [.. (Profiles ?? []).Select(profile => profile.Copy())];
         copy.ProfileRules = [.. (ProfileRules ?? []).Select(rule => rule.Copy())];
@@ -1400,6 +1402,7 @@ public sealed class DeckSettings
     }
     public void Normalize()
     {
+        SpeedSubscriptions = (SpeedSubscriptions ?? []).Where(id => AgentSpeed.SpeedSources.Catalog.Any(source => source.Id == id)).Distinct().ToList();
         SpeedRedline = (int)AgentSpeed.SpeedHeat.ClampRedline(SpeedRedline);
         SpeedOrbs = (SpeedOrbs ?? []).Where(orb => orb is not null).GroupBy(orb => orb.Id).Select(g => g.First()).Take(SpeedOrbMax).ToList();
         foreach (var orb in SpeedOrbs) orb.Sources = (orb.Sources ?? []).Where(s => s.Length > 0).Distinct().ToList();
