@@ -196,6 +196,17 @@ public partial class MainWindow
             BorderThickness = new Thickness(0), Padding = new Thickness(0), IsHitTestVisible = false
         };
         ToolTipService.SetInitialShowDelay(owner, 250); ToolTipService.SetShowDuration(owner, 120_000);
+        // WPF keeps a tooltip open while the pointer is on it; this one closes as soon as the pointer leaves its owner, and when the owner
+        // goes away (the page collapses or is rebuilt), so it can never be left behind on the desktop.
+        owner.MouseLeave += (_, _) => tip.IsOpen = false;
+        owner.IsVisibleChanged += (_, e) => { if (e.NewValue is false) tip.IsOpen = false; };
+        owner.Unloaded += (_, _) => tip.IsOpen = false;
+        // The pointer passes through the tooltip's window, so moving onto it counts as leaving the owner.
+        tip.Opened += (_, _) =>
+        {
+            if (System.Windows.PresentationSource.FromVisual(tip) is System.Windows.Interop.HwndSource popup)
+                SetWindowLong(popup.Handle, GwlExStyle, GetWindowLong(popup.Handle, GwlExStyle) | WsExTransparent | WsExNoActivate);
+        };
         owner.ToolTipOpening += (_, _) =>
         {
             var card = content();
@@ -234,6 +245,9 @@ public partial class MainWindow
 
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] private struct NativeRect { public int Left, Top, Right, Bottom; }
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] private struct MonitorInfo { public int Size; public NativeRect Monitor, Work; public int Flags; }
+    private const int GwlExStyle = -20, WsExTransparent = 0x20, WsExNoActivate = 0x08000000;
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr window, int index);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr window, int index, int value);
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr window, int flags);
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
 
