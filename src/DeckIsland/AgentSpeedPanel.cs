@@ -294,10 +294,17 @@ public partial class MainWindow
             var provider = id == SpeedSources.Codex ? ProviderId.Codex : ProviderId.Claude;
             var snapshot = Snapshots.FirstOrDefault(p => p.Id == provider);
             var quotas = demo ? SpeedDemoQuotas(id) : snapshot?.Quotas ?? [];
+            var tips = new List<string>();
             for (var i = 0; i < Math.Min(2, quotas.Count); i++)
             {
                 block.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                foreach (var cell in QuotaCells(quotas[i], i, colour, provider, snapshot, demo)) { Grid.SetRow(cell, i + 1); block.Children.Add(cell); }
+                foreach (var cell in QuotaCells(quotas[i], i, colour, provider, snapshot, demo, tips)) { Grid.SetRow(cell, i + 1); block.Children.Add(cell); }
+            }
+            // The whole card, from its first line to its last, is the tooltip's area: it stays open as the pointer moves over it.
+            if (tips.Count > 0)
+            {
+                block.Background = Brushes.Transparent;
+                block.ToolTip = SpeedTip(block, string.Join(Environment.NewLine + Environment.NewLine, tips));
             }
             _speedPageSources.Children.Add(block);
         }
@@ -341,7 +348,7 @@ public partial class MainWindow
 
     // A quota window as agent-speed's dashboard shows it, in one tight line: 5h / 7d, a short bar, the used share, what the window
     // cost so far at API prices with what it would come to in full (≈), and when it resets.
-    private IEnumerable<FrameworkElement> QuotaCells(Quota quota, int index, string colour, ProviderId provider, ProviderSnapshot? snapshot, bool demo)
+    private IEnumerable<FrameworkElement> QuotaCells(Quota quota, int index, string colour, ProviderId provider, ProviderSnapshot? snapshot, bool demo, List<string> tips)
     {
         var used = Math.Clamp(quota.UsedPercent, 0, 100);
         var minutes = quota.Minutes ?? (index == 0 ? 300 : 10080);
@@ -367,8 +374,7 @@ public partial class MainWindow
         }
         var reset = SpeedText(quota.ResetAt is { } at ? ResetText(at) : "", 10.5, Look.Secondary); reset.TextAlignment = TextAlignment.Right; reset.Margin = new Thickness(6, 0, 0, 0);
         foreach (var cell in new FrameworkElement[] { name, bar, share, price, reset }) cell.Margin = new Thickness(cell.Margin.Left, 3, cell.Margin.Right, 0);
-        var tip = QuotaTip(quota, minutes, used, usd, snapshot, demo);
-        foreach (var cell in new FrameworkElement[] { name, bar, share, price, reset }) { cell.ToolTip = tip; ToolTipService.SetInitialShowDelay(cell, 250); ToolTipService.SetShowDuration(cell, 120_000); }
+        tips.Add(label + Environment.NewLine + QuotaTip(quota, minutes, used, usd, snapshot, demo));
         return [At(name, 0, 0), At(bar, 0, 1), At(share, 0, 2), At(price, 0, 3), At(reset, 0, 4)];
     }
 

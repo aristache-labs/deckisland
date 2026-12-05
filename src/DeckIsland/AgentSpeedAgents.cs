@@ -123,8 +123,7 @@ public partial class MainWindow
                 Margin = new Thickness(10, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center
             };
         row.Children.Add(At(rateCell, 0, 2));
-        row.ToolTip = AgentCard(agent, perf, colour, sourceName);
-        ToolTipService.SetInitialShowDelay(row, 250); ToolTipService.SetShowDuration(row, 120_000);
+        row.ToolTip = AgentCard(row, agent, perf, colour, sourceName);
         return row;
     }
 
@@ -183,12 +182,50 @@ public partial class MainWindow
 
     // ---- the score card ----
 
-    private ToolTip AgentCard(SpeedAgent agent, SpeedPerf? perf, string colour, string sourceName)
+    private ToolTip AgentCard(FrameworkElement owner, SpeedAgent agent, SpeedPerf? perf, string colour, string sourceName)
     {
-        var tip = new ToolTip { Placement = PlacementMode.Left, HasDropShadow = false, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(0) };
-        tip.Content = BuildCard(agent, perf, colour, sourceName);
+        var tip = SpeedTip(owner, BuildCard(agent, perf, colour, sourceName));
+        tip.Background = Brushes.Transparent; tip.BorderThickness = new Thickness(0); tip.Padding = new Thickness(0); tip.HasDropShadow = false;
         return tip;
     }
+
+    // A tooltip that opens beside the expanded page, on the side away from the bar: right of it when the bar is on the left edge, left of
+    // it when on the right; centred under or over the hovered card when the bar is on the top or bottom edge.
+    private ToolTip SpeedTip(FrameworkElement owner, object content)
+    {
+        var tip = new ToolTip { Content = content, PlacementTarget = owner, Placement = PlacementMode.Custom };
+        var edge = Settings.CompactEdge(EffectiveStyle);
+        const double gap = 8;
+        tip.CustomPopupPlacementCallback = (popup, target, _) =>
+        {
+            // The page's rectangle in the owner's coordinates.
+            var origin = AgentSpeedContent.TranslatePoint(new Point(), owner);
+            var page = new Rect(origin.X, origin.Y, AgentSpeedContent.ActualWidth, AgentSpeedContent.ActualHeight);
+            CustomPopupPlacement Beside(bool right) => new(new Point(right ? page.Right + gap : page.Left - popup.Width - gap, 0), PopupPrimaryAxis.Horizontal);
+            CustomPopupPlacement Centred(bool below) => new(new Point((target.Width - popup.Width) / 2, below ? target.Height + gap : -popup.Height - gap), PopupPrimaryAxis.Vertical);
+            return edge switch
+            {
+                ScreenEdge.Left => [Beside(true), Beside(false)],
+                ScreenEdge.Right => [Beside(false), Beside(true)],
+                ScreenEdge.Bottom => [Centred(false), Centred(true)],
+                _ => [Centred(true), Centred(false)],
+            };
+        };
+        ToolTipService.SetInitialShowDelay(owner, 250); ToolTipService.SetShowDuration(owner, 120_000);
+        // The pointer passes through the tooltip's window: it never counts as leaving the page, and the tooltip closes when the pointer
+        // leaves the card, wherever the tooltip lies.
+        tip.IsHitTestVisible = false;
+        tip.Opened += (_, _) =>
+        {
+            if (System.Windows.PresentationSource.FromVisual(tip) is System.Windows.Interop.HwndSource source)
+                SetWindowLong(source.Handle, GwlExStyle, GetWindowLong(source.Handle, GwlExStyle) | WsExTransparent | WsExNoActivate);
+        };
+        return tip;
+    }
+
+    private const int GwlExStyle = -20, WsExTransparent = 0x20, WsExNoActivate = 0x08000000;
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr window, int index);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr window, int index, int value);
 
     private FrameworkElement BuildCard(SpeedAgent agent, SpeedPerf? perf, string colour, string sourceName)
     {
