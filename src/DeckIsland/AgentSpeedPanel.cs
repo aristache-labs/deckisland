@@ -278,9 +278,7 @@ public partial class MainWindow
 
     private void FillSpeedSources(SpeedSnapshot s, bool demo)
     {
-        // The list stands still only while one of its tooltips is open, so the tooltip is not torn down; otherwise it follows every reading.
-        if (SpeedTipOpenIn(_speedPageSources!)) return;
-        _speedPageSources!.Children.Clear();
+        var rows = new List<UIElement>();
         foreach (var (id, name, colour) in SpeedSourceRows)
         {
             var hasToday = s.TodayBySource.TryGetValue(id, out var totals);
@@ -305,14 +303,10 @@ public partial class MainWindow
                 block.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 foreach (var cell in QuotaCells(quotas[i], i, colour, provider, snapshot, demo, tips)) { Grid.SetRow(cell, i + 1); block.Children.Add(cell); }
             }
-            // The whole card, from its first line to its last, is the tooltip's area: it stays open as the pointer moves over it.
-            if (tips.Count > 0)
-            {
-                block.Background = Brushes.Transparent;
-                // The window under the pointer: the first for its lines and the title, the second for the lower line.
-                block.ToolTip = SpeedTip(block, () => tips[tips.Count > 1 && System.Windows.Input.Mouse.GetPosition(block).Y > block.ActualHeight * 0.66 ? 1 : 0]);
-            }
-            _speedPageSources.Children.Add(block);
+            // The whole card, from its first line to its last, is the tooltip's area: it stays open as the pointer moves over it. The window
+            // under the pointer: the first for its lines and the title, the second for the lower line.
+            rows.Add(SpeedHost("src:" + id, block, tips.Count == 0 ? null
+                : host => tips[tips.Count > 1 && System.Windows.Input.Mouse.GetPosition(host).Y > host.ActualHeight * 0.66 ? 1 : 0]));
         }
         if (demo)
             foreach (var (id, name, colour) in SpeedDemoSources)
@@ -326,9 +320,10 @@ public partial class MainWindow
                 block.Margin = new Thickness(0, 15, 0, 0);
                 block.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 block.Children.Add(At(title, 0, 0, 2)); block.Children.Add(At(count, 0, 2, 2)); block.Children.Add(At(rate, 0, 4));
-                _speedPageSources.Children.Add(block);
+                rows.Add(SpeedHost("src:" + id, block, null));
             }
-        if (_speedPageSources.Children.Count == 0) _speedPageSources.Children.Add(SpeedEmpty(Loc.T("今天还没有记录", "Nothing recorded today")));
+        if (rows.Count == 0) rows.Add(SpeedEmpty(Loc.T("今天还没有记录", "Nothing recorded today")));
+        SetSpeedRows(_speedPageSources!, rows, "src:");
     }
 
     private static List<Quota> SpeedDemoQuotas(string id) => id switch
@@ -473,8 +468,8 @@ public partial class MainWindow
         }
         // The day's peak with its time, and its cost at API prices with an info button that says what the cost is, under the orb.
         var peakAt = s.TodayPeakAtMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(s.TodayPeakAtMs).LocalDateTime.ToString("t", CultureInfo.CurrentUICulture) : "";
-        // The boxes stand still only while the cost's tooltip is open.
-        if (SpeedTipOpenIn(_speedPagePills!)) return;
+        // The boxes stand still while the pointer is on the cost's icon: rebuilt, its tooltip would start over or close.
+        if (_speedCostIcon?.IsMouseOver == true) return;
         _speedPagePills!.Children.Clear();
         var pills = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Margin = new Thickness(0, 6, 0, 0) };
         var peak = SpeedPill(Loc.T("峰值", "Peak"), Math.Round(s.TodayPeak) + " tok/s", peakAt, null);
@@ -485,6 +480,8 @@ public partial class MainWindow
     }
 
     // The note the cost's info button opens: what the figure is, which sources are subscriptions, and the rate it was converted at.
+    private FrameworkElement? _speedCostIcon;
+
     private FrameworkElement SpeedCostInfo()
     {
         var button = new Border
@@ -510,6 +507,7 @@ public partial class MainWindow
             var line = SpeedText(text, 11, Look.Secondary); line.TextWrapping = TextWrapping.Wrap; line.Margin = new Thickness(0, 6, 0, 0);
             body.Children.Add(line);
         }
+        _speedCostIcon = button;
         // Opens on hover and closes when the pointer leaves the icon.
         button.ToolTip = SpeedTip(button, () => new Border { Background = new SolidColorBrush(OpaquePopup()), BorderBrush = UI.Brush(Look.Hex("popupBorder")), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(Look.Corner(8)), Child = body });
         return button;

@@ -66,19 +66,22 @@ public partial class MainWindow
 
     private void FillSpeedAgents(SpeedSnapshot s)
     {
-        // The list stands still only while one of its hover cards is open; otherwise it follows every reading.
-        if (SpeedTipOpenIn(_speedPageAgents!)) return;
-        _speedPageAgents!.Children.Clear();
+        var rows = new List<UIElement>();
         var keys = s.Rows.Select(r => r.Key).ToHashSet();
         var tops = s.Rows.Where(r => r.ParentKey is null || !keys.Contains(r.ParentKey))
             .OrderBy(a => a.Phase == SpeedPhase.Idle).ThenByDescending(a => s.LiveByAgent.GetValueOrDefault(a.Key));
         // A sub-agent sits under its parent, indented, with a connector.
         var ordered = tops.SelectMany(t => new[] { (Agent: t, Child: false) }.Concat(s.Rows.Where(r => r.ParentKey == t.Key).Select(r => (Agent: r, Child: true)))).Take(8);
-        foreach (var (agent, child) in ordered) _speedPageAgents.Children.Add(AgentRow(s, agent, child));
-        if (_speedPageAgents.Children.Count == 0) _speedPageAgents.Children.Add(SpeedEmpty(Loc.T("现在没有智能体在工作", "No agents are working right now")));
+        foreach (var (agent, child) in ordered)
+        {
+            var row = AgentRow(s, agent, child, out var card);
+            rows.Add(SpeedHost("agent:" + agent.Key, row, _ => card()));
+        }
+        if (rows.Count == 0) rows.Add(SpeedEmpty(Loc.T("现在没有智能体在工作", "No agents are working right now")));
+        SetSpeedRows(_speedPageAgents!, rows, "agent:");
     }
 
-    private FrameworkElement AgentRow(SpeedSnapshot s, SpeedAgent agent, bool child = false)
+    private FrameworkElement AgentRow(SpeedSnapshot s, SpeedAgent agent, bool child, out Func<FrameworkElement> card)
     {
         var source = SpeedSourceRows.Concat(SpeedDemoSources).FirstOrDefault(r => r.Id == agent.Source);
         var sourceName = source.Name ?? agent.Source;
@@ -123,7 +126,7 @@ public partial class MainWindow
                 Margin = new Thickness(10, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center
             };
         row.Children.Add(At(rateCell, 0, 2));
-        row.ToolTip = AgentCard(row, agent, perf, colour, sourceName);
+        card = () => BuildCard(agent, perf, colour, sourceName);
         return row;
     }
 
@@ -182,16 +185,35 @@ public partial class MainWindow
 
     // ---- the score card ----
 
-    private ToolTip AgentCard(FrameworkElement owner, SpeedAgent agent, SpeedPerf? perf, string colour, string sourceName) =>
-        SpeedTip(owner, () => BuildCard(agent, perf, colour, sourceName));
+    // One host per row, kept from reading to reading: its content is rebuilt every time, but the host – the tooltip's owner – stays under
+    // the pointer, so a tooltip neither restarts its delay nor closes while the figures change, and an open one shows the newest.
+    private readonly Dictionary<string, Border> _speedHosts = [];
+
+    private Border SpeedHost(string key, FrameworkElement content, Func<Border, FrameworkElement>? tip)
+    {
+        if (!_speedHosts.TryGetValue(key, out var host)) _speedHosts[key] = host = new Border { Background = Brushes.Transparent };
+        host.Child = content;
+        host.Tag = tip;
+        if (tip is null) host.ToolTip = null;
+        else if (host.ToolTip is null) host.ToolTip = SpeedTip(host, () => ((Func<Border, FrameworkElement>)host.Tag!)(host));
+        else if (host.ToolTip is ToolTip { IsOpen: true } open) open.Content = tip(host);
+        return host;
+    }
+
+    // Puts the rows in the list, touching it only when they or their order changed, and forgets hosts of rows that are gone.
+    private void SetSpeedRows(Panel list, List<UIElement> rows, string prefix)
+    {
+        if (!list.Children.Cast<UIElement>().SequenceEqual(rows))
+        {
+            list.Children.Clear();
+            foreach (var row in rows) list.Children.Add(row);
+        }
+        foreach (var gone in _speedHosts.Where(h => h.Key.StartsWith(prefix, StringComparison.Ordinal) && !rows.Contains(h.Value)).Select(h => h.Key).ToList()) _speedHosts.Remove(gone);
+    }
 
     // A tooltip beside the expanded page, never over it, on the side facing the middle of the monitor. Its place is worked out in screen
     // coordinates each time it opens and then stays: nothing moves it while the pointer moves over the owner. It is its own window, so
     // the pointer passes through it, and it closes when the pointer leaves the owner.
-    // The element whose tooltip is open, if any: a list holds still while it is one of its own, and only then.
-    private FrameworkElement? _speedTipOwner;
-    private bool SpeedTipOpenIn(Panel list) => _speedTipOwner is { } owner && list.IsAncestorOf(owner) && owner.IsVisible;
-
     private ToolTip SpeedTip(FrameworkElement owner, Func<FrameworkElement> content)
     {
         var tip = new ToolTip
@@ -202,9 +224,9 @@ public partial class MainWindow
         ToolTipService.SetInitialShowDelay(owner, 250); ToolTipService.SetShowDuration(owner, 120_000);
         // WPF keeps a tooltip open while the pointer is on it; this one closes as soon as the pointer leaves its owner, and when the owner
         // goes away (the page collapses or is rebuilt), so it can never be left behind on the desktop.
-        tip.Opened += (_, _) => _speedTipOwner = owner;
-        tip.Closed += (_, _) => { if (_speedTipOwner == owner) _speedTipOwner = null; };
         owner.MouseLeave += (_, _) => tip.IsOpen = false;
+        // WPF closes a tooltip on a click; this one stays while the pointer is on the owner, so it is opened again right after.
+        owner.PreviewMouseDown += (_, _) => owner.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () => { if (owner.IsMouseOver && owner.IsVisible) tip.IsOpen = true; });
         owner.IsVisibleChanged += (_, e) => { if (e.NewValue is false) tip.IsOpen = false; };
         owner.Unloaded += (_, _) => tip.IsOpen = false;
         // The pointer passes through the tooltip's window, so moving onto it counts as leaving the owner.
