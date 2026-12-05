@@ -121,6 +121,17 @@ internal static class AgentSpeedTests
         check("A bucket inside the response holds its speed", Math.Abs(snap.Buckets[299 - 15].Measured - 100) < 1);
         check("A bucket outside the response is empty", snap.Buckets[299].Measured == 0);
 
+        var peakEngine = new SpeedEngine();
+        var peakResponse = new SpeedResponse("peak", SpeedSources.Codex, "agent", "model",
+            T0, T0 + 3000, 0, 0, 0, 0, 1083, true);
+        peakEngine.Upsert(peakResponse);
+        var peak = peakEngine.Snapshot(T0 + 3600000, T0);
+        check("Today's peak includes a measured burst from before the dashboard opened",
+            peak.Live == 0 && peak.TodayPeak == 361 && peak.TodayPeakAtMs == T0 + 3000);
+        peakEngine.Upsert(peakResponse with { Output = 600 });
+        check("Replacing a measured response recalculates the day's peak",
+            peakEngine.Snapshot(T0 + 3600000, T0).TodayPeak == 200);
+
         Heat(check);
     }
 

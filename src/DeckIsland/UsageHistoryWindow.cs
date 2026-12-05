@@ -36,6 +36,7 @@ internal sealed class UsageHistoryWindow : Window
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(2) };
     private HashSet<string> _available = [];
     private long _lastRender;
+    private DateTimeOffset? _quietRefresh;
     private TextBlock? _updated;
     private DateTimeOffset? _updatedAt;
 
@@ -53,6 +54,8 @@ internal sealed class UsageHistoryWindow : Window
     private HashSet<string>? _only;
     private HistoryRange _range = HistoryRange.Days7;
     private (DateTime Start, DateTime End)? _custom;
+    // The toolbar chip overrides Settings > Agent speed > Cost for this window; a single chosen source always shows its cost.
+    private bool? _subscriptionsChip;
     private bool _subscriptions;
     private enum Metric { Output, Cost, Traffic }
     private Metric _metric;
@@ -121,6 +124,7 @@ internal sealed class UsageHistoryWindow : Window
         Content = root;
         _tick.Tick += (_, _) =>
         {
+            RefreshLiveDay();
             if (_updated is not null && _updatedAt is not null) _updated.Text = UpdatedText();
             if (!_available.SetEquals(_app.AvailableSpeedSources()) ||
                 (_span.End >= DateTime.Today && Environment.TickCount64 - _lastRender >= 30_000)) Render();
@@ -194,7 +198,7 @@ internal sealed class UsageHistoryWindow : Window
         Reasoning = d.Totals.Reasoning, MeasuredOutput = d.MeasuredOutput, MeasuredMs = d.MeasuredMs, Peak = d.Peak, Agents = d.Agents, Unfinalized = d.Unfinalized
     };
 
-    private static bool IsSubscription(string id) => id is SpeedSources.Codex or SpeedSources.ClaudeCode or SpeedSources.ClaudeDesktop;
+    private bool IsSubscription(string id) => _app.Settings.SpeedSubscriptions.Contains(id);
 
     private void Render()
     {
@@ -206,6 +210,7 @@ internal sealed class UsageHistoryWindow : Window
         if (selected is { Count: 0 }) selected = null;
         var chosen = sources.Where(s => selected is null || selected.Contains(s.Id)).ToList();
         var chosenIds = chosen.Select(s => s.Id).ToHashSet();
+        _subscriptions = (_subscriptionsChip ?? _app.Settings.SpeedCountSubscriptions) || chosen.Count == 1;
 
         var hub = _app.SpeedHistoryHub;
         var days = hub.Days.Where(d => chosenIds.Contains(PortMonitor.SourceId(d.Source))).ToArray();
@@ -214,6 +219,7 @@ internal sealed class UsageHistoryWindow : Window
         var first = days.Select(d => (DateTime?)IsoDay(d.Day)).Concat(trafficRows.Select(t => (DateTime?)IsoDay(t.Day))).Min();
         _span = UsageHistory.Resolve(_range, DateTime.Today, first, _custom);
         var (start, end) = _span;
+        RefreshLiveDay();
         var previous = UsageHistory.Previous(start, end);
         // A single day shows the 7 days ending on it as its trend; any other range, its own days.
         var trendStart = start == end ? start.AddDays(-6) : start;
@@ -235,7 +241,7 @@ internal sealed class UsageHistoryWindow : Window
             bySource[source].Any(d => d.Date >= start)).All(source => source.Subscription);
         _rangeTitle.Text = RangeTitle(start, end);
         var toolbarKey = string.Join("|", sources.Select(s => s.Id)) + ":" + string.Join(",", selected ?? [])
-            + ":" + _range + ":" + _subscriptions;
+            + ":" + _range + ":" + _subscriptions + ":" + string.Join(",", _app.Settings.SpeedSubscriptions);
         if (_toolbarKey != toolbarKey)
         {
             _toolbarKey = toolbarKey;
@@ -259,6 +265,18 @@ internal sealed class UsageHistoryWindow : Window
         _page.Children.Add(Card(ModesSection()));
         if (PerfSection(start, end, chosenIds) is { } performance) _page.Children.Add(Card(performance));
         _page.Children.Add(Card(Table(), new Thickness(4)));
+    }
+
+    private void RefreshLiveDay()
+    {
+        var now = DateTimeOffset.Now;
+        if (!IsVisible || WindowState == WindowState.Minimized || _span != (now.Date, now.Date)) return;
+        var hub = _app.SpeedHistoryHub;
+        if (hub.RefreshHandler is null || hub.State.Kind is not (HistoryStateKind.Ready or HistoryStateKind.Failed)) return;
+        if (_quietRefresh is { } last && now - last < TimeSpan.FromSeconds(30)) return;
+
+        _quietRefresh = now;
+        hub.Refresh();
     }
 
     private static DateTime IsoDay(string value) => DateTime.ParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -290,14 +308,7 @@ internal sealed class UsageHistoryWindow : Window
         Automation(source, Loc.T("来源", "Source"));
         source.Resources[new DataTemplateKey(typeof(SourceOption))] = SourceTemplate();
         var all = selected is { Count: > 1 } ? Loc.T("已选来源", "Selected Sources") : Loc.T("全部来源", "All Sources");
-        var withData = _app.SpeedHistoryHub.Days.Select(d => PortMonitor.SourceId(d.Source)).ToHashSet();
-        var colours = sources.Where(x => withData.Contains(x.Id)).Take(4).Select(s => (SolidColorBrush)UI.Brush(s.Colour)).ToArray();
-        Brush allSwatch = colours.Length < 2 ? colours.FirstOrDefault() ?? UI.Brush(_p.Accent) : new LinearGradientBrush
-        {
-            StartPoint = new Point(0, 0), EndPoint = new Point(1, 1),
-            GradientStops = new GradientStopCollection(colours.Select((brush, index) => new GradientStop(brush.Color, (double)index / (colours.Length - 1))))
-        };
-        source.Items.Add(new SourceOption(all, allSwatch, ""));
+        source.Items.Add(new SourceOption(all, AllSourcesSwatch(sources), ""));
         foreach (var item in sources)
             source.Items.Add(new SourceOption(item.Name, UI.Brush(item.Colour), item.Subscription ? "   " + Subscription : ""));
         source.SelectedIndex = selected is { Count: 1 } ? sources.FindIndex(x => selected.Contains(x.Id)) + 1 : 0;
@@ -310,7 +321,7 @@ internal sealed class UsageHistoryWindow : Window
         controls.Add(source);
         if (sources.Any(x => x.Subscription))
         {
-            var check = Chip("", _subscriptions, () => { _subscriptions = !_subscriptions; Render(); });
+            var check = Chip("", _subscriptions, () => { _subscriptionsChip = !_subscriptions; Render(); });
             check.Content = Glyph("\uE8C7", 14);
             check.Margin = new Thickness(8, 0, 0, 0);
             check.Padding = new Thickness(8, 4, 8, 4);
@@ -355,6 +366,33 @@ internal sealed class UsageHistoryWindow : Window
         }
         source.HorizontalContentAlignment = HorizontalAlignment.Left;
         return (bar, controls);
+    }
+
+    private Brush AllSourcesSwatch(List<HistorySource> sources)
+    {
+        if (sources.Count == 0) return UI.Brush(_p.Accent);
+        if (sources.Count == 1) return UI.Brush(sources[0].Colour);
+
+        var center = new Point(1, 1);
+        var drawing = new DrawingGroup();
+        drawing.Children.Add(new GeometryDrawing(UI.Brush(sources[0].Colour), null, new EllipseGeometry(center, 1, 1)));
+        var sweep = 2 * Math.PI / sources.Count;
+        Point Edge(int index) => new(1 + Math.Sin(index * sweep), 1 - Math.Cos(index * sweep));
+        for (var i = 1; i < sources.Count; i++)
+        {
+            var wedge = new StreamGeometry();
+            using (var path = wedge.Open())
+            {
+                path.BeginFigure(center, true, true);
+                path.LineTo(Edge(i), false, false);
+                path.ArcTo(Edge(i + 1), new Size(1, 1), 0, false, SweepDirection.Clockwise, false, false);
+            }
+            drawing.Children.Add(new GeometryDrawing(UI.Brush(sources[i].Colour), null, wedge));
+        }
+
+        var swatch = new DrawingBrush(drawing);
+        swatch.Freeze();
+        return swatch;
     }
 
     private DataTemplate SourceTemplate()
@@ -563,13 +601,7 @@ internal sealed class UsageHistoryWindow : Window
         rows.Sum(d => d.MeasuredMs) is > 0 and var ms ? rows.Sum(d => d.MeasuredOutput) * 1000.0 / ms : null;
     private static string SpeedLabel(double? speed) => speed is { } value ? value.ToString("0") + " tok/s" : "—";
     // Three significant digits like agent-speed: 2.89M, 18.4k, 142M.
-    private static string Count(double count)
-    {
-        if (count < 999.5) return count.ToString("0");
-        var (scaled, suffix) = count >= 999_500_000 ? (count / 1e9, "B") : count >= 999_500 ? (count / 1e6, "M") : (count / 1e3, "k");
-        var shown = scaled < 10 ? Math.Floor(scaled * 100) / 100 : scaled < 100 ? Math.Floor(scaled * 10) / 10 : Math.Floor(scaled);
-        return shown.ToString(scaled < 10 ? "0.00" : scaled < 100 ? "0.0" : "0", CultureInfo.InvariantCulture) + suffix;
-    }
+    private static string Count(double count) => SpeedFormat.Usage(count);
     // In the display currency of the app (Converter's base) at the last known rate; dollars when no rate is known.
     private string Money(decimal cost)
     {
@@ -950,9 +982,12 @@ internal sealed class UsageHistoryWindow : Window
     {
         var row = new DockPanel();
         var state = _app.SpeedHistoryHub.State;
-        _updatedAt = state.Kind == HistoryStateKind.Ready ? state.UpdatedAt ?? DateTimeOffset.Now : null;
+        var quiet = state.Kind == HistoryStateKind.Analyzing && _quietRefresh is { } requested
+            && DateTimeOffset.Now - requested < TimeSpan.FromMinutes(2) && _updatedAt.HasValue;
+        if (!quiet) _updatedAt = state.Kind == HistoryStateKind.Ready ? state.UpdatedAt ?? DateTimeOffset.Now : null;
         var status = state.Kind switch
         {
+            HistoryStateKind.Analyzing when quiet => UpdatedText(),
             HistoryStateKind.Analyzing => Loc.T($"正在分析… {Math.Round(state.Progress * 100)}%（{state.FilesDone}/{state.FilesTotal} 个文件）", $"Analysing… {Math.Round(state.Progress * 100)}% ({state.FilesDone}/{state.FilesTotal} files)"),
             HistoryStateKind.Ready => UpdatedText(),
             HistoryStateKind.Failed => Loc.T("分析失败 ", "Analysis failed ") + state.Error,

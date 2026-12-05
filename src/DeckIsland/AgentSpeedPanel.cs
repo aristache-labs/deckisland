@@ -289,7 +289,7 @@ public partial class MainWindow
             if (!hasToday && live <= 0) continue;
             var rate = SpeedText(live >= 0.5 ? SpeedFormat.Tokens(live) + " tok/s" : "–", 11.5, live >= 0.5 ? Look.Primary : Look.Secondary, live >= 0.5 ? FontWeights.SemiBold : FontWeights.Normal);
             rate.TextAlignment = TextAlignment.Right; rate.HorizontalAlignment = HorizontalAlignment.Right;
-            var output = SpeedText(SpeedFormat.Tokens(totals?.Output ?? 0), 11, Look.Secondary);
+            var output = SpeedText(SpeedFormat.Usage(totals?.Output ?? 0), 11, Look.Secondary);
             var title = new StackPanel { Orientation = Orientation.Horizontal, Children = { SpeedDot(colour), SpeedText(name, 12.5, Look.Primary) } };
             var block = SpeedSourceGrid();
             block.Margin = new Thickness(0, 15, 0, 0);
@@ -485,8 +485,8 @@ public partial class MainWindow
         today.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); today.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         (string Label, string Value)[] cells =
         [
-            (Loc.T("输出", "Output"), SpeedFormat.Tokens(s.Today.Output)),
-            (Loc.T("输入（含缓存）", "Input (incl. cache)"), SpeedFormat.Tokens(s.Today.Input)),
+            (Loc.T("输出", "Output"), SpeedFormat.Usage(s.Today.Output)),
+            (Loc.T("输入（含缓存）", "Input (incl. cache)"), SpeedFormat.Usage(s.Today.Input)),
             (Loc.T("请求", "Requests"), s.Today.Requests.ToString("N0", CultureInfo.CurrentUICulture)),
             (Loc.T("平均速度", "Average speed"), Math.Round(s.AverageSpeed) + " tok/s")
         ];
@@ -494,6 +494,7 @@ public partial class MainWindow
         {
             if (i % 2 == 0) today.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var cell = new StackPanel { Margin = new Thickness(0, 2, 38, 6), Children = { SpeedText(cells[i].Label, 11, Look.Secondary), SpeedText(cells[i].Value, 17, Look.Primary, FontWeights.SemiBold) } };
+            if (i < 2) cell.ToolTip = (i == 0 ? s.Today.Output : s.Today.Input).ToString("N0", CultureInfo.CurrentCulture);
             today.Children.Add(At(cell, i / 2, i % 2));
         }
         // The day's peak with its time, and its cost at API prices with an info button that says what the cost is, under the orb.
@@ -503,7 +504,8 @@ public partial class MainWindow
         _speedPagePills!.Children.Clear();
         var pills = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Margin = new Thickness(0, 6, 0, 0) };
         var peak = SpeedPill(Loc.T("峰值", "Peak"), Math.Round(s.TodayPeak) + " tok/s", peakAt, null);
-        var spend = SpeedPill(Loc.T("费用", "Cost"), SpeedMoneyText(s.TodayCostUsd), "", SpeedCostInfo());
+        var cost = s.TodayCostBySource.Where(p => CountsSpeedCost(p.Key)).Sum(p => p.Value);
+        var spend = SpeedPill(Loc.T("费用", "Cost"), SpeedMoneyText(cost), "", SpeedCostInfo(s));
         peak.Margin = new Thickness(0, 0, 4, 0); spend.Margin = new Thickness(4, 0, 0, 0);
         pills.Children.Add(peak); pills.Children.Add(spend);
         _speedPagePills.Children.Add(pills);
@@ -512,7 +514,9 @@ public partial class MainWindow
     // The note the cost's info button opens: what the figure is, which sources are subscriptions, and the rate it was converted at.
     private FrameworkElement? _speedCostIcon;
 
-    private FrameworkElement SpeedCostInfo()
+    private bool CountsSpeedCost(string source) => Shared.SpeedCountSubscriptions || !Shared.SpeedSubscriptions.Contains(source);
+
+    private FrameworkElement SpeedCostInfo(SpeedSnapshot snapshot)
     {
         var button = new Border
         {
@@ -521,7 +525,8 @@ public partial class MainWindow
             Child = new TextBlock { Text = "i", FontSize = 9, FontWeight = FontWeights.SemiBold, Foreground = UI.Brush(Look.Secondary), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
         };
         AutomationProperties.SetName(button, Loc.T("今天的费用，API 等价", "Today's cost, API-equivalent"));
-        var subscriptions = string.Join(", ", SpeedSourceRows.Where(row => SpeedQuotaProvider(row.Id) is { } quota && Snapshots.FirstOrDefault(p => p.Id == quota)?.Quotas.Count > 0).Select(row => row.Name));
+        var subscriptions = string.Join(", ", SpeedSourceRows.Where(row =>
+            snapshot.TodayBySource.ContainsKey(row.Id) && !CountsSpeedCost(row.Id)).Select(row => row.Name));
         var rate = Shared.ConverterBaseCurrency == "USD" ? "" : _app.Rates.Convert(1m, "USD", Shared.ConverterBaseCurrency) is { } one
             ? "\n$1 = " + SpeedSymbol(one, Shared.ConverterBaseCurrency) + (_app.Rates.UpdatedAt is { } at ? " · " + at.LocalDateTime.ToString("d", CultureInfo.CurrentUICulture) : "") : "";
         var body = new StackPanel { MaxWidth = 300, Margin = new Thickness(12, 10, 12, 10) };

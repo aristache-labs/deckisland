@@ -163,6 +163,7 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
     // Whether a source is read at all (Settings > Data sources); what a turned-off source already counted stays until the day ends.
     public Func<string, bool> Enabled { get; set; } = _ => true;
     private long _peakDay;
+    private (double Value, long At)? _measuredPeak;
     // Today's peak per caller (each orb and the page count their own sources), and when it was set.
     private readonly Dictionary<string, (double Value, long At)> _peaks = [];
 
@@ -174,6 +175,7 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
         {
             if (_responses.TryGetValue(response.Key, out var old) && old.AgentKey != response.AgentKey) return false;
             _responses[response.Key] = response;
+            _measuredPeak = null;
             return true;
         }
     }
@@ -225,7 +227,7 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
             }
 
             var day = todayStartMs;
-            if (day != _peakDay) { _peakDay = day; _peaks.Clear(); }
+            if (day != _peakDay) { _peakDay = day; _peaks.Clear(); _measuredPeak = null; }
             var peak = _peaks.GetValueOrDefault(peakKey);
             if (live > peak.Value) _peaks[peakKey] = peak = (live, nowMs);
 
@@ -242,6 +244,11 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
             var today = _responses.Values.Where(r => r.EndMs >= todayStartMs && Wanted(r.Source)).ToList();
             var perSource = today.GroupBy(r => r.Source).ToDictionary(g => g.Key, g => Totals(g));
             var measuredToday = today.Where(r => r.Measured).ToList();
+            if (source is null)
+            {
+                _measuredPeak ??= MeasuredDayPeak(measuredToday, todayStartMs);
+                if (_measuredPeak.Value.Value >= peak.Value) peak = _measuredPeak.Value;
+            }
             var duration = measuredToday.Sum(r => r.DurationMs / 1000.0);
             var known = costSegments.Count == 0 ? 1 : KnownShare(nowMs, Wanted);
             var costBySource = today.GroupBy(r => r.Source).ToDictionary(g => g.Key, g => g.Sum(Cost));
@@ -264,6 +271,28 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
             { Rows = rows, Perf = perf, Signals = signals, TodayCostUsd = costBySource.Values.Sum(), TodayCostBySource = costBySource, TodayPeakAtMs = peak.At,
               LiveByAgent = agents.ToDictionary(a => a.Key, a => Sum(segments.Where(x => x.Agent == a.Key).ToList(), nowMs - WindowMs, nowMs) is var (m, e) ? (m + e) / (WindowMs / 1000.0) : 0) };
         }
+    }
+
+    private static (double Value, long At) MeasuredDayPeak(List<SpeedResponse> responses, long dayStartMs)
+    {
+        var buckets = new SortedDictionary<long, double>();
+        foreach (var response in responses)
+        {
+            var start = Math.Max(dayStartMs, response.EffectiveStartMs);
+            for (var second = start / 1000; second * 1000 < response.EndMs; second++)
+            {
+                var overlap = Math.Min((second + 1) * 1000, response.EndMs) - Math.Max(second * 1000, start);
+                buckets[second] = buckets.GetValueOrDefault(second) + (double)response.Output * overlap / response.DurationMs;
+            }
+        }
+
+        (double Value, long At) peak = default;
+        foreach (var (second, tokens) in buckets)
+        {
+            var speed = (tokens + buckets.GetValueOrDefault(second - 1) + buckets.GetValueOrDefault(second - 2)) / 3;
+            if (speed > peak.Value) peak = (speed, (second + 1) * 1000);
+        }
+        return peak;
     }
 
     private static SpeedTotals Totals(IEnumerable<SpeedResponse> responses) =>
