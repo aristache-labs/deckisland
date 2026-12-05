@@ -125,8 +125,7 @@ public sealed partial class SettingsWindow
     {
         var shown = !S.SpeedQuotaHidden.Contains(id);
         var toggle = Toggle(shown, title, value => { Change(s => { s.SpeedQuotaHidden.Remove(id); if (!value) s.SpeedQuotaHidden.Add(id); }); ShowPage(AgentSpeedSourcesPage); });
-        var icon = AgentSpeedSettingsIcon("M 2,4.5 H 14 M 2,8 H 14 M 2,11.5 H 9", 20);
-        icon.Margin = new Thickness(0, 0, 4, 0);
+        var icon = AgentSpeedSettingsIcon("M 2,4.5 H 14 M 2,8 H 14 M 2,11.5 H 9");
         var name = TextLine(title, 13, TextPrimary, FontWeights.SemiBold);
         var note = TextLine(help, 12, TextTertiary); note.TextWrapping = TextWrapping.Wrap; note.Margin = new Thickness(0, 3, 0, 0);
         var text = new StackPanel { Children = { name, note } };
@@ -145,8 +144,7 @@ public sealed partial class SettingsWindow
         var title = Loc.T("通过状态栏显示 Claude Code 配额", "Show Claude Code quota through its status line");
         var toggle = Toggle(on, title, value => SetStatusLine(value));
         toggle.IsEnabled = available || on;
-        var icon = AgentSpeedSettingsIcon("M 2,4.5 H 14 M 2,8 H 14 M 2,11.5 H 9", 20);
-        icon.Margin = new Thickness(0, 0, 4, 0);
+        var icon = AgentSpeedSettingsIcon("M 2,4.5 H 14 M 2,8 H 14 M 2,11.5 H 9");
         var help = Loc.T("Claude Code 只会把配额交给状态栏命令。开启后，DeckIsland 会让 Claude Code 的状态栏先运行一个小助手把配额保存在本机，再照常运行你自己的状态栏；关闭会恢复原样。只有在终端里运行的 Claude Code 才有状态栏，桌面版的 Code 标签没有。",
             "Claude Code hands its quota only to a status line command. When this is on, DeckIsland points Claude Code's status line at a small helper that saves the quota on this computer and still shows your own status line; turning it off restores it. Only Claude Code in a terminal runs a status line, not Desktop's Code tab.");
         if (!available) help += Environment.NewLine + Loc.T("这个版本没有带状态栏助手，所以无法开启。", "This build does not include the status line helper, so it cannot be turned on.");
@@ -206,9 +204,9 @@ public sealed partial class SettingsWindow
         {
             var exists = Directory.Exists(folder);
             var shown = (folder.StartsWith(home, StringComparison.OrdinalIgnoreCase) ? "~" + folder[home.Length..] : folder).Replace('/', '\\');
-            var icon = AgentSpeedSettingsIcon("M 1.5,4 H 6 L 7.5,5.5 H 14.5 V 13 H 1.5 Z", 22,
+            var icon = AgentSpeedSettingsIcon("M 1.5,4 H 6 L 7.5,5.5 H 14.5 V 13 H 1.5 Z",
                 exists ? "#F6C453" : "#9A8040", filled: true);
-            icon.Margin = new Thickness(0, 0, 8, 0);
+            icon.Margin = new Thickness(0, 0, 6, 0);
             var path = new StackPanel { Orientation = Orientation.Horizontal, Children = { TextLine(shown, 13, exists ? TextPrimary : TextSecondary, FontWeights.Normal) } };
             if (defaults.Contains(folder, StringComparer.OrdinalIgnoreCase))
                 path.Children.Add(new Border { Background = UI.Brush(_palette.Inset), CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 1, 8, 2), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Child = TextLine(Loc.T("默认", "Default"), 11, TextSecondary) });
@@ -240,14 +238,14 @@ public sealed partial class SettingsWindow
         var title = TextLine(Loc.T("使用历史", "Usage History"), 13, TextPrimary, FontWeights.SemiBold);
         var note = TextLine(Loc.T("只保存每天的合计和各模型每天的性能数据——绝不保存请求或对话内容。", "Only daily totals and each model's daily performance figures are kept — never requests or conversation content."), 12, TextTertiary);
         note.TextWrapping = TextWrapping.Wrap; note.Margin = new Thickness(0, 3, 0, 10);
-        var open = ActionButton(Loc.T("使用历史…", "Usage History…"), () => UsageHistoryWindow.Open(_app, null));
-        var clear = ActionButton(Loc.T("清除历史…", "Clear History…"), () =>
+        var open = AgentSpeedButton(Loc.T("使用历史…", "Usage History…"), () => UsageHistoryWindow.Open(_app, null));
+        var clear = AgentSpeedButton(Loc.T("清除历史…", "Clear History…"), () =>
         {
             if (Confirm(Loc.T("清除历史", "Clear History"), Loc.T("清除全部历史？它会根据仍然存在的日志重新计算；日志已被删除的日期无法恢复。网络流量历史也会一并清除，且无法从日志重建。", "Clear all history? It will be recomputed from the logs that still exist; days whose logs were deleted cannot be recovered. Network traffic history is cleared too and can't be rebuilt from logs."), Loc.T("清除", "Clear")))
                 _app.ClearSpeedHistory();
         });
         clear.Margin = new Thickness(8, 0, 0, 0);
-        var icon = AgentSpeedSettingsIcon("M 8,1.5 A 6.5,6.5 0 1 1 1.5,8 M 1.5,3 V 8 H 6.5 M 8,4.5 V 8 L 10.5,9.5", 24);
+        var icon = AgentSpeedSettingsIcon("M 8,1.5 A 6.5,6.5 0 1 1 1.5,8 M 1.5,3 V 8 H 6.5 M 8,4.5 V 8 L 10.5,9.5");
         icon.Margin = new Thickness(0, 0, 10, 0);
         var row = new DockPanel();
         DockPanel.SetDock(icon, Dock.Left); row.Children.Add(icon);

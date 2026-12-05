@@ -45,7 +45,7 @@ public sealed partial class SettingsWindow
         _ => Loc.T("36 颗 LED 随速度逐个点亮。默认样式。", "36 LEDs light up as the speed climbs. The default.")
     };
 
-    private Image AgentSpeedSettingsIcon(string glyph, double size, string? colour = null, bool filled = false)
+    private Image AgentSpeedSettingsIcon(string glyph, string? colour = null, bool filled = false)
     {
         var brush = UI.Brush(colour ?? TextPrimary);
         var pen = new Pen(brush, 1.35)
@@ -56,7 +56,7 @@ public sealed partial class SettingsWindow
         image.Freeze();
         return new Image
         {
-            Source = image, Width = size, Height = size, Stretch = Stretch.Uniform,
+            Source = image, Width = 24, Height = 24, Stretch = Stretch.Uniform,
             VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left, IsHitTestVisible = false
         };
     }
@@ -83,9 +83,9 @@ public sealed partial class SettingsWindow
         Target.Children.Add(AgentSpeedCard(AgentSpeedRow("M 2,12 A 6,6 0 1 1 14,12 M 8,12 L 12,5",
             Loc.T("满格速度", "Full-scale speed"), Loc.T("圆环亮满时的 token/秒。", "The tokens per second at which an orb is full."),
             ProfileCombo(Loc.T("满格速度", "Full-scale speed"), [.. SpeedRedlines.Select(v => v + " tok/s")], Math.Max(0, Array.IndexOf(SpeedRedlines, S.SpeedRedline)), index => Change(s => s.SpeedRedline = SpeedRedlines[index]), width: 150)), 16));
-        Target.Children.Add(OptionsCard(AgentSpeedSettingsIcon("M 8,1 A 7,7 0 1 1 7.99,1 M 8,4 A 4,4 0 1 1 7.99,4", 18), Loc.T("圆环", "Orbs") + "   " + orbs.Count + " / " + DeckSettings.SpeedOrbMax, Loc.T("每个圆环统计自己的来源，并有自己的样式和单位。", "Each orb counts its own sources and has its own style and unit."), OrbList(orbs, available)));
-        Target.Children.Add(OptionsCard(AgentSpeedSettingsIcon("M 8,2 L 15,6 L 8,10 L 1,6 Z M 1,10 L 8,14 L 15,10", 18), Loc.T("来源：", "Sources: ") + SpeedOrbName(orb, available), "", SourceChecks(orb, available)));
-        Target.Children.Add(OptionsCard(AgentSpeedSettingsIcon("M 2,12 L 10,4 L 13,7 L 5,15 H 2 Z M 11,2 L 13,0 M 14,4 H 16 M 5,3 V 6 M 3.5,4.5 H 6.5", 18), Loc.T("样式", "Style"), "", StyleCards(orb)));
+        Target.Children.Add(OptionsCard(AgentSpeedSettingsIcon("M 8,1 A 7,7 0 1 1 7.99,1 M 8,4 A 4,4 0 1 1 7.99,4"), Loc.T("圆环", "Orbs") + "   " + orbs.Count + " / " + DeckSettings.SpeedOrbMax, Loc.T("每个圆环统计自己的来源，并有自己的样式和单位。", "Each orb counts its own sources and has its own style and unit."), OrbList(orbs, available)));
+        Target.Children.Add(OptionsCard(AgentSpeedSettingsIcon("M 8,2 L 15,6 L 8,10 L 1,6 Z M 1,10 L 8,14 L 15,10"), Loc.T("来源：", "Sources: ") + SpeedOrbName(orb, available), "", SourceChecks(orb, available)));
+        Target.Children.Add(OptionsCard(AgentSpeedSettingsIcon("M 2,12 L 10,4 L 13,7 L 5,15 H 2 Z M 11,2 L 13,0 M 14,4 H 16 M 5,3 V 6 M 3.5,4.5 H 6.5"), Loc.T("样式", "Style"), "", StyleCards(orb)));
     }
 
     // Changes the chosen orb, found again by its id.

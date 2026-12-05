@@ -157,7 +157,7 @@ public sealed partial class SettingsWindow
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        if (glyph is not null) row.Children.Add(AgentSpeedSettingsIcon(glyph, 24));
+        if (glyph is not null) row.Children.Add(AgentSpeedSettingsIcon(glyph));
         var heading = TextLine(title, 13, TextPrimary, FontWeights.SemiBold);
         heading.TextWrapping = TextWrapping.Wrap;
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { heading } };
