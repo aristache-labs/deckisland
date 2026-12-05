@@ -128,7 +128,7 @@ public partial class MainWindow
     // Preview Effects: a 20 s sweep through every tier, on the orbs of the collapsed row.
     internal void StartSpeedDemo()
     {
-        _speedDemoStart = Environment.TickCount64; _speedDemoStep = 0; _speedHidden = false;
+        _speedDemoStart = Environment.TickCount64; _speedDemoStep = 0; _speedPageDemoStep = 0; _speedHidden = false;
         if (Settings.ShowsAgentSpeed(EffectiveStyle)) RenderCompact();
     }
 

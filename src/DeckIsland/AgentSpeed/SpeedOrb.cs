@@ -261,9 +261,18 @@ internal sealed partial class SpeedOrb : FrameworkElement
         var face = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
         var value = new FormattedText(Number, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, face, 0.24 * S, Fill(Alpha(Colors.White, 0.96)), dpi);
         var unit = new FormattedText(Unit.Length > 0 ? Unit : Title, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, face, Math.Max(6, 0.072 * S), Fill(Alpha(Colors.White, 0.55)), dpi);
-        var top = _c.Y - (value.Height + unit.Height) / 2;
+        // With both a unit and a title (the page's orb), the title follows under the unit in the heat colour, tracked out (DESIGN 2 layer 6).
+        FormattedText? title = null;
+        if (Unit.Length > 0 && Title.Length > 0)
+        {
+            title = new FormattedText(Title, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, face, Math.Max(6, 0.062 * S), Fill(HeatColor(_h)), dpi);
+            title.SetFontWeight(FontWeights.SemiBold);
+            title.MaxTextWidth = 0.58 * S; title.MaxLineCount = 1; title.Trimming = TextTrimming.CharacterEllipsis;
+        }
+        var top = _c.Y - (value.Height + unit.Height + (title?.Height ?? 0)) / 2;
         dc.DrawText(value, new Point(_c.X - value.Width / 2, top));
         dc.DrawText(unit, new Point(_c.X - unit.Width / 2, top + value.Height));
+        if (title is not null) dc.DrawText(title, new Point(_c.X - title.Width / 2, top + value.Height + unit.Height + 0.01 * S));
     }
 
     // ---- palette and drawing helpers ----

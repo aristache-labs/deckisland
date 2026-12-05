@@ -797,8 +797,8 @@ public sealed class DeckSettings
     public bool ModulesPage { get; set; } = true;
     // The Agent Speed page (AgentSpeedPanel.cs): the live speed, its last minutes, the sources, the working agents and today.
     public bool AgentSpeedPage { get; set; } = true;
-    public double AgentSpeedWidth { get; set; } = 760;
-    public double AgentSpeedHeight { get; set; } = 340;
+    public double AgentSpeedWidth { get; set; } = 720;
+    public double AgentSpeedHeight { get; set; } = 300;
     // How many seconds of the live chart the page shows: 60, 120 or 300.
     public int AgentSpeedSpan { get; set; } = 120;
     public double ModulesWidth { get; set; } = 480;

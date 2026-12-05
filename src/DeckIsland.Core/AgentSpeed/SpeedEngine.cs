@@ -41,6 +41,48 @@ public sealed record SpeedSnapshot(double Live, double EstimatedShare, double Co
     public double TodayCostUsd { get; init; }
     public IReadOnlyDictionary<string, double> TodayCostBySource { get; init; } = new Dictionary<string, double>();
     public long TodayPeakAtMs { get; init; }
+    // Each working agent's live output speed, by agent key.
+    public IReadOnlyDictionary<string, double> LiveByAgent { get; init; } = new Dictionary<string, double>();
+
+    // A made-up reading of a whole session for Preview Effects on the page: the curve of SpeedDemo `seconds` into the demo, the five
+    // minutes before it as the chart's history, three sources and four agents sharing the speed, and growing totals.
+    public static SpeedSnapshot DemoFull(double seconds, double redline)
+    {
+        double At(double t) => t < 0 ? 0 : SpeedDemo.Value(t, redline);
+        var live = At(seconds);
+        var buckets = new List<SpeedBucket>(SpeedEngine.BucketCount);
+        for (var k = SpeedEngine.BucketCount - 1; k >= 0; k--)
+        {
+            var v = At(seconds - k);
+            // The newest seconds are the engine's estimate until the responses land.
+            buckets.Add(k < 4 ? new SpeedBucket(v * 0.4, v * 0.6) : new SpeedBucket(v, 0));
+        }
+        (string Source, double Share, string Project, string Model, SpeedPhase Phase)[] shares =
+        [
+            (SpeedSources.Codex, 0.45, "rocket", "gpt-6.2-sol", SpeedPhase.Generating),
+            (SpeedSources.ClaudeCode, 0.30, "nova", "claude-opus-5-5", SpeedPhase.Generating),
+            (SpeedSources.ClaudeCode, 0.15, "nova", "claude-sonnet-5-5", SpeedPhase.Generating),
+            (SpeedSources.ClaudeDesktop, 0.10, "deckisland", "claude-opus-5-5", seconds > 9 ? SpeedPhase.Tools : SpeedPhase.Generating)
+        ];
+        var agents = shares.Select((x, i) => new SpeedAgent("demo" + i, x.Source, x.Project, x.Model, x.Phase, 0, null, 0)).ToList();
+        var byAgent = shares.Select((x, i) => ("demo" + i, live * x.Share)).ToDictionary(x => x.Item1, x => x.Item2);
+        var bySource = shares.GroupBy(x => x.Source).ToDictionary(g => g.Key, g => live * g.Sum(x => x.Share));
+        var grown = 1 + seconds / SpeedDemo.Seconds;
+        var perSource = new Dictionary<string, SpeedTotals>
+        {
+            [SpeedSources.Codex] = new((long)(18 * grown), (long)(9_400_000 * grown), (long)(41_000 * grown)),
+            [SpeedSources.ClaudeCode] = new((long)(12 * grown), (long)(7_100_000 * grown), (long)(26_000 * grown)),
+            [SpeedSources.ClaudeDesktop] = new((long)(9 * grown), (long)(4_600_000 * grown), (long)(16_000 * grown))
+        };
+        var cost = new Dictionary<string, double> { [SpeedSources.Codex] = 0.9 * grown, [SpeedSources.ClaudeCode] = 4.1 * grown, [SpeedSources.ClaudeDesktop] = 2.3 * grown };
+        var total = new SpeedTotals(perSource.Values.Sum(t => t.Requests), perSource.Values.Sum(t => t.Input), perSource.Values.Sum(t => t.Output));
+        var peak = Enumerable.Range(0, (int)seconds + 1).Max(t => At(t));
+        return new SpeedSnapshot(live, 0.4, live * 0.00001, 1, agents.Count(a => a.Phase == SpeedPhase.Generating), agents.Count(a => a.Phase == SpeedPhase.Tools),
+            peak, buckets, total, 118, bySource, perSource, agents)
+        {
+            TodayCostUsd = cost.Values.Sum(), TodayCostBySource = cost, TodayPeakAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), LiveByAgent = byAgent
+        };
+    }
 
     // A made-up reading for Preview Effects.
     public static SpeedSnapshot Demo(double live) => new(live, 0, live * 0.00001, 1, live > 0 ? 1 : 0, 0, live, [], SpeedTotals.Empty, live,
@@ -137,9 +179,9 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
             var peak = _peaks.GetValueOrDefault(peakKey);
             if (live > peak.Value) _peaks[peakKey] = peak = (live, nowMs);
 
-            var buckets = new List<SpeedBucket>(BucketCount);
+            var buckets = new List<SpeedBucket>(SpeedEngine.BucketCount);
             var lastSecond = nowMs / 1000;
-            for (var k = BucketCount - 1; k >= 0; k--)
+            for (var k = SpeedEngine.BucketCount - 1; k >= 0; k--)
             {
                 var from = (lastSecond - k) * 1000;
                 var (m, e) = Sum(segments, from, Math.Min(from + 1000, nowMs));
@@ -156,7 +198,8 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
             return new SpeedSnapshot(live, share, costRate, known,
                 agents.Count(a => a.Phase == SpeedPhase.Generating), agents.Count(a => a.Phase == SpeedPhase.Tools),
                 peak.Value, buckets, Totals(today), duration > 0 ? measuredToday.Sum(r => r.Output) / duration : 0, bySource, perSource, agents)
-            { TodayCostUsd = costBySource.Values.Sum(), TodayCostBySource = costBySource, TodayPeakAtMs = peak.At };
+            { TodayCostUsd = costBySource.Values.Sum(), TodayCostBySource = costBySource, TodayPeakAtMs = peak.At,
+              LiveByAgent = agents.ToDictionary(a => a.Key, a => Sum(segments.Where(x => x.Agent == a.Key).ToList(), nowMs - WindowMs, nowMs) is var (m, e) ? (m + e) / (WindowMs / 1000.0) : 0) };
         }
     }
 
@@ -174,7 +217,7 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
     }
 
     // value per millisecond over [from, to]: measured, or estimated from a reference speed.
-    private readonly record struct Segment(long From, long To, double PerMs, bool Estimated);
+    private readonly record struct Segment(long From, long To, double PerMs, bool Estimated, string Agent = "");
 
     private List<Segment> Segments(long nowMs, Func<SpeedResponse, double> value, Func<string, bool> wanted)
     {
@@ -182,16 +225,16 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
         foreach (var r in _responses.Values)
         {
             if (!wanted(r.Source) || r.EndMs < nowMs - 20 * 60_000) continue;
-            if (r.Measured) list.Add(new Segment(r.EffectiveStartMs, r.EndMs, value(r) / r.DurationMs, false));
+            if (r.Measured) list.Add(new Segment(r.EffectiveStartMs, r.EndMs, value(r) / r.DurationMs, false, r.AgentKey));
             else if (r.Unmeasured && Reference(r.AgentKey, r.Model, r.Source, nowMs, value) is { } speed)
-                list.Add(new Segment(r.EffectiveStartMs, r.EndMs, speed / 1000, true));
+                list.Add(new Segment(r.EffectiveStartMs, r.EndMs, speed / 1000, true, r.AgentKey));
         }
         foreach (var a in _agents.Values)
         {
             if (!wanted(a.Source) || a.Phase != SpeedPhase.Generating || a.InFlightStartMs is not { } start || nowMs - a.LastLineMs > StaleAgentMs) continue;
             var lastEnd = _responses.Values.Where(r => r.AgentKey == a.Key).Select(r => r.EndMs).DefaultIfEmpty(0).Max();
             if (Reference(a.Key, a.Model, a.Source, nowMs, value) is { } speed)
-                list.Add(new Segment(Math.Max(start, lastEnd), nowMs, speed / 1000, true));
+                list.Add(new Segment(Math.Max(start, lastEnd), nowMs, speed / 1000, true, a.Key));
         }
         return list;
     }
