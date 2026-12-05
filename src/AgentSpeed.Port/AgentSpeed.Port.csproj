@@ -13,4 +13,8 @@
   <ItemGroup>
     <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="assets\prices.json" LogicalName="AgentSpeed.Prices.json" />
+    <EmbeddedResource Include="assets\currencies.json" LogicalName="AgentSpeed.Currencies.json" />
+  </ItemGroup>
 </Project>

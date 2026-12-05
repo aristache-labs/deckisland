@@ -39,7 +39,8 @@ public partial class MainWindow
     }
 
     // The Today and Week rows open the Usage History window, with the row's app chosen.
-    internal void OpenModelDetails(ProviderId provider, int days) => UsageHistoryWindow.Open(_app, provider, days);
+    internal void OpenModelDetails(ProviderId provider, int days) => UsageHistoryWindow.Open(_app,
+        provider switch { ProviderId.Codex => ["codex"], ProviderId.Claude => ["claude-code", "claude-desktop"], _ => null }, days);
 
     private void ResetModelScroll() { _modelScroll?.ScrollToTop(); _modelScroll = null; _modelScrollOffset = 0; }
     internal void ToggleModelApp(ProviderId provider)

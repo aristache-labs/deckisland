@@ -60,3 +60,20 @@ public enum AgentPhase
     Tools,
     Idle,
 }
+
+public readonly record struct TokenTotals(
+    long Requests = 0,
+    long Input = 0,
+    long CachedInput = 0,
+    long CacheWriteInput = 0,
+    long Output = 0,
+    long Reasoning = 0)
+{
+    public long Total => Input + Output;
+
+    public static TokenTotals Zero => default;
+
+    public static TokenTotals operator +(TokenTotals a, TokenTotals b) => new(
+        a.Requests + b.Requests, a.Input + b.Input, a.CachedInput + b.CachedInput, a.CacheWriteInput + b.CacheWriteInput,
+        a.Output + b.Output, a.Reasoning + b.Reasoning);
+}

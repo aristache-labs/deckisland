@@ -306,6 +306,7 @@ public partial class App : Application
         // Kept now, off the UI thread: the worker may not run again before the app ends (the page closed).
         if (resumed.Count > 0 || DeviceReadStore.Book.Dirty) ThreadPool.QueueUserWorkItem(_ => DeviceReadStore.Save());
         Settings = settings;
+        SpeedHistorySettingsChanged();
         // Every other profile's settings are made again from the new ones as panels ask for them.
         _profileSettings.Clear();
         RefreshHoldingRule();

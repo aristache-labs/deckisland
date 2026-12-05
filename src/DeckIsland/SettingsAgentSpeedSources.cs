@@ -35,6 +35,7 @@ public sealed partial class SettingsWindow
         [
             (PortFamily.Codex, "Codex", [(SpeedSources.Codex, "Codex")]),
             (PortFamily.Claude, "Claude", [(SpeedSources.ClaudeCode, "Claude Code"), (SpeedSources.ClaudeDesktop, Loc.T("Claude 桌面版", "Claude Desktop"))]),
+            (PortFamily.OpenCode, "OpenCode", [(SpeedSources.OpenCode, "OpenCode")]),
             (PortFamily.Gemini, "Gemini CLI", [("gemini", "Gemini CLI")]),
             (PortFamily.Antigravity, "Antigravity", [("antigravity", "Antigravity")]),
             (PortFamily.Kimi, "Kimi Code CLI", [("kimi", "Kimi Code CLI")]),

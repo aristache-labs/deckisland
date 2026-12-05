@@ -8,6 +8,15 @@ public enum HistoryRange { Today, Yesterday, Days7, Days30, Days90, ThisYear, Al
 // One local day of one source (or, after Merge, of several). Input counts fresh and cached input together, as agent-speed does.
 public sealed record HistoryDay(DateTime Date, string Source, long Requests, long FreshInput, long CacheRead, long CacheWrite, long Output, decimal Cost, IReadOnlyList<string> Models)
 {
+    // Reasoning is part of Output. Measured output and time are the responses with a timed interval; Peak is only known for days seen live.
+    public long Reasoning { get; init; }
+    public long MeasuredOutput { get; init; }
+    public long MeasuredMs { get; init; }
+    public double? Peak { get; init; }
+    public int Agents { get; init; }
+    public long Unfinalized { get; init; }
+    // Σ measured output ÷ Σ measured time, never an average of daily averages.
+    public double? AverageSpeed => MeasuredMs > 0 ? MeasuredOutput / (MeasuredMs / 1000.0) : null;
     public long Input => FreshInput + CacheRead + CacheWrite;
     public double? CacheHitPercent => Input > 0 ? CacheRead * 100.0 / Input : null;
 }
@@ -55,15 +64,21 @@ public static class UsageHistory
     // Rows of several sources become one row per day, labelled source.
     public static List<HistoryDay> Merge(IEnumerable<HistoryDay> rows, string source) =>
         rows.GroupBy(r => r.Date).OrderBy(g => g.Key).Select(g => new HistoryDay(g.Key, source, g.Sum(r => r.Requests), g.Sum(r => r.FreshInput), g.Sum(r => r.CacheRead),
-            g.Sum(r => r.CacheWrite), g.Sum(r => r.Output), g.Sum(r => r.Cost), g.SelectMany(r => r.Models).Distinct().ToArray())).ToList();
+            g.Sum(r => r.CacheWrite), g.Sum(r => r.Output), g.Sum(r => r.Cost), g.SelectMany(r => r.Models).Distinct().ToArray())
+        {
+            Reasoning = g.Sum(r => r.Reasoning), MeasuredOutput = g.Sum(r => r.MeasuredOutput), MeasuredMs = g.Sum(r => r.MeasuredMs),
+            Peak = g.Max(r => r.Peak), Agents = g.Sum(r => r.Agents), Unfinalized = g.Sum(r => r.Unfinalized)
+        }).ToList();
 
     // RFC 4180 with CRLF, ISO dates and plain numbers. A field a spreadsheet could read as a formula gets a leading '.
     public static string Csv(IEnumerable<HistoryDay> rows)
     {
-        var text = new StringBuilder("date,source,requests,input_tokens,cached_input_tokens,cache_write_input_tokens,output_tokens,cache_hit_percent,cost_usd,models\r\n");
+        var text = new StringBuilder("date,source,requests,input_tokens,cached_input_tokens,cache_write_input_tokens,output_tokens,reasoning_tokens,cache_hit_percent,"
+            + "measured_output_tokens,measured_ms,avg_speed_tok_s,peak_tok_s,agents,unfinalized,models,cost_usd\r\n");
         foreach (var r in rows)
-            text.Append(string.Join(',', Field(r.Date.ToString("yyyy-MM-dd", Invariant)), Field(r.Source), r.Requests, r.FreshInput, r.CacheRead, r.CacheWrite, r.Output,
-                r.CacheHitPercent is { } p ? p.ToString("0.0", Invariant) : "", r.Cost.ToString("0.0000", Invariant), Field(string.Join("; ", r.Models)))).Append("\r\n");
+            text.Append(string.Join(',', Field(r.Date.ToString("yyyy-MM-dd", Invariant)), Field(r.Source), r.Requests, r.FreshInput, r.CacheRead, r.CacheWrite, r.Output, r.Reasoning,
+                r.CacheHitPercent is { } p ? p.ToString("0.0", Invariant) : "", r.MeasuredOutput, r.MeasuredMs, r.AverageSpeed is { } a ? a.ToString("0.0", Invariant) : "",
+                r.Peak is { } k ? k.ToString("0.0", Invariant) : "", r.Agents, r.Unfinalized, Field(string.Join("; ", r.Models)), r.Cost.ToString("0.0000", Invariant))).Append("\r\n");
         return text.ToString();
     }
 

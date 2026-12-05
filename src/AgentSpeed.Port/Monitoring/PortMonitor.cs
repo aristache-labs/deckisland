@@ -4,12 +4,13 @@
 // shortcut: polls (1 s for changed files, 10 s for discovery) instead of a FileSystemWatcher; switch to one if the poll shows up in profiling.
 using AgentSpeed.Core.Antigravity;
 using AgentSpeed.Core.IO;
+using AgentSpeed.Core.OpenCode;
 using AgentSpeed.Core.Parsing;
 using AgentSpeed.Core.Work;
 
 namespace AgentSpeed.Core.Monitoring;
 
-public enum PortFamily { Codex, Claude, Gemini, Antigravity, Kimi, GrokBuild }
+public enum PortFamily { Codex, Claude, Gemini, Antigravity, Kimi, GrokBuild, OpenCode }
 
 // What the monitor reports, in plain types: the parsers' own are internal.
 public sealed record PortResponse(string Key, string Source, string AgentId, string? Model, long? StartMs, long EndMs, long Input, long CacheRead,
@@ -33,6 +34,9 @@ public sealed class PortMonitor : IDisposable
     private readonly Collector _collector = new();
     private readonly Timer _timer;
     private readonly CancellationTokenSource _stop = new();
+    private OpenCodeSourceSet? _openCode;
+    private string _openCodeRoots = "";
+    private bool _openCodeSeeded;
     private DateTime _lastScan = DateTime.MinValue;
     private int _running;
 
@@ -58,7 +62,11 @@ public sealed class PortMonitor : IDisposable
         _timer = new Timer(_ => Poll(), null, TimeSpan.Zero, TimeSpan.FromSeconds(1));
     }
 
-    public int Found(PortFamily family) { lock (_files) return _files.Values.Count(t => t.Family == family); }
+    public int Found(PortFamily family)
+    {
+        if (family == PortFamily.OpenCode) return _openCode?.Agents.Count() ?? 0;
+        lock (_files) return _files.Values.Count(t => t.Family == family);
+    }
 
     // The folders each family is read from when settings name none (METRICS 2, 2.1).
     public static IReadOnlyList<string> DefaultRoots(PortFamily family)
@@ -72,6 +80,8 @@ public sealed class PortMonitor : IDisposable
             PortFamily.Claude => [Path.Combine(Env("CLAUDE_CONFIG_DIR") ?? Path.Combine(home, ".claude"), "projects")],
             PortFamily.Gemini => [Path.Combine(gemini, "tmp")],
             PortFamily.Antigravity => [.. AntigravityPaths.DefaultStores(gemini)],
+            // The folder of opencode.db: $XDG_DATA_HOME/opencode, else ~/.local/share/opencode.
+            PortFamily.OpenCode => [Path.Combine(Env("XDG_DATA_HOME") ?? Path.Combine(home, ".local", "share"), "opencode")],
             PortFamily.Kimi => [Path.Combine(Env("KIMI_CODE_HOME") ?? Path.Combine(home, ".kimi-code"), "sessions")],
             _ => [Path.Combine(Env("GROK_HOME") ?? Path.Combine(home, ".grok"), "sessions")],
         };
@@ -115,6 +125,7 @@ public sealed class PortMonitor : IDisposable
     {
         PortFamily.Claude => enabled("claude-code") || enabled("claude-desktop"),
         PortFamily.GrokBuild => enabled("grok-build"),
+        PortFamily.OpenCode => enabled("opencode"),
         _ => enabled(family.ToString().ToLowerInvariant()),
     };
 
@@ -132,6 +143,7 @@ public sealed class PortMonitor : IDisposable
                 Read(tracked, seeded: false);
             }
             _connections.CloseIdle();
+            RefreshOpenCode();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         finally { Interlocked.Exchange(ref _running, 0); }
@@ -147,13 +159,15 @@ public sealed class PortMonitor : IDisposable
                 if (!Wants(tracked.Family, _enabled) || !_roots(tracked.Family).Any(r => path.StartsWith(r, StringComparison.OrdinalIgnoreCase))) gone.Add(path);
         foreach (var path in gone) Forget(path);
 
+        DiscoverOpenCode(todayStartMs);
         foreach (var family in Enum.GetValues<PortFamily>())
         {
-            if (!Wants(family, _enabled)) continue;
+            if (family == PortFamily.OpenCode || !Wants(family, _enabled)) continue;
             foreach (var root in _roots(family))
             {
-                if (!Directory.Exists(root)) continue;
-                foreach (var file in TranscriptDiscovery.Enumerate(root, Naming(family), _stop.Token))
+                var scan = family == PortFamily.Antigravity ? AntigravityPaths.ConversationsOf(root) : root;
+                if (!Directory.Exists(scan)) continue;
+                foreach (var file in TranscriptDiscovery.Enumerate(scan, Naming(family), _stop.Token))
                 {
                     lock (_files) if (_files.ContainsKey(file.Path)) continue;
                     var tracked = new Tracked(family, Tailer(family, file.Path), Parser(family, file.Path)) { Modified = file.LastWriteUtc };
@@ -170,6 +184,48 @@ public sealed class PortMonitor : IDisposable
                 }
             }
         }
+    }
+
+    // OpenCode keeps one SQLite database: it is seeded once from today's sessions, rediscovered every 10 s and re-read when it changes.
+    private void DiscoverOpenCode(long todayStartMs)
+    {
+        var roots = Wants(PortFamily.OpenCode, _enabled) ? _roots(PortFamily.OpenCode) : [];
+        var key = string.Join('|', roots);
+        if (key != _openCodeRoots)
+        {
+            if (_openCode is not null) foreach (var agent in _openCode.Agents.ToList()) AgentRemoved?.Invoke(agent.Id);
+            _openCode?.Dispose();
+            _openCode = roots.Count > 0 ? new OpenCodeSourceSet(roots, _deduper) : null;
+            _openCodeRoots = key; _openCodeSeeded = false;
+        }
+        if (_openCode is null) return;
+        _openCode.CheckExists();
+        if (!_openCodeSeeded)
+        {
+            foreach (var update in _openCode.Seed(todayStartMs).Updates) ApplyOpenCode(update, seeded: true);
+            _openCodeSeeded = true;
+        }
+        else
+            foreach (var update in _openCode.Rediscover(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), todayStartMs)) ApplyOpenCode(update, seeded: update.Reset);
+    }
+
+    private void RefreshOpenCode()
+    {
+        if (_openCode is null || !_openCodeSeeded) return;
+        foreach (var update in _openCode.RefreshIfChanged()) ApplyOpenCode(update, seeded: false);
+    }
+
+    private void ApplyOpenCode(OpenCodeUpdate update, bool seeded)
+    {
+        foreach (var id in update.Removed) AgentRemoved?.Invoke(id);
+        foreach (var state in update.Agents.Values)
+        {
+            if (state.LastLineMs is null) continue;
+            var effort = ExecutionModes.Current(ExecutionModeKind.Effort, state.Modes, ExecutionModes.Empty, ExecutionModes.Empty);
+            Agent?.Invoke(new PortAgent(state.Id, SourceId(SourceKind.OpenCode), state.Project, state.Model, state.IsSubagent, state.Phase.ToString(),
+                state.InFlightStartMs, state.LastLineMs, effort.IsKnown ? effort.Mode : null, []));
+        }
+        foreach (var (response, isCompletion) in update.Responses) Response?.Invoke(ToPort(response), isCompletion, seeded);
     }
 
     private static void StartAtEnd(Tracked tracked, DiscoveredFile file)
@@ -222,7 +278,7 @@ public sealed class PortMonitor : IDisposable
     private static PortResponse ToPort(ParsedResponse r) => new(r.Key, SourceId(r.Source), r.AgentId, r.Model, r.StartMs, r.EndMs, r.Tokens.Input, r.Tokens.CachedInput,
         r.Tokens.CacheWriteInput, r.Tokens.CacheWrite1hInput, r.Tokens.Output, r.Tokens.Reasoning, r.Final, r.FirstMs, r.CostMicroUsd, r.Requests);
 
-    public void Dispose() { _stop.Cancel(); _timer.Dispose(); _connections.CloseAll(); }
+    public void Dispose() { _stop.Cancel(); _timer.Dispose(); _connections.CloseAll(); _openCode?.Dispose(); }
 
     private sealed class Collector : IResponseSink, ICallSink
     {

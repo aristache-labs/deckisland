@@ -7,7 +7,10 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using AgentSpeed.Core;
+using AgentSpeed.Core.Monitoring;
 using DeckIsland.Core;
+using DeckIsland.Core.AgentSpeed;
 
 namespace DeckIsland;
 
@@ -20,7 +23,8 @@ internal sealed class UsageHistoryWindow : Window
     private readonly SettingsPalette _p;
     private readonly StackPanel _page = new() { Margin = new Thickness(24, 16, 24, 16) };
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(30) };
-    private ProviderId? _source;
+    // The sources shown (their catalog ids); null is all of them.
+    private HashSet<string>? _only;
     private HistoryRange _range = HistoryRange.Days7;
     private (DateTime Start, DateTime End)? _custom;
     private bool _subscriptions = true;
@@ -35,10 +39,13 @@ internal sealed class UsageHistoryWindow : Window
         (HistoryRange.All, "全部", "All"), (HistoryRange.Custom, "自定义…", "Custom…"),
     ];
 
-    internal static void Open(App app, ProviderId? source, int? days = null)
+    private sealed record HistorySource(string Id, string Name, string Colour, bool Subscription);
+
+    internal static void Open(App app, IReadOnlyCollection<string>? sources, int? days = null)
     {
+        app.EnsureSpeedHistory();
         if (_open is null) { _open = new UsageHistoryWindow(app); _open.Show(); }
-        _open._source = source;
+        _open._only = sources is { Count: > 0 } ? [.. sources] : null;
         if (days is { } d) _open._range = d == 1 ? HistoryRange.Today : HistoryRange.Days7;
         _open.Render();
         if (_open.WindowState == WindowState.Minimized) _open.WindowState = WindowState.Normal;
@@ -58,6 +65,10 @@ internal sealed class UsageHistoryWindow : Window
         SourceInitialized += (_, _) => Native.SettingsChrome.SetTheme(this, _p.Dark);
         Content = new ScrollViewer { Content = _page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         _tick.Tick += (_, _) => { if (_span.End >= DateTime.Today) Render(); };
+        // The analysis publishes while it runs, from its own thread: the window follows it.
+        EventHandler changed = (_, _) => Dispatcher.BeginInvoke(() => { if (IsLoaded) Render(); });
+        _app.SpeedHistoryHub.Changed += changed;
+        Closed += (_, _) => _app.SpeedHistoryHub.Changed -= changed;
         _tick.Start();
         Closed += (_, _) => { _tick.Stop(); _open = null; };
     }
@@ -85,13 +96,25 @@ internal sealed class UsageHistoryWindow : Window
 
     private static void Automation(UIElement element, string name) => System.Windows.Automation.AutomationProperties.SetName(element, name);
 
-    private List<ProviderSnapshot> Sources => _app.Deck.Snapshots.Where(s => s.UsageAvailable && s.Entries.Count > 0).ToList();
+    // Rows of the store as the window's day rows: input counts fresh and cached input apart, cost is in dollars.
+    private static HistoryDay ToDay(DailyUsage d) => new(DateTime.ParseExact(d.Day, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), PortMonitor.SourceId(d.Source),
+        d.Totals.Requests, Math.Max(0, d.Totals.Input - d.Totals.CachedInput - d.Totals.CacheWriteInput), d.Totals.CachedInput, d.Totals.CacheWriteInput, d.Totals.Output,
+        (d.Cost?.CostMicroUsd ?? 0) / 1_000_000m, [.. d.Models.OrderByDescending(m => m.Output).Select(m => m.Model)])
+    {
+        Reasoning = d.Totals.Reasoning, MeasuredOutput = d.MeasuredOutput, MeasuredMs = d.MeasuredMs, Peak = d.Peak, Agents = d.Agents, Unfinalized = d.Unfinalized
+    };
+
+    private List<HistorySource> KnownSources(IEnumerable<DailyUsage> days) =>
+        [.. SpeedSources.Catalog.Where(c => days.Any(d => PortMonitor.SourceId(d.Source) == c.Id))
+            .Select(c => new HistorySource(c.Id, c.Name, c.Colour, c.Id is SpeedSources.Codex or SpeedSources.ClaudeCode or SpeedSources.ClaudeDesktop))];
 
     private void Render()
     {
-        var sources = Sources;
-        if (_source is { } wanted && sources.All(s => s.Id != wanted)) _source = null;
-        var first = sources.Select(s => s.Entries.Min(e => (DateTime?)e.Time.LocalDateTime.Date)).Min();
+        var hub = _app.SpeedHistoryHub;
+        var days = hub.Days;
+        var sources = KnownSources(days);
+        if (_only is { } wanted) { wanted.IntersectWith(sources.Select(s => s.Id)); if (wanted.Count == 0) _only = null; }
+        var first = days.Count == 0 ? (DateTime?)null : days.Min(d => DateTime.ParseExact(d.Day, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
         _span = UsageHistory.Resolve(_range, DateTime.Today, first, _custom);
         var (start, end) = _span;
         var previous = UsageHistory.Previous(start, end);
@@ -99,10 +122,11 @@ internal sealed class UsageHistoryWindow : Window
         var trendStart = start == end ? start.AddDays(-6) : start;
         var from = new[] { previous.Start, trendStart }.Min();
 
-        var chosen = sources.Where(s => _source is null || s.Id == _source).ToList();
-        var bySource = chosen.ToDictionary(s => s, s => UsageHistory.Days(s.Id.ToString(), s.Entries.Where(e => e.Time.LocalDateTime.Date >= from && e.Time.LocalDateTime.Date <= end),
-            list => _subscriptions || s.Quotas.Count == 0 ? _app.Prices.Summarize(list).Amount : 0m));
-        _code = _source?.ToString().ToLowerInvariant() ?? "all";
+        var chosen = sources.Where(s => _only is null || _only.Contains(s.Id)).ToList();
+        var bySource = chosen.ToDictionary(s => s, s => days.Where(d => PortMonitor.SourceId(d.Source) == s.Id).Select(ToDay)
+            .Where(d => d.Date >= from && d.Date <= end)
+            .Select(d => _subscriptions || !s.Subscription ? d : d with { Cost = 0m }).OrderBy(d => d.Date).ToList());
+        _code = _only is { Count: 1 } ? _only.First() : "all";
         var all = UsageHistory.Merge(bySource.Values.SelectMany(rows => rows), _code);
         _shown = all.Where(d => d.Date >= start && d.Date <= end).ToList();
         var before = all.Where(d => d.Date >= previous.Start && d.Date <= previous.End).ToList();
@@ -111,7 +135,12 @@ internal sealed class UsageHistoryWindow : Window
         _page.Children.Add(Toolbar(sources));
         _page.Children.Add(Text(RangeTitle(start, end), 12, _p.Secondary));
         ((FrameworkElement)_page.Children[^1]).Margin = new Thickness(0, 0, 0, 14);
-        if (all.Count == 0 && _shown.Count == 0 && bySource.Count == 0) { _page.Children.Add(Text(Loc.T("还没有用量记录", "No usage recorded yet"), 14, _p.Secondary)); return; }
+        if (all.Count == 0)
+        {
+            _page.Children.Add(Text(hub.State.Kind == HistoryStateKind.Analyzing ? Loc.T("正在分析本机记录…", "Analysing the transcripts on this PC…") : Loc.T("还没有用量记录", "No usage recorded yet"), 14, _p.Secondary));
+            _page.Children.Add(Footer());
+            return;
+        }
         _page.Children.Add(Cards(all, before, trendStart, start, end));
         _page.Children.Add(Section(Loc.T("每日输出", "Daily output")));
         _page.Children.Add(Chart(bySource, start, end));
@@ -127,13 +156,13 @@ internal sealed class UsageHistoryWindow : Window
         return text + " · " + (days == 1 ? Loc.T("1 天", "1 day") : Loc.T($"{days} 天", $"{days} days"));
     }
 
-    private UIElement Toolbar(List<ProviderSnapshot> sources)
+    private UIElement Toolbar(List<HistorySource> sources)
     {
         var bar = new StackPanel();
         var sourceRow = new WrapPanel();
-        sourceRow.Children.Add(Chip(Loc.T("全部来源", "All sources"), _source is null, () => { _source = null; Render(); }));
-        foreach (var s in sources) sourceRow.Children.Add(Chip(s.Name, _source == s.Id, () => { _source = s.Id; Render(); }, UI.ColorFor(s.Id)));
-        if (sources.Any(s => s.Quotas.Count > 0))
+        sourceRow.Children.Add(Chip(Loc.T("全部来源", "All sources"), _only is null, () => { _only = null; Render(); }));
+        foreach (var s in sources) sourceRow.Children.Add(Chip(s.Name, _only is { Count: 1 } one && one.Contains(s.Id), () => { _only = [s.Id]; Render(); }, s.Colour));
+        if (sources.Any(s => s.Subscription))
             sourceRow.Children.Add(Chip((_subscriptions ? "✓ " : "") + Loc.T("含订阅费用", "Include subscriptions"), _subscriptions, () => { _subscriptions = !_subscriptions; Render(); }));
         bar.Children.Add(sourceRow);
         var rangeRow = new WrapPanel();
@@ -164,7 +193,7 @@ internal sealed class UsageHistoryWindow : Window
 
     private UIElement Cards(List<HistoryDay> all, List<HistoryDay> before, DateTime trendStart, DateTime start, DateTime end)
     {
-        var grid = new UniformGrid { Columns = 4 };
+        var grid = new UniformGrid { Columns = 5 };
         string Pct(double now, double was) => was <= 0 ? "" : (now >= was ? "+" : "−") + Math.Abs(Math.Round((now - was) / was * 100)).ToString("0", CultureInfo.InvariantCulture) + "%";
         string Versus(double now, double was) => Pct(now, was) is { Length: > 0 } p ? (start == end ? Loc.T("较前一天 ", "vs previous day ") : Loc.T("较前一段 ", "vs previous period ")) + p : Loc.T("无对比数据", "Nothing to compare");
         void Card(string title, string value, string note, string tip, Func<HistoryDay, double> pick, string colour)
@@ -185,12 +214,16 @@ internal sealed class UsageHistoryWindow : Window
         Card(Loc.T("输出 token", "Output tokens"), UsageHistory.Compact(output), Versus(output, Sum(before, d => d.Output)), output.ToString("N0"), d => d.Output, _p.Accent);
         Card(Loc.T("输入 token（含缓存）", "Input tokens (incl. cache)"), UsageHistory.Compact(input), Versus(input, Sum(before, d => d.Input)), input.ToString("N0"), d => d.Input, _p.Accent);
         Card(Loc.T("请求", "Requests"), UsageHistory.Compact(requests), active, requests.ToString("N0"), d => d.Requests, _p.Accent);
+        var speed = _shown.Sum(d => d.MeasuredMs) is > 0 and var ms ? _shown.Sum(d => d.MeasuredOutput) / (ms / 1000.0) : 0;
+        var previousSpeed = before.Sum(d => d.MeasuredMs) is > 0 and var pms ? before.Sum(d => d.MeasuredOutput) / (pms / 1000.0) : 0;
+        Card(Loc.T("平均速度", "Average speed"), speed > 0 ? Math.Round(speed).ToString("0", CultureInfo.InvariantCulture) + " tok/s" : "–", Versus(speed, previousSpeed),
+            Loc.T("测得输出 ÷ 测得时间，不是每日平均的平均", "Measured output ÷ measured time, not an average of daily averages"), d => d.AverageSpeed ?? 0, _p.Accent);
         Card(Loc.T("费用（API 等价）", "Cost (API-equivalent)"), "$" + cost.ToString("N2", CultureInfo.InvariantCulture), Versus(cost, Sum(before, d => (double)d.Cost)),
             Loc.T("按官方 API 标价估算，不是实际账单", "Estimated from API list prices, not your bill"), d => (double)d.Cost, _p.Accent);
         return grid;
     }
 
-    private UIElement Chart(Dictionary<ProviderSnapshot, List<HistoryDay>> bySource, DateTime start, DateTime end)
+    private UIElement Chart(Dictionary<HistorySource, List<HistoryDay>> bySource, DateTime start, DateTime end)
     {
         var chart = new UsageHistoryChart { Height = 220 };
         var days = new List<(DateTime, (string, double)[], string)>();
@@ -203,7 +236,7 @@ internal sealed class UsageHistoryWindow : Window
                 + "\n" + Loc.T("输出 ", "Output ") + total.ToString("N0") + " · " + Loc.T("输入 ", "Input ") + parts.Sum(x => x.Row!.Input).ToString("N0")
                 + " · " + Loc.T("请求 ", "Requests ") + parts.Sum(x => x.Row!.Requests).ToString("N0")
                 + string.Concat(parts.OrderByDescending(x => x.Row!.Output).Select(x => "\n● " + x.Source.Name + " " + x.Row!.Output.ToString("N0")));
-            days.Add((day, parts.Select(x => (UI.ColorFor(x.Source.Id), (double)x.Row!.Output)).ToArray(), tip));
+            days.Add((day, parts.Select(x => (x.Source.Colour, (double)x.Row!.Output)).ToArray(), tip));
         }
         chart.Set(start, days, _p.Tertiary);
         return chart;
@@ -212,13 +245,13 @@ internal sealed class UsageHistoryWindow : Window
     private UIElement Table()
     {
         var grid = new Grid { Margin = new Thickness(0, 0, 0, 8) };
-        string[] heads = [Loc.T("日期", "Date"), Loc.T("请求", "Requests"), Loc.T("输出", "Output"), Loc.T("输入（含缓存）", "Input (incl. cache)"), Loc.T("缓存命中", "Cache hit"), Loc.T("费用", "Cost"), Loc.T("主要模型", "Top models")];
+        string[] heads = [Loc.T("日期", "Date"), Loc.T("请求", "Requests"), Loc.T("输出", "Output"), Loc.T("输入（含缓存）", "Input (incl. cache)"), Loc.T("缓存命中", "Cache hit"), Loc.T("平均速度", "Avg speed"), Loc.T("峰值", "Peak"), Loc.T("费用", "Cost"), Loc.T("主要模型", "Top models")];
         for (int c = 0; c < heads.Length; c++)
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = c == heads.Length - 1 ? new GridLength(1, GridUnitType.Star) : c == 0 ? new GridLength(130) : new GridLength(100) });
         void Cell(int row, int col, string text, bool head = false, string? colour = null)
         {
             var block = Text(text, 12, head ? _p.Secondary : colour ?? _p.Primary, head);
-            block.Margin = new Thickness(4, 4, 8, 4); block.TextAlignment = col is > 0 and < 6 ? TextAlignment.Right : TextAlignment.Left;
+            block.Margin = new Thickness(4, 4, 8, 4); block.TextAlignment = col is > 0 and < 8 ? TextAlignment.Right : TextAlignment.Left;
             Grid.SetRow(block, row); Grid.SetColumn(block, col); grid.Children.Add(block);
         }
         grid.RowDefinitions.Add(new RowDefinition());
@@ -231,8 +264,11 @@ internal sealed class UsageHistoryWindow : Window
             var label = day.Date == DateTime.Today ? Loc.T("今天", "Today") : day.Date == DateTime.Today.AddDays(-1) ? Loc.T("昨天", "Yesterday") : day.Date.ToString("ddd d MMM", CultureInfo.CurrentCulture);
             var models = string.Join(", ", day.Models.Take(2)) + (day.Models.Count > 2 ? $" +{day.Models.Count - 2}" : "");
             Cell(r, 0, label); Cell(r, 1, day.Requests.ToString("N0")); Cell(r, 2, UsageHistory.Compact(day.Output)); Cell(r, 3, UsageHistory.Compact(day.Input));
-            Cell(r, 4, day.CacheHitPercent is { } p ? p.ToString("0", CultureInfo.InvariantCulture) + "%" : "—"); Cell(r, 5, "$" + day.Cost.ToString("N2", CultureInfo.InvariantCulture));
-            Cell(r, 6, models, colour: _p.Secondary);
+            Cell(r, 4, day.CacheHitPercent is { } p ? p.ToString("0", CultureInfo.InvariantCulture) + "%" : "—");
+            Cell(r, 5, day.AverageSpeed is { } sp ? Math.Round(sp).ToString("0", CultureInfo.InvariantCulture) + " tok/s" : "—");
+            Cell(r, 6, day.Peak is { } pk ? Math.Round(pk).ToString("0", CultureInfo.InvariantCulture) + " tok/s" : "—");
+            Cell(r, 7, "$" + day.Cost.ToString("N2", CultureInfo.InvariantCulture));
+            Cell(r, 8, models, colour: _p.Secondary);
             r++;
         }
         return grid;
@@ -243,7 +279,16 @@ internal sealed class UsageHistoryWindow : Window
         var row = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
         var export = Chip(Loc.T("导出 CSV…", "Export CSV…"), false, ExportCsv);
         DockPanel.SetDock(export, Dock.Right); row.Children.Add(export);
-        row.Children.Add(Text(Loc.T("只统计每天的合计，不保存对话内容。", "Daily totals only; no conversation content is kept."), 11, _p.Tertiary));
+        var state = _app.SpeedHistoryHub.State;
+        var status = state.Kind switch
+        {
+            HistoryStateKind.Analyzing => Loc.T($"正在分析… {Math.Round(state.Progress * 100)}%（{state.FilesDone}/{state.FilesTotal} 个文件）", $"Analysing… {Math.Round(state.Progress * 100)}% ({state.FilesDone}/{state.FilesTotal} files)"),
+            HistoryStateKind.Ready => Loc.T("更新于 ", "Updated ") + (state.UpdatedAt ?? DateTimeOffset.Now).LocalDateTime.ToString("t", CultureInfo.CurrentCulture),
+            HistoryStateKind.Failed => Loc.T("分析失败：", "Analysis failed: ") + state.Error,
+            _ => Loc.T("等待分析", "Waiting to analyse")
+        };
+        var note = Text(status + "   ·   " + Loc.T("只统计每天的合计，不保存对话内容。", "Daily totals only; no conversation content is kept."), 11, _p.Tertiary);
+        row.Children.Add(note);
         return row;
     }
 
