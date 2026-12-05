@@ -72,6 +72,16 @@ public partial class App
         family => Settings.SpeedFolders.TryGetValue(SpeedFeed.Key(family), out var folders) ? folders : PortMonitor.DefaultRoots(family));
 
     // The price table the history, the live spend of the quota estimate and the day bindings share (METRICS 9.7), and the estimate (QUOTAS 10).
+    private global::AgentSpeed.Core.Network.PriceCatalogSync? _speedPriceSync;
+    internal global::AgentSpeed.Core.Pricing.PriceTable SpeedPriceTable => _speedPrices?.Current ?? global::AgentSpeed.Core.Pricing.PriceBook.Bundled;
+    internal global::AgentSpeed.Core.Network.PriceCatalogSync? SpeedPriceSync => _speedPriceSync;
+
+    internal async Task CheckSpeedPricesAsync(bool force)
+    {
+        if (_speedPriceSync is { } sync && await sync.CheckAsync(force, Lifetime.Token))
+            _speedHistory?.Refresh();
+    }
+
     private global::AgentSpeed.Core.Pricing.PriceBook? _speedPrices;
     private global::AgentSpeed.Core.Quota.Estimate.QuotaEstimator? _speedEstimator;
 
@@ -83,6 +93,8 @@ public partial class App
         if (Settings.SpeedClaudeStatusLine) SpeedBridge.EnsureHelper();
         var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland");
         _speedPrices ??= new global::AgentSpeed.Core.Pricing.PriceBook();
+        _speedPriceSync ??= new global::AgentSpeed.Core.Network.PriceCatalogSync(Path.Combine(folder, "agent-speed-prices.json"), _speedPrices);
+        _speedPriceSync.Load();
         try { _speedEstimator ??= new global::AgentSpeed.Core.Quota.Estimate.QuotaEstimator(folder, _speedPrices, global::AgentSpeed.Core.Quota.QuotaSignIn.Files()); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _speedEstimator = null; }
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland", "agent-speed-history.sqlite");
@@ -97,6 +109,7 @@ public partial class App
             var snapshot = Speed.Snapshot(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), new DateTimeOffset(DateTime.Today).ToUnixTimeMilliseconds(), null, "history");
             _speedHistory?.ObservePeak(snapshot.TodayPeak);
             UpdateTrafficAgents(snapshot);
+            if (Settings.SpeedSyncPrices) _ = CheckSpeedPricesAsync(force: false);
         };
         _peakTimer.Start();
     }

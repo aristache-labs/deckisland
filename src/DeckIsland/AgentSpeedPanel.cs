@@ -65,7 +65,7 @@ public partial class MainWindow
         _app.EnsureSpeedWatcher();
         if (!_speedPageHooked) { _speedPageTimer.Tick += (_, _) => RefreshSpeedPage(); _speedPageHooked = true; }
         var def = SpeedPageDef;
-        var look = (Look.Generation, Loc.Language, (int)ContentCanvas.Width, (int)ContentCanvas.Height, def.Style, def.Unit, Settings.AgentSpeedSpan);
+        var look = (Look.Generation, Loc.Language, (int)ContentCanvas.Width, (int)ContentCanvas.Height, def.Style, Shared.SpeedUnit, Settings.AgentSpeedSpan);
         if (_speedPageLook != look || AgentSpeedContent.Children.Count == 0)
         {
             _speedPageLook = look;
@@ -129,8 +129,7 @@ public partial class MainWindow
         _speedPageUnit.ToolTip = Loc.T("点击切换 token/秒 与 费用/秒", "Click to switch between tokens and cost per second");
         _speedPageUnit.MouseLeftButtonUp += (_, _) =>
         {
-            var first = SpeedPageDef;
-            first.Unit = first.Unit == SpeedUnit.Tokens ? SpeedUnit.Cost : SpeedUnit.Tokens;
+            Shared.SpeedUnit = Shared.SpeedUnit == SpeedUnit.Tokens ? SpeedUnit.Cost : SpeedUnit.Tokens;
             _app.QueueSave();
             RenderAgentSpeed();
         };
@@ -225,7 +224,6 @@ public partial class MainWindow
         // opens; a closed panel only skips the drawing.
         if (CurrentPage != DeckPage.AgentSpeed) { _speedPageTimer.Stop(); return; }
         if (!_expanded || _speedPageOrb is null) return;
-        var def = SpeedPageDef;
         var demo = SpeedPageDemo(out var demoSeconds);
         var s = demo ?? _app.Speed.Snapshot(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), new DateTimeOffset(DateTime.Today).ToUnixTimeMilliseconds(), null, "page");
         _speedPageTimer.Interval = demo is null ? TimeSpan.FromSeconds(1) : TimeSpan.FromMilliseconds(250);
@@ -239,7 +237,7 @@ public partial class MainWindow
             if (_speedPageDemoStep < 8 && step >= 8 && Settings.SpeedCelebratePeaks) _speedPageOrb.Peak();
             _speedPageDemoStep = step;
         }
-        var cost = def.Unit == SpeedUnit.Cost;
+        var cost = Shared.SpeedUnit == SpeedUnit.Cost;
         var (rate, symbol) = _app.SpeedMoney(s.CostPerSecondUsd, Shared.ConverterBaseCurrency);
         // Idle, the label stands where the value will be; the unit under it is the one to click.
         _speedPageOrb.Number = tier == SpeedTier.Idle ? Loc.T("休息\n中", "OFF\nDUTY")
