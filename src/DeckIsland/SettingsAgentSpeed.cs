@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Media;
 using DeckIsland.Core;
 using DeckIsland.Core.AgentSpeed;
 
@@ -44,6 +45,28 @@ public sealed partial class SettingsWindow
         _ => Loc.T("36 颗 LED 随速度逐个点亮。默认样式。", "36 LEDs light up as the speed climbs. The default.")
     };
 
+    private Image AgentSpeedSettingsIcon(string glyph, double size)
+    {
+        var pen = new Pen(UI.Brush(TextPrimary), 1.35)
+        {
+            StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round
+        };
+        var image = new DrawingImage(new GeometryDrawing(null, pen, Geometry.Parse(glyph)));
+        image.Freeze();
+        return new Image
+        {
+            Source = image, Width = size, Height = size, Stretch = Stretch.Uniform,
+            VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left, IsHitTestVisible = false
+        };
+    }
+
+    private Grid MainSpeedRow(string glyph, string title, string help, FrameworkElement control)
+    {
+        var row = AgentSpeedRow(null, title, help, control);
+        row.Children.Add(AgentSpeedSettingsIcon(glyph, 24));
+        return row;
+    }
+
     private void AgentSpeedSettings()
     {
         _app.EnsureSpeedWatcher();
@@ -51,17 +74,24 @@ public sealed partial class SettingsWindow
         var orbs = S.SpeedOrbs;
         _speedOrbIndex = Math.Clamp(_speedOrbIndex, 0, orbs.Count - 1);
         var orb = orbs[_speedOrbIndex];
-        Target.Children.Add(OptionsCard(Loc.T("折叠栏", "Collapsed bar"), Loc.T("圆环在折叠栏上的显示方式。", "How the orbs show on the collapsed bar."),
-            SwitchRow(Loc.T("刘海样式中显示", "Show on the notch style"), "", S.NotchAgentSpeed, value => Change(s => s.NotchAgentSpeed = value)),
-            SwitchRow(Loc.T("胶囊样式中显示", "Show on the capsule style"), "", S.CapsuleAgentSpeed, value => Change(s => s.CapsuleAgentSpeed = value)),
-            SwitchRow(Loc.T("不时显示来源名称", "Show the source name now and then"), Loc.T("每 20 秒，数字换成来源缩写 3 秒（CC Claude Code，CD Claude 桌面版，CX Codex），便于区分多个圆环。圆环隐藏时看不到。", "Every 20 seconds the figure gives way to the source's letters for 3 seconds (CC Claude Code, CD Claude Desktop, CX Codex), to tell orbs apart. It can't be seen while the orbs are hidden."), S.SpeedNames, value => Change(s => s.SpeedNames = value)),
-            ChoiceRow(Loc.T("空闲时", "When idle"), Loc.T("60 秒没有动静后：保持不变，淡出，或隐藏；智能体一开始工作就恢复。", "After 60 seconds without activity: stay as it is, fade, or hide. It returns as soon as an agent works."),
-                ProfileCombo(Loc.T("空闲时", "When idle"), [Loc.T("保持不变", "Stay visible"), Loc.T("淡出", "Fade"), Loc.T("隐藏", "Hide")], (int)S.SpeedIdle, index => Change(s => s.SpeedIdle = (SpeedIdle)index), width: 150)),
-            ChoiceRow(Loc.T("满格速度", "Full-scale speed"), Loc.T("圆环亮满时的 token/秒。", "The tokens per second at which an orb is full."),
-                ProfileCombo(Loc.T("满格速度", "Full-scale speed"), [.. SpeedRedlines.Select(v => v + " tok/s")], Math.Max(0, Array.IndexOf(SpeedRedlines, S.SpeedRedline)), index => Change(s => s.SpeedRedline = SpeedRedlines[index]), width: 150))));
-        Target.Children.Add(OptionsCard(Loc.T("圆环", "Orbs") + "   " + orbs.Count + " / " + DeckSettings.SpeedOrbMax, Loc.T("每个圆环统计自己的来源，并有自己的样式和单位。", "Each orb counts its own sources and has its own style and unit."), OrbList(orbs, available)));
-        Target.Children.Add(OptionsCard(Loc.T("来源：", "Sources: ") + SpeedOrbName(orb, available), "", SourceChecks(orb, available)));
-        Target.Children.Add(OptionsCard(Loc.T("样式", "Style"), "", StyleCards(orb)));
+        CostHeading(Loc.T("折叠栏", "Collapsed bar"), Loc.T("圆环在折叠栏上的显示方式。", "How the orbs appear on the collapsed bar."));
+        Target.Children.Add(AgentSpeedCard(MainSpeedRow("M 1,3 H 15 M 5,3 V 7 H 11 V 3", Loc.T("刘海样式中显示", "Show on the notch style"), "",
+            Toggle(S.NotchAgentSpeed, Loc.T("刘海样式中显示", "Show on the notch style"), value => Change(s => s.NotchAgentSpeed = value)))));
+        Target.Children.Add(AgentSpeedCard(MainSpeedRow("M 5,4 H 11 A 4,4 0 0 1 11,12 H 5 A 4,4 0 0 1 5,4 Z", Loc.T("胶囊样式中显示", "Show on the capsule style"), "",
+            Toggle(S.CapsuleAgentSpeed, Loc.T("胶囊样式中显示", "Show on the capsule style"), value => Change(s => s.CapsuleAgentSpeed = value)))));
+        Target.Children.Add(AgentSpeedCard(MainSpeedRow("M 2,3 H 14 V 13 H 2 Z M 5,7 H 11 M 5,10 H 9",
+            Loc.T("不时显示来源名称", "Show the source name now and then"),
+            Loc.T("每 20 秒显示 3 秒的来源缩写。", "Show the source abbreviation for 3 seconds every 20 seconds."),
+            Toggle(S.SpeedNames, Loc.T("显示来源名称", "Show source names"), value => Change(s => s.SpeedNames = value)))));
+        Target.Children.Add(AgentSpeedCard(MainSpeedRow("M 8,1 A 7,7 0 1 1 7.99,1 M 8,4 V 8 L 11,10",
+            Loc.T("空闲时", "When idle"), Loc.T("60 秒没有动静后应用。智能体开始工作时恢复。", "Applies after 60 seconds of inactivity. The orb returns when an agent starts working."),
+            ProfileCombo(Loc.T("空闲时", "When idle"), [Loc.T("保持不变", "Stay visible"), Loc.T("淡出", "Fade"), Loc.T("隐藏", "Hide")], (int)S.SpeedIdle, index => Change(s => s.SpeedIdle = (SpeedIdle)index), width: 150))));
+        Target.Children.Add(AgentSpeedCard(MainSpeedRow("M 2,12 A 6,6 0 1 1 14,12 M 8,12 L 12,5",
+            Loc.T("满格速度", "Full-scale speed"), Loc.T("圆环亮满时的 token/秒。", "The tokens per second at which an orb is full."),
+            ProfileCombo(Loc.T("满格速度", "Full-scale speed"), [.. SpeedRedlines.Select(v => v + " tok/s")], Math.Max(0, Array.IndexOf(SpeedRedlines, S.SpeedRedline)), index => Change(s => s.SpeedRedline = SpeedRedlines[index]), width: 150)), 16));
+        Target.Children.Add(OptionsCard(AgentSpeedSettingsIcon("M 8,1 A 7,7 0 1 1 7.99,1 M 8,4 A 4,4 0 1 1 7.99,4", 18), Loc.T("圆环", "Orbs") + "   " + orbs.Count + " / " + DeckSettings.SpeedOrbMax, Loc.T("每个圆环统计自己的来源，并有自己的样式和单位。", "Each orb counts its own sources and has its own style and unit."), OrbList(orbs, available)));
+        Target.Children.Add(OptionsCard(AgentSpeedSettingsIcon("M 8,2 L 15,6 L 8,10 L 1,6 Z M 1,10 L 8,14 L 15,10", 18), Loc.T("来源：", "Sources: ") + SpeedOrbName(orb, available), "", SourceChecks(orb, available)));
+        Target.Children.Add(OptionsCard(AgentSpeedSettingsIcon("M 2,12 L 10,4 L 13,7 L 5,15 H 2 Z M 11,2 L 13,0 M 14,4 H 16 M 5,3 V 6 M 3.5,4.5 H 6.5", 18), Loc.T("样式", "Style"), "", StyleCards(orb)));
     }
 
     // Changes the chosen orb, found again by its id.

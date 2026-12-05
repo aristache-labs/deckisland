@@ -83,12 +83,23 @@ public sealed partial class SettingsWindow
             Field(Loc.T("世界时钟", "World clock"), cities, Loc.T("按顺序列在你的时间下方；选“无”可跳过。", "Listed under your own time in this order. Choose None to leave one out.")));
     }
 
-    private Border OptionsCard(string title, string note, params FrameworkElement[] fields)
+    private Border OptionsCard(string title, string note, params FrameworkElement[] fields) =>
+        OptionsCard(null, title, note, fields);
+
+    private Border OptionsCard(FrameworkElement? titleIcon, string title, string note, params FrameworkElement[] fields)
     {
         var name = TextLine(title, 15, TextPrimary, FontWeights.SemiBold);
         var about = TextLine(note, 12.5, TextSecondary);
         about.Margin = new Thickness(0, 3, 0, 0);
-        var head = new StackPanel { Margin = new Thickness(20, 16, 20, 14), Children = { name, about } };
+        FrameworkElement heading = name;
+        if (titleIcon is not null)
+        {
+            titleIcon.Margin = new Thickness(0, 0, 8, 0);
+            DockPanel.SetDock(titleIcon, Dock.Left);
+            name.VerticalAlignment = VerticalAlignment.Center;
+            heading = new DockPanel { Children = { titleIcon, name } };
+        }
+        var head = new StackPanel { Margin = new Thickness(20, 16, 20, 14), Children = { heading, about } };
         // The same frame as the page's other cards (Card): a header, a line across, then the form.
         var form = new StackPanel { Margin = new Thickness(20, 18, 20, 4) };
         foreach (var field in fields) form.Children.Add(field);

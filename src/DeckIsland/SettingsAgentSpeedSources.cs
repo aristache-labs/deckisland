@@ -16,13 +16,30 @@ public sealed partial class SettingsWindow
 
     private void AgentSpeedEffectsSettings()
     {
-        Target.Children.Add(OptionsCard(Loc.T("效果", "Effects"), "",
-            ChoiceRow(Loc.T("强度", "Intensity"), Loc.T("光晕和动画的强度。系统关闭动画时不显示效果。", "How strong the glow and motion are. With animations off, no effects show."),
-                ProfileCombo(Loc.T("强度", "Intensity"), [Loc.T("关闭", "Off"), Loc.T("柔和", "Soft"), Loc.T("标准", "Standard"), Loc.T("最大", "Max")], (int)S.SpeedIntensity, index => Change(s => s.SpeedIntensity = (SpeedIntensity)index), width: 150)),
-            SwitchRow(Loc.T("庆祝新纪录", "Celebrate new peaks"), Loc.T("今天的速度创新高时，圆环迸出金色光芒。", "A burst of gold rays when today's speed sets a new peak."), S.SpeedCelebratePeaks, value => Change(s => s.SpeedCelebratePeaks = value)),
-            SwitchRow(Loc.T("回复脉冲", "Response pulses"), Loc.T("每完成一次回复，圆环泛起一圈波纹。", "A ring ripples out each time a response completes."), S.SpeedPulses, value => Change(s => s.SpeedPulses = value)),
-            ChoiceRow(Loc.T("预览效果", "Preview effects"), Loc.T("20 秒演示，依次经过每个档位。需要先在折叠栏上显示圆环。", "A 20-second demo that sweeps through every tier. Show the orbs on the collapsed bar first."),
-                ActionButton(Loc.T("预览效果", "Preview effects"), () => _app.PreviewSpeed()))));
+        var preview = AgentSpeedButton(Loc.T("预览效果", "Preview effects"), () => _app.PreviewSpeed());
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+        void UpdatePreview()
+        {
+            preview.IsEnabled = !_app.SpeedPreviewPlaying;
+            preview.Content = _app.SpeedPreviewPlaying ? Loc.T("正在预览…", "Previewing…") : Loc.T("预览效果", "Preview effects");
+            if (_app.SpeedPreviewPlaying && !timer.IsEnabled) timer.Start(); else if (!_app.SpeedPreviewPlaying) timer.Stop();
+        }
+        preview.Click += (_, _) => UpdatePreview();
+        preview.Loaded += (_, _) => UpdatePreview();
+        preview.Unloaded += (_, _) => timer.Stop();
+        timer.Tick += (_, _) => UpdatePreview();
+        UpdatePreview();
+        Target.Children.Add(AgentSpeedCard(AgentSpeedRow("M 2,12 L 6,8 L 9,10 L 14,3 M 10,3 H 14 V 7",
+            Loc.T("强度", "Intensity"), Loc.T("光晕和动画的强度。系统关闭动画时不显示效果。", "Controls the glow and motion. Effects follow your animation settings."),
+            ProfileCombo(Loc.T("强度", "Intensity"), [Loc.T("关闭", "Off"), Loc.T("柔和", "Soft"), Loc.T("标准", "Standard"), Loc.T("最大", "Max")], (int)S.SpeedIntensity, index => Change(s => s.SpeedIntensity = (SpeedIntensity)index), width: 150))));
+        Target.Children.Add(AgentSpeedCard(AgentSpeedRow("M 8,1 L 10,6 L 15,8 L 10,10 L 8,15 L 6,10 L 1,8 L 6,6 Z",
+            Loc.T("庆祝新纪录", "Celebrate new peaks"), Loc.T("今天的速度创新高时，圆环迸出金色光芒。", "A burst of gold rays when today's speed sets a new peak."),
+            Toggle(S.SpeedCelebratePeaks, Loc.T("庆祝新纪录", "Celebrate new peaks"), value => Change(s => s.SpeedCelebratePeaks = value)))));
+        Target.Children.Add(AgentSpeedCard(AgentSpeedRow("M 1,8 H 4 L 6,4 L 9,12 L 11,8 H 15",
+            Loc.T("回复脉冲", "Response pulses"), Loc.T("每完成一次回复，圆环泛起一圈波纹。", "A ring ripples out each time a response completes."),
+            Toggle(S.SpeedPulses, Loc.T("回复脉冲", "Response pulses"), value => Change(s => s.SpeedPulses = value)))));
+        Target.Children.Add(AgentSpeedCard(AgentSpeedRow("M 5,2 L 13,8 L 5,14 Z", Loc.T("演示", "Demo"),
+            Loc.T("20 秒演示，依次经过每个档位。需要先在折叠栏上显示圆环。", "A 20-second sweep through every tier. Show the orbs on the collapsed bar first."), preview)));
     }
 
     private void AgentSpeedSourcesSettings()

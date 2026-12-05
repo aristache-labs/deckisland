@@ -1039,6 +1039,8 @@ public sealed class DeckSettings
     // a format with no entry reads its default folders.
     // Network traffic per agent (METRICS 10): off until the user turns it on; the machine totals need no helper, the per-process ones do.
     public bool SpeedTraffic { get; set; }
+    public bool SpeedTrafficIncludeTools { get; set; } = true;
+    public bool SpeedTrafficBits { get; set; }
     // Claude Code quota through its status line (QUOTAS 5): Claude Code's settings.json points at DeckIsland's helper while this is on.
     public bool SpeedClaudeStatusLine { get; set; }
     // Sources whose quota windows are not shown on the Agent speed page (Data sources: "Show … quota").

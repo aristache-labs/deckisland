@@ -337,11 +337,11 @@ public partial class MainWindow
                 stack.Children.Add(Wrap(Loc.T($"新操作 {Math.Round(novelty * 100)}% · 失败 {work.Failed} · 已恢复 {work.Recovered}", $"New actions {Math.Round(novelty * 100)}% · failed {work.Failed} · recovered {work.Recovered}"), 12, Look.Secondary, 3));
         }
         // The network bytes of this agent and its tools today, and now (METRICS 10.6), when the helper measures them.
-        if (_app.SpeedTrafficSnapshot.Agents.TryGetValue(agent.Key, out var traffic))
+        if (Shared.SpeedTraffic && _app.SpeedTrafficSnapshot.Agents.TryGetValue(agent.Key, out var traffic))
         {
-            var today = traffic.Today.Total(true);
+            var today = traffic.Today.Total(Shared.SpeedTrafficIncludeTools);
             var net = Loc.T("网络 今天 ↓ ", "Network today ↓ ") + AgentSpeed.Core.Traffic.TrafficFormat.Total(today.Rx) + "  ↑ " + AgentSpeed.Core.Traffic.TrafficFormat.Total(today.Tx);
-            if (traffic.LiveWithTools is { } now) net += Loc.T("   现在 ↓ ", "   now ↓ ") + AgentSpeed.Core.Traffic.TrafficFormat.Rate(now.Rx) + "  ↑ " + AgentSpeed.Core.Traffic.TrafficFormat.Rate(now.Tx);
+            if (traffic.Live(Shared.SpeedTrafficIncludeTools) is { } now) net += Loc.T("   现在 ↓ ", "   now ↓ ") + AgentSpeed.Core.Traffic.TrafficFormat.Rate(now.Rx, Shared.SpeedTrafficBits) + "  ↑ " + AgentSpeed.Core.Traffic.TrafficFormat.Rate(now.Tx, Shared.SpeedTrafficBits);
             stack.Children.Add(CardRule());
             stack.Children.Add(Wrap(net, 12, Look.Secondary, 0));
         }

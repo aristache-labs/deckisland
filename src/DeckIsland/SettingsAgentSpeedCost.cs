@@ -26,7 +26,7 @@ public sealed partial class SettingsWindow
                 ShowPage(AgentSpeedCostPage);
                 _ = RefreshCostRates(codes[index], false);
             }, width: 240);
-        Target.Children.Add(CostCard(CostRow("M 2,4 H 14 V 12 H 2 Z M 2,7 H 14 M 10,10 H 12",
+        Target.Children.Add(AgentSpeedCard(AgentSpeedRow("M 2,4 H 14 V 12 H 2 Z M 2,7 H 14 M 10,10 H 12",
             Loc.T("货币", "Currency"), Loc.T("按各模型的 API 标价估算。实际账单取决于订阅、免费额度和折扣。",
                 "Estimates use each model’s API list prices. Your actual bill depends on subscriptions, free tiers, and discounts."), currency)));
 
@@ -35,21 +35,16 @@ public sealed partial class SettingsWindow
             ? "$1 = " + App.SpeedAmount(amount.ToString("0.####", CultureInfo.CurrentCulture), App.SpeedSymbol(baseCode))
                 + (_app.Rates.DateFor("USD", baseCode) is { } date ? " · " + date.ToString("d") : "")
             : Loc.T("暂无汇率", "Exchange rate unavailable");
-        var refresh = ActionButton(Loc.T("刷新汇率", "Refresh Rates"), () => _ = RefreshCostRates(baseCode, true));
-        refresh.Style = (Style)FindResource("SettingsLink");
-        var rates = CostRow(null, rateText, _app.Rates.LastError ?? "", refresh);
-        var credit = Link(Loc.T("汇率来源", "Rates by CursBNR"), "https://www.cursbnr.ro/");
-        credit.HorizontalAlignment = HorizontalAlignment.Left;
-        var rateCard = CostCard(new StackPanel { Children = { rates, credit } }, 24);
-        credit.Margin = new Thickness(44, -8, 0, 12);
-        Target.Children.Add(rateCard);
+        var refresh = AgentSpeedButton(Loc.T("刷新汇率", "Refresh Rates"), () => _ = RefreshCostRates(baseCode, true));
+        var credit = CostLink(Loc.T("汇率来源", "Rates by CursBNR"), "https://www.cursbnr.ro/");
+        Target.Children.Add(AgentSpeedCard(AgentSpeedRow(CostRefreshGlyph, rateText, _app.Rates.LastError ?? "", refresh, credit), 24));
 
         var choices = DockChoices("AgentSpeedCostUnit", [("tok/s", SpeedUnit.Tokens),
             (Loc.T("费用", "Cost") + " (" + App.SpeedSymbol(baseCode) + "/s)", SpeedUnit.Cost)], S.SpeedUnit,
             unit => Change(s => s.SpeedUnit = unit));
         choices.Width = 180;
         var units = SegmentBorder(choices);
-        Target.Children.Add(CostCard(CostRow("M 2,11 A 6,6 0 1 1 14,11 M 8,11 L 12,5 M 4,8 L 5,9 M 8,4 V 6",
+        Target.Children.Add(AgentSpeedCard(AgentSpeedRow("M 2,11 A 6,6 0 1 1 14,11 M 8,11 L 12,5 M 4,8 L 5,9 M 8,4 V 6",
             Loc.T("实时数值", "Live Value"), Loc.T("用于仪表盘。每个圆环有自己的单位。",
                 "Used by the dashboard. Each orb has its own unit."), units), 24));
 
@@ -65,14 +60,14 @@ public sealed partial class SettingsWindow
                 s.SpeedSubscriptions.Remove(source.Id);
                 if (value) s.SpeedSubscriptions.Add(source.Id);
             }));
-            var row = CostRow(null, Loc.T(source.Id == SpeedSources.ClaudeDesktop ? "Claude 桌面版" : source.Name, source.Name), "", toggle);
+            var row = AgentSpeedRow(null, Loc.T(source.Id == SpeedSources.ClaudeDesktop ? "Claude 桌面版" : source.Name, source.Name), "", toggle);
             var marker = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = UI.Brush(source.Colour),
                 VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
             row.Children.Add(marker);
             subscriptions.Children.Add(row);
         }
-        Target.Children.Add(CostCard(subscriptions));
-        Target.Children.Add(CostCard(CostRow(CostRefreshGlyph, Loc.T("按 API 等价费用计入订阅", "Count Subscriptions at API-Equivalent Cost"),
+        Target.Children.Add(AgentSpeedCard(subscriptions));
+        Target.Children.Add(AgentSpeedCard(AgentSpeedRow(CostRefreshGlyph, Loc.T("按 API 等价费用计入订阅", "Count Subscriptions at API-Equivalent Cost"),
             Loc.T("打开后，仪表盘和用量历史的费用包含订阅来源。", "Include subscription sources in dashboard and Usage History costs."),
             CostToggle(S.SpeedCountSubscriptions, Loc.T("计入订阅费用", "Count subscription costs"), value => Change(s => s.SpeedCountSubscriptions = value))), 24));
 
@@ -84,16 +79,15 @@ public sealed partial class SettingsWindow
         var checkedAt = sync?.LastChecked?.LocalDateTime.ToString("g", CultureInfo.CurrentCulture);
         var status = sync?.Error ?? (checkedAt is null ? Loc.T("尚未检查更新", "Update check pending")
             : Loc.T("上次检查 ", "Last checked ") + checkedAt);
-        var check = ActionButton(Loc.T("立即检查", "Check Now"), () => _ = CheckCostPriceTable());
-        var priceRow = CostRow("M 4,2 H 10 L 13,5 V 14 H 4 Z M 10,2 V 5 H 13", version, status, check);
+        var check = AgentSpeedButton(Loc.T("立即检查", "Check Now"), () => _ = CheckCostPriceTable());
         var provenance = sync?.IsDownloaded == true ? Loc.T("已下载", "Downloaded") : Loc.T("内置", "Built-in");
-        var links = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(44, -8, 0, 12), Children =
+        var links = new StackPanel { Orientation = Orientation.Horizontal, Children =
         {
-            Link(Loc.T("查看价格和来源 ↗", "View Prices and Sources ↗"), PriceCatalogSync.SourcePage),
+            CostLink(Loc.T("查看价格和来源 ↗", "View Prices and Sources ↗"), PriceCatalogSync.SourcePage),
             TextLine("    ·    " + provenance, 12, TextSecondary)
         }};
-        Target.Children.Add(CostCard(new StackPanel { Children = { priceRow, links } }));
-        Target.Children.Add(CostCard(CostRow(CostRefreshGlyph, Loc.T("每日更新价格", "Update Prices Daily"),
+        Target.Children.Add(AgentSpeedCard(AgentSpeedRow("M 4,2 H 10 L 13,5 V 14 H 4 Z M 10,2 V 5 H 13", version, status, check, links)));
+        Target.Children.Add(AgentSpeedCard(AgentSpeedRow(CostRefreshGlyph, Loc.T("每日更新价格", "Update Prices Daily"),
             Loc.T("从 GitHub 下载 Agent Speed 的公开价格表。", "Downloads the public price table from the Agent Speed project on GitHub."),
             CostToggle(S.SpeedSyncPrices, Loc.T("每日更新价格", "Update Prices Daily"), value => Change(s => s.SpeedSyncPrices = value)))));
 
@@ -102,7 +96,7 @@ public sealed partial class SettingsWindow
         if (unpriced.Length > 0)
         {
             var names = string.Join(", ", unpriced.Select(name => string.IsNullOrEmpty(name) ? Loc.T("缺少模型信息", "No model metadata") : name));
-            Target.Children.Add(CostCard(CostRow("M 8,1 A 7,7 0 1 1 7.99,1 M 8,7 V 11 M 8,4 V 5",
+            Target.Children.Add(AgentSpeedCard(AgentSpeedRow("M 8,1 A 7,7 0 1 1 7.99,1 M 8,7 V 11 M 8,4 V 5",
                 Loc.T("今日无价格的模型 · ", "Models without a price today · ") + names, "")));
         }
     }
@@ -123,7 +117,7 @@ public sealed partial class SettingsWindow
     // The look of the Data sources page: its cards, rows, toggles and text sizes.
     private CheckBox CostToggle(bool value, string name, Action<bool> changed) => Toggle(value, name, changed);
 
-    private Border CostCard(FrameworkElement content, double gap = 8)
+    private Border AgentSpeedCard(FrameworkElement content, double gap = 8)
     {
         var card = RowsCard([content]);
         card.Margin = new Thickness(0, 0, 0, gap);
@@ -142,16 +136,31 @@ public sealed partial class SettingsWindow
         Target.Children.Add(detail);
     }
 
-    private Grid CostRow(string? glyph, string title, string help, FrameworkElement? control = null)
+    private Button AgentSpeedButton(string label, Action click)
+    {
+        var button = ActionButton(label, click);
+        button.Style = (Style)FindResource("SettingsOutlineButton");
+        return button;
+    }
+
+    private Button CostLink(string label, string url)
+    {
+        var link = Link(label, url);
+        link.SetResourceReference(ForegroundProperty, "SettingsAccentText");
+        link.HorizontalAlignment = HorizontalAlignment.Left;
+        return link;
+    }
+
+    private Grid AgentSpeedRow(string? glyph, string title, string help, FrameworkElement? control = null, FrameworkElement? detailLink = null)
     {
         var row = new Grid { Margin = new Thickness(20, 12, 20, 12) };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         if (glyph is not null)
         {
-            var icon = Stroke(glyph, 14, 14, TextSecondary);
-            icon.StrokeThickness = 1.3; icon.VerticalAlignment = VerticalAlignment.Top; icon.HorizontalAlignment = HorizontalAlignment.Left; icon.Margin = new Thickness(0, 2, 0, 0);
+            var icon = Stroke(glyph, 24, 24, TextSecondary);
+            icon.StrokeThickness = 1.3; icon.VerticalAlignment = VerticalAlignment.Center; icon.HorizontalAlignment = HorizontalAlignment.Left;
             row.Children.Add(icon);
         }
         var heading = TextLine(title, 13, TextPrimary, FontWeights.SemiBold);
@@ -163,6 +172,11 @@ public sealed partial class SettingsWindow
             detail.TextWrapping = TextWrapping.Wrap;
             detail.Margin = new Thickness(0, 3, 0, 0);
             text.Children.Add(detail);
+        }
+        if (detailLink is not null)
+        {
+            detailLink.Margin = new Thickness(0, 4, 0, 0);
+            text.Children.Add(detailLink);
         }
         Grid.SetColumn(text, 1);
         row.Children.Add(text);
