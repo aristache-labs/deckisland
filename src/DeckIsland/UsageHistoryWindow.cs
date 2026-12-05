@@ -459,6 +459,7 @@ internal sealed class UsageHistoryWindow : Window
         void Tile(string title, string value, string note, string tip, Func<HistoryDay, double?> pick, string? unit = null, bool showSpark = true, double? missing = 0)
         {
             var spark = new UsageHistorySpark { Margin = new Thickness(0, 7, 0, 5), Height = 25 };
+            if (!showSpark) spark.Visibility = Visibility.Collapsed;
             if (showSpark)
                 spark.Set(Enumerable.Range(0, (end - trendStart).Days + 1)
                     .Select(i => byDay.TryGetValue(trendStart.AddDays(i), out var row) ? pick(row) : missing), sparkColour);

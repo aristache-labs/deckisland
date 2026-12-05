@@ -127,7 +127,7 @@ internal sealed class UsageHistoryChart(DateTime start, UsageHistoryPoint[] days
         }
     }
 
-    internal static void DrawTrend(DrawingContext dc, List<Point> points, Pen pen, double bottom, bool shade, bool markAll = true, bool smooth = true)
+    internal static void DrawTrend(DrawingContext dc, List<Point> points, Pen pen, double bottom, bool shade, bool markAll = true, bool smooth = true, double dot = 1.8)
     {
         if (points.Count == 0) return;
         if (points.Count > 1)
@@ -140,8 +140,14 @@ internal sealed class UsageHistoryChart(DateTime start, UsageHistoryPoint[] days
             }
             dc.DrawGeometry(null, pen, Geometry(false));
         }
+        if (!markAll && dot > 1.8)
+        {
+            // The end dot glows, like agent-speed's sparklines.
+            var c = ((SolidColorBrush)pen.Brush).Color;
+            dc.DrawEllipse(new RadialGradientBrush(Color.FromArgb(110, c.R, c.G, c.B), Colors.Transparent), null, points[^1], dot * 2.4, dot * 2.4);
+        }
         foreach (var point in markAll ? points : [points[^1]])
-            dc.DrawEllipse(pen.Brush, null, point, 1.8, 1.8);
+            dc.DrawEllipse(pen.Brush, null, point, dot, dot);
 
         StreamGeometry Geometry(bool area)
         {
@@ -223,7 +229,7 @@ internal sealed class UsageHistorySpark : FrameworkElement
                 points.Add(new Point(i * (ActualWidth - 4) / Math.Max(1, _values.Length - 1) + 2, 2 + (1 - (v - min) / range) * (ActualHeight - 5)));
                 continue;
             }
-            UsageHistoryChart.DrawTrend(dc, points, pen, ActualHeight - 2, true, false);
+            UsageHistoryChart.DrawTrend(dc, points, pen, ActualHeight - 2, true, false, dot: 2.6);
             points.Clear();
         }
     }
