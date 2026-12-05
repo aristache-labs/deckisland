@@ -32,11 +32,21 @@ public partial class MainWindow
         return scaled.ToString(scaled < 100 ? (scaled < 10 ? "0.00" : "0.0") : "0", Invariant) + suffix;
     }
 
-    private Grid AgentColumns()
+    // Names on the left, state, effort and Perf in the middle, tok/s on the right.
+    private static Grid AgentColumns()
     {
         var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
-        foreach (var group in new[] { SharedState, SharedEffort, SharedPerf, SharedRate })
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star), MinWidth = 0 });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 44 });
+        return grid;
+    }
+
+    // The middle group: its columns are shared by every row, so the effort pills and scores line up.
+    private static Grid MiddleColumns()
+    {
+        var grid = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
+        foreach (var group in new[] { SharedState, SharedEffort, SharedPerf })
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, SharedSizeGroup = group });
         return grid;
     }
@@ -46,10 +56,11 @@ public partial class MainWindow
         var grid = AgentColumns();
         var title = TitleWithTag(Loc.T("智能体", "Agents"));
         var perf = SpeedText(Loc.T("性能", "Perf"), 10, Look.Secondary); perf.TextAlignment = TextAlignment.Right; perf.Margin = new Thickness(8, 0, 0, 0);
-        var rate = SpeedText("tok/s", 10, Look.Secondary); rate.TextAlignment = TextAlignment.Right; rate.Margin = new Thickness(10, 0, 0, 0);
-        grid.Children.Add(At(title, 0, 0, 3)); grid.Children.Add(At(perf, 0, 3)); grid.Children.Add(At(rate, 0, 4));
-        // Keeps the state and effort columns as wide as the rows' while there are none.
-        foreach (var col in new[] { 1, 2 }) grid.Children.Add(At(new Border { Width = 0 }, 0, col));
+        var rate = SpeedText("tok/s", 10, Look.Secondary); rate.TextAlignment = TextAlignment.Right; rate.HorizontalAlignment = HorizontalAlignment.Right;
+        var middle = MiddleColumns();
+        foreach (var col in new[] { 0, 1 }) middle.Children.Add(At(new Border { Width = 0 }, 0, col));
+        middle.Children.Add(At(perf, 0, 2));
+        grid.Children.Add(At(title, 0, 0)); grid.Children.Add(At(middle, 0, 1)); grid.Children.Add(At(rate, 0, 2));
         return grid;
     }
 
@@ -81,7 +92,7 @@ public partial class MainWindow
         // One line, cut with an ellipsis: the column takes what the page's width leaves it.
         sub.TextWrapping = TextWrapping.NoWrap; sub.TextTrimming = TextTrimming.CharacterEllipsis; title.TextTrimming = TextTrimming.CharacterEllipsis;
         var rate = SpeedText(live >= 0.5 ? SpeedFormat.Tokens(live) : "–", 12, live >= 0.5 ? Look.Primary : Look.Secondary, FontWeights.SemiBold);
-        rate.TextAlignment = TextAlignment.Right; rate.Margin = new Thickness(10, 0, 0, 0); rate.VerticalAlignment = VerticalAlignment.Center;
+        rate.TextAlignment = TextAlignment.Right; rate.HorizontalAlignment = HorizontalAlignment.Right; rate.VerticalAlignment = VerticalAlignment.Center;
 
         var row = AgentColumns();
         row.Margin = new Thickness(0, 6, 0, 0); row.Background = Brushes.Transparent;
@@ -97,10 +108,21 @@ public partial class MainWindow
             row.Children.Add(At(tree, 0, 0));
         }
         else row.Children.Add(At(names, 0, 0));
-        row.Children.Add(At(SpeedPhaseIcon(agent, colour), 0, 1));
-        row.Children.Add(At(EffortCapsule(agent.Effort), 0, 2));
-        row.Children.Add(At(PerfNumber(perf), 0, 3));
-        row.Children.Add(At(rate, 0, 4));
+        var middle = MiddleColumns();
+        middle.Children.Add(At(SpeedPhaseIcon(agent, colour), 0, 0));
+        middle.Children.Add(At(EffortCapsule(agent.Effort), 0, 1));
+        middle.Children.Add(At(PerfNumber(perf), 0, 2));
+        row.Children.Add(At(middle, 0, 1));
+        // A working agent that is not writing tokens right now (waiting on a tool or the model) shows an hourglass; one that has finished or stopped, a dash.
+        FrameworkElement rateCell = rate;
+        if (live < 0.5 && agent.Phase != SpeedPhase.Idle)
+            rateCell = new Path
+            {
+                Data = Geometry.Parse("M 3,1.5 H 11 M 3,14.5 H 11 M 4,1.5 C 4,6 7,6.5 7,8 C 7,9.5 4,10 4,14.5 M 10,1.5 C 10,6 7,6.5 7,8 C 7,9.5 10,10 10,14.5"),
+                Stroke = UI.Brush(Look.Secondary), StrokeThickness = 1.2, StrokeLineJoin = PenLineJoin.Round, Width = 14, Height = 14, Stretch = Stretch.Uniform,
+                Margin = new Thickness(10, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center
+            };
+        row.Children.Add(At(rateCell, 0, 2));
         row.ToolTip = AgentCard(agent, perf, colour, sourceName);
         ToolTipService.SetInitialShowDelay(row, 250); ToolTipService.SetShowDuration(row, 120_000);
         return row;
