@@ -20,7 +20,12 @@ public sealed partial class SettingsWindow
 
     private static string SpeedSourceName(string id) => SpeedSourceChoices.FirstOrDefault(c => c.Id == id) is { Id: not null } c ? Loc.T(c.Zh, c.En) : id;
 
-    private static string SpeedOrbName(SpeedOrbDef orb) => orb.Sources.Count == 0 ? Loc.T("所有来源", "All sources") : string.Join(" + ", orb.Sources.Select(SpeedSourceName));
+    private static string SpeedOrbName(SpeedOrbDef orb, HashSet<string> available)
+    {
+        if (orb.Sources.Count == 0) return Loc.T("所有来源", "All sources");
+        var names = string.Join(" + ", orb.Sources.Where(available.Contains).Select(SpeedSourceName));
+        return names.Length > 0 ? names : Loc.T("没有可用来源", "No available sources");
+    }
 
     private string SpeedMoneyUnit() => S.ConverterBaseCurrency + "/s";
 
@@ -41,6 +46,8 @@ public sealed partial class SettingsWindow
 
     private void AgentSpeedSettings()
     {
+        _app.EnsureSpeedWatcher();
+        var available = _app.AvailableSpeedSources();
         var orbs = S.SpeedOrbs;
         _speedOrbIndex = Math.Clamp(_speedOrbIndex, 0, orbs.Count - 1);
         var orb = orbs[_speedOrbIndex];
@@ -52,8 +59,8 @@ public sealed partial class SettingsWindow
                 ProfileCombo(Loc.T("空闲时", "When idle"), [Loc.T("保持不变", "Stay visible"), Loc.T("淡出", "Fade"), Loc.T("隐藏", "Hide")], (int)S.SpeedIdle, index => Change(s => s.SpeedIdle = (SpeedIdle)index), width: 150)),
             ChoiceRow(Loc.T("满格速度", "Full-scale speed"), Loc.T("圆环亮满时的 token/秒。", "The tokens per second at which an orb is full."),
                 ProfileCombo(Loc.T("满格速度", "Full-scale speed"), [.. SpeedRedlines.Select(v => v + " tok/s")], Math.Max(0, Array.IndexOf(SpeedRedlines, S.SpeedRedline)), index => Change(s => s.SpeedRedline = SpeedRedlines[index]), width: 150))));
-        Target.Children.Add(OptionsCard(Loc.T("圆环", "Orbs") + "   " + orbs.Count + " / " + DeckSettings.SpeedOrbMax, Loc.T("每个圆环统计自己的来源，并有自己的样式和单位。", "Each orb counts its own sources and has its own style and unit."), OrbList(orbs)));
-        Target.Children.Add(OptionsCard(Loc.T("来源：", "Sources: ") + SpeedOrbName(orb), "", SourceChecks(orb)));
+        Target.Children.Add(OptionsCard(Loc.T("圆环", "Orbs") + "   " + orbs.Count + " / " + DeckSettings.SpeedOrbMax, Loc.T("每个圆环统计自己的来源，并有自己的样式和单位。", "Each orb counts its own sources and has its own style and unit."), OrbList(orbs, available)));
+        Target.Children.Add(OptionsCard(Loc.T("来源：", "Sources: ") + SpeedOrbName(orb, available), "", SourceChecks(orb, available)));
         Target.Children.Add(OptionsCard(Loc.T("样式", "Style"), "", StyleCards(orb)));
     }
 
@@ -65,7 +72,7 @@ public sealed partial class SettingsWindow
     }
 
     // The orbs as cards in two or three columns, with add, remove, duplicate, and the one-orb-per-source shortcuts.
-    private FrameworkElement OrbList(List<SpeedOrbDef> orbs)
+    private FrameworkElement OrbList(List<SpeedOrbDef> orbs, HashSet<string> available)
     {
         var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = orbs.Count > 4 ? 3 : 2, Margin = new Thickness(-4, 0, -4, 0) };
         for (var i = 0; i < orbs.Count; i++)
@@ -89,11 +96,11 @@ public sealed partial class SettingsWindow
                 foreach (var choice in units.Children.OfType<RadioButton>()) { choice.FontSize = 10.5; choice.Padding = new Thickness(7, 2, 7, 2); }
             }
             unitSwitch.HorizontalAlignment = HorizontalAlignment.Right; unitSwitch.VerticalAlignment = VerticalAlignment.Bottom;
-            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), Children = { TextLine(SpeedOrbName(o), 14, TextPrimary, FontWeights.SemiBold), TextLine(SpeedStyleName(o.Style), 12, TextTertiary) } };
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), Children = { TextLine(SpeedOrbName(o, available), 14, TextPrimary, FontWeights.SemiBold), TextLine(SpeedStyleName(o.Style), 12, TextTertiary) } };
             foreach (var line in text.Children.OfType<TextBlock>()) line.TextTrimming = TextTrimming.CharacterEllipsis;
             var content = new Grid { Children = { new StackPanel { Orientation = Orientation.Horizontal, Children = { preview, text } }, unitSwitch } };
             var card = new RadioButton { Style = (Style)FindResource("SettingsTile"), Margin = new Thickness(4, 0, 4, 8), GroupName = "SpeedOrb", IsChecked = index == _speedOrbIndex, Content = content, HorizontalContentAlignment = HorizontalAlignment.Stretch };
-            AutomationProperties.SetName(card, SpeedOrbName(o));
+            AutomationProperties.SetName(card, SpeedOrbName(o, available));
             card.Checked += (_, _) => { if (_speedOrbIndex != index) { _speedOrbIndex = index; ShowPage(AgentSpeedSettingsPage); } };
             grid.Children.Add(card);
         }
@@ -105,7 +112,8 @@ public sealed partial class SettingsWindow
             return b;
         }
         var chosen = orbs[_speedOrbIndex];
-        var splitCount = chosen.Sources.Count == 0 ? SpeedSourceChoices.Length : chosen.Sources.Count;
+        var splitSources = SpeedSourceChoices.Where(c => available.Contains(c.Id)
+            && (chosen.Sources.Count == 0 || chosen.Sources.Contains(c.Id))).Select(c => c.Id).ToArray();
         var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         var add = GlyphButton("M 3,8 H 13 M 8,3 V 13", 16, 16, Loc.T("添加圆环", "Add orb"), () => { Change(s => s.SpeedOrbs.Add(new SpeedOrbDef())); _speedOrbIndex = S.SpeedOrbs.Count - 1; ShowPage(AgentSpeedSettingsPage); });
         var remove = GlyphButton("M 3,8 H 13", 16, 16, Loc.T("删除", "Remove"), () => { var id = chosen.Id; Change(s => s.SpeedOrbs.RemoveAll(o => o.Id == id)); _speedOrbIndex = 0; ShowPage(AgentSpeedSettingsPage); });
@@ -120,16 +128,14 @@ public sealed partial class SettingsWindow
         left.Children.Add(add); left.Children.Add(remove); left.Children.Add(bar); left.Children.Add(copyIcon); left.Children.Add(duplicate);
         var split = Link(Loc.T("按来源拆分", "Split by source"), () =>
         {
-            // Only the chosen orb: it becomes one orb per source it counts (every source, for "all"); the others stay.
-            var sources = chosen.Sources.Count > 0 ? chosen.Sources.ToList() : SpeedSourceChoices.Select(c => c.Id).ToList();
             var at = _speedOrbIndex;
             Change(s =>
             {
                 s.SpeedOrbs.RemoveAt(at);
-                s.SpeedOrbs.InsertRange(at, sources.Select(src => new SpeedOrbDef { Sources = [src], Style = chosen.Style, Unit = chosen.Unit }));
+                s.SpeedOrbs.InsertRange(at, splitSources.Select(src => new SpeedOrbDef { Sources = [src], Style = chosen.Style, Unit = chosen.Unit }));
             });
             ShowPage(AgentSpeedSettingsPage);
-        }, (chosen.Sources.Count == 0 || chosen.Sources.Count >= 2) && orbs.Count - 1 + splitCount <= DeckSettings.SpeedOrbMax);
+        }, splitSources.Length >= 2 && orbs.Count - 1 + splitSources.Length <= DeckSettings.SpeedOrbMax);
         var merge = Link(Loc.T("合并为一个", "Merge into one"), () =>
         {
             Change(s => s.SpeedOrbs = [new SpeedOrbDef { Style = chosen.Style, Unit = chosen.Unit }]);
@@ -141,7 +147,7 @@ public sealed partial class SettingsWindow
     }
 
     // Which sources the chosen orb counts: none ticked is all of them, also the ones added later.
-    private FrameworkElement SourceChecks(SpeedOrbDef orb)
+    private FrameworkElement SourceChecks(SpeedOrbDef orb, HashSet<string> available)
     {
         var panel = new StackPanel();
         panel.Children.Add(SwitchRow(Loc.T("所有来源", "All sources"), Loc.T("包括之后添加或检测到的来源。", "Includes sources that are added or detected later."), orb.Sources.Count == 0, on =>
@@ -149,13 +155,20 @@ public sealed partial class SettingsWindow
             if (on && orb.Sources.Count > 0) { ChangeOrb(o => o.Sources = []); ShowPage(AgentSpeedSettingsPage); }
             else if (!on && orb.Sources.Count == 0) ShowPage(AgentSpeedSettingsPage);
         }));
-        foreach (var (id, zh, en) in SpeedSourceChoices)
+        foreach (var (id, zh, en) in SpeedSourceChoices.Where(c => available.Contains(c.Id)))
             panel.Children.Add(SwitchRow(Loc.T(zh, en), "", orb.Sources.Contains(id), on =>
             {
                 if (on == orb.Sources.Contains(id)) return;
                 ChangeOrb(o => { if (on) o.Sources.Add(id); else o.Sources.Remove(id); });
                 ShowPage(AgentSpeedSettingsPage);
             }));
+        var refresh = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        refresh.Tick += (_, _) =>
+        {
+            if (!available.SetEquals(_app.AvailableSpeedSources())) ShowPage(AgentSpeedSettingsPage);
+        };
+        panel.Loaded += (_, _) => refresh.Start();
+        panel.Unloaded += (_, _) => refresh.Stop();
         return panel;
     }
 

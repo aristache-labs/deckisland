@@ -28,7 +28,21 @@ public partial class App
     internal AgentSpeed.Core.Quota.ClaudeCliBridge SpeedBridge => _speedBridge ??= Native.StatuslineHelperSetup.Create(
         System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland"));
 
-    internal int SpeedFound(string sourceId, AgentSpeed.Core.Monitoring.PortFamily family) => _speedWatcher?.FoundSource(sourceId, family) ?? 0;
+    internal int SpeedFound(string sourceId) => _speedWatcher?.FoundSource(sourceId, sourceId switch
+    {
+        SpeedSources.Codex => PortFamily.Codex,
+        SpeedSources.ClaudeCode or SpeedSources.ClaudeDesktop => PortFamily.Claude,
+        SpeedSources.OpenCode => PortFamily.OpenCode,
+        SpeedSources.Gemini => PortFamily.Gemini,
+        SpeedSources.Antigravity => PortFamily.Antigravity,
+        SpeedSources.Kimi => PortFamily.Kimi,
+        SpeedSources.GrokBuild => PortFamily.GrokBuild,
+        _ => throw new ArgumentOutOfRangeException(nameof(sourceId))
+    }) ?? 0;
+
+    internal HashSet<string> AvailableSpeedSources() => SpeedSources.Catalog.Select(source => source.Id)
+        .Where(id => !Settings.SpeedDisabled.Contains(id) && SpeedFound(id) > 0).ToHashSet();
+
     internal int SpeedFilesWatched => _speedWatcher?.FilesWatched ?? 0;
 
     internal bool WantsSpeed => ShownSettings.Any(settings => settings.ShowsAgentSpeed(CompactStyle.Notch) || settings.ShowsAgentSpeed(CompactStyle.Capsule));

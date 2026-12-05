@@ -4,12 +4,14 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using AgentSpeed.Core;
 using AgentSpeed.Core.Monitoring;
 using AgentSpeed.Core.Perf;
+using AgentSpeed.Core.Traffic;
 using DeckIsland.Core;
 using DeckIsland.Core.AgentSpeed;
 
@@ -22,13 +24,41 @@ internal sealed class UsageHistoryWindow : Window
     private static UsageHistoryWindow? _open;
     private readonly App _app;
     private readonly SettingsPalette _p;
-    private readonly StackPanel _page = new() { Margin = new Thickness(24, 16, 24, 16) };
-    private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(30) };
+    private readonly StackPanel _page = new() { Margin = new Thickness(24, 6, 12, 24) };
+    private readonly StackPanel _header = new() { Margin = new Thickness(24, 14, 24, 14) };
+    private readonly ContentControl _footer = new();
+    private readonly TextBlock _rangeTitle;
+    private readonly Style _buttonStyle;
+    private string? _toolbarKey;
+    private readonly string _surface;
+    private readonly string _card;
+    private readonly string _rule;
+    private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(2) };
+    private HashSet<string> _available = [];
+    private long _lastRender;
+    private TextBlock? _updated;
+    private DateTimeOffset? _updatedAt;
+
+    // "Updated 23s ago", kept current by the tick.
+    private string UpdatedText()
+    {
+        var ago = DateTimeOffset.Now - (_updatedAt ?? DateTimeOffset.Now);
+        var when = ago.TotalSeconds < 5 ? Loc.T("刚刚", "just now")
+            : ago.TotalMinutes < 1 ? Loc.T($"{(int)ago.TotalSeconds} 秒前", $"{(int)ago.TotalSeconds}s ago")
+            : ago.TotalHours < 1 ? Loc.T($"{(int)ago.TotalMinutes} 分钟前", $"{(int)ago.TotalMinutes} min ago")
+            : _updatedAt!.Value.LocalDateTime.ToString("t");
+        return Loc.T("更新于 ", "Updated ") + when;
+    }
     // The sources shown (their catalog ids); null is all of them.
     private HashSet<string>? _only;
     private HistoryRange _range = HistoryRange.Days7;
     private (DateTime Start, DateTime End)? _custom;
-    private bool _subscriptions = true;
+    private bool _subscriptions;
+    private enum Metric { Output, Cost, Traffic }
+    private Metric _metric;
+    private (SourceKind Source, string Model)? _perfModel;
+    private bool _ascending;
+    private Dictionary<(DateTime Day, string Source), TrafficBytes> _traffic = [];
     private List<HistoryDay> _shown = [];
     private string _code = "all";
     private (DateTime Start, DateTime End) _span;
@@ -43,14 +73,14 @@ internal sealed class UsageHistoryWindow : Window
         (HistoryRange.All, "全部", "All"), (HistoryRange.Custom, "自定义…", "Custom…"),
     ];
 
-    private const string CursorId = "cursor";
-    private bool _hasCursor;
+    private bool _subscriptionOnly;
 
     private sealed record HistorySource(string Id, string Name, string Colour, bool Subscription);
+    private sealed record SourceOption(string Name, Brush Swatch, string Tag);
 
     internal static void Open(App app, IReadOnlyCollection<string>? sources, int? days = null)
     {
-        app.EnsureSpeedHistory();
+        app.EnsureSpeedWatcher();
         if (_open is null) { _open = new UsageHistoryWindow(app); _open.Show(); }
         _open._only = sources is { Count: > 0 } ? [.. sources] : null;
         if (days is { } d) _open._range = d == 1 ? HistoryRange.Today : HistoryRange.Days7;
@@ -64,14 +94,37 @@ internal sealed class UsageHistoryWindow : Window
         _app = app;
         _p = new SettingsPalette(SettingsPalette.IsDark(app.Settings.Theme));
         Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/DeckIsland;component/SettingsResources.xaml", UriKind.Relative) });
-        _p.Apply(Resources); Style = (Style)FindResource(typeof(Window));
+        _p.Apply(Resources);
+        _surface = _p.Dark ? "#202020" : "#F5F5F5";
+        _card = _p.Dark ? "#292929" : "#FFFFFF";
+        _rule = _p.Dark ? "#3D3D3D" : "#DDDDDD";
+        Resources["SettingsInput"] = UI.Brush(_p.Dark ? "#2D2D2D" : "#FFFFFF");
+        Resources["SettingsInputBorder"] = UI.Brush(_rule);
+        Style = (Style)FindResource(typeof(Window));
+        _buttonStyle = MakeButtonStyle();
         Title = Loc.T("使用历史", "Usage History"); Width = 920; Height = 680; MinWidth = 720; MinHeight = 540;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        FontFamily = UI.PanelFont; Background = UI.Brush(_p.Surface); Foreground = UI.Brush(_p.Primary);
-        Native.SettingsChrome.Apply(this);
+        FontFamily = new FontFamily("Segoe UI"); Background = UI.Brush(_surface); Foreground = UI.Brush(_p.Primary);
+        UseLayoutRounding = true;
+        Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/DeckIsland;component/Assets/DeckIsland.ico"));
         SourceInitialized += (_, _) => Native.SettingsChrome.SetTheme(this, _p.Dark);
-        Content = new ScrollViewer { Content = _page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        _tick.Tick += (_, _) => { if (_span.End >= DateTime.Today) Render(); };
+        _header.Children.Add(Text(Title, 20, bold: true));
+        _rangeTitle = Text("", 13);
+        _rangeTitle.Margin = new Thickness(0, 3, 0, 14);
+        _header.Children.Add(_rangeTitle);
+        var root = new DockPanel { Background = Background };
+        DockPanel.SetDock(_header, Dock.Top);
+        DockPanel.SetDock(_footer, Dock.Bottom);
+        root.Children.Add(_header);
+        root.Children.Add(_footer);
+        root.Children.Add(new ScrollViewer { Content = _page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        Content = root;
+        _tick.Tick += (_, _) =>
+        {
+            if (_updated is not null && _updatedAt is not null) _updated.Text = UpdatedText();
+            if (!_available.SetEquals(_app.AvailableSpeedSources()) ||
+                (_span.End >= DateTime.Today && Environment.TickCount64 - _lastRender >= 30_000)) Render();
+        };
         // The analysis publishes while it runs, from its own thread: the window follows it.
         EventHandler changed = (_, _) => Dispatcher.BeginInvoke(() => { if (IsLoaded) Render(); });
         _app.SpeedHistoryHub.Changed += changed;
@@ -82,24 +135,54 @@ internal sealed class UsageHistoryWindow : Window
 
     private TextBlock Text(string text, double size, string? colour = null, bool bold = false)
     {
-        var block = UI.Line(text, size, colour ?? _p.Primary, bold ? FontWeights.SemiBold : null);
-        block.VerticalAlignment = VerticalAlignment.Center; return block;
+        return UI.Centered(text, size, colour ?? _p.Primary, bold ? FontWeights.SemiBold : null, FontFamily);
     }
 
-    private Border Chip(string text, bool active, Action click, string? dot = null)
+    private Style MakeButtonStyle()
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
-        if (dot is not null) row.Children.Add(new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = UI.Brush(dot), Margin = new Thickness(0, 0, 6, 0) });
-        row.Children.Add(Text(text, 12.5, active ? _p.Primary : _p.Secondary, active));
-        var chip = new Border
-        {
-            Child = row, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 6), CornerRadius = new CornerRadius(14), Cursor = Cursors.Hand,
-            Background = UI.Brush(active ? _p.Inset : _p.Surface), BorderThickness = new Thickness(1), BorderBrush = UI.Brush(active ? _p.InputBorder : _p.Divider),
-        };
-        chip.MouseLeftButtonUp += (_, _) => click();
-        Automation(chip, text);
-        return chip;
+        var chrome = new FrameworkElementFactory(typeof(Border), "Chrome");
+        chrome.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
+        chrome.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(BackgroundProperty));
+        chrome.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
+        var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
+        presenter.SetValue(HorizontalAlignmentProperty, new TemplateBindingExtension(Control.HorizontalContentAlignmentProperty));
+        presenter.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
+        chrome.AppendChild(presenter);
+        var template = new ControlTemplate(typeof(Button)) { VisualTree = chrome };
+        var hover = new Trigger { Property = IsMouseOverProperty, Value = true };
+        hover.Setters.Add(new Setter(Border.BackgroundProperty, UI.Brush(_p.Inset), "Chrome"));
+        template.Triggers.Add(hover);
+        var focus = new Trigger { Property = IsKeyboardFocusedProperty, Value = true };
+        focus.Setters.Add(new Setter(Border.BorderBrushProperty, UI.Brush(_p.Accent), "Chrome"));
+        focus.Setters.Add(new Setter(Border.BorderThicknessProperty, new Thickness(1), "Chrome"));
+        template.Triggers.Add(focus);
+        return new Style(typeof(Button)) { Setters = { new Setter(Control.TemplateProperty, template) } };
     }
+
+    private Button Chip(string text, bool active, Action click, bool filled = false)
+    {
+        var button = new Button
+        {
+            Style = _buttonStyle, Content = Text(text, 12, bold: active), Padding = new Thickness(10, 4, 10, 4),
+            Background = active || filled ? UI.Brush(_p.Dark ? "#363636" : "#E8E8E8") : Brushes.Transparent,
+            Cursor = Cursors.Hand, MinHeight = 24, HorizontalContentAlignment = HorizontalAlignment.Center
+        };
+        button.Click += (_, _) => click();
+        Automation(button, text);
+        return button;
+    }
+
+    private Border Segment(UIElement row) => new()
+    {
+        Child = row, BorderThickness = new Thickness(1), BorderBrush = UI.Brush(_rule),
+        CornerRadius = new CornerRadius(6), Padding = new Thickness(2), VerticalAlignment = VerticalAlignment.Center
+    };
+
+    private Border Card(UIElement content, Thickness? padding = null) => new()
+    {
+        Child = content, Background = UI.Brush(_card), CornerRadius = new CornerRadius(8),
+        Margin = new Thickness(0, 0, 0, 20), Padding = padding ?? new Thickness(16, 14, 16, 12)
+    };
 
     private static void Automation(UIElement element, string name) => System.Windows.Automation.AutomationProperties.SetName(element, name);
 
@@ -111,21 +194,24 @@ internal sealed class UsageHistoryWindow : Window
         Reasoning = d.Totals.Reasoning, MeasuredOutput = d.MeasuredOutput, MeasuredMs = d.MeasuredMs, Peak = d.Peak, Agents = d.Agents, Unfinalized = d.Unfinalized
     };
 
-    private List<HistorySource> KnownSources(IEnumerable<DailyUsage> days) =>
-        [.. SpeedSources.Catalog.Where(c => days.Any(d => PortMonitor.SourceId(d.Source) == c.Id))
-            .Select(c => new HistorySource(c.Id, c.Name, c.Colour, c.Id is SpeedSources.Codex or SpeedSources.ClaudeCode or SpeedSources.ClaudeDesktop))];
+    private static bool IsSubscription(string id) => id is SpeedSources.Codex or SpeedSources.ClaudeCode or SpeedSources.ClaudeDesktop;
 
     private void Render()
     {
+        _lastRender = Environment.TickCount64;
+        _available = _app.AvailableSpeedSources();
+        var sources = SpeedSources.Catalog.Where(c => _available.Contains(c.Id))
+            .Select(c => new HistorySource(c.Id, c.Name, c.Colour, IsSubscription(c.Id))).ToList();
+        var selected = _only?.Where(_available.Contains).ToHashSet();
+        if (selected is { Count: 0 }) selected = null;
+        var chosen = sources.Where(s => selected is null || selected.Contains(s.Id)).ToList();
+        var chosenIds = chosen.Select(s => s.Id).ToHashSet();
+
         var hub = _app.SpeedHistoryHub;
-        var days = hub.Days;
-        var sources = KnownSources(days);
-        // Cursor keeps no per-response timing, so it has tokens, requests, models and cost from the AI usage page's records, and no speed.
-        var cursor = _app.Deck.Snapshots.FirstOrDefault(p => p.Id == ProviderId.Cursor && p.UsageAvailable && p.Entries.Count > 0);
-        _hasCursor = cursor is not null;
-        if (cursor is not null) sources.Add(new HistorySource(CursorId, "Cursor", UI.ColorFor(ProviderId.Cursor), true));
-        if (_only is { } wanted) { wanted.IntersectWith(sources.Select(s => s.Id)); if (wanted.Count == 0) _only = null; }
-        var first = days.Count == 0 ? (DateTime?)null : days.Min(d => DateTime.ParseExact(d.Day, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+        var days = hub.Days.Where(d => chosenIds.Contains(PortMonitor.SourceId(d.Source))).ToArray();
+        var trafficRows = _app.SpeedTrafficHub.Days.Where(t => t.SampledMs > 0 && t.Source is { } source
+            && chosenIds.Contains(PortMonitor.SourceId(source))).ToArray();
+        var first = days.Select(d => (DateTime?)IsoDay(d.Day)).Concat(trafficRows.Select(t => (DateTime?)IsoDay(t.Day))).Min();
         _span = UsageHistory.Resolve(_range, DateTime.Today, first, _custom);
         var (start, end) = _span;
         var previous = UsageHistory.Previous(start, end);
@@ -133,65 +219,223 @@ internal sealed class UsageHistoryWindow : Window
         var trendStart = start == end ? start.AddDays(-6) : start;
         var from = new[] { previous.Start, trendStart }.Min();
 
-        var chosen = sources.Where(s => _only is null || _only.Contains(s.Id)).ToList();
-        List<HistoryDay> CursorDays() => UsageHistory.Days(CursorId, cursor!.Entries.Where(e => e.Time.LocalDateTime.Date >= from && e.Time.LocalDateTime.Date <= end),
-            list => _app.Prices.Summarize(list).Amount);
-        var bySource = chosen.ToDictionary(s => s, s => (s.Id == CursorId ? CursorDays() : days.Where(d => PortMonitor.SourceId(d.Source) == s.Id).Select(ToDay).ToList())
-            .Where(d => d.Date >= from && d.Date <= end)
-            .Select(d => _subscriptions || !s.Subscription ? d : d with { Cost = 0m }).OrderBy(d => d.Date).ToList());
-        _code = _only is { Count: 1 } ? _only.First() : "all";
-        _rangeUsage = [.. days.Where(d => (_only is null || _only.Contains(PortMonitor.SourceId(d.Source))) && sources.Any(x => x.Id == PortMonitor.SourceId(d.Source))
-            && DateTime.ParseExact(d.Day, "yyyy-MM-dd", CultureInfo.InvariantCulture) is var date && date >= start && date <= end)];
+        _traffic = trafficRows.GroupBy(t => (Day: IsoDay(t.Day), Source: PortMonitor.SourceId(t.Source!.Value)))
+            .Where(g => g.Key.Day >= start && g.Key.Day <= end)
+            .ToDictionary(g => g.Key, g => new TrafficBytes(g.Sum(t => t.Total(true).Rx), g.Sum(t => t.Total(true).Tx)));
+        var bySource = chosen.ToDictionary(s => s, s => UsageHistory.Merge(days.Where(d => PortMonitor.SourceId(d.Source) == s.Id)
+            .Select(ToDay).Where(d => d.Date >= from && d.Date <= end)
+            .Select(d => _subscriptions || !s.Subscription ? d : d with { Cost = 0m }), s.Id));
+        _code = selected is { Count: 1 } ? selected.First() : "all";
+        _rangeUsage = [.. days.Where(d => IsoDay(d.Day) is var date && date >= start && date <= end)];
         var all = UsageHistory.Merge(bySource.Values.SelectMany(rows => rows), _code);
         _shown = all.Where(d => d.Date >= start && d.Date <= end).ToList();
         var before = all.Where(d => d.Date >= previous.Start && d.Date <= previous.End).ToList();
 
+        _subscriptionOnly = !_subscriptions && _shown.Count > 0 && chosen.Where(source =>
+            bySource[source].Any(d => d.Date >= start)).All(source => source.Subscription);
+        _rangeTitle.Text = RangeTitle(start, end);
+        var toolbarKey = string.Join("|", sources.Select(s => s.Id)) + ":" + string.Join(",", selected ?? [])
+            + ":" + _range + ":" + _subscriptions;
+        if (_toolbarKey != toolbarKey)
+        {
+            _toolbarKey = toolbarKey;
+            var focusName = Keyboard.FocusedElement is UIElement focused && _header.IsAncestorOf(focused)
+                ? System.Windows.Automation.AutomationProperties.GetName(focused) : null;
+            if (_header.Children.Count > 2) _header.Children.RemoveAt(2);
+            var (toolbar, controls) = Toolbar(sources, selected);
+            _header.Children.Add(toolbar);
+            if (focusName is not null)
+                controls.FirstOrDefault(c => System.Windows.Automation.AutomationProperties.GetName(c) == focusName)?.Focus();
+        }
+        _footer.Content = Footer();
         _page.Children.Clear();
-        _page.Children.Add(Toolbar(sources));
-        _page.Children.Add(Text(RangeTitle(start, end), 12, _p.Secondary));
-        ((FrameworkElement)_page.Children[^1]).Margin = new Thickness(0, 0, 0, 14);
-        if (all.Count == 0)
+        if (_shown.Count == 0 && _traffic.Count == 0)
         {
             _page.Children.Add(Text(hub.State.Kind == HistoryStateKind.Analyzing ? Loc.T("正在分析本机记录…", "Analysing the transcripts on this PC…") : Loc.T("还没有用量记录", "No usage recorded yet"), 14, _p.Secondary));
-            _page.Children.Add(Footer());
             return;
         }
         _page.Children.Add(Cards(all, before, trendStart, start, end));
-        _page.Children.Add(Section(Loc.T("每日输出", "Daily output")));
-        _page.Children.Add(Chart(bySource, start, end));
-        _page.Children.Add(ModesSection());
-        if (PerfSection(start, end) is { } performance)
-        {
-            _page.Children.Add(Section(Loc.T("性能表现", "Performance")));
-            _page.Children.Add(performance);
-        }
-        _page.Children.Add(Section(Loc.T("按天", "By day")));
-        _page.Children.Add(Table());
-        _page.Children.Add(Footer());
+        _page.Children.Add(Card(Chart(bySource, start, end)));
+        _page.Children.Add(Card(ModesSection()));
+        if (PerfSection(start, end, chosenIds) is { } performance) _page.Children.Add(Card(performance));
+        _page.Children.Add(Card(Table(), new Thickness(4)));
     }
+
+    private static DateTime IsoDay(string value) => DateTime.ParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+    private static string Iso(DateTime day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private string RangeTitle(DateTime start, DateTime end)
     {
         var days = (end - start).Days + 1;
-        var text = start == end ? start.ToString("D", CultureInfo.CurrentCulture) : start.ToString("d", CultureInfo.CurrentCulture) + " – " + end.ToString("d", CultureInfo.CurrentCulture);
-        return text + " · " + (days == 1 ? Loc.T("1 天", "1 day") : Loc.T($"{days} 天", $"{days} days"));
+        if (start == end)
+        {
+            var label = _range == HistoryRange.Today ? Loc.T("今天", "Today") : _range == HistoryRange.Yesterday ? Loc.T("昨天", "Yesterday") : null;
+            return (label is null ? "" : label + " · ") + start.ToString("MMM d, yyyy, ddd");
+        }
+        return start.ToString(start.Year == end.Year ? "MMM d" : "MMM d, yyyy") + " – " + end.ToString("MMM d, yyyy")
+            + " · " + Loc.T($"{days} 天", $"{days} days");
     }
 
-    private UIElement Toolbar(List<HistorySource> sources)
+    private (FrameworkElement Panel, List<Control> Controls) Toolbar(List<HistorySource> sources, HashSet<string>? selected)
     {
-        var bar = new StackPanel();
-        var sourceRow = new WrapPanel();
-        sourceRow.Children.Add(Chip(Loc.T("全部来源", "All sources"), _only is null, () => { _only = null; Render(); }));
-        foreach (var s in sources) sourceRow.Children.Add(Chip(s.Name, _only is { Count: 1 } one && one.Contains(s.Id), () => { _only = [s.Id]; Render(); }, s.Colour));
-        if (sources.Any(s => s.Subscription))
-            sourceRow.Children.Add(Chip((_subscriptions ? "✓ " : "") + Loc.T("含订阅费用", "Include subscriptions"), _subscriptions, () => { _subscriptions = !_subscriptions; Render(); }));
-        bar.Children.Add(sourceRow);
-        var rangeRow = new WrapPanel();
-        foreach (var (range, zh, en) in Ranges) rangeRow.Children.Add(Chip(Loc.T(zh, en), _range == range, () => { _range = range; _custom ??= (DateTime.Today.AddDays(-6), DateTime.Today); Render(); }));
-        bar.Children.Add(rangeRow);
-        if (_range == HistoryRange.Custom) bar.Children.Add(CustomPickers());
-        return bar;
+        var controls = new List<Control>();
+        var bar = new Grid();
+        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        bar.ColumnDefinitions.Add(new ColumnDefinition());
+        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        bar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        bar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        bar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var filters = new StackPanel { Orientation = Orientation.Horizontal };
+        var source = new ComboBox { Style = (Style)FindResource("SettingsCombo"), Width = 184, Height = 32, VerticalContentAlignment = VerticalAlignment.Center, FontSize = 12 };
+        Automation(source, Loc.T("来源", "Source"));
+        source.Resources[new DataTemplateKey(typeof(SourceOption))] = SourceTemplate();
+        var all = selected is { Count: > 1 } ? Loc.T("已选来源", "Selected Sources") : Loc.T("全部来源", "All Sources");
+        var colours = sources.Take(4).Select(s => (SolidColorBrush)UI.Brush(s.Colour)).ToArray();
+        Brush allSwatch = colours.Length < 2 ? colours.FirstOrDefault() ?? UI.Brush(_p.Accent) : new LinearGradientBrush
+        {
+            StartPoint = new Point(0, 0), EndPoint = new Point(1, 1),
+            GradientStops = new GradientStopCollection(colours.Select((brush, index) => new GradientStop(brush.Color, (double)index / (colours.Length - 1))))
+        };
+        source.Items.Add(new SourceOption(all, allSwatch, ""));
+        foreach (var item in sources)
+            source.Items.Add(new SourceOption(item.Name, UI.Brush(item.Colour), item.Subscription ? "   " + Subscription : ""));
+        source.SelectedIndex = selected is { Count: 1 } ? sources.FindIndex(x => selected.Contains(x.Id)) + 1 : 0;
+        source.SelectionChanged += (_, _) =>
+        {
+            var index = source.SelectedIndex;
+            if (index >= 0) { _only = index == 0 ? null : [sources[index - 1].Id]; Render(); }
+        };
+        filters.Children.Add(source);
+        controls.Add(source);
+        if (sources.Any(x => x.Subscription))
+        {
+            var check = Chip("", _subscriptions, () => { _subscriptions = !_subscriptions; Render(); });
+            check.Content = Glyph("\uE8C7", 14);
+            check.Margin = new Thickness(8, 0, 0, 0);
+            check.Padding = new Thickness(8, 4, 8, 4);
+            check.ToolTip = Loc.T("含订阅费用（API 等价）", "Include subscriptions (API-equivalent)");
+            Automation(check, Loc.T("含订阅费用", "Include subscriptions"));
+            filters.Children.Add(check);
+            controls.Add(check);
+        }
+        bar.Children.Add(filters);
+        var ranges = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center };
+        foreach (var (range, zh, en) in Ranges)
+        {
+            var button = Chip(Loc.T(zh, en), _range == range, () => { _range = range; _custom ??= (DateTime.Today.AddDays(-6), DateTime.Today); Render(); });
+            ranges.Children.Add(button);
+            controls.Add(button);
+        }
+        var rangeBox = Segment(ranges);
+        rangeBox.HorizontalAlignment = HorizontalAlignment.Center;
+        bar.Children.Add(rangeBox);
+        var export = Chip(Loc.T("导出 CSV…", "Export CSV…"), false, ExportCsv);
+        AddExportIcon(export, true);
+        export.ToolTip = Loc.T("导出 CSV…", "Export CSV…");
+        export.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(export, 2);
+        bar.Children.Add(export);
+        controls.Add(export);
+        if (_range == HistoryRange.Custom)
+        {
+            var pickers = CustomPickers();
+            Grid.SetRow(pickers, 2);
+            Grid.SetColumnSpan(pickers, 3);
+            bar.Children.Add(pickers);
+        }
+        source.HorizontalContentAlignment = HorizontalAlignment.Left;
+        void Place()
+        {
+            // Inline when the three groups fit side by side, like agent-speed's toolbar.
+            var wide = filters.DesiredSize.Width + rangeBox.DesiredSize.Width + export.DesiredSize.Width + 24 <= bar.ActualWidth;
+            Grid.SetRow(rangeBox, wide ? 0 : 1);
+            Grid.SetColumn(rangeBox, wide ? 1 : 0);
+            Grid.SetColumnSpan(rangeBox, wide ? 1 : 3);
+            rangeBox.Margin = wide ? new Thickness(8, 0, 8, 0) : new Thickness(0, 8, 0, 0);
+        }
+        bar.SizeChanged += (_, _) => Place();
+        Place();
+        return (bar, controls);
     }
+
+    private DataTemplate SourceTemplate()
+    {
+        var row = new FrameworkElementFactory(typeof(StackPanel));
+        row.SetValue(StackPanel.OrientationProperty, Orientation.Horizontal);
+        var dot = new FrameworkElementFactory(typeof(System.Windows.Shapes.Ellipse));
+        dot.SetValue(WidthProperty, 9d);
+        dot.SetValue(HeightProperty, 9d);
+        dot.SetValue(MarginProperty, new Thickness(0, 0, 8, 0));
+        dot.SetBinding(System.Windows.Shapes.Shape.FillProperty, new Binding(nameof(SourceOption.Swatch)));
+        row.AppendChild(dot);
+        var name = new FrameworkElementFactory(typeof(TextBlock));
+        name.SetBinding(TextBlock.TextProperty, new Binding(nameof(SourceOption.Name)));
+        row.AppendChild(name);
+        var badge = new FrameworkElementFactory(typeof(TextBlock));
+        badge.SetValue(TextBlock.ForegroundProperty, UI.Brush(_p.Secondary));
+        badge.SetValue(TextBlock.FontSizeProperty, 11d);
+        badge.SetBinding(TextBlock.TextProperty, new Binding(nameof(SourceOption.Tag)));
+        row.AppendChild(badge);
+        return new DataTemplate(typeof(SourceOption)) { VisualTree = row };
+    }
+
+    private ControlTemplate SubscriptionTemplate()
+    {
+        var row = new FrameworkElementFactory(typeof(StackPanel));
+        row.SetValue(StackPanel.OrientationProperty, Orientation.Horizontal);
+        row.SetValue(BackgroundProperty, Brushes.Transparent);
+        var box = new FrameworkElementFactory(typeof(Border), "CheckboxBorder");
+        box.SetValue(WidthProperty, 20d);
+        box.SetValue(HeightProperty, 20d);
+        box.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
+        box.SetValue(Border.BorderBrushProperty, UI.Brush(_p.Secondary));
+        box.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+        box.SetValue(MarginProperty, new Thickness(0, 0, 10, 0));
+        box.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
+        var tick = new FrameworkElementFactory(typeof(TextBlock), "CheckboxTick");
+        tick.SetValue(TextBlock.TextProperty, "✓");
+        tick.SetValue(TextBlock.ForegroundProperty, UI.Brush(_p.Primary));
+        tick.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
+        tick.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        tick.SetValue(VisibilityProperty, Visibility.Hidden);
+        box.AppendChild(tick);
+        row.AppendChild(box);
+        row.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
+        var template = new ControlTemplate(typeof(CheckBox)) { VisualTree = row };
+        var check = new Trigger { Property = ToggleButton.IsCheckedProperty, Value = true };
+        check.Setters.Add(new Setter(VisibilityProperty, Visibility.Visible, "CheckboxTick"));
+        check.Setters.Add(new Setter(Border.BackgroundProperty, UI.Brush(_p.Inset), "CheckboxBorder"));
+        template.Triggers.Add(check);
+        var focus = new Trigger { Property = IsKeyboardFocusedProperty, Value = true };
+        focus.Setters.Add(new Setter(Border.BorderBrushProperty, UI.Brush(_p.Accent), "CheckboxBorder"));
+        template.Triggers.Add(focus);
+        return template;
+    }
+
+    private void AddExportIcon(Button button, bool iconOnly = false)
+    {
+        var caption = (TextBlock)button.Content;
+        button.Content = null;
+        var icon = new System.Windows.Shapes.Path
+        {
+            Data = Geometry.Parse("M 1,1 V 11 M 11,2 L 15,6 L 11,10 M 4,6 H 15"), Stroke = UI.Brush(_p.Primary),
+            StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0)
+        };
+        if (iconOnly) { icon.Margin = new Thickness(0, 2, 0, 2); button.Content = icon; return; }
+        button.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, caption } };
+    }
+
+    private TextBlock Glyph(string glyph, double size, string? colour = null) => new()
+    {
+        Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = size,
+        Foreground = UI.Brush(colour ?? _p.Primary), VerticalAlignment = VerticalAlignment.Center
+    };
+
+    private string Subscription => Loc.T("订阅", "Subscription");
+
+    private static System.Windows.Shapes.Ellipse Dot(string colour, double size = 8) =>
+        new() { Fill = UI.Brush(colour), Width = size, Height = size, Margin = new Thickness(0, 0, 8, 0) };
 
     private UIElement CustomPickers()
     {
@@ -200,67 +444,304 @@ internal sealed class UsageHistoryWindow : Window
         var to = new DatePicker { SelectedDate = current.End, DisplayDateEnd = DateTime.Today, Width = 130, Margin = new Thickness(6, 0, 10, 0) };
         // The end never falls before the start.
         void Apply() { if (from.SelectedDate is { } a && to.SelectedDate is { } b) { _custom = (a, b < a ? a : b); Render(); } }
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
         panel.Children.Add(Text(Loc.T("从", "From") + " ", 12, _p.Secondary)); panel.Children.Add(from);
         panel.Children.Add(Text("  " + Loc.T("到", "To") + " ", 12, _p.Secondary)); panel.Children.Add(to);
         panel.Children.Add(Chip(Loc.T("应用", "Apply"), false, Apply));
         return panel;
     }
 
-    private TextBlock Section(string title)
-    {
-        var block = Text(title, 14, _p.Primary, true); block.Margin = new Thickness(0, 18, 0, 8); return block;
-    }
-
     private UIElement Cards(List<HistoryDay> all, List<HistoryDay> before, DateTime trendStart, DateTime start, DateTime end)
     {
-        var grid = new UniformGrid { Columns = 5 };
-        string Pct(double now, double was) => was <= 0 ? "" : (now >= was ? "+" : "−") + Math.Abs(Math.Round((now - was) / was * 100)).ToString("0", CultureInfo.InvariantCulture) + "%";
-        string Versus(double now, double was) => Pct(now, was) is { Length: > 0 } p ? (start == end ? Loc.T("较前一天 ", "vs previous day ") : Loc.T("较前一段 ", "vs previous period ")) + p : Loc.T("无对比数据", "Nothing to compare");
-        void Card(string title, string value, string note, string tip, Func<HistoryDay, double> pick, string colour)
+        var tiles = new List<Border>();
+        var byDay = all.ToDictionary(row => row.Date);
+        var sparkColour = _p.Dark ? "#D5D5D5" : "#505050";
+        string Compare(double now, double was) => was <= 0 ? "" : ((now - was) / was).ToString("+0%;−0%;0%")
+            + (start == end ? Loc.T(" 较前一天", " vs the day before") : Loc.T(" 较前一段", " vs previous period"));
+        void Tile(string title, string value, string note, string tip, Func<HistoryDay, double?> pick, string? unit = null, bool showSpark = true, double? missing = 0)
         {
-            var spark = new UsageHistorySpark { Margin = new Thickness(0, 6, 0, 0) };
-            var series = Enumerable.Range(0, (end - trendStart).Days + 1).Select(i => all.FirstOrDefault(d => d.Date == trendStart.AddDays(i)) is { } d ? pick(d) : 0);
-            spark.Set(series, colour);
-            var stack = new StackPanel { Children = { Text(title, 11.5, _p.Secondary), Text(value, 22, _p.Primary, true), Text(note, 11, _p.Secondary), spark } };
-            grid.Children.Add(new Border
+            var spark = new UsageHistorySpark { Margin = new Thickness(0, 7, 0, 5), Height = 25 };
+            if (showSpark)
+                spark.Set(Enumerable.Range(0, (end - trendStart).Days + 1)
+                    .Select(i => byDay.TryGetValue(trendStart.AddDays(i), out var row) ? pick(row) : missing), sparkColour);
+            var figure = Text(value, 25, bold: true);
+            var figureSize = figure.FontSize;
+            figure.SizeChanged += (_, _) =>
             {
-                Child = stack, Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 0, 8, 0), CornerRadius = new CornerRadius(10),
-                Background = UI.Brush(_p.Card), BorderBrush = UI.Brush(_p.Divider), BorderThickness = new Thickness(1), ToolTip = tip,
-            });
+                if (figure.ActualWidth <= 0 || figure.ActualWidth == double.PositiveInfinity) return;
+                var fit = new FormattedText(value, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+                    new Typeface(FontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), figureSize, Foreground,
+                    VisualTreeHelper.GetDpi(figure).PixelsPerDip).WidthIncludingTrailingWhitespace + (unit is null ? 0 : 31);
+                figure.FontSize = Math.Clamp(figureSize * figure.ActualWidth / Math.Max(1, fit), 17, figureSize);
+            };
+            figure.TextTrimming = TextTrimming.CharacterEllipsis;
+            figure.Margin = new Thickness(0, 4, 0, 0);
+            if (unit is not null) figure.Inlines.Add(new System.Windows.Documents.Run(" " + unit) { FontSize = 12, FontWeight = FontWeights.Normal });
+            var caption = Text(note, 12);
+            caption.TextTrimming = TextTrimming.CharacterEllipsis;
+            caption.TextWrapping = TextWrapping.Wrap;
+            caption.MaxHeight = 32;
+            if (note.StartsWith('+') || note.StartsWith('−'))
+            {
+                var space = note.IndexOf(' ');
+                caption.Text = "";
+                caption.Inlines.Add(new System.Windows.Documents.Run(note[..space]) { Foreground = UI.Brush(note[0] == '+' ? _p.Positive : _p.Negative), FontWeight = FontWeights.SemiBold });
+                caption.Inlines.Add(new System.Windows.Documents.Run(note[space..]));
+            }
+            var label = Text(title, 12);
+            label.ToolTip = title;
+            label.TextWrapping = TextWrapping.Wrap;
+            var stack = new Grid();
+            stack.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            stack.ColumnDefinitions.Add(new ColumnDefinition());
+            for (var row = 0; row < 4; row++) stack.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            foreach (var (part, row) in new (UIElement, int)[] { (label, 0), (figure, 1), (spark, 2), (caption, 3) })
+            {
+                Grid.SetRow(part, row);
+                Grid.SetColumnSpan(part, 2);
+                stack.Children.Add(part);
+            }
+            var tile = Card(stack);
+            tile.SizeChanged += (_, e) =>
+            {
+                var side = showSpark && e.NewSize.Width >= 300;
+                Grid.SetColumnSpan(figure, side ? 1 : 2);
+                Grid.SetRow(spark, side ? 1 : 2);
+                Grid.SetColumn(spark, side ? 1 : 0);
+                Grid.SetColumnSpan(spark, side ? 1 : 2);
+                spark.Margin = side ? new Thickness(18, 6, 0, 0) : new Thickness(0, 7, 0, 5);
+            };
+            tile.Margin = new Thickness(6, 0, 6, 0);
+            tile.MinHeight = 136;
+            tile.ToolTip = tip;
+            tiles.Add(tile);
         }
-        double Sum(IEnumerable<HistoryDay> rows, Func<HistoryDay, double> pick) => rows.Sum(pick);
-        var output = Sum(_shown, d => d.Output); var input = Sum(_shown, d => d.Input); var requests = Sum(_shown, d => d.Requests); var cost = Sum(_shown, d => (double)d.Cost);
-        var active = Loc.T($"活跃 {_shown.Count} 天", $"Active {_shown.Count} days");
-        Card(Loc.T("输出 token", "Output tokens"), UsageHistory.Compact(output), Versus(output, Sum(before, d => d.Output)), output.ToString("N0"), d => d.Output, _p.Accent);
-        Card(Loc.T("输入 token（含缓存）", "Input tokens (incl. cache)"), UsageHistory.Compact(input), Versus(input, Sum(before, d => d.Input)), input.ToString("N0"), d => d.Input, _p.Accent);
-        Card(Loc.T("请求", "Requests"), UsageHistory.Compact(requests), active, requests.ToString("N0"), d => d.Requests, _p.Accent);
-        var speed = _shown.Sum(d => d.MeasuredMs) is > 0 and var ms ? _shown.Sum(d => d.MeasuredOutput) / (ms / 1000.0) : 0;
-        var previousSpeed = before.Sum(d => d.MeasuredMs) is > 0 and var pms ? before.Sum(d => d.MeasuredOutput) / (pms / 1000.0) : 0;
-        Card(Loc.T("平均速度", "Average speed"), speed > 0 ? Math.Round(speed).ToString("0", CultureInfo.InvariantCulture) + " tok/s" : "–", Versus(speed, previousSpeed),
-            Loc.T("测得输出 ÷ 测得时间，不是每日平均的平均", "Measured output ÷ measured time, not an average of daily averages"), d => d.AverageSpeed ?? 0, _p.Accent);
-        Card(Loc.T("费用（API 等价）", "Cost (API-equivalent)"), "$" + cost.ToString("N2", CultureInfo.InvariantCulture), Versus(cost, Sum(before, d => (double)d.Cost)),
-            Loc.T("按官方 API 标价估算，不是实际账单", "Estimated from API list prices, not your bill"), d => (double)d.Cost, _p.Accent);
-        return grid;
+        var output = _shown.Sum(d => d.Output);
+        var input = _shown.Sum(d => d.Input);
+        var requests = _shown.Sum(d => d.Requests);
+        var cost = _shown.Sum(d => d.Cost);
+        var speed = Speed(_shown);
+        var busiest = _shown.MaxBy(d => d.Input);
+        Tile(Loc.T("输出 token", "Output tokens"), Count(output), Compare(output, before.Sum(d => d.Output)), output.ToString("N0"), d => d.Output);
+        Tile(Loc.T("输入 token（含缓存）", "Input tokens (incl. cache)"), Count(input),
+            start == end ? Compare(input, before.Sum(d => d.Input)) : busiest is null ? "" : Loc.T("最高用量日 ", "Busiest day ") + busiest.Date.ToString("MMM d"),
+            input.ToString("N0"), d => d.Input);
+        Tile(Loc.T("请求", "Requests"), Count(requests), start == end ? Compare(requests, before.Sum(d => d.Requests)) : Loc.T($"活跃 {_shown.Count} 天", $"Active on {_shown.Count} days"),
+            requests.ToString("N0"), d => d.Requests);
+        Tile(Loc.T("平均速度", "Average speed"), speed?.ToString("0") ?? "–", Compare(speed ?? 0, Speed(before) ?? 0),
+            Loc.T("测得输出 ÷ 测得时间", "Measured output ÷ measured time"), Average, speed is null ? null : "tok/s", missing: null);
+        var pricedDays = _shown.Count(d => d.Cost > 0);
+        Tile(Loc.T("费用（API 等价）", "Cost (API-equivalent)"), _subscriptionOnly ? Subscription : (UnpricedRequests > 0 ? "≥" : "") + Money(cost),
+            pricedDays > 0 && start != end ? Money(cost / pricedDays) + Loc.T(" 每天", " per day") : Compare((double)cost, (double)before.Sum(d => d.Cost)),
+            Loc.T("按官方 API 标价估算", "Estimated from API list prices"), d => (double)d.Cost, showSpark: !_subscriptionOnly);
+        var top = new UniformGrid();
+        var bottom = new UniformGrid { Columns = 2, Margin = new Thickness(0, 12, 0, 0) };
+        var panel = new StackPanel { Margin = new Thickness(-6, 0, -6, 20), Children = { top, bottom } };
+        bool? laidWide = null;
+        void Lay(bool wide)
+        {
+            if (laidWide == wide) return;
+            laidWide = wide;
+            top.Children.Clear();
+            bottom.Children.Clear();
+            for (var i = 0; i < tiles.Count; i++) (wide || i < 3 ? top : bottom).Children.Add(tiles[i]);
+            top.Columns = wide ? 5 : 3;
+            bottom.Visibility = wide ? Visibility.Collapsed : Visibility.Visible;
+        }
+        Lay(false);
+        panel.SizeChanged += (_, e) => Lay(e.NewSize.Width >= 830);
+        return panel;
     }
+
+    private static double? Average(HistoryDay day) => day.AverageSpeed;
+    private static double? Speed(IEnumerable<HistoryDay> rows) =>
+        rows.Sum(d => d.MeasuredMs) is > 0 and var ms ? rows.Sum(d => d.MeasuredOutput) * 1000.0 / ms : null;
+    private static string SpeedLabel(double? speed) => speed is { } value ? value.ToString("0") + " tok/s" : "—";
+    private static string Count(double count) => count < 1000 ? count.ToString("0") : UsageHistory.Compact(count);
+    // In the display currency of the app (Converter's base) at the last known rate; dollars when no rate is known.
+    private string Money(decimal cost)
+    {
+        var (amount, symbol) = _app.SpeedMoney((double)cost, _app.Settings.ConverterBaseCurrency);
+        return symbol + amount.ToString("N2", CultureInfo.CurrentCulture);
+    }
+
+    // Requests of the range whose model has no known price: their cost is not in the figures, so the total is "at least" what it shows.
+    private long UnpricedRequests => _rangeUsage.Sum(d => d.Cost?.UnpricedRequests ?? 0);
+    private static string Bytes(double bytes) => bytes switch
+    {
+        >= 1e9 => (bytes / 1e9).ToString("0.##") + " GB",
+        >= 1e6 => (bytes / 1e6).ToString("0.##") + " MB",
+        >= 1e3 => (bytes / 1e3).ToString("0.##") + " KB",
+        _ => bytes.ToString("0") + " B"
+    };
+
+    private static string Network(TrafficBytes bytes) => "↓ " + Bytes(bytes.Rx) + " · ↑ " + Bytes(bytes.Tx);
+    private TrafficBytes NetworkFor(DateTime day) => SumTraffic(_traffic.Where(p => p.Key.Day == day).Select(p => p.Value));
+    private static TrafficBytes SumTraffic(IEnumerable<TrafficBytes> values) => values.Aggregate(default(TrafficBytes),
+        (total, bytes) => new TrafficBytes(total.Rx + bytes.Rx, total.Tx + bytes.Tx));
 
     private UIElement Chart(Dictionary<HistorySource, List<HistoryDay>> bySource, DateTime start, DateTime end)
     {
-        var chart = new UsageHistoryChart { Height = 220 };
-        var days = new List<(DateTime, (string, double)[], string)>();
-        for (var day = start; day <= end; day = day.AddDays(1))
+        var stack = new StackPanel();
+        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
+        var sources = bySource.Keys.Where(source => bySource[source].Any(day => day.Date >= start)
+            || (_metric == Metric.Traffic && _traffic.Keys.Any(key => key.Source == source.Id)))
+            .OrderByDescending(source => bySource[source].Where(d => d.Date >= start).Sum(d => d.Output)).ToArray();
+        var title = new DockPanel();
+        string[] labels = [Loc.T("每日输出", "Daily output"), Loc.T("费用", "Cost"), Loc.T("流量", "Traffic")];
+        var switches = new StackPanel { Orientation = Orientation.Horizontal };
+        foreach (var metric in Enum.GetValues<Metric>())
+            switches.Children.Add(Chip(labels[(int)metric], _metric == metric, () => { _metric = metric; Render(); }));
+        var chartTabs = Segment(switches);
+        DockPanel.SetDock(chartTabs, Dock.Left);
+        title.Children.Add(chartTabs);
+        var legend = new WrapPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        if (start == end)
         {
-            var parts = bySource.Select(kv => (Source: kv.Key, Row: kv.Value.FirstOrDefault(r => r.Date == day))).Where(x => x.Row is not null).ToList();
-            if (parts.Count == 0) continue;
-            var total = parts.Sum(x => x.Row!.Output);
-            var tip = day.ToString("ddd d", CultureInfo.CurrentCulture) + " " + day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
-                + "\n" + Loc.T("输出 ", "Output ") + total.ToString("N0") + " · " + Loc.T("输入 ", "Input ") + parts.Sum(x => x.Row!.Input).ToString("N0")
-                + " · " + Loc.T("请求 ", "Requests ") + parts.Sum(x => x.Row!.Requests).ToString("N0")
-                + string.Concat(parts.OrderByDescending(x => x.Row!.Output).Select(x => "\n● " + x.Source.Name + " " + x.Row!.Output.ToString("N0")));
-            days.Add((day, parts.Select(x => (x.Source.Colour, (double)x.Row!.Output)).ToArray(), tip));
+            legend.Children.Add(Text(Loc.T("按来源", "By source"), 12, bold: true));
+            if (end == DateTime.Today)
+                legend.Children.Add(new Border { Background = UI.Brush(_rule), CornerRadius = new CornerRadius(8),
+                    Margin = new Thickness(10, 0, 0, 0), Padding = new Thickness(6, 1, 6, 1), Child = Text(Loc.T("进行中", "In progress"), 10) });
         }
-        chart.Set(start, days, _p.Tertiary);
-        return chart;
+        else
+        {
+            foreach (var source in sources)
+                legend.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 14, 0), Children =
+                    { new Border { Width = 9, Height = 9, CornerRadius = new CornerRadius(2), Background = UI.Brush(source.Colour), Margin = new Thickness(0, 0, 6, 0) }, Text(source.Name, 12) } });
+        }
+        title.Children.Add(legend);
+        var detail = _metric == Metric.Traffic && _traffic.Count > 0 ? Network(SumTraffic(_traffic.Values))
+            : _metric == Metric.Output && start != end ? Loc.T("━ 平均速度 · tok/s", "━ Average speed · tok/s") : "";
+        var detailBlock = Text(detail, 12);
+        DockPanel.SetDock(detailBlock, Dock.Right);
+        header.Children.Add(detailBlock);
+        header.Children.Add(title);
+        stack.Children.Add(header);
+
+        double Value(HistorySource source, DateTime date, HistoryDay? row)
+        {
+            var bytes = _traffic.GetValueOrDefault((date, source.Id));
+            return _metric switch
+            {
+                Metric.Cost => (double)(row?.Cost ?? 0),
+                Metric.Traffic => (double)bytes.Rx + bytes.Tx,
+                _ => row?.Output ?? 0
+            };
+        }
+        if (_metric == Metric.Traffic && _traffic.Count == 0)
+        {
+            stack.Children.Add(Text(Loc.T("此范围没有网络测量记录", "No recorded traffic in this range"), 13, _p.Secondary));
+            return stack;
+        }
+        var indexed = sources.ToDictionary(source => source, source => bySource[source].ToDictionary(d => d.Date));
+        if (start == end)
+        {
+            var byModel = _code != "all" && _metric != Metric.Traffic && sources.Length == 1
+                && _rangeUsage.Any(d => d.Models.Count > 0);
+            if (byModel && legend.Children[0] is TextBlock breakdownTitle)
+                breakdownTitle.Text = Loc.T("按模型", "By model");
+            var rows = sources.Select(source =>
+            {
+                var day = indexed[source].GetValueOrDefault(start);
+                return (source.Name, source.Colour, source.Subscription, Output: day?.Output ?? 0, Cost: day?.Cost ?? 0,
+                    Speed: day?.AverageSpeed, Value: Value(source, start, day));
+            });
+            if (byModel)
+            {
+                var source = sources[0];
+                rows = _rangeUsage.SelectMany(d => d.Models).GroupBy(m => m.Model).Select(group =>
+                {
+                    var output = group.Sum(m => m.Output);
+                    var cost = !_subscriptions && source.Subscription ? 0 : group.Sum(m => m.Cost?.CostMicroUsd ?? 0) / 1_000_000m;
+                    var ms = group.Sum(m => m.MeasuredMs);
+                    double? speed = ms > 0 ? group.Sum(m => m.MeasuredOutput) * 1000.0 / ms : null;
+                    return (group.Key.Length == 0 ? Loc.T("未知模型", "No model metadata") : group.Key, source.Colour, source.Subscription,
+                        output, cost, speed, _metric == Metric.Cost ? (double)cost : output);
+                });
+            }
+            var ordered = rows.OrderByDescending(row => row.Value).ToArray();
+            var total = ordered.Sum(row => row.Value);
+            var max = ordered.Length > 0 ? ordered[0].Value : 0;
+            double[] widths = [154, 0, 76, 88, 56, 104];
+            stack.Children.Add(Row(widths, ["", "", Loc.T("输出", "Output"), Loc.T("费用", "Cost"), Loc.T("占比", "Share"), Loc.T("平均速度", "Avg speed")], 26, header: true));
+            foreach (var (name, colour, subscription, output, cost, speed, value) in ordered)
+            {
+                var row = Row(widths, ["", "", Count(output), !_subscriptions && subscription ? Subscription : Money(cost),
+                    (total > 0 ? value / total : 0).ToString("0%"), SpeedLabel(speed)], 36);
+                var swatch = new DockPanel();
+                var dot = Dot(colour);
+                DockPanel.SetDock(dot, Dock.Left);
+                swatch.Children.Add(dot);
+                var label = Text(name, 13);
+                label.TextTrimming = TextTrimming.CharacterEllipsis;
+                swatch.Children.Add(label);
+                Put(row, swatch, 0);
+                Put(row, Bar(max > 0 ? value / max : 0, start == DateTime.Today ? UsageHistoryChart.Hatch(colour) : UI.Brush(colour), 10), 1);
+                stack.Children.Add(row);
+            }
+            return stack;
+        }
+
+        var points = Enumerable.Range(0, (end - start).Days + 1).Select(offset =>
+        {
+            var date = start.AddDays(offset);
+            var rows = sources.Select(source => (Source: source, Day: indexed[source].GetValueOrDefault(date))).ToArray();
+            var parts = rows.Select(x => (x.Source.Colour, Value(x.Source, date, x.Day))).ToArray();
+            var speed = _metric == Metric.Output ? Speed(rows.Select(x => x.Day).OfType<HistoryDay>()) : null;
+            var usage = UsageHistory.Merge(rows.Select(x => x.Day).OfType<HistoryDay>(), _code).FirstOrDefault();
+            var totals = usage is null ? "" : "\n" + Loc.T("输出 ", "Output ") + usage.Output.ToString("N0")
+                + " · " + Loc.T("输入 ", "Input ") + usage.Input.ToString("N0")
+                + " · " + Loc.T("请求 ", "Requests ") + usage.Requests.ToString("N0");
+            var tip = date.ToString("D") + totals + string.Concat(rows.Select((x, i) => parts[i].Item2 > 0
+                ? "\n● " + x.Source.Name + "  " + MetricValue(parts[i].Item2) : "")) + (speed is null ? "" : "\n" + SpeedLabel(speed));
+            return new UsageHistoryPoint(parts, speed, tip);
+        }).ToArray();
+        var chart = new UsageHistoryChart(start, points, MetricValue, _p.Secondary, _rule, _p.Primary) { Height = 254 };
+        Automation(chart, labels[(int)_metric]);
+        stack.Children.Add(chart);
+        return stack;
+    }
+
+    private string MetricValue(double value) => _metric switch
+    {
+        Metric.Cost => Money((decimal)value),
+        Metric.Traffic => Bytes(value),
+        _ => Count(value)
+    };
+
+    private Grid Row(double[] widths, string[] values, double height, bool header = false)
+    {
+        var row = new Grid { MinHeight = height };
+        foreach (var width in widths)
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = width == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(width) });
+        for (var i = 0; i < values.Length; i++)
+        {
+            if (values[i].Length == 0) continue;
+            var cell = Text(values[i], header ? 11 : 12, header ? _p.Secondary : _p.Primary, i == 0 && !header);
+            cell.TextAlignment = i == 0 ? TextAlignment.Left : TextAlignment.Right;
+            cell.TextTrimming = TextTrimming.CharacterEllipsis;
+            cell.Margin = new Thickness(0, 0, 4, 0);
+            Put(row, cell, i);
+        }
+        return row;
+    }
+
+    private static void Put(Grid row, UIElement element, int col)
+    {
+        Grid.SetColumn(element, col);
+        row.Children.Add(element);
+    }
+
+    private Grid Bar(double share, Brush fill, double height)
+    {
+        var bar = new Grid { Height = height, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 10, 0) };
+        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(share, GridUnitType.Star) });
+        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - share, GridUnitType.Star) });
+        var track = new Border { Background = UI.Brush(_p.Dark ? "#333333" : "#EBEBEB"), CornerRadius = new CornerRadius(3) };
+        Grid.SetColumnSpan(track, 2);
+        bar.Children.Add(track);
+        if (share > 0) bar.Children.Add(new Border { Background = fill, CornerRadius = new CornerRadius(3) });
+        return bar;
     }
 
     // Effort or speed over the range and sources, summing models, providers and evidence, in the order of EXECUTION-MODES with the unrecorded
@@ -268,15 +749,19 @@ internal sealed class UsageHistoryWindow : Window
     private UIElement ModesSection()
     {
         var stack = new StackPanel();
-        var head = new DockPanel { Margin = new Thickness(0, 18, 0, 8) };
-        var export = Chip(Loc.T("导出模式 CSV…", "Export modes CSV…"), false, ExportModesCsv);
-        DockPanel.SetDock(export, Dock.Right); head.Children.Add(export);
+        var head = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+        var export = Chip(Loc.T("导出模式 CSV…", "Export modes CSV"), false, ExportModesCsv);
+        AddExportIcon(export);
+        DockPanel.SetDock(export, Dock.Right);
+        head.Children.Add(export);
         var switcher = new StackPanel { Orientation = Orientation.Horizontal };
-        var title = Text(Loc.T("推理强度与速度", "Effort and speed"), 14, _p.Primary, true);
-        title.Margin = new Thickness(0, 0, 14, 0);
+        var title = Text(Loc.T("推理强度与速度", "Effort and speed"), 13, bold: true);
+        title.Margin = new Thickness(0, 0, 12, 0);
         switcher.Children.Add(title);
-        switcher.Children.Add(Chip(Loc.T("推理强度", "Effort"), _modeKind == ExecutionModeKind.Effort, () => { _modeKind = ExecutionModeKind.Effort; Render(); }));
-        switcher.Children.Add(Chip(Loc.T("速度", "Speed"), _modeKind == ExecutionModeKind.Speed, () => { _modeKind = ExecutionModeKind.Speed; Render(); }));
+        var tabs = new StackPanel { Orientation = Orientation.Horizontal };
+        tabs.Children.Add(Chip(Loc.T("推理强度", "Reasoning effort"), _modeKind == ExecutionModeKind.Effort, () => { _modeKind = ExecutionModeKind.Effort; Render(); }));
+        tabs.Children.Add(Chip(Loc.T("速度", "Speed"), _modeKind == ExecutionModeKind.Speed, () => { _modeKind = ExecutionModeKind.Speed; Render(); }));
+        switcher.Children.Add(Segment(tabs));
         head.Children.Add(switcher);
         stack.Children.Add(head);
 
@@ -284,34 +769,18 @@ internal sealed class UsageHistoryWindow : Window
             .Select(g => (Mode: g.Key, Requests: g.Sum(m => m.Requests), Output: g.Sum(m => m.Output), Measured: g.Sum(m => m.MeasuredOutput), Ms: g.Sum(m => m.MeasuredMs)))
             .OrderBy(g => g.Mode == "unknown").ThenBy(g => g.Mode, EffortAndSpeed.Order(_modeKind)).ToList();
         var total = Math.Max(1, groups.Sum(g => g.Output));
+        double[] widths = [26, 104, 0, 48, 76, 76, 104];
+        stack.Children.Add(Row(widths, ["", "", "", "", Loc.T("请求", "Requests"), Loc.T("输出", "Output"), Loc.T("平均速度", "Avg speed")], 22, header: true));
         foreach (var g in groups)
         {
             var unknown = g.Mode == "unknown";
-            var line = new Grid { Margin = new Thickness(0, 4, 0, 4) };
-            foreach (var width in new[] { 26.0, 120, 0, 90, 90, 100 })
-                line.ColumnDefinitions.Add(new ColumnDefinition { Width = width == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(width) });
-            var bar = new Grid { Height = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 12, 0) };
-            var share = Math.Clamp((double)g.Output / total, 0.001, 1);
-            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(share, GridUnitType.Star) });
-            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(0.001, 1 - share), GridUnitType.Star) });
-            var track = new Border { Background = UI.Brush(_p.Inset), CornerRadius = new CornerRadius(3) };
-            Grid.SetColumnSpan(track, 2);
-            bar.Children.Add(track);
-            var fill = unknown ? _p.Divider : _modeKind == ExecutionModeKind.Speed && EffortAndSpeed.Bolts(g.Mode) > 0 ? "#FBBF24" : g.Mode == "max" ? "#F97316" : EffortAndSpeed.IsTopRung(g.Mode) ? "#EC4899" : _p.Accent;
-            bar.Children.Add(new Border { Background = UI.Brush(fill), CornerRadius = new CornerRadius(3) });
-            var label = Text(unknown ? Loc.T("未记录", "Unrecorded") : g.Mode, 12.5, unknown ? _p.Tertiary : _p.Primary, !unknown);
-            var speed = g.Ms > 0 ? Math.Round(g.Measured / (g.Ms / 1000.0)).ToString("0", CultureInfo.InvariantCulture) + " tok/s" : "—";
-            var cells = new (FrameworkElement Cell, int Column)[]
-            {
-                (ModeGlyph(g.Mode, unknown), 0), (label, 1), (bar, 2),
-                (Text(g.Requests.ToString("N0", CultureInfo.InvariantCulture) + " " + Loc.T("次", "req"), 11.5, _p.Secondary), 3),
-                (Text(UsageHistory.Compact(g.Output), 11.5, _p.Secondary), 4), (Text(speed, 11.5, _p.Secondary), 5)
-            };
-            foreach (var (cell, column) in cells)
-            {
-                if (column >= 3) cell.HorizontalAlignment = HorizontalAlignment.Right;
-                Grid.SetColumn(cell, column); line.Children.Add(cell);
-            }
+            var share = (double)g.Output / total;
+            var label = unknown ? Loc.T("未记录", "Not recorded") : g.Mode == "standard" ? Loc.T("标准", "Standard") : g.Mode;
+            var line = Row(widths, ["", "", "", share.ToString("0%"), g.Requests.ToString("N0"), Count(g.Output),
+                g.Ms > 0 ? SpeedLabel(g.Measured * 1000.0 / g.Ms) : Loc.T("无测量", "No measurement")], 30);
+            Put(line, ModeGlyph(g.Mode, unknown), 0);
+            Put(line, Text(label, 13, unknown ? _p.Secondary : _p.Primary, !unknown), 1);
+            Put(line, Bar(share, UI.Brush(_p.Dark ? "#CFCFCF" : "#666666"), 6), 2);
             stack.Children.Add(line);
         }
         if (groups.All(g => g.Mode == "unknown"))
@@ -348,96 +817,183 @@ internal sealed class UsageHistoryWindow : Window
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageBox.Show(this, ex.Message, Title, MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
-    // The performance score of every source and model over the range, pooled from the daily records (METRICS 6.11), with the same
-    // source and model's usual score (the 14 days before today) and the daily trend; a day with fewer than 20 responses is a gap.
-    private UIElement? PerfSection(DateTime start, DateTime end)
+    private UIElement? PerfSection(DateTime start, DateTime end, HashSet<string> chosenIds)
     {
-        var kinds = _only?.Select(id => _app.SpeedKind(id)).OfType<SourceKind>().ToHashSet();
-        var records = _app.SpeedHistoryHub.PerfRecords;
-        var rows = PerfHistory.RangeOf(records, start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), end.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
-            .Where(row => row.Pooled.Score is not null && (kinds is null || kinds.Contains(row.Source))).ToList();
-        if (rows.Count == 0) return null;
-        var today = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        var stack = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+        var records = _app.SpeedHistoryHub.PerfRecords.Where(r => chosenIds.Contains(PortMonitor.SourceId(r.Source))).ToArray();
+        var today = Iso(DateTime.Today);
+        var rows = PerfHistory.RangeOf(records, Iso(start), Iso(end)).OrderByDescending(r => r.Pooled.Score).ToArray();
+        if (rows.Length == 0) return null;
+        var selected = rows.FirstOrDefault(r => (r.Source, r.Model) == _perfModel)
+            ?? rows.Where(r => r.Pooled.Score.HasValue).MaxBy(r => r.Pooled.N) ?? rows[0];
+        var stack = new StackPanel();
+        var heading = Text(Loc.T("性能表现", "Performance") + "  ⓘ", 14, bold: true);
+        heading.ToolTip = Loc.T("1000 是参考水平。", "1000 is the reference level.");
+        heading.Margin = new Thickness(0, 0, 0, 14);
+        stack.Children.Add(heading);
+        string Model(PerfRangeRow row) => row.Model.Length > 0 ? row.Model : Loc.T("未知模型", "No model metadata");
+        var usual = rows.ToDictionary(r => (r.Source, r.Model), r => PerfHistory.BaselineOf(records, r.Source, r.Model, today));
+        var selectedUsual = usual[(selected.Source, selected.Model)];
+        var catalog = SpeedSources.Catalog.FirstOrDefault(c => c.Id == PortMonitor.SourceId(selected.Source));
+        var colour = catalog.Colour ?? _p.Primary;
+        var trendStart = start == end ? end.AddDays(-13) : start;
+        var trend = start == end
+            ? PerfHistory.RangeOf(records.Where(r => r.Model == selected.Model), Iso(trendStart), Iso(end), selected.Source).FirstOrDefault()?.Trend ?? []
+            : selected.Trend;
+        var trends = trend.ToDictionary(t => t.Day, t => t.Score);
+        var trendHeader = new DockPanel();
+        var reference = Text(Loc.T("―  1000 参考", "―  1000 Reference") + (selectedUsual is { } score ? Loc.T("    ╌ 平常 ", "    ╌ Usual ") + score.ToString("N0") : ""), 11, _p.Secondary);
+        DockPanel.SetDock(reference, Dock.Right);
+        trendHeader.Children.Add(reference);
+        trendHeader.Children.Add(Text(Loc.T("每日趋势", "Daily trend") + " · " + Model(selected) + " · " + (catalog.Name ?? PortMonitor.SourceId(selected.Source)), 12));
+        stack.Children.Add(trendHeader);
+        var series = Enumerable.Range(0, (end - trendStart).Days + 1).Select(offset =>
+        {
+            var date = trendStart.AddDays(offset);
+            var score = trends.GetValueOrDefault(Iso(date));
+            return new UsageHistoryPoint([], score, date.ToString("D") + (score is { } value ? " · " + value.ToString("N0") : " · —"));
+        }).ToArray();
+        var chart = new UsageHistoryChart(trendStart, series, value => value.ToString("N0"), _p.Secondary, _rule, colour, true, selectedUsual)
+        {
+            Height = 144, Margin = new Thickness(0, 4, 0, 14)
+        };
+        Automation(chart, Loc.T("每日性能趋势", "Daily performance trend"));
+        stack.Children.Add(chart);
+
+        double[] widths = [0, 65, 60, 58, 65, 58, 64, 56, 64, 58, 48];
+        var heads = new[] { Loc.T("模型", "Model"), "⌄ Perf", Loc.T("平常", "Usual"), Loc.T("计时", "Timed"), Loc.T("输出", "Output"),
+            Loc.T("延迟", "Latency"), Loc.T("思考", "Thinking"), Loc.T("节奏", "Pace"), Loc.T("工具耗时", "Tool time"), Loc.T("工具成功", "Tool OK"), Loc.T("缓存", "Cache") };
+        var table = new StackPanel { MinWidth = 720 };
+        table.Children.Add(Row(widths, heads, 26, header: true));
+        table.Children.Add(new Border { Background = UI.Brush(_rule), Height = 1, Margin = new Thickness(0, 0, 0, 3) });
         foreach (var row in rows)
         {
             var id = PortMonitor.SourceId(row.Source);
-            var colour = SpeedSources.Catalog.FirstOrDefault(c => c.Id == id).Colour ?? _p.Secondary;
-            var name = SpeedSources.Catalog.FirstOrDefault(c => c.Id == id).Name ?? id;
-            var line = new Grid { Margin = new Thickness(0, 4, 0, 4) };
-            foreach (var width in new[] { 1.0, 0, 0, 0, 0 })
-                line.ColumnDefinitions.Add(new ColumnDefinition { Width = width > 0 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto, MinWidth = width > 0 ? 0 : 90 });
-            var title = new StackPanel { Orientation = Orientation.Horizontal, Children = { new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = UI.Brush(colour), Margin = new Thickness(0, 0, 8, 0) },
-                Text(name, 12.5, _p.Primary, true), Text("  " + (row.Model.Length == 0 ? Loc.T("未知模型", "unknown model") : row.Model), 12, _p.Secondary) } };
-            var score = Text(row.Pooled.Shown?.ToString("N0", CultureInfo.InvariantCulture) ?? "–", 13, _p.Primary, true);
-            if (row.Pooled.N < 10) score.TextDecorations = [new TextDecoration { Location = TextDecorationLocation.Underline, Pen = new Pen(UI.Brush(_p.Tertiary), 1) { DashStyle = DashStyles.Dot } }];
-            var usual = PerfHistory.BaselineOf(records, row.Source, row.Model, today) is { } baseline && row.Pooled.Score is { } now
-                ? (PerfFormula.Round(100 * (now / baseline - 1)) is var pc && pc > 0 ? "+" : pc < 0 ? "−" : "±") + Math.Abs(PerfFormula.Round(100 * (now / baseline - 1))) + "% " + Loc.T("较平常", "vs usual") : "";
-            var count = Text(row.Pooled.N.ToString("N0", CultureInfo.InvariantCulture) + " " + Loc.T("次请求", "responses"), 11.5, _p.Secondary);
-            var spark = new UsageHistorySpark { Width = 110, Height = 22, VerticalAlignment = VerticalAlignment.Center };
-            spark.Set(row.Trend.Where(t => t.Score is not null).Select(t => t.Score!.Value), colour);
-            foreach (var (cell, column) in new (FrameworkElement, int)[] { (title, 0), (score, 1), (count, 2), (Text(usual, 11.5, _p.Secondary), 3), (spark, 4) })
-            {
-                cell.Margin = new Thickness(column == 0 ? 0 : 12, 0, 0, 0); cell.HorizontalAlignment = column == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-                Grid.SetColumn(cell, column); line.Children.Add(cell);
-            }
-            stack.Children.Add(line);
+            var source = SpeedSources.Catalog.FirstOrDefault(c => c.Id == id);
+            string Measure(PerfComponentId id, Func<double, string> format) =>
+                row.Pooled.Components.FirstOrDefault(c => c.Id == id).Measure is { } value ? format(value) : "—";
+            string Duration(double value) => value < 1000 ? value.ToString("0") + " ms" : (value / 1000).ToString("0.0") + " s";
+            var line = Row(widths, ["", row.Pooled.Shown?.ToString("N0") ?? "—", usual[(row.Source, row.Model)]?.ToString("N0") ?? "—",
+                row.Pooled.N.ToString("N0"), Measure(PerfComponentId.T, v => v.ToString("0") + " tok/s"), Measure(PerfComponentId.L, Duration),
+                Measure(PerfComponentId.R, v => v.ToString("0.#") + " tok/s"), Measure(PerfComponentId.N, v => v.ToString("0.0") + "/min"),
+                Measure(PerfComponentId.U, Duration), Measure(PerfComponentId.S, v => v.ToString("0%")), Measure(PerfComponentId.H, v => v.ToString("0%"))], 30);
+            var name = new DockPanel();
+            var dot = Dot(source.Colour ?? _p.Secondary, 7);
+            DockPanel.SetDock(dot, Dock.Left);
+            dot.VerticalAlignment = VerticalAlignment.Center;
+            name.Children.Add(dot);
+            var model = Text(Model(row), 12, bold: true);
+            model.Inlines.Add(new System.Windows.Documents.Run("  " + (source.Name ?? id)) { FontSize = 11, FontWeight = FontWeights.Normal, Foreground = UI.Brush(_p.Secondary) });
+            if (row.Pooled.Score is null) model.Inlines.Add(new System.Windows.Documents.Run(Loc.T("  样本较少", "  Few samples")) { FontSize = 11, FontWeight = FontWeights.Normal });
+            model.TextTrimming = TextTrimming.CharacterEllipsis;
+            name.Children.Add(model);
+            Put(line, name, 0);
+            var active = row == selected;
+            var button = Chip(Model(row) + " · " + (source.Name ?? id), active, () => { _perfModel = (row.Source, row.Model); Render(); });
+            button.Content = line;
+            button.Padding = new Thickness(6, 0, 6, 0);
+            button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            if (!active && table.Children.Count % 2 == 1) button.Background = UI.Brush(_p.Dark ? "#303030" : "#F4F4F4");
+            table.Children.Add(button);
         }
-        var note = Text(Loc.T("1000 是参考水平，没有上限；参考值按开发者自己的日志校准，并非行业标准。", "1000 is the reference level, with no upper limit; the reference values were calibrated on the developer's own logs, not an industry standard."), 11, _p.Tertiary);
-        note.TextWrapping = TextWrapping.Wrap; note.Margin = new Thickness(0, 6, 0, 0);
+        stack.Children.Add(HorizontalTable(table));
+        var note = Text(Loc.T("每个来源和模型单独计算。参考值依据开发者日志校准。", "Each source and model is pooled on its own. Reference values were calibrated on the developer's logs."), 11, _p.Secondary);
+        note.TextWrapping = TextWrapping.Wrap;
+        note.Margin = new Thickness(0, 12, 0, 0);
         stack.Children.Add(note);
         return stack;
     }
 
+    private static ScrollViewer HorizontalTable(FrameworkElement table) =>
+        new() { Content = table, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
+
     private UIElement Table()
     {
-        var grid = new Grid { Margin = new Thickness(0, 0, 0, 8) };
-        string[] heads = [Loc.T("日期", "Date"), Loc.T("请求", "Requests"), Loc.T("输出", "Output"), Loc.T("输入（含缓存）", "Input (incl. cache)"), Loc.T("缓存命中", "Cache hit"), Loc.T("平均速度", "Avg speed"), Loc.T("峰值", "Peak"), Loc.T("费用", "Cost"), Loc.T("主要模型", "Top models")];
-        for (int c = 0; c < heads.Length; c++)
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = c == heads.Length - 1 ? new GridLength(1, GridUnitType.Star) : c == 0 ? new GridLength(130) : new GridLength(100) });
-        void Cell(int row, int col, string text, bool head = false, string? colour = null)
+        var table = new StackPanel { MinWidth = 1000 };
+        double[] widths = [106, 68, 72, 118, 95, 138, 82, 88, 72, 64, 0];
+        var headings = new[] { Loc.T("日期", "Date"), Loc.T("请求", "Requests"), Loc.T("输出", "Output"), Loc.T("输入（含缓存）", "Input (incl. cache)"),
+            Loc.T("费用", "Cost"), Loc.T("网络", "Network"), Loc.T("缓存命中", "Cache hit"), Loc.T("平均速度", "Avg speed"), Loc.T("峰值", "Peak"), Loc.T("智能体", "Agents"), Loc.T("主要模型", "Top models") };
+        var header = Row(widths, headings, 33, header: true);
+        header.Children.RemoveAt(0);
+        if (header.Children[^1] is TextBlock modelHeading) modelHeading.TextAlignment = TextAlignment.Left;
+        var sort = Chip(headings[0] + (_ascending ? " ⌃" : " ⌄"), false, () => { _ascending = !_ascending; Render(); });
+        sort.HorizontalAlignment = HorizontalAlignment.Left;
+        Put(header, sort, 0);
+        table.Children.Add(new Border { Child = header, Padding = new Thickness(6, 0, 6, 0), BorderBrush = UI.Brush(_rule), BorderThickness = new Thickness(0, 0, 0, 1) });
+        var rows = _ascending ? _shown.OrderBy(d => d.Date) : _shown.OrderByDescending(d => d.Date);
+        foreach (var day in rows)
         {
-            var block = Text(text, 12, head ? _p.Secondary : colour ?? _p.Primary, head);
-            block.Margin = new Thickness(4, 4, 8, 4); block.TextAlignment = col is > 0 and < 8 ? TextAlignment.Right : TextAlignment.Left;
-            Grid.SetRow(block, row); Grid.SetColumn(block, col); grid.Children.Add(block);
-        }
-        grid.RowDefinitions.Add(new RowDefinition());
-        for (int c = 0; c < heads.Length; c++) Cell(0, c, heads[c], true);
-        int r = 1;
-        foreach (var day in _shown.OrderByDescending(d => d.Date))
-        {
-            grid.RowDefinitions.Add(new RowDefinition());
-            if (r % 2 == 0) { var tint = new Border { Background = UI.Brush(_p.Inset), Opacity = 0.5 }; Grid.SetRow(tint, r); Grid.SetColumnSpan(tint, heads.Length); grid.Children.Insert(0, tint); }
-            var label = day.Date == DateTime.Today ? Loc.T("今天", "Today") : day.Date == DateTime.Today.AddDays(-1) ? Loc.T("昨天", "Yesterday") : day.Date.ToString("ddd d MMM", CultureInfo.CurrentCulture);
+            var label = day.Date == DateTime.Today ? Loc.T("今天", "Today") : day.Date == DateTime.Today.AddDays(-1) ? Loc.T("昨天", "Yesterday") : day.Date.ToString("MMM d, ddd");
             var models = string.Join(", ", day.Models.Take(2)) + (day.Models.Count > 2 ? $" +{day.Models.Count - 2}" : "");
-            Cell(r, 0, label); Cell(r, 1, day.Requests.ToString("N0")); Cell(r, 2, UsageHistory.Compact(day.Output)); Cell(r, 3, UsageHistory.Compact(day.Input));
-            Cell(r, 4, day.CacheHitPercent is { } p ? p.ToString("0", CultureInfo.InvariantCulture) + "%" : "—");
-            Cell(r, 5, day.AverageSpeed is { } sp ? Math.Round(sp).ToString("0", CultureInfo.InvariantCulture) + " tok/s" : "—");
-            Cell(r, 6, day.Peak is { } pk ? Math.Round(pk).ToString("0", CultureInfo.InvariantCulture) + " tok/s" : "—");
-            Cell(r, 7, "$" + day.Cost.ToString("N2", CultureInfo.InvariantCulture));
-            Cell(r, 8, models, colour: _p.Secondary);
-            r++;
+            var line = Row(widths, [label, day.Requests.ToString("N0"), Count(day.Output), Count(day.Input), day.Cost == 0 && _subscriptionOnly ? Subscription : Money(day.Cost),
+                _traffic.Keys.Any(key => key.Day == day.Date) ? Network(NetworkFor(day.Date)) : "—",
+                day.CacheHitPercent is { } p ? p.ToString("0") + "%" : "—", SpeedLabel(day.AverageSpeed), SpeedLabel(day.Peak), day.Agents.ToString("N0"), models], 32);
+            if (line.Children[^1] is TextBlock model && Grid.GetColumn(model) == 10) model.TextAlignment = TextAlignment.Left;
+            var background = table.Children.Count % 2 == 0 ? UI.Brush(_p.Dark ? "#323232" : "#F4F4F4") : Brushes.Transparent;
+            table.Children.Add(new Border { Child = line, Padding = new Thickness(6, 0, 6, 0), Background = background, CornerRadius = new CornerRadius(4) });
         }
-        return grid;
+        return HorizontalTable(table);
     }
 
     private UIElement Footer()
     {
-        var row = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
-        var export = Chip(Loc.T("导出 CSV…", "Export CSV…"), false, ExportCsv);
-        DockPanel.SetDock(export, Dock.Right); row.Children.Add(export);
+        var row = new DockPanel();
         var state = _app.SpeedHistoryHub.State;
+        _updatedAt = state.Kind == HistoryStateKind.Ready ? state.UpdatedAt ?? DateTimeOffset.Now : null;
         var status = state.Kind switch
         {
             HistoryStateKind.Analyzing => Loc.T($"正在分析… {Math.Round(state.Progress * 100)}%（{state.FilesDone}/{state.FilesTotal} 个文件）", $"Analysing… {Math.Round(state.Progress * 100)}% ({state.FilesDone}/{state.FilesTotal} files)"),
-            HistoryStateKind.Ready => Loc.T("更新于 ", "Updated ") + (state.UpdatedAt ?? DateTimeOffset.Now).LocalDateTime.ToString("t", CultureInfo.CurrentCulture),
-            HistoryStateKind.Failed => Loc.T("分析失败：", "Analysis failed: ") + state.Error,
+            HistoryStateKind.Ready => UpdatedText(),
+            HistoryStateKind.Failed => Loc.T("分析失败 ", "Analysis failed ") + state.Error,
             _ => Loc.T("等待分析", "Waiting to analyse")
         };
-        var note = Text(status + "   ·   " + Loc.T("只统计每天的合计，不保存对话内容。", "Daily totals only; no conversation content is kept.")
-            + (_hasCursor ? "   ·   " + Loc.T("Cursor 没有逐次请求的计时，所以没有速度。", "Cursor keeps no per-response timing, so it has no speed.") : ""), 11, _p.Tertiary);
-        row.Children.Add(note);
-        return row;
+        _updated = Text(status, 12, _p.Secondary);
+        DockPanel.SetDock(_updated, Dock.Left);
+        row.Children.Add(_updated);
+        if (_app.SpeedTrafficHub.Since is { } since)
+        {
+            var traffic = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(18, 0, 0, 0) };
+            traffic.Children.Add(Glyph("\uE7F4", 12, _p.Secondary));
+            traffic.Children.Add(Text(Loc.T(" 已记录网络流量，自 ", "  Network traffic recorded since ") + IsoDay(since).ToString("MMM d"), 12, _p.Secondary));
+            DockPanel.SetDock(traffic, Dock.Left);
+            row.Children.Add(traffic);
+        }
+        if (UnpricedRequests > 0 && !_subscriptionOnly)
+        {
+            var notice = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(18, 0, 0, 0) };
+            notice.Children.Add(new TextBlock { Text = "ⓘ", FontSize = 12, Foreground = UI.Brush(_p.Secondary), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
+            notice.Children.Add(Text(Loc.T($"{UnpricedRequests:N0} 个请求的模型没有已知价格，未计入费用", $"{UnpricedRequests:N0} requests with unknown model prices aren't in the cost"), 12, _p.Secondary));
+            var show = Chip(Loc.T("查看", "Show"), false, ShowUnpriced);
+            show.Margin = new Thickness(6, 0, 0, 0); show.Padding = new Thickness(6, 0, 6, 0); show.MinHeight = 0; show.Height = 20;
+            notice.Children.Add(show);
+            DockPanel.SetDock(notice, Dock.Left);
+            row.Children.Add(notice);
+        }
+        var code = _app.Settings.ConverterBaseCurrency;
+        if (code != "USD" && _app.Rates.UpdatedAt is { } rateDate)
+        {
+            var rate = Text(Loc.T("按 ", "Converted at the rate of ") + rateDate.LocalDateTime.ToString("d", CultureInfo.CurrentCulture) + Loc.T(" 的汇率换算", ""), 12, _p.Secondary);
+            rate.Margin = new Thickness(12, 0, 0, 0);
+            DockPanel.SetDock(rate, Dock.Right);
+            row.Children.Add(rate);
+        }
+        var privacy = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(14, 0, 0, 0), Background = Brushes.Transparent,
+            ToolTip = Loc.T("仅保存每日总计及模型性能数据。", "Only daily totals and each model's daily performance figures are kept.") };
+        privacy.Children.Add(Glyph("\uE72E", 12, _p.Secondary));
+        privacy.Children.Add(Text(Loc.T(" 仅总计", "  Totals only"), 12, _p.Secondary));
+        DockPanel.SetDock(privacy, Dock.Right);
+        row.Children.Insert(0, privacy);
+        row.Children.Add(new Border());
+        return new Border { Child = row, BorderThickness = new Thickness(0, 1, 0, 0), BorderBrush = UI.Brush(_rule), Padding = new Thickness(24, 9, 24, 9) };
+    }
+
+    // The models of the range without a known price, with their requests.
+    private void ShowUnpriced()
+    {
+        var facts = _rangeUsage.SelectMany(d => d.Unpriced.Facts).GroupBy(f => f.Fact).Select(g => (Fact: g.Key, Requests: g.Sum(f => f.Requests))).OrderByDescending(g => g.Requests).Take(25).ToList();
+        var lines = facts.Select(f => (f.Fact.Model.Length == 0 ? Loc.T("未知模型", "unknown model") : f.Fact.Model) + (f.Fact.Provider is { } provider ? " (" + provider + ")" : "") + (f.Fact.Fast ? " · fast" : "") + " — " + f.Requests.ToString("N0") + " " + Loc.T("个请求", "requests")).ToList();
+        var noData = _rangeUsage.Sum(d => d.Unpriced.NoCostData);
+        if (noData > 0) lines.Add(Loc.T("没有费用数据的请求：", "Requests without cost data: ") + noData.ToString("N0"));
+        MessageBox.Show(this, string.Join(Environment.NewLine, lines), Loc.T("未计价的请求", "Requests without a price"), MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private void ExportCsv()

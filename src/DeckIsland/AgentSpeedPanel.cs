@@ -106,6 +106,8 @@ public partial class MainWindow
 
     private void BuildSpeedPage(SpeedOrbDef def)
     {
+        // The rows kept between readings belong to the page being replaced; the new page builds its own.
+        _speedHosts.Clear();
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

@@ -1,100 +1,229 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using DeckIsland.Core;
 
 namespace DeckIsland;
 
-// One bar per day of the range, stacked by source (largest at the bottom); hovering a bar shows its day in the tooltip.
-internal sealed class UsageHistoryChart : FrameworkElement
+internal sealed record UsageHistoryPoint((string Colour, double Value)[] Parts, double? Line, string Tip);
+
+internal sealed class UsageHistoryChart(DateTime start, UsageHistoryPoint[] days, Func<double, string> format,
+    string axis, string rule, string line, bool performance = false, double? baseline = null) : FrameworkElement
 {
-    private DateTime _start;
-    private List<(DateTime Date, (string Colour, double Value)[] Parts, string Tip)> _days = [];
-    private Brush _axis = Brushes.Gray;
     private int _hover = -1;
+    private double Left => performance ? 30 : 39;
+    private double Right => performance ? 4 : 30;
+    private double Slot => Math.Max(0, ActualWidth - Left - Right) / Math.Max(1, days.Length);
 
-    internal UsageHistoryChart() { MinHeight = 200; ToolTipService.SetInitialShowDelay(this, 0); ToolTipService.SetShowDuration(this, 60_000); }
-
-    internal void Set(DateTime start, IEnumerable<(DateTime Date, (string Colour, double Value)[] Parts, string Tip)> days, string axisColour)
+    protected override void OnMouseMove(MouseEventArgs e)
     {
-        _start = start; _days = days.ToList(); _axis = UI.Brush(axisColour); _hover = -1; ToolTip = null; InvalidateVisual();
+        base.OnMouseMove(e);
+        var x = e.GetPosition(this).X;
+        var index = Slot > 0 && x >= Left && x < ActualWidth - Right ? (int)((x - Left) / Slot) : -1;
+        if (index == _hover) return;
+        _hover = index;
+        ToolTip = index >= 0 && index < days.Length ? days[index].Tip : null;
+        InvalidateVisual();
     }
 
-    private int Slots => _days.Count == 0 ? 0 : (_days[^1].Date - _start).Days + 1;
-    private int IndexAt(double x) => Slots == 0 ? -1 : Math.Clamp((int)(x / (ActualWidth / Slots)), 0, Slots - 1);
-
-    protected override void OnMouseMove(System.Windows.Input.MouseEventArgs e)
+    protected override void OnMouseLeave(MouseEventArgs e)
     {
-        var slot = IndexAt(e.GetPosition(this).X);
-        var day = slot < 0 ? -1 : _days.FindIndex(d => (d.Date - _start).Days == slot);
-        if (day == _hover) return;
-        _hover = day; ToolTip = day < 0 ? null : _days[day].Tip; InvalidateVisual();
+        base.OnMouseLeave(e);
+        _hover = -1;
+        ToolTip = null;
+        InvalidateVisual();
     }
-
-    protected override void OnMouseLeave(System.Windows.Input.MouseEventArgs e) { _hover = -1; ToolTip = null; InvalidateVisual(); }
 
     protected override void OnRender(DrawingContext dc)
     {
-        dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, ActualWidth, ActualHeight));
-        if (_days.Count == 0 || ActualWidth < 20) return;
-        double top = 6, bottom = 18, plot = ActualHeight - top - bottom, slot = ActualWidth / Slots;
-        double max = Math.Max(1, _days.Max(d => d.Parts.Sum(p => p.Value)));
-        var pen = new Pen(_axis, 1) { DashStyle = DashStyles.Dot }; pen.Freeze();
-        dc.DrawLine(pen, new Point(0, ActualHeight - bottom + .5), new Point(ActualWidth, ActualHeight - bottom + .5));
-        for (int i = 0; i < _days.Count; i++)
+        dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
+        if (days.Length == 0 || Slot <= 0 || ActualHeight < 42) return;
+        const double top = 18;
+        var bottom = ActualHeight - 18;
+        var right = ActualWidth - Right;
+        var axisBrush = UI.Brush(axis);
+        var lineBrush = UI.Brush(line);
+        var rulePen = new Pen(UI.Brush(rule), 1);
+        var max = NiceMax(days.Max(d => d.Parts.Sum(p => p.Value)));
+        var lineMax = NiceMax(days.Max(d => d.Line ?? 0));
+        var perfMax = Math.Max(4000, Math.Max(days.Max(d => d.Line ?? 0), baseline ?? 0));
+        var ticks = performance ? new double[] { 500, 1000, 2000, 4000 } : [0, max / 3, max * 2 / 3, max];
+        double Y(double value) => performance
+            ? bottom - (bottom - top) * Math.Clamp(Math.Log2(Math.Max(250, value) / 250) / Math.Log2(perfMax / 250), 0, 1)
+            : bottom - (bottom - top) * value / max;
+        double LineY(double value) => performance ? Y(value) : bottom - (bottom - top) * value / lineMax;
+        double X(int index) => Left + (index + .5) * Slot;
+
+        if (_hover >= 0 && _hover < days.Length)
+            dc.DrawRectangle(UI.Brush("#11888888"), null, new Rect(Left + _hover * Slot, top, Slot, bottom - top));
+        foreach (var tick in ticks)
         {
-            var (date, parts, _) = _days[i];
-            double x = (date - _start).Days * slot, width = Math.Max(1, slot - (slot > 6 ? 2 : 0)), y = ActualHeight - bottom;
-            foreach (var (colour, value) in parts.OrderByDescending(p => p.Value))
-            {
-                double h = value / max * plot;
-                if (h <= 0) continue;
-                var brush = UI.Brush(colour);
-                dc.DrawRectangle(i == _hover ? brush : Dim(colour), null, new Rect(x + (slot - width) / 2, y - h, width, h));
-                y -= h;
-            }
+            var y = Y(tick);
+            dc.DrawLine(performance && tick == 1000 ? new Pen(axisBrush, 0.6) : rulePen, new Point(Left, y), new Point(right, y));
+            Label(dc, format(tick), Left - 7, y - 6, 1, axisBrush);
+            if (!performance && days.Any(d => d.Line.HasValue))
+                Label(dc, (tick / max * lineMax).ToString("0.#"), right + 6, y - 6, 0, axisBrush);
         }
-        Label(dc, _start.ToString("d", CultureInfo.CurrentCulture), 0, false);
-        Label(dc, _start.AddDays(Slots - 1).ToString("d", CultureInfo.CurrentCulture), ActualWidth, true);
-        Label(dc, UsageHistory.Compact(max), 0, false, top);
+        if (!performance && days.Any(d => d.Line.HasValue)) Label(dc, "tok/s", right + 4, 0, 0, axisBrush);
+        if (performance && baseline is > 0)
+        {
+            var y = Y(baseline.Value);
+            dc.DrawLine(new Pen(lineBrush, .7) { DashStyle = DashStyles.Dash }, new Point(Left, y), new Point(right, y));
+        }
+
+        var labelStep = Math.Max(1, (int)Math.Ceiling(54 / Slot));
+        var monthLabelEnd = double.NegativeInfinity;
+        for (var i = 0; i < days.Length; i++)
+        {
+            var date = start.AddDays(i);
+            var x = X(i);
+            if (i == 0 || date.Day == 1)
+            {
+                var boundary = Left + i * Slot;
+                if (i > 0 && Slot >= 1) dc.DrawLine(rulePen, new Point(boundary, top), new Point(boundary, bottom));
+                if (boundary >= monthLabelEnd && boundary + 24 <= right)
+                {
+                    Label(dc, date.ToString("MMM"), boundary + 2, 0, 0, axisBrush);
+                    monthLabelEnd = boundary + 40;
+                }
+            }
+
+            var today = date == DateTime.Today;
+            if (i == days.Length - 1 || (i % labelStep == 0 && i < days.Length - labelStep))
+                Label(dc, date.ToString("MMM d"), x, bottom + 4, .5, today ? lineBrush : axisBrush);
+            if (performance) continue;
+            var parts = days[i].Parts.Where(p => p.Value > 0).ToArray();
+            var width = Math.Min(28, Math.Max(.2, Slot * .72));
+            var value = 0.0;
+            for (var j = 0; j < parts.Length; j++)
+            {
+                var (colour, amount) = parts[j];
+                var next = Y(value + amount);
+                var rect = new Rect(x - width / 2, next, width, Y(value) - next);
+                var brush = today ? Hatch(colour) : UI.Brush(colour);
+                var radius = j == parts.Length - 1 ? 3 : 0;
+                dc.DrawRoundedRectangle(brush, null, rect, radius, radius);
+                if (radius > 0 && j > 0 && rect.Height > 3)
+                    dc.DrawRectangle(brush, null, new Rect(rect.X, rect.Bottom - 3, rect.Width, 3));
+                value += amount;
+            }
+            if (today && value > 0 && Y(value) > top + 12)
+                Label(dc, Loc.T("进行中", "In progress"), x, Y(value) - 14, .5, axisBrush, 10);
+        }
+
+        var points = new List<Point>();
+        var pen = new Pen(lineBrush, performance ? 1.8 : 1.4);
+        for (var i = 0; i <= days.Length; i++)
+        {
+            if (i < days.Length && days[i].Line is { } value)
+            {
+                points.Add(new Point(X(i), LineY(value)));
+                continue;
+            }
+            DrawTrend(dc, points, pen, bottom, performance);
+            points.Clear();
+        }
     }
 
-    private static Brush Dim(string colour)
+    internal static void DrawTrend(DrawingContext dc, List<Point> points, Pen pen, double bottom, bool shade, bool markAll = true)
     {
-        var c = (Color)ColorConverter.ConvertFromString(colour); c.A = 205;
-        var brush = new SolidColorBrush(c); brush.Freeze(); return brush;
+        if (points.Count == 0) return;
+        if (points.Count > 1)
+        {
+            if (shade)
+            {
+                var colour = ((SolidColorBrush)pen.Brush).Color;
+                var area = new LinearGradientBrush(Color.FromArgb(48, colour.R, colour.G, colour.B), Colors.Transparent, 90);
+                dc.DrawGeometry(area, null, Geometry(true));
+            }
+            dc.DrawGeometry(null, pen, Geometry(false));
+        }
+        foreach (var point in markAll ? points : [points[^1]])
+            dc.DrawEllipse(pen.Brush, null, point, 1.8, 1.8);
+
+        StreamGeometry Geometry(bool area)
+        {
+            var path = new StreamGeometry();
+            using (var ctx = path.Open())
+            {
+                ctx.BeginFigure(points[0], area, area);
+                for (var i = 1; i < points.Count; i++)
+                {
+                    var previous = points[i - 1];
+                    var next = points[i];
+                    var offset = (next.X - previous.X) / 3;
+                    ctx.BezierTo(new Point(previous.X + offset, previous.Y), new Point(next.X - offset, next.Y), next, true, true);
+                }
+                if (area)
+                {
+                    ctx.LineTo(new Point(points[^1].X, bottom), false, false);
+                    ctx.LineTo(new Point(points[0].X, bottom), false, false);
+                }
+            }
+            path.Freeze();
+            return path;
+        }
     }
 
-    private void Label(DrawingContext dc, string text, double x, bool right, double? y = null)
+    internal static Brush Hatch(string hex)
     {
-        var label = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 10, _axis, VisualTreeHelper.GetDpi(this).PixelsPerDip);
-        dc.DrawText(label, new Point(right ? x - label.Width : x, y ?? ActualHeight - 14));
+        var colour = ((SolidColorBrush)UI.Brush(hex)).Color;
+        var drawing = new DrawingGroup();
+        drawing.Children.Add(new GeometryDrawing(new SolidColorBrush(Color.FromArgb(110, colour.R, colour.G, colour.B)), null, new RectangleGeometry(new Rect(0, 0, 6, 6))));
+        drawing.Children.Add(new GeometryDrawing(null, new Pen(UI.Brush(hex), 1.1), Geometry.Parse("M -1,1 L 1,-1 M -1,7 L 7,-1 M 5,7 L 7,5")));
+        var brush = new DrawingBrush(drawing) { TileMode = TileMode.Tile, Viewport = new Rect(0, 0, 6, 6), ViewportUnits = BrushMappingMode.Absolute,
+            Viewbox = new Rect(0, 0, 6, 6), ViewboxUnits = BrushMappingMode.Absolute, Stretch = Stretch.None };
+        brush.Freeze();
+        return brush;
+    }
+
+    internal static double NiceMax(double value)
+    {
+        if (value <= 0) return 3;
+        var interval = value / 3;
+        var unit = Math.Pow(10, Math.Floor(Math.Log10(interval)));
+        return new[] { 1, 2, 2.5, 5, 10 }.First(step => step * unit >= interval) * unit * 3;
+    }
+
+    private void Label(DrawingContext dc, string text, double x, double y, double align, Brush brush, double size = 10.5)
+    {
+        var label = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+            new Typeface("Segoe UI"), size, brush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        dc.DrawText(label, new Point(Math.Clamp(x - align * label.Width, 0, Math.Max(0, ActualWidth - label.Width)), y));
     }
 }
 
-// A line of values with its last point marked; the summary cards' trend.
 internal sealed class UsageHistorySpark : FrameworkElement
 {
-    private double[] _values = [];
+    private double?[] _values = [];
     private Brush _brush = Brushes.Gray;
-    internal UsageHistorySpark() { Height = 22; }
 
-    internal void Set(IEnumerable<double> values, string colour) { _values = values.ToArray(); _brush = UI.Brush(colour); InvalidateVisual(); }
+    internal void Set(IEnumerable<double?> values, string colour)
+    {
+        _values = values.ToArray();
+        _brush = UI.Brush(colour);
+        InvalidateVisual();
+    }
 
     protected override void OnRender(DrawingContext dc)
     {
-        if (_values.Length < 2 || ActualWidth < 4) return;
-        double max = Math.Max(1e-9, _values.Max()), min = _values.Min(), range = Math.Max(1e-9, max - min);
-        Point At(int i) => new(i * (ActualWidth - 3) / (_values.Length - 1) + 1.5, 2 + (1 - (_values[i] - min) / range) * (ActualHeight - 4));
-        var geometry = new StreamGeometry();
-        using (var g = geometry.Open())
+        var values = _values.OfType<double>().ToArray();
+        if (values.Length == 0 || ActualWidth < 4) return;
+        var min = values.Min();
+        var range = Math.Max(1e-9, values.Max() - min);
+        var points = new List<Point>();
+        var pen = new Pen(_brush, 1.2);
+        for (var i = 0; i <= _values.Length; i++)
         {
-            g.BeginFigure(At(0), false, false);
-            for (int i = 1; i < _values.Length; i++) g.LineTo(At(i), true, true);
+            if (i < _values.Length && _values[i] is { } v)
+            {
+                points.Add(new Point(i * (ActualWidth - 4) / Math.Max(1, _values.Length - 1) + 2, 2 + (1 - (v - min) / range) * (ActualHeight - 5)));
+                continue;
+            }
+            UsageHistoryChart.DrawTrend(dc, points, pen, ActualHeight - 2, false, false);
+            points.Clear();
         }
-        geometry.Freeze();
-        dc.DrawGeometry(null, new Pen(_brush, 1.5) { LineJoin = PenLineJoin.Round }, geometry);
-        dc.DrawEllipse(_brush, null, At(_values.Length - 1), 2, 2);
     }
 }
