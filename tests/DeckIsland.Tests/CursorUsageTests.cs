@@ -7,6 +7,19 @@ static class CursorUsageTests
 {
     public static async Task Run(string root, Action<string, bool> check)
     {
+        // On-demand spend (cents) as its own row: from the dashboard summary and from the usage API, none when off or without a limit.
+        using (var web = JsonDocument.Parse("""{"billingCycleEnd":"2027-01-02T18:07:13.000Z","individualUsage":{"plan":{"autoPercentUsed":10.2,"apiPercentUsed":16.1},"onDemand":{"enabled":true,"used":1234,"limit":5000}}}"""))
+        using (var api = JsonDocument.Parse("""{"planUsage":{"autoPercentUsed":10.2,"apiPercentUsed":16.1},"spendLimitUsage":{"individualUsed":250,"individualLimit":1000}}"""))
+        using (var off = JsonDocument.Parse("""{"individualUsage":{"plan":{"autoPercentUsed":10.2},"onDemand":{"enabled":false,"used":0,"limit":5000}}}"""))
+        {
+            var fromWeb = QuotaParser.Cursor(web.RootElement);
+            check("Cursor on-demand spend becomes a row after the plan quotas, with dollars used and the limit",
+                fromWeb.Select(q => q.Label).SequenceEqual(["Cursor 模型", "其他模型", "按需用量 $12.34 / $50.00"]) && Math.Abs(fromWeb[2].UsedPercent - 24.68) < 1e-9);
+            check("Cursor on-demand spend is read from the usage API's spend limit too", QuotaParser.Cursor(api.RootElement)[^1] is { Label: "按需用量 $2.50 / $10.00", UsedPercent: 25 });
+            using (var only = JsonDocument.Parse("""{"spendLimitUsage":{"individualUsed":0,"individualLimit":5000}}"""))
+                check("On-demand alone is no quota: without plan rows the list stays empty so the dashboard summary is asked", QuotaParser.Cursor(only.RootElement).Count == 0);
+            check("No on-demand row while on-demand is off, and the plan quotas stay as they were", QuotaParser.Cursor(off.RootElement).Select(q => q.Label).SequenceEqual(["Cursor 模型"]));
+        }
         var today = new DateTime(2026, 10, 25);
         var clock = new DateTimeOffset(today.AddHours(12));
         var desktop = new Desktop { Token = Token("auth0|A") };
@@ -53,6 +66,14 @@ static class CursorUsageTests
             switched.UsageComplete && switched.Entries.Count == 1 && switched.Entries[0].Key == "cursor:b-1025-0" && handler.Calls.Count == 30);
         check("An older Cursor plan keeps its two billing-period quotas and adds the Grok Bot weekly allowance",
             switched.Quotas.Select(q => q.Label).SequenceEqual(["Cursor 模型", "其他模型", "Grok Bot"]) && switched.Plan == "ultra");
+
+        // The usage API carries no on-demand limit here, so the dashboard summary supplies the row, after Grok Bot.
+        handler.Summary = """{"billingCycleEnd":"2027-01-02T18:07:13.000Z","individualUsage":{"onDemand":{"enabled":true,"used":0,"limit":5000}}}""";
+        clock = clock.AddMinutes(1);
+        var withOnDemand = await Refresh();
+        check("An on-demand limit missing from the usage API is read from the dashboard summary",
+            withOnDemand.Quotas.Select(q => q.Label).SequenceEqual(["Cursor 模型", "其他模型", "Grok Bot", "按需用量 $0.00 / $50.00"]));
+        handler.Summary = "{}";
 
         handler.Unified = true; handler.Calls.Clear();
         handler.Billing.AddRange([BillingItem("g-1", today.AddHours(9)), BillingItem("g-2", today.AddHours(10)), BillingItem("g-3", today.AddHours(11)),
@@ -109,6 +130,7 @@ static class CursorUsageTests
         public Dictionary<string, Dictionary<DateTime, List<string>>> Days { get; } = [];
         public List<(DateTime Day, int Page)> Calls { get; } = [];
         public int? FailAfter { get; set; }
+        public string Summary { get; set; } = "{}";
         public bool Unified { get; set; }
         public List<(DateTimeOffset Time, string Json)> Billing { get; } = [];
         public List<(DateTime Day, string Cursor)> BillingCalls { get; } = [];
@@ -126,6 +148,7 @@ static class CursorUsageTests
                 return Reply(Unified
                     ? """{"nextResetTimestampUtc":"2026-11-09T03:12:14.270Z","usagePercent":12.5,"cursorPlanName":"Premium","isUnified":true}"""
                     : """{"nextResetTimestampUtc":"2026-10-30T03:12:14.270Z","usagePercent":3}""");
+            if (path == "/api/usage-summary") return Reply(Summary);
             if (path == "/api/dashboard/v2/usage-status") return Reply("{}");
             if (path == "/api/dashboard/v2/query-billing-items")
             {

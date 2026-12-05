@@ -367,13 +367,34 @@ public static class QuotaParser
             if (plan.Get("totalPercentUsed").Number() is not { } used) return result;
             int? minutes = root.Get("billingCycleStart").Date() is { } begin && reset is { } end && end > begin ? (int)Math.Round((end - begin).TotalMinutes) : null;
             result.Add(new(minutes == 10080 ? "每周额度" : "账期额度", Math.Clamp(used, 0, 100), reset, minutes));
+            AddOnDemand(root, reset, result);
             return result;
         }
         foreach (var (key, label) in new[] { ("autoPercentUsed", "Cursor 模型"), ("apiPercentUsed", "其他模型") })
             if (plan.Get(key).Number() is { } percent) result.Add(new(label, Math.Clamp(percent, 0, 100), reset));
         if (result.Count == 0 && plan.Get("totalPercentUsed").Number() is { } total) result.Add(new("账期额度", Math.Clamp(total, 0, 100), reset));
+        // Never the only row: a list with just this would stop the dashboard summary from supplying the plan quotas.
+        if (result.Count > 0) AddOnDemand(root, reset, result);
         return result;
     }
+    // The on-demand spend limit, in cents, as its own row after the plan quotas: spend over the included usage is billed up to it.
+    // The usage API names it spendLimitUsage (individualUsed/individualLimit), the dashboard summary individualUsage.onDemand
+    // (used/limit). No row without a limit or while on-demand is off.
+    private static void AddOnDemand(JsonElement root, DateTimeOffset? reset, List<Quota> result)
+    {
+        if (OnDemand(root, reset) is { } row) result.Add(row);
+    }
+    public static Quota? OnDemand(JsonElement root, DateTimeOffset? reset)
+    {
+        var api = root.Get("spendLimitUsage");
+        var web = root.Get("individualUsage").Get("onDemand");
+        bool off = web.Get("enabled").ValueKind == JsonValueKind.False;
+        var (used, limit) = api.Get("individualLimit").Number() is not null ? (api.Get("individualUsed").Number(), api.Get("individualLimit").Number()) : (web.Get("used").Number(), web.Get("limit").Number());
+        if (off || limit is not > 0) return null;
+        double spent = Math.Max(used ?? 0, 0);
+        return new($"按需用量 {Dollars(spent)} / {Dollars(limit.Value)}", Math.Clamp(spent / limit.Value * 100, 0, 100), reset);
+    }
+    private static string Dollars(double cents) => "$" + (cents / 100).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
     // GetSandUsageStatus reports one weekly figure for the Grok Bot / Cursor account: how much of the included
     // allowance is used (0-100) and when it resets. usagePercent shares the same scale as the Cursor quotas above.
     // isUnified marks a plan merged with Grok, where this figure is the same allowance as the Cursor quota.
