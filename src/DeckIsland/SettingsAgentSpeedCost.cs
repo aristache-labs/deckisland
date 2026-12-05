@@ -61,7 +61,7 @@ public sealed partial class SettingsWindow
                 if (value) s.SpeedSubscriptions.Add(source.Id);
             }));
             var row = AgentSpeedRow(null, Loc.T(source.Id == SpeedSources.ClaudeDesktop ? "Claude 桌面版" : source.Name, source.Name), "", toggle);
-            var marker = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = UI.Brush(source.Colour),
+            var marker = new System.Windows.Shapes.Ellipse { Width = 10, Height = 10, Fill = UI.Brush(source.Colour),
                 VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
             row.Children.Add(marker);
             subscriptions.Children.Add(row);
@@ -157,12 +157,7 @@ public sealed partial class SettingsWindow
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        if (glyph is not null)
-        {
-            var icon = Stroke(glyph, 24, 24, TextSecondary);
-            icon.StrokeThickness = 1.3; icon.VerticalAlignment = VerticalAlignment.Center; icon.HorizontalAlignment = HorizontalAlignment.Left;
-            row.Children.Add(icon);
-        }
+        if (glyph is not null) row.Children.Add(AgentSpeedSettingsIcon(glyph, 24));
         var heading = TextLine(title, 13, TextPrimary, FontWeights.SemiBold);
         heading.TextWrapping = TextWrapping.Wrap;
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { heading } };

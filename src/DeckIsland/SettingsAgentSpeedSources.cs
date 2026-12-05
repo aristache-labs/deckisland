@@ -17,18 +17,22 @@ public sealed partial class SettingsWindow
     private void AgentSpeedEffectsSettings()
     {
         var preview = AgentSpeedButton(Loc.T("预览效果", "Preview effects"), () => _app.PreviewSpeed());
-        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
-        void UpdatePreview()
+        async Task UpdatePreview()
         {
-            preview.IsEnabled = !_app.SpeedPreviewPlaying;
-            preview.Content = _app.SpeedPreviewPlaying ? Loc.T("正在预览…", "Previewing…") : Loc.T("预览效果", "Preview effects");
-            if (_app.SpeedPreviewPlaying && !timer.IsEnabled) timer.Start(); else if (!_app.SpeedPreviewPlaying) timer.Stop();
+            if (_app.SpeedPreviewRemainingMs <= 0) return;
+            preview.IsEnabled = false;
+            preview.Content = Loc.T("正在预览…", "Previewing…");
+            while (_app.SpeedPreviewRemainingMs is > 0 and var remaining)
+                await Task.Delay(TimeSpan.FromMilliseconds(remaining)).ConfigureAwait(false);
+
+            await Dispatcher.InvokeAsync(() =>
+            {
+                preview.Content = Loc.T("预览效果", "Preview effects");
+                preview.IsEnabled = true;
+            });
         }
-        preview.Click += (_, _) => UpdatePreview();
-        preview.Loaded += (_, _) => UpdatePreview();
-        preview.Unloaded += (_, _) => timer.Stop();
-        timer.Tick += (_, _) => UpdatePreview();
-        UpdatePreview();
+        preview.Click += (_, _) => _ = UpdatePreview();
+        _ = UpdatePreview();
         Target.Children.Add(AgentSpeedCard(AgentSpeedRow("M 2,12 L 6,8 L 9,10 L 14,3 M 10,3 H 14 V 7",
             Loc.T("强度", "Intensity"), Loc.T("光晕和动画的强度。系统关闭动画时不显示效果。", "Controls the glow and motion. Effects follow your animation settings."),
             ProfileCombo(Loc.T("强度", "Intensity"), [Loc.T("关闭", "Off"), Loc.T("柔和", "Soft"), Loc.T("标准", "Standard"), Loc.T("最大", "Max")], (int)S.SpeedIntensity, index => Change(s => s.SpeedIntensity = (SpeedIntensity)index), width: 150))));
@@ -107,11 +111,13 @@ public sealed partial class SettingsWindow
         var status = !on ? Loc.T("已关闭", "Off") : found == 0 ? Loc.T("没有检测到会话", "Not detected") : Loc.T($"找到 {found} 个会话", found == 1 ? "1 session found" : $"{found} sessions found");
         var colour = SpeedSources.Catalog.FirstOrDefault(c => c.Id == id).Colour ?? TextSecondary;
         var toggle = Toggle(on, name, value => { Change(s => { s.SpeedDisabled.Remove(id); if (!value) s.SpeedDisabled.Add(id); }); ShowPage(AgentSpeedSourcesPage); });
-        var title = new StackPanel { Orientation = Orientation.Horizontal, Children = { new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = UI.Brush(colour), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center }, TextLine(name, 13, TextPrimary, FontWeights.SemiBold) } };
-        var line = TextLine(status, 12, TextTertiary); line.Margin = new Thickness(18, 3, 0, 0);
+        var dot = new System.Windows.Shapes.Ellipse { Width = 10, Height = 10, Fill = UI.Brush(colour),
+            Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+        var line = TextLine(status, 12, TextTertiary); line.Margin = new Thickness(0, 3, 0, 0);
         var row = new DockPanel();
         DockPanel.SetDock(toggle, Dock.Right); row.Children.Add(toggle);
-        row.Children.Add(new StackPanel { Children = { title, line } });
+        DockPanel.SetDock(dot, Dock.Left); row.Children.Add(dot);
+        row.Children.Add(new StackPanel { Children = { TextLine(name, 13, TextPrimary, FontWeights.SemiBold), line } });
         return row;
     }
 
@@ -119,7 +125,8 @@ public sealed partial class SettingsWindow
     {
         var shown = !S.SpeedQuotaHidden.Contains(id);
         var toggle = Toggle(shown, title, value => { Change(s => { s.SpeedQuotaHidden.Remove(id); if (!value) s.SpeedQuotaHidden.Add(id); }); ShowPage(AgentSpeedSourcesPage); });
-        var icon = Stroke("M 2,4.5 H 14 M 2,8 H 14 M 2,11.5 H 9", 14, 14, TextSecondary); icon.StrokeThickness = 1.3; icon.Margin = new Thickness(0, 0, 10, 0); icon.VerticalAlignment = VerticalAlignment.Top;
+        var icon = AgentSpeedSettingsIcon("M 2,4.5 H 14 M 2,8 H 14 M 2,11.5 H 9", 20);
+        icon.Margin = new Thickness(0, 0, 4, 0);
         var name = TextLine(title, 13, TextPrimary, FontWeights.SemiBold);
         var note = TextLine(help, 12, TextTertiary); note.TextWrapping = TextWrapping.Wrap; note.Margin = new Thickness(0, 3, 0, 0);
         var text = new StackPanel { Children = { name, note } };
@@ -138,7 +145,8 @@ public sealed partial class SettingsWindow
         var title = Loc.T("通过状态栏显示 Claude Code 配额", "Show Claude Code quota through its status line");
         var toggle = Toggle(on, title, value => SetStatusLine(value));
         toggle.IsEnabled = available || on;
-        var icon = Stroke("M 2,4.5 H 14 M 2,8 H 14 M 2,11.5 H 9", 14, 14, TextSecondary); icon.StrokeThickness = 1.3; icon.Margin = new Thickness(0, 0, 10, 0); icon.VerticalAlignment = VerticalAlignment.Top;
+        var icon = AgentSpeedSettingsIcon("M 2,4.5 H 14 M 2,8 H 14 M 2,11.5 H 9", 20);
+        icon.Margin = new Thickness(0, 0, 4, 0);
         var help = Loc.T("Claude Code 只会把配额交给状态栏命令。开启后，DeckIsland 会让 Claude Code 的状态栏先运行一个小助手把配额保存在本机，再照常运行你自己的状态栏；关闭会恢复原样。只有在终端里运行的 Claude Code 才有状态栏，桌面版的 Code 标签没有。",
             "Claude Code hands its quota only to a status line command. When this is on, DeckIsland points Claude Code's status line at a small helper that saves the quota on this computer and still shows your own status line; turning it off restores it. Only Claude Code in a terminal runs a status line, not Desktop's Code tab.");
         if (!available) help += Environment.NewLine + Loc.T("这个版本没有带状态栏助手，所以无法开启。", "This build does not include the status line helper, so it cannot be turned on.");
@@ -198,7 +206,9 @@ public sealed partial class SettingsWindow
         {
             var exists = Directory.Exists(folder);
             var shown = (folder.StartsWith(home, StringComparison.OrdinalIgnoreCase) ? "~" + folder[home.Length..] : folder).Replace('/', '\\');
-            var icon = Stroke("M 1.5,4 H 6 L 7.5,5.5 H 14.5 V 13 H 1.5 Z", 18, 16, exists ? "#F6C453" : "#9A8040"); icon.StrokeThickness = 1.2; icon.Fill = UI.Brush(exists ? "#F6C453" : "#9A8040"); icon.Margin = new Thickness(0, 0, 12, 0); icon.VerticalAlignment = VerticalAlignment.Top;
+            var icon = AgentSpeedSettingsIcon("M 1.5,4 H 6 L 7.5,5.5 H 14.5 V 13 H 1.5 Z", 22,
+                exists ? "#F6C453" : "#9A8040", filled: true);
+            icon.Margin = new Thickness(0, 0, 8, 0);
             var path = new StackPanel { Orientation = Orientation.Horizontal, Children = { TextLine(shown, 13, exists ? TextPrimary : TextSecondary, FontWeights.Normal) } };
             if (defaults.Contains(folder, StringComparer.OrdinalIgnoreCase))
                 path.Children.Add(new Border { Background = UI.Brush(_palette.Inset), CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 1, 8, 2), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Child = TextLine(Loc.T("默认", "Default"), 11, TextSecondary) });
@@ -237,7 +247,8 @@ public sealed partial class SettingsWindow
                 _app.ClearSpeedHistory();
         });
         clear.Margin = new Thickness(8, 0, 0, 0);
-        var icon = Stroke("M 8,1.5 A 6.5,6.5 0 1 1 1.5,8 M 1.5,3 V 8 H 6.5 M 8,4.5 V 8 L 10.5,9.5", 20, 20, TextSecondary); icon.StrokeThickness = 1.3; icon.Margin = new Thickness(0, 0, 14, 0); icon.VerticalAlignment = VerticalAlignment.Top;
+        var icon = AgentSpeedSettingsIcon("M 8,1.5 A 6.5,6.5 0 1 1 1.5,8 M 1.5,3 V 8 H 6.5 M 8,4.5 V 8 L 10.5,9.5", 24);
+        icon.Margin = new Thickness(0, 0, 10, 0);
         var row = new DockPanel();
         DockPanel.SetDock(icon, Dock.Left); row.Children.Add(icon);
         row.Children.Add(new StackPanel { Children = { title, note, new StackPanel { Orientation = Orientation.Horizontal, Children = { open, clear } } } });

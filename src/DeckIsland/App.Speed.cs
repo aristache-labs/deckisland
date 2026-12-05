@@ -121,11 +121,11 @@ public partial class App
     internal void SpeedHistorySettingsChanged() { _speedHistory?.Update(SpeedHistoryConfiguration()); EnsureSpeedTraffic(); }
 
     private long _speedPreviewUntil;
-    internal bool SpeedPreviewPlaying => Environment.TickCount64 < _speedPreviewUntil;
+    internal long SpeedPreviewRemainingMs => Math.Max(0, _speedPreviewUntil - Environment.TickCount64);
 
     internal void PreviewSpeed()
     {
-        if (SpeedPreviewPlaying) return;
+        if (SpeedPreviewRemainingMs > 0) return;
         var decks = Decks.ToArray();
         if (decks.Length == 0) return;
         _speedPreviewUntil = Environment.TickCount64 + (long)(SpeedDemo.Seconds * 1000);
