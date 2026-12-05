@@ -32,7 +32,7 @@ public sealed class SpeedFeed : IDisposable
 
     private void OnResponse(PortResponse r, bool completion, bool seeded) =>
         _engine.Upsert(new SpeedResponse(r.Key, r.Source, r.AgentId, r.Model ?? "", r.StartMs, r.EndMs, r.Input, r.CacheRead, r.CacheWrite, r.CacheWrite1h, r.Output, r.Final)
-        { FirstMs = r.FirstMs, Reasoning = r.Reasoning });
+        { FirstMs = r.FirstMs, Reasoning = r.Reasoning, Requests = r.Requests, CostMicroUsd = r.CostMicroUsd });
 
     private void OnAgent(PortAgent a)
     {

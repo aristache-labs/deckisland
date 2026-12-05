@@ -53,6 +53,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DeckIsland.StatuslineHelper
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DeckIsland.StatuslineHelper.Tests", "tests\DeckIsland.StatuslineHelper.Tests\DeckIsland.StatuslineHelper.Tests.csproj", "{C2591F3E-5741-4CAD-AEFB-C99E21E892DF}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AgentSpeed.Presentation.Port", "src\AgentSpeed.Presentation.Port\AgentSpeed.Presentation.Port.csproj", "{F2EA3549-52CD-4EFE-8278-1993C082E811}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -327,6 +329,18 @@ Global
 		{C2591F3E-5741-4CAD-AEFB-C99E21E892DF}.Release|x64.Build.0 = Release|Any CPU
 		{C2591F3E-5741-4CAD-AEFB-C99E21E892DF}.Release|x86.ActiveCfg = Release|Any CPU
 		{C2591F3E-5741-4CAD-AEFB-C99E21E892DF}.Release|x86.Build.0 = Release|Any CPU
+		{F2EA3549-52CD-4EFE-8278-1993C082E811}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F2EA3549-52CD-4EFE-8278-1993C082E811}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F2EA3549-52CD-4EFE-8278-1993C082E811}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{F2EA3549-52CD-4EFE-8278-1993C082E811}.Debug|x64.Build.0 = Debug|Any CPU
+		{F2EA3549-52CD-4EFE-8278-1993C082E811}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{F2EA3549-52CD-4EFE-8278-1993C082E811}.Debug|x86.Build.0 = Debug|Any CPU
+		{F2EA3549-52CD-4EFE-8278-1993C082E811}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F2EA3549-52CD-4EFE-8278-1993C082E811}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F2EA3549-52CD-4EFE-8278-1993C082E811}.Release|x64.ActiveCfg = Release|Any CPU
+		{F2EA3549-52CD-4EFE-8278-1993C082E811}.Release|x64.Build.0 = Release|Any CPU
+		{F2EA3549-52CD-4EFE-8278-1993C082E811}.Release|x86.ActiveCfg = Release|Any CPU
+		{F2EA3549-52CD-4EFE-8278-1993C082E811}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -354,5 +368,6 @@ Global
 		{670B3183-067A-447F-9560-69C7C29BFB67} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{6C5F9D06-B070-4D74-9ECA-7179364DD14D} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{C2591F3E-5741-4CAD-AEFB-C99E21E892DF} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{F2EA3549-52CD-4EFE-8278-1993C082E811} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

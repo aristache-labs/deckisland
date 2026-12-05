@@ -300,10 +300,41 @@ public partial class MainWindow
                 block.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 foreach (var cell in QuotaCells(quotas[i], i, colour, provider, snapshot, demo, tips, id)) { Grid.SetRow(cell, i + 1); block.Children.Add(cell); }
             }
+            // The source's live network rate, in the chosen unit and with or without its tools; per-agent rates are in the agent's card.
+            if (_app.SpeedKind(id) is { } kind)
+            {
+                var readout = demo ? new TrafficReadout(TrafficReadoutState.Measured, "↓ 1.2 MB/s  ↑ 84 KB/s")
+                    : SpeedTrafficReadout.For(_app.SpeedTrafficSnapshot, kind, Shared.SpeedTrafficIncludeTools, Shared.SpeedTrafficBits);
+                var net = SpeedText(readout.Text, 10.5, readout.State == TrafficReadoutState.Measured ? Look.Secondary : Look.Tertiary);
+                net.Margin = new Thickness(15, 2, 0, 0);
+                block.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                block.Children.Add(At(net, block.RowDefinitions.Count - 1, 0, 5));
+            }
             // The whole card, from its first line to its last, is the tooltip's area: it stays open as the pointer moves over it. The window
             // under the pointer: the first for its lines and the title, the second for the lower line.
-            rows.Add(SpeedHost("src:" + id, block, tips.Count == 0 ? null
-                : host => tips[tips.Count > 1 && System.Windows.Input.Mouse.GetPosition(host).Y > host.ActualHeight * 0.66 ? 1 : 0]));
+            var host = SpeedHost("src:" + id, block, tips.Count == 0 ? null
+                : h => tips[tips.Count > 1 && System.Windows.Input.Mouse.GetPosition(h).Y > h.ActualHeight * 0.66 ? 1 : 0]);
+            // A click, Enter or Space opens Usage History filtered to the source; hosts live across readings, so this is wired once.
+            if (!host.Focusable)
+            {
+                var sourceId = id;
+                host.Focusable = true; host.Cursor = System.Windows.Input.Cursors.Hand;
+                AutomationProperties.SetName(host, name);
+                AutomationProperties.SetHelpText(host, Loc.T("显示用量历史", "Show usage history"));
+                // A subtle highlight on hover or keyboard focus, as agent-speed's dashboard rows have.
+                void Mark() => host.Background = host.IsMouseOver || host.IsKeyboardFocused ? UI.Brush(Look.Fill) : Brushes.Transparent;
+                host.CornerRadius = new CornerRadius(Look.Corner(6));
+                host.MouseEnter += (_, _) => Mark(); host.MouseLeave += (_, _) => Mark();
+                host.GotKeyboardFocus += (_, _) => Mark(); host.LostKeyboardFocus += (_, _) => Mark();
+                host.MouseLeftButtonUp += (_, e) => { UsageHistoryWindow.Open(_app, [sourceId]); e.Handled = true; };
+                host.KeyDown += (_, e) =>
+                {
+                    if (e.Key is not (System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space)) return;
+                    UsageHistoryWindow.Open(_app, [sourceId]);
+                    e.Handled = true;
+                };
+            }
+            rows.Add(host);
         }
         if (rows.Count == 0) rows.Add(SpeedEmpty(Loc.T("今天还没有记录", "Nothing recorded today")));
         SetSpeedRows(_speedPageSources!, rows, "src:");
