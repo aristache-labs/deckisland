@@ -27,6 +27,7 @@ public sealed partial class SettingsWindow
 
     private void AgentSpeedSourcesSettings()
     {
+        _app.EnsureSpeedWatcher();
         var intro = TextLine(Loc.T("每个来源可以读取多个文件夹，例如同一工具的两个版本把会话分开存放时。所有位置一起读取，每条记录只算一次。", "Each source can read several folders, for example when two builds of the same tool keep their sessions apart. All locations are read together, and each record counts once."), 12.5, TextSecondary);
         intro.TextWrapping = TextWrapping.Wrap; intro.Margin = new Thickness(0, 0, 0, 16);
         Target.Children.Add(intro);
@@ -68,7 +69,7 @@ public sealed partial class SettingsWindow
     private void SourceCard(PortFamily family, (string Id, string Name)[] sources, (string Id, string Title, string Help)[] quotas, string hint, Func<FrameworkElement>? extra = null)
     {
         var rows = new List<FrameworkElement>();
-        foreach (var (id, name) in sources) rows.Add(Padded(SourceRow(id, name, family)));
+        foreach (var (id, name) in sources) rows.Add(Padded(SourceRow(id, name)));
         foreach (var (id, title, help) in quotas) rows.Add(Padded(QuotaRow(id, title, help)));
         if (extra is not null) rows.Add(Padded(extra()));
         rows.AddRange(FolderRows(family).Select(Padded));
@@ -82,10 +83,10 @@ public sealed partial class SettingsWindow
     }
 
     // The source's dot in its colour, its name, how many sessions were found (or that it is off), and its switch.
-    private FrameworkElement SourceRow(string id, string name, PortFamily family)
+    private FrameworkElement SourceRow(string id, string name)
     {
         var on = !S.SpeedDisabled.Contains(id);
-        var found = _app.SpeedFound(id, family);
+        var found = _app.SpeedFound(id);
         var status = !on ? Loc.T("已关闭", "Off") : found == 0 ? Loc.T("没有检测到会话", "Not detected") : Loc.T($"找到 {found} 个会话", found == 1 ? "1 session found" : $"{found} sessions found");
         var colour = SpeedSources.Catalog.FirstOrDefault(c => c.Id == id).Colour ?? TextSecondary;
         var toggle = Toggle(on, name, value => { Change(s => { s.SpeedDisabled.Remove(id); if (!value) s.SpeedDisabled.Add(id); }); ShowPage(AgentSpeedSourcesPage); });
