@@ -65,6 +65,14 @@ static class CursorUsageTests
         check("An older Cursor plan keeps its two billing-period quotas and adds the Grok Bot weekly allowance",
             switched.Quotas.Select(q => q.Label).SequenceEqual(["Cursor 模型", "其他模型", "Grok Bot"]) && switched.Plan == "ultra");
 
+        // The usage API carries no on-demand limit here, so the dashboard summary supplies the row, after Grok Bot.
+        handler.Summary = """{"billingCycleEnd":"2027-01-02T18:07:13.000Z","individualUsage":{"onDemand":{"enabled":true,"used":0,"limit":5000}}}""";
+        clock = clock.AddMinutes(1);
+        var withOnDemand = await Refresh();
+        check("An on-demand limit missing from the usage API is read from the dashboard summary",
+            withOnDemand.Quotas.Select(q => q.Label).SequenceEqual(["Cursor 模型", "其他模型", "Grok Bot", "按需用量 · $0.00 / $50.00"]));
+        handler.Summary = "{}";
+
         handler.Unified = true; handler.Calls.Clear();
         handler.Billing.AddRange([BillingItem("g-1", today.AddHours(9)), BillingItem("g-2", today.AddHours(10)), BillingItem("g-3", today.AddHours(11)),
             BillingItem("g-old", today.AddDays(-2).AddHours(9))]);
@@ -120,6 +128,7 @@ static class CursorUsageTests
         public Dictionary<string, Dictionary<DateTime, List<string>>> Days { get; } = [];
         public List<(DateTime Day, int Page)> Calls { get; } = [];
         public int? FailAfter { get; set; }
+        public string Summary { get; set; } = "{}";
         public bool Unified { get; set; }
         public List<(DateTimeOffset Time, string Json)> Billing { get; } = [];
         public List<(DateTime Day, string Cursor)> BillingCalls { get; } = [];
@@ -137,6 +146,7 @@ static class CursorUsageTests
                 return Reply(Unified
                     ? """{"nextResetTimestampUtc":"2026-11-09T03:12:14.270Z","usagePercent":12.5,"cursorPlanName":"Premium","isUnified":true}"""
                     : """{"nextResetTimestampUtc":"2026-10-30T03:12:14.270Z","usagePercent":3}""");
+            if (path == "/api/usage-summary") return Reply(Summary);
             if (path == "/api/dashboard/v2/usage-status") return Reply("{}");
             if (path == "/api/dashboard/v2/query-billing-items")
             {

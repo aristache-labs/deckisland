@@ -150,6 +150,7 @@ static class CursorPricesTests
             if (path.EndsWith("/GetSandUsageStatus", StringComparison.Ordinal)) return Reply("""{"usagePercent":1,"cursorPlanName":"Premium","isUnified":true}""");
             if (path.EndsWith("/GetCurrentPeriodUsage", StringComparison.Ordinal))
                 return Reply($$$"""{"billingCycleStart":"{{{Ms(Week)}}}","billingCycleEnd":"{{{Ms(Week.AddDays(7))}}}","planUsage":{"totalPercentUsed":1}}""");
+            if (path == "/api/usage-summary") return Reply("{}");
             if (path == "/api/dashboard/v2/usage-status")
             {
                 // The amount trails the records by a minute and is rounded down to whole cents.
