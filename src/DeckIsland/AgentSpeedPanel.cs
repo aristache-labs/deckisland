@@ -113,7 +113,7 @@ public partial class MainWindow
         // Row 1, column 1: the orb with its value in the middle (the idle label while nothing runs) and its unit at the bottom, a
         // click on which swaps tokens for money; under it the agents at work, and the day's peak and cost.
         var side = Math.Clamp(Math.Round(height * 0.37), 96, 124);
-        _speedPageOrb = new SpeedOrb { Side = side, OrbStyle = def.Style, Intensity = Settings.SpeedIntensity, Animate = Settings.Animations, HorizontalAlignment = HorizontalAlignment.Center };
+        _speedPageOrb = new SpeedOrb { Side = side, AuraReach = 0.66, OrbStyle = def.Style, Intensity = Settings.SpeedIntensity, Animate = Settings.Animations, HorizontalAlignment = HorizontalAlignment.Center };
         _speedPageUnit = SpeedText("tok/s", 12.5, Look.Secondary, FontWeights.SemiBold);
         _speedPageUnit.HorizontalAlignment = HorizontalAlignment.Center; _speedPageUnit.VerticalAlignment = VerticalAlignment.Bottom;
         _speedPageUnit.Margin = new Thickness(0, 0, 0, side * 0.07); _speedPageUnit.Cursor = System.Windows.Input.Cursors.Hand; _speedPageUnit.Background = Brushes.Transparent;
@@ -127,9 +127,10 @@ public partial class MainWindow
         };
         var orbHost = new Grid { Width = side, Height = side, HorizontalAlignment = HorizontalAlignment.Center, Children = { _speedPageOrb, _speedPageUnit } };
         _speedPageCounts = SpeedText("", 11, Look.Secondary);
-        _speedPageCounts.HorizontalAlignment = HorizontalAlignment.Center; _speedPageCounts.Margin = new Thickness(0, 4, 0, 0);
+        _speedPageCounts.HorizontalAlignment = HorizontalAlignment.Center; _speedPageCounts.VerticalAlignment = VerticalAlignment.Bottom; _speedPageCounts.Margin = new Thickness(0, 0, 0, 2);
         _speedPagePreviews.Clear();
-        grid.Children.Add(At(new StackPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 8, 0), Children = { orbHost, _speedPageCounts } }, 0, 0));
+        grid.Children.Add(At(new StackPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 8, 0), Children = { orbHost, new Border { Height = 22 } } }, 0, 0));
+        grid.Children.Add(At(_speedPageCounts, 0, 1));
         // Row 2, under the orb and today: the peak and the cost side by side.
         _speedPagePills = new StackPanel();
         grid.Children.Add(At(_speedPagePills, 1, 0, 2));
@@ -340,8 +341,10 @@ public partial class MainWindow
     {
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 80 });
-        foreach (var width in new[] { GridLength.Auto, GridLength.Auto, GridLength.Auto }) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         return grid;
     }
 

@@ -40,6 +40,8 @@ internal sealed partial class SpeedOrb : FrameworkElement
     public SpeedIntensity Intensity { get; set; } = SpeedIntensity.Standard;
     // False with the app's animations off: the orb draws as with effects Off.
     public bool Animate { get; set; } = true;
+    // How far the aura reaches, in orb sizes from the centre (0.75 in the spec); the page draws it a little shorter.
+    public double AuraReach { get; set; } = 0.75;
     // The big orbs of the settings cards show the figure inside; the collapsed row draws it beside the orb.
     public string Number { get; set; } = "";
     public string Unit { get; set; } = "";
@@ -187,7 +189,7 @@ internal sealed partial class SpeedOrb : FrameworkElement
         var brush = new RadialGradientBrush([new GradientStop(Alpha(colour, 0.55 * _h * breathe + flare * _h), 0.62), new GradientStop(Alpha(colour, 0), 1)])
         { RadiusX = 0.5, RadiusY = 0.5 };
         brush.Freeze();
-        dc.DrawEllipse(brush, null, _c, 0.75 * S, 0.75 * S);
+        dc.DrawEllipse(brush, null, _c, AuraReach * S, AuraReach * S);
     }
 
     // Layer 2: the body, a vertical gradient at 88 % with a specular rim and a faint lens highlight.
