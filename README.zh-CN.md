@@ -18,7 +18,11 @@ Windows 原生应用，使用 C# 与 WPF 开发，注重性能与流畅度。
 
 <p><a href="#功能">功能</a> · <a href="#安装">安装</a> · <a href="#快速开始">快速开始</a> · <a href="#隐私">隐私</a> · <a href="#常见问题">常见问题</a> · <a href="#交流">交流</a> · <a href="#参与开发">参与开发</a> · <a href="README.md">English</a></p>
 
-<img src="docs/zh-CN/images/hero.png" width="100%" alt="DeckIsland 从屏幕顶部的刘海展开为 AI 用量面板，依次切换到音乐页、系统监控页、剪贴板与文件中转页和设备电量页，最后收起">
+<img src="docs/zh-CN/images/hero.png" width="100%" alt="DeckIsland 展开的小组件页面，显示天气、AI 额度、时钟和日历">
+
+[观看 DeckIsland 演示（MP4）](docs/zh-CN/images/deckisland-demo.mp4)
+
+<sub>预览使用当前界面和示例数据。</sub>
 
 </div>
 
@@ -76,6 +80,8 @@ DeckIsland 平时位于屏幕顶部中央，提供刘海（默认）、胶囊和
 
 ### 通知、Agent、邮箱与日程
 
+<img src="docs/zh-CN/images/planner.png" width="100%" alt="日程与待办页面显示六周月历和所选日期的日程">
+
 - **通知**：Windows 应用发送的通知、`brim` 命令行、编程 Agent 和邮箱的消息，以辉光或液态效果和可选的提示音显示在岛上，并保存在通知页中，可按来源筛选、搜索、全部已读，也可以暂停一小时。详见[通知](docs/zh-CN/notices.md)。
 - **Agent**：为 Claude Code、Codex、Cursor 等十多种工具安装钩子后，收起的岛上会显示各会话的状态，并可以直接在岛上允许、拒绝或回答。详见 [Agent](docs/zh-CN/agents.md)。
 - **邮箱**：以只读方式提示 IMAP 邮箱（Outlook 通过浏览器登录）的新邮件，验证码可一键复制。详见[邮箱](docs/zh-CN/mail.md)。
@@ -92,6 +98,18 @@ DeckIsland 平时位于屏幕顶部中央，提供刘海（默认）、胶囊和
 - 可查看各模型的用量与费用明细，支持按工具和日期范围统计。
 
 可自定义配额提供商，并分别设置各列的配额与用量统计来源，详见[支持的工具](docs/zh-CN/ai-tools.md)。
+
+### Agent Speed
+
+<img src="docs/zh-CN/images/agent-speed.png" width="100%" alt="Agent Speed 面板显示实时 Token 速度、当日统计、来源额度和运行中的智能体">
+
+<img src="docs/zh-CN/images/compact-agent-speed.png" width="260" alt="收起的刘海显示配额环与 Agent Speed 圆球">
+
+- 实时查看输出速度（Token/秒）、智能体状态以及当天的请求数、用量和费用。可在收起的刘海或胶囊中添加速度圆球。
+- 用量历史支持按日期、来源和模型筛选，提供趋势图、模型性能、每日统计和 CSV 导出。
+- 支持 Codex、Claude Code、Claude Desktop、OpenCode、Gemini CLI、Antigravity、Kimi Code CLI 和 Grok Build。流量统计使用可选的辅助服务。
+
+此功能依据 MIT 许可证改编自 [Agent Speed](https://github.com/zoefix/agent-speed)。
 
 ### 音乐
 
@@ -141,6 +159,17 @@ DeckIsland 平时位于屏幕顶部中央，提供刘海（默认）、胶囊和
 
 操作方法与设置，详见[剪贴板与文件中转](docs/zh-CN/clipboard.md)。
 
+### 天气、小组件与小程序
+
+<img src="docs/zh-CN/images/weather.png" width="100%" alt="天气页面显示当前天气、逐小时温度和降雨概率">
+
+<img src="docs/zh-CN/images/tools-scratchpad.png" width="68%" alt="代码便笺显示带语法高亮的 TypeScript">
+
+- 天气页面通过 Open-Meteo 显示实时天气、逐小时预报和每日预报。收起时也可以显示温度。
+- 小组件页支持天气、系统读数、设备电量和 AI 额度等卡片。中央铃铛打开日程与待办。
+- 小程序包括代码便笺、单位和汇率换算、终端、取色及截图与录屏。随附的计时器模组提供番茄钟、倒计时和秒表。
+- 在“设置 › 模组”管理独立安装的模组及其权限和快捷键。模组可提供页面、小组件、命令、通知和收起时的读数。
+
 ### 面板主题
 
 <img src="docs/zh-CN/images/themes.png" width="100%" alt="同一个 AI 用量页在深色、浅色、海岛假日 2、像素方块、赛博朋克：边缘行者主题，以及一个自定义主题示例下的样子">
@@ -150,6 +179,9 @@ DeckIsland 平时位于屏幕顶部中央，提供刘海（默认）、胶囊和
 - 界面字体可以换用系统中已安装的字体，面板的背景透明度也可以调整（设置 › 常规 › 外观与语言）。
 
 ### 更多设置
+
+- **输入法**：可在键盘布局变化时显示提示，也可使用岛上的选择器切换布局。
+- **液态玻璃**：在兼容的 Windows 系统上，受支持的通知和弹出界面遵循玻璃清透度设置。
 
 - **快捷键**：展开或隐藏面板、打开指定页面、切换收起样式、移动位置与调整大小等，都可以设置全局快捷键（设置 › 快捷键）。用快捷键打开的面板会获得键盘：Tab 和方向键在控件间移动，回车和空格按下控件，Esc 或再按一次快捷键关闭面板，并把键盘还给原来所在的窗口。
 - **展开方式**：可选悬停展开或点击展开（设置 › 常规 › 悬停与动画）。

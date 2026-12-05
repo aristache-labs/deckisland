@@ -4,7 +4,7 @@
 
 # DeckIsland · A Dynamic Island for Windows
 
-<em>AI quotas, music, system readings, device batteries and notifications at the top of the screen. Collapsed until you need it.</em>
+<em>Live AI agent activity, system readings, media and everyday tools in a native Windows 11 island.</em>
 
 <br />
 
@@ -12,7 +12,11 @@
 
 <br />
 
-<img src="docs/en-US/images/hero.png" width="100%" alt="DeckIsland opens from the notch at the top of the screen into the AI usage panel, switches to the music page, the system monitor page, the clipboard and file transfer page and the device batteries page, then collapses">
+<img src="docs/en-US/images/hero.png" width="100%" alt="DeckIsland's expanded Widgets page with weather, AI quotas, clocks and the calendar">
+
+[Watch the DeckIsland walkthrough (MP4)](docs/en-US/images/deckisland-demo.mp4) &middot; [View the animated GIF](docs/en-US/images/deckisland-demo.gif)
+
+<sub>Previews use DeckIsland's current interface with sample data.</sub>
 
 <br />
 
@@ -24,7 +28,7 @@
 ![Issues](https://shields.io/github/issues/aristache-labs/deckisland?style=flat-square&labelColor=0f6e68&color=76f5e1)
 ![Watchers](https://shields.io/github/watchers/aristache-labs/deckisland?style=flat-square&labelColor=0f6e68&color=76f5e1)
 
-<strong>Native WPF &middot; Windows 11 &middot; read-only by design &middot; local data only &middot; English and 简体中文</strong><br>
+<strong>Native WPF &middot; Windows 11 &middot; English and 简体中文</strong><br>
 <sub>A native Windows app built with C# and WPF for smooth animation at low resource use. What is checkable: a core test project of several thousand assertions over the pure logic (settings migration, layout and geometry, usage parsing, device protocols); a Windows UI test project that builds real controls; native media tests; and scripts that install, update and uninstall a real copy through the installer and the portable updater, in a folder whose name has a space and Chinese characters, with a unique app id so the test never touches your own installation.</sub>
 
 <br />
@@ -38,7 +42,7 @@
 
 ## Overview
 
-DeckIsland is a Dynamic Island for Windows 11. It stays collapsed at the top of the screen as a notch, a capsule or an indicator, and opens when you move the pointer over it. Open, it shows the quotas and usage of your AI coding tools, the music you are playing, system readings, the batteries of your wireless devices, the weather, a focus timer, reminders, notifications, and a clipboard history with a file transfer. Closed, it keeps the ones you choose in view and shows short readouts (volume, a lock key, a notification) in place. It reads what apps already keep on this PC, and changes nothing in them.
+DeckIsland is a Dynamic Island for Windows 11. It stays collapsed as a notch, capsule or indicator, then opens on hover, click or shortcut. The expanded island brings together live AI agent speed and quotas, media controls, system readings, device batteries, weather, the planner and clipboard history. When collapsed, it keeps your chosen readouts visible and can surface notifications, input changes and upcoming events.
 
 DeckIsland continues [BrimDeck](https://github.com/MoFeng2223/BrimDeck) by MoFeng2223 under the same Apache License 2.0.
 
@@ -53,11 +57,12 @@ DeckIsland continues [BrimDeck](https://github.com/MoFeng2223/BrimDeck) by MoFen
     - [Readouts and notifications](#readouts-and-notifications)
     - [Notices, agents, mail and planner](#notices-agents-mail-and-planner)
     - [AI usage](#ai-usage)
+    - [Agent Speed](#agent-speed)
     - [Music](#music)
     - [System monitor](#system-monitor)
     - [Device batteries](#device-batteries)
     - [Clipboard and file transfer](#clipboard-and-file-transfer)
-    - [Widgets, weather, focus timer and reminders](#widgets-weather-focus-timer-and-reminders)
+    - [Weather, widgets and mini apps](#weather-widgets-and-mini-apps)
     - [Panel themes](#panel-themes)
     - [More settings](#more-settings)
   - [Architecture overview](#architecture-overview)
@@ -146,10 +151,12 @@ Windows notifications show as a card (the app's icon, the title and the message)
 
 ### Notices, agents, mail and planner
 
-- **Notices**: the notifications Windows apps send, messages from the `brim` command line, coding agents and mailboxes show on the island with a Glow or Liquid effect and optional sounds, and are kept in the Notifications page with source filters, search, Read all and a one-hour pause. See [Notices](docs/en-US/notices.md).
+<img src="docs/en-US/images/planner.png" width="100%" alt="Events and to-dos page showing a six-week month and the selected day's schedule">
+
+- **Notices**: Windows apps, the `brim` command line, coding agents and mailboxes can send notices to the island. The Notifications page has source filters, search and a one-hour pause. Per-app settings control receipt, island presentation and Windows banners. See [Notices](docs/en-US/notices.md).
 - **Agents**: hooks for Claude Code, Codex, Cursor and a dozen more tools show each session's state on the collapsed island, and let you allow, deny or answer on the island. See [Agents](docs/en-US/agents.md).
 - **Mailboxes**: new mail from an IMAP mailbox (or Outlook through the browser sign-in) is announced read-only, with verification codes copyable in one click. See [Mailboxes](docs/en-US/mail.md).
-- **Events and to-dos**: a month grid with events (repeating, with reminders), to-dos and a note a day, read-only ICS calendars, and items added from notices. See [Events and to-dos](docs/en-US/planner.md).
+- **Events and to-dos**: a six-week month grid with recurring events and reminders, to-dos and daily notes. Subscribe to read-only ICS calendars or create items from notices. See [Events and to-dos](docs/en-US/planner.md).
 
 ### AI usage
 
@@ -162,6 +169,18 @@ Windows notifications show as a card (the app's icon, the title and the message)
 - Token and cost details are available for each model, filtered by tool and date range.
 
 You can choose the quota providers and set the quota and usage source of each column separately. See [Supported tools](docs/en-US/ai-tools.md).
+
+### Agent Speed
+
+<img src="docs/en-US/images/agent-speed.png" width="100%" alt="Agent Speed dashboard with live tokens per second, daily totals, source quotas and running agents">
+
+<img src="docs/en-US/images/compact-agent-speed.png" width="260" alt="Collapsed notch with quota rings and an Agent Speed orb">
+
+- See live output in tokens per second, agent states and today's request, token and cost totals. Add a speed orb to the collapsed notch or capsule.
+- Open Usage History for date, source and model filters, charts, model performance, a sortable daily table and CSV export.
+- Supported sources include Codex, Claude Code, Claude Desktop, OpenCode, Gemini CLI, Antigravity, Kimi Code CLI and Grok Build. Per-agent traffic uses an optional helper service.
+
+Adapted from [Agent Speed](https://github.com/zoefix/agent-speed) under the MIT license.
 
 ### Music
 
@@ -211,12 +230,16 @@ For the supported connections, brands and models, see [Supported devices](docs/e
 
 For how to use it and its settings, see [Clipboard and file transfer](docs/en-US/clipboard.md).
 
-### Widgets, weather, focus timer and reminders
+### Weather, widgets and mini apps
 
-- **Widgets**: a 2×2 grid page with the cards you choose: weather, system monitoring with small graphs, a focus timer with its controls, device batteries, the quotas of every running agent (one card each, with its icon and Daily/Weekly or 5-hour figures in the Theme, Warning and Critical colors), and today's date with its week. A round button at the center opens the reminders.
-- **Weather**: the current weather and the day's range, with a colourful card option; the temperature can show collapsed.
-- **Focus timer**: a work and break timer with start, pause, reset and ±1 minute, shown in the panel and, while it runs, in the collapsed island.
-- **Reminders**: add one in a dialog (When: 10 min, 30 min, 1 hour, this evening, tomorrow morning or a picked time; Repeat: once, every day, weekdays, every week) or by typing `20m buy milk`. At the due time the island shows a card with Snooze and Done and plays the Windows alarm; the center widget button shows the time left to the next one.
+<img src="docs/en-US/images/weather.png" width="100%" alt="Weather page showing current conditions and the hourly temperature and rain forecast">
+
+<img src="docs/en-US/images/tools-scratchpad.png" width="68%" alt="Code scratchpad with TypeScript syntax highlighting">
+
+- **Weather** has a dedicated forecast page with current conditions, an hourly outlook and daily highs and lows from Open-Meteo. The temperature can also appear on the collapsed island.
+- **Widgets** shows a configurable grid for glanceable information, including weather, system readings, device batteries and AI quotas. Its center bell opens Events and to-dos.
+- **Mini apps** include Scratchpad, a unit and currency converter, Terminal, a color tool and screenshot or video capture. The bundled Timers module provides Pomodoro, Countdown and Stopwatch.
+- **Modules** can add pages, widgets, commands, notifications and collapsed readouts. Manage installed modules, permissions and shortcuts in Settings › Modules.
 
 ### Panel themes
 
@@ -230,6 +253,8 @@ For how to use it and its settings, see [Clipboard and file transfer](docs/en-US
 
 - **Shortcuts**: Global shortcuts can expand or hide the panel, open a given page, switch the collapsed style, and move or resize the panel (Settings › Shortcuts). A panel a shortcut opens takes the keyboard: Tab and the arrow keys move between its controls, Enter and Space press them, and Esc or the shortcut again closes it and hands the keyboard back to the window you were in.
 - **Expand on**: Hover or click (Settings › General › Hover and animation).
+- **Input methods**: Show the active keyboard layout when it changes, or use the island's selector to cycle through chosen layouts.
+- **Liquid Glass**: Supported notifications and pop-ups follow the Glass clarity setting on compatible Windows systems.
 - **Mouse pass-through**: Hovering no longer opens the panel and clicks go through it to the window beneath; only shortcuts open it. This suits gaming (Settings › General › Compatibility).
 - **Scale**: The panel can be drawn at 100% or 150% for high-resolution displays.
 - **Resource use**: Saver, Balanced and Smooth (Settings › General › Startup and resources).
@@ -339,7 +364,7 @@ Both versions update from within the app, and both keep settings and data in `%L
 
 1. After you install and start DeckIsland, the panel appears at the top center of the primary display, showing Claude and Codex by default.
 2. Move the pointer over the panel to open it; move away or press Esc to close it.
-3. Use the page switch at the top of the open panel to move between AI usage, music, the system monitor, the clipboard and file transfer, device batteries, the weather, the focus timer, widgets, reminders and notifications; pages you do not need can be turned off or reordered under Settings › Expanded view.
+3. Use the page switch to open AI Usage, Agent Speed, music, System Monitor, clipboard and file transfer, device batteries, Weather, Events and to-dos, or Mini apps. Choose which pages appear and reorder them under Settings › Expanded view.
 4. Select the settings button at the top right of the open panel to add tools or change settings. You can also right-click the open panel, double-click the tray icon, or right-click the tray icon.
 
 ---
@@ -349,7 +374,7 @@ Both versions update from within the app, and both keep settings and data in `%L
 - Installer: uninstall DeckIsland from Apps in Windows Settings.
 - Portable: turn off starting with Windows in settings if it is on, then delete its folder.
 
-To remove settings and data as well, also delete `%LOCALAPPDATA%\DeckIsland`. If you turned on enhanced sensors, uninstalling the installed version removes the sensor service too; with the portable version, turn it off under Settings › Enhanced sensors first. To remove the notification identity, run `Get-AppxPackage DeckIsland.Notifications | Remove-AppxPackage`.
+To remove settings and data as well, also delete `%LOCALAPPDATA%\DeckIsland`. If you turned on enhanced sensors, uninstalling the installed version removes the sensor service too. With the portable version, turn it off under Settings › Enhanced sensors first.
 
 ---
 
@@ -357,9 +382,9 @@ To remove settings and data as well, also delete `%LOCALAPPDATA%\DeckIsland`. If
 
 - Reads only the sign-in state and usage records that apps already keep, and never changes, renews or ends their sign-ins.
 - Sign-in tokens are used only in memory and never written to disk; API keys you enter are stored on this PC, encrypted by Windows.
-- The clipboard history, the file transfer's list and the notifications tab are stored only on this PC and never uploaded.
+- Clipboard history and the file transfer list are local by default. Clipboard sync is opt-in. The notifications tab is stored on this PC.
 - Notifications are read only to show them in the island; the sensor indicator reads which apps use the microphone, camera or screen capture, and nothing else about them.
-- Goes online only to read quotas and usage, update model prices, fetch lyrics, covers and the weather, and check for updates. Conversations are never uploaded, and no usage data is collected.
+- Network requests depend on enabled features, such as quotas, model prices, lyrics, weather, currency rates, calendar subscriptions, mail, clipboard sync and updates. DeckIsland does not collect usage telemetry.
 
 For the files DeckIsland reads and the addresses it connects to, see [Data and privacy](docs/en-US/privacy.md).
 
