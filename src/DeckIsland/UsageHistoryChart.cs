@@ -222,7 +222,7 @@ internal sealed class UsageHistorySpark : FrameworkElement
                 points.Add(new Point(i * (ActualWidth - 4) / Math.Max(1, _values.Length - 1) + 2, 2 + (1 - (v - min) / range) * (ActualHeight - 5)));
                 continue;
             }
-            UsageHistoryChart.DrawTrend(dc, points, pen, ActualHeight - 2, true, false);
+            UsageHistoryChart.DrawTrend(dc, points, pen, ActualHeight - 2, false, false);
             points.Clear();
         }
     }

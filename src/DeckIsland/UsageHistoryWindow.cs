@@ -36,6 +36,19 @@ internal sealed class UsageHistoryWindow : Window
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(2) };
     private HashSet<string> _available = [];
     private long _lastRender;
+    private TextBlock? _updated;
+    private DateTimeOffset? _updatedAt;
+
+    // "Updated 23s ago", kept current by the tick.
+    private string UpdatedText()
+    {
+        var ago = DateTimeOffset.Now - (_updatedAt ?? DateTimeOffset.Now);
+        var when = ago.TotalSeconds < 5 ? Loc.T("刚刚", "just now")
+            : ago.TotalMinutes < 1 ? Loc.T($"{(int)ago.TotalSeconds} 秒前", $"{(int)ago.TotalSeconds}s ago")
+            : ago.TotalHours < 1 ? Loc.T($"{(int)ago.TotalMinutes} 分钟前", $"{(int)ago.TotalMinutes} min ago")
+            : _updatedAt!.Value.LocalDateTime.ToString("t");
+        return Loc.T("更新于 ", "Updated ") + when;
+    }
     // The sources shown (their catalog ids); null is all of them.
     private HashSet<string>? _only;
     private HistoryRange _range = HistoryRange.Days7;
@@ -108,6 +121,7 @@ internal sealed class UsageHistoryWindow : Window
         Content = root;
         _tick.Tick += (_, _) =>
         {
+            if (_updated is not null && _updatedAt is not null) _updated.Text = UpdatedText();
             if (!_available.SetEquals(_app.AvailableSpeedSources()) ||
                 (_span.End >= DateTime.Today && Environment.TickCount64 - _lastRender >= 30_000)) Render();
         };
@@ -296,12 +310,11 @@ internal sealed class UsageHistoryWindow : Window
         controls.Add(source);
         if (sources.Any(x => x.Subscription))
         {
-            var check = new CheckBox
-            {
-                Content = Text(Loc.T("含订阅费用（API 等价）", "Include subscriptions (API-equivalent)"), 13),
-                Style = null, Template = SubscriptionTemplate(), IsChecked = _subscriptions, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 10, 0)
-            };
-            check.Click += (_, _) => { _subscriptions = check.IsChecked == true; Render(); };
+            var check = Chip("", _subscriptions, () => { _subscriptions = !_subscriptions; Render(); });
+            check.Content = Glyph("\uE8C7", 14);
+            check.Margin = new Thickness(8, 0, 0, 0);
+            check.Padding = new Thickness(8, 4, 8, 4);
+            check.ToolTip = Loc.T("含订阅费用（API 等价）", "Include subscriptions (API-equivalent)");
             Automation(check, Loc.T("含订阅费用", "Include subscriptions"));
             filters.Children.Add(check);
             controls.Add(check);
@@ -317,8 +330,10 @@ internal sealed class UsageHistoryWindow : Window
         var rangeBox = Segment(ranges);
         rangeBox.HorizontalAlignment = HorizontalAlignment.Center;
         bar.Children.Add(rangeBox);
-        var export = Chip(Loc.T("导出 CSV…", "Export CSV…"), false, ExportCsv, true);
-        AddExportIcon(export);
+        var export = Chip(Loc.T("导出 CSV…", "Export CSV…"), false, ExportCsv);
+        AddExportIcon(export, true);
+        export.ToolTip = Loc.T("导出 CSV…", "Export CSV…");
+        export.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(export, 2);
         bar.Children.Add(export);
         controls.Add(export);
@@ -332,7 +347,8 @@ internal sealed class UsageHistoryWindow : Window
         source.HorizontalContentAlignment = HorizontalAlignment.Left;
         void Place()
         {
-            var wide = _header.ActualWidth >= 1060;
+            // Inline when the three groups fit side by side, like agent-speed's toolbar.
+            var wide = filters.DesiredSize.Width + rangeBox.DesiredSize.Width + export.DesiredSize.Width + 24 <= bar.ActualWidth;
             Grid.SetRow(rangeBox, wide ? 0 : 1);
             Grid.SetColumn(rangeBox, wide ? 1 : 0);
             Grid.SetColumnSpan(rangeBox, wide ? 1 : 3);
@@ -397,7 +413,7 @@ internal sealed class UsageHistoryWindow : Window
         return template;
     }
 
-    private void AddExportIcon(Button button)
+    private void AddExportIcon(Button button, bool iconOnly = false)
     {
         var caption = (TextBlock)button.Content;
         button.Content = null;
@@ -406,8 +422,15 @@ internal sealed class UsageHistoryWindow : Window
             Data = Geometry.Parse("M 1,1 V 11 M 11,2 L 15,6 L 11,10 M 4,6 H 15"), Stroke = UI.Brush(_p.Primary),
             StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0)
         };
+        if (iconOnly) { icon.Margin = new Thickness(0, 2, 0, 2); button.Content = icon; return; }
         button.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, caption } };
     }
+
+    private TextBlock Glyph(string glyph, double size, string? colour = null) => new()
+    {
+        Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = size,
+        Foreground = UI.Brush(colour ?? _p.Primary), VerticalAlignment = VerticalAlignment.Center
+    };
 
     private string Subscription => Loc.T("订阅", "Subscription");
 
@@ -430,7 +453,7 @@ internal sealed class UsageHistoryWindow : Window
 
     private UIElement Cards(List<HistoryDay> all, List<HistoryDay> before, DateTime trendStart, DateTime start, DateTime end)
     {
-        var grid = new UniformGrid { Columns = 5, Margin = new Thickness(-6, 0, -6, 20) };
+        var tiles = new List<Border>();
         var byDay = all.ToDictionary(row => row.Date);
         var sparkColour = _p.Dark ? "#D5D5D5" : "#505050";
         string Compare(double now, double was) => was <= 0 ? "" : ((now - was) / was).ToString("+0%;−0%;0%")
@@ -468,12 +491,30 @@ internal sealed class UsageHistoryWindow : Window
             var label = Text(title, 12);
             label.ToolTip = title;
             label.TextWrapping = TextWrapping.Wrap;
-            var stack = new StackPanel { Children = { label, figure, spark, caption } };
+            var stack = new Grid();
+            stack.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            stack.ColumnDefinitions.Add(new ColumnDefinition());
+            for (var row = 0; row < 4; row++) stack.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            foreach (var (part, row) in new (UIElement, int)[] { (label, 0), (figure, 1), (spark, 2), (caption, 3) })
+            {
+                Grid.SetRow(part, row);
+                Grid.SetColumnSpan(part, 2);
+                stack.Children.Add(part);
+            }
             var tile = Card(stack);
+            tile.SizeChanged += (_, e) =>
+            {
+                var side = showSpark && e.NewSize.Width >= 300;
+                Grid.SetColumnSpan(figure, side ? 1 : 2);
+                Grid.SetRow(spark, side ? 1 : 2);
+                Grid.SetColumn(spark, side ? 1 : 0);
+                Grid.SetColumnSpan(spark, side ? 1 : 2);
+                spark.Margin = side ? new Thickness(18, 6, 0, 0) : new Thickness(0, 7, 0, 5);
+            };
             tile.Margin = new Thickness(6, 0, 6, 0);
             tile.MinHeight = 136;
             tile.ToolTip = tip;
-            grid.Children.Add(tile);
+            tiles.Add(tile);
         }
         var output = _shown.Sum(d => d.Output);
         var input = _shown.Sum(d => d.Input);
@@ -490,11 +531,26 @@ internal sealed class UsageHistoryWindow : Window
         Tile(Loc.T("平均速度", "Average speed"), speed?.ToString("0") ?? "–", Compare(speed ?? 0, Speed(before) ?? 0),
             Loc.T("测得输出 ÷ 测得时间", "Measured output ÷ measured time"), Average, speed is null ? null : "tok/s", missing: null);
         var pricedDays = _shown.Count(d => d.Cost > 0);
-        Tile(Loc.T("费用（API 等价）", "Cost (API-equivalent)"), _subscriptionOnly ? Subscription : Money(cost),
+        Tile(Loc.T("费用（API 等价）", "Cost (API-equivalent)"), _subscriptionOnly ? Subscription : (UnpricedRequests > 0 ? "≥" : "") + Money(cost),
             pricedDays > 0 && start != end ? Money(cost / pricedDays) + Loc.T(" 每天", " per day") : Compare((double)cost, (double)before.Sum(d => d.Cost)),
             Loc.T("按官方 API 标价估算", "Estimated from API list prices"), d => (double)d.Cost, showSpark: !_subscriptionOnly);
-        grid.SizeChanged += (_, _) => grid.Columns = grid.ActualWidth < 830 ? 3 : 5;
-        return grid;
+        var top = new UniformGrid();
+        var bottom = new UniformGrid { Columns = 2, Margin = new Thickness(0, 12, 0, 0) };
+        var panel = new StackPanel { Margin = new Thickness(-6, 0, -6, 20), Children = { top, bottom } };
+        bool? laidWide = null;
+        void Lay(bool wide)
+        {
+            if (laidWide == wide) return;
+            laidWide = wide;
+            top.Children.Clear();
+            bottom.Children.Clear();
+            for (var i = 0; i < tiles.Count; i++) (wide || i < 3 ? top : bottom).Children.Add(tiles[i]);
+            top.Columns = wide ? 5 : 3;
+            bottom.Visibility = wide ? Visibility.Collapsed : Visibility.Visible;
+        }
+        Lay(false);
+        panel.SizeChanged += (_, e) => Lay(e.NewSize.Width >= 830);
+        return panel;
     }
 
     private static double? Average(HistoryDay day) => day.AverageSpeed;
@@ -502,7 +558,15 @@ internal sealed class UsageHistoryWindow : Window
         rows.Sum(d => d.MeasuredMs) is > 0 and var ms ? rows.Sum(d => d.MeasuredOutput) * 1000.0 / ms : null;
     private static string SpeedLabel(double? speed) => speed is { } value ? value.ToString("0") + " tok/s" : "—";
     private static string Count(double count) => count < 1000 ? count.ToString("0") : UsageHistory.Compact(count);
-    private static string Money(decimal cost) => "$" + cost.ToString("N2");
+    // In the display currency of the app (Converter's base) at the last known rate; dollars when no rate is known.
+    private string Money(decimal cost)
+    {
+        var (amount, symbol) = _app.SpeedMoney((double)cost, _app.Settings.ConverterBaseCurrency);
+        return symbol + amount.ToString("N2", CultureInfo.CurrentCulture);
+    }
+
+    // Requests of the range whose model has no known price: their cost is not in the figures, so the total is "at least" what it shows.
+    private long UnpricedRequests => _rangeUsage.Sum(d => d.Cost?.UnpricedRequests ?? 0);
     private static string Bytes(double bytes) => bytes switch
     {
         >= 1e9 => (bytes / 1e9).ToString("0.##") + " GB",
@@ -874,24 +938,62 @@ internal sealed class UsageHistoryWindow : Window
     {
         var row = new DockPanel();
         var state = _app.SpeedHistoryHub.State;
+        _updatedAt = state.Kind == HistoryStateKind.Ready ? state.UpdatedAt ?? DateTimeOffset.Now : null;
         var status = state.Kind switch
         {
             HistoryStateKind.Analyzing => Loc.T($"正在分析… {Math.Round(state.Progress * 100)}%（{state.FilesDone}/{state.FilesTotal} 个文件）", $"Analysing… {Math.Round(state.Progress * 100)}% ({state.FilesDone}/{state.FilesTotal} files)"),
-            HistoryStateKind.Ready => Loc.T("更新于 ", "Updated ") + (state.UpdatedAt ?? DateTimeOffset.Now).LocalDateTime.ToString("t"),
+            HistoryStateKind.Ready => UpdatedText(),
             HistoryStateKind.Failed => Loc.T("分析失败 ", "Analysis failed ") + state.Error,
             _ => Loc.T("等待分析", "Waiting to analyse")
         };
+        _updated = Text(status, 12, _p.Secondary);
+        DockPanel.SetDock(_updated, Dock.Left);
+        row.Children.Add(_updated);
         if (_app.SpeedTrafficHub.Since is { } since)
-            status += Loc.T("   ·   已记录网络流量，自 ", "   ·   Network traffic recorded since ") + IsoDay(since).ToString("MMM d");
-        var statusText = Text(status, 12);
-        DockPanel.SetDock(statusText, Dock.Left);
-        row.Children.Add(statusText);
-        var note = Text(Loc.T("仅保存每日总计及模型性能数据。", "Only daily totals and each model's daily performance figures are kept."), 12, _p.Secondary);
-        note.TextTrimming = TextTrimming.CharacterEllipsis;
-        note.HorizontalAlignment = HorizontalAlignment.Right;
-        note.Margin = new Thickness(12, 0, 0, 0);
-        row.Children.Add(note);
+        {
+            var traffic = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(18, 0, 0, 0) };
+            traffic.Children.Add(Glyph("\uE7F4", 12, _p.Secondary));
+            traffic.Children.Add(Text(Loc.T(" 已记录网络流量，自 ", "  Network traffic recorded since ") + IsoDay(since).ToString("MMM d"), 12, _p.Secondary));
+            DockPanel.SetDock(traffic, Dock.Left);
+            row.Children.Add(traffic);
+        }
+        if (UnpricedRequests > 0 && !_subscriptionOnly)
+        {
+            var notice = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(18, 0, 0, 0) };
+            notice.Children.Add(new TextBlock { Text = "ⓘ", FontSize = 12, Foreground = UI.Brush(_p.Secondary), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
+            notice.Children.Add(Text(Loc.T($"{UnpricedRequests:N0} 个请求的模型没有已知价格，未计入费用", $"{UnpricedRequests:N0} requests with unknown model prices aren't in the cost"), 12, _p.Secondary));
+            var show = Chip(Loc.T("查看", "Show"), false, ShowUnpriced);
+            show.Margin = new Thickness(6, 0, 0, 0); show.Padding = new Thickness(6, 0, 6, 0); show.MinHeight = 0; show.Height = 20;
+            notice.Children.Add(show);
+            DockPanel.SetDock(notice, Dock.Left);
+            row.Children.Add(notice);
+        }
+        var code = _app.Settings.ConverterBaseCurrency;
+        if (code != "USD" && _app.Rates.UpdatedAt is { } rateDate)
+        {
+            var rate = Text(Loc.T("按 ", "Converted at the rate of ") + rateDate.LocalDateTime.ToString("d", CultureInfo.CurrentCulture) + Loc.T(" 的汇率换算", ""), 12, _p.Secondary);
+            rate.Margin = new Thickness(12, 0, 0, 0);
+            DockPanel.SetDock(rate, Dock.Right);
+            row.Children.Add(rate);
+        }
+        var privacy = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(14, 0, 0, 0), Background = Brushes.Transparent,
+            ToolTip = Loc.T("仅保存每日总计及模型性能数据。", "Only daily totals and each model's daily performance figures are kept.") };
+        privacy.Children.Add(Glyph("\uE72E", 12, _p.Secondary));
+        privacy.Children.Add(Text(Loc.T(" 仅总计", "  Totals only"), 12, _p.Secondary));
+        DockPanel.SetDock(privacy, Dock.Right);
+        row.Children.Insert(0, privacy);
+        row.Children.Add(new Border());
         return new Border { Child = row, BorderThickness = new Thickness(0, 1, 0, 0), BorderBrush = UI.Brush(_rule), Padding = new Thickness(24, 9, 24, 9) };
+    }
+
+    // The models of the range without a known price, with their requests.
+    private void ShowUnpriced()
+    {
+        var facts = _rangeUsage.SelectMany(d => d.Unpriced.Facts).GroupBy(f => f.Fact).Select(g => (Fact: g.Key, Requests: g.Sum(f => f.Requests))).OrderByDescending(g => g.Requests).Take(25).ToList();
+        var lines = facts.Select(f => (f.Fact.Model.Length == 0 ? Loc.T("未知模型", "unknown model") : f.Fact.Model) + (f.Fact.Provider is { } provider ? " (" + provider + ")" : "") + (f.Fact.Fast ? " · fast" : "") + " — " + f.Requests.ToString("N0") + " " + Loc.T("个请求", "requests")).ToList();
+        var noData = _rangeUsage.Sum(d => d.Unpriced.NoCostData);
+        if (noData > 0) lines.Add(Loc.T("没有费用数据的请求：", "Requests without cost data: ") + noData.ToString("N0"));
+        MessageBox.Show(this, string.Join(Environment.NewLine, lines), Loc.T("未计价的请求", "Requests without a price"), MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private void ExportCsv()
