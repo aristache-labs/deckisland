@@ -185,8 +185,7 @@ public partial class MainWindow
     private ToolTip AgentCard(FrameworkElement owner, SpeedAgent agent, SpeedPerf? perf, string colour, string sourceName) =>
         SpeedTip(owner, () => BuildCard(agent, perf, colour, sourceName));
 
-    // A tooltip beside the expanded page, never over it: right of it when the bar is on the left edge, left of it when on the right; on
-    // the top or bottom edge, on the side with room. Its place is worked out in screen
+    // A tooltip beside the expanded page, never over it, on the side facing the middle of the monitor. Its place is worked out in screen
     // coordinates each time it opens and then stays: nothing moves it while the pointer moves over the owner. It is its own window, so
     // the pointer passes through it, and it closes when the pointer leaves the owner.
     private ToolTip SpeedTip(FrameworkElement owner, Func<FrameworkElement> content)
@@ -208,31 +207,35 @@ public partial class MainWindow
             Rect Bounds(FrameworkElement element) => new(fromDevice.Transform(element.PointToScreen(new Point())), new Size(element.ActualWidth, element.ActualHeight));
             Rect page = Bounds(AgentSpeedContent), card0 = Bounds(owner);
             const double gap = 8;
-            var screen = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
-            var edge = Settings.CompactEdge(EffectiveStyle);
+            var screen = MonitorOf(this, fromDevice);
             double Clamp(double v, double lo, double hi) => Math.Clamp(v, lo, Math.Max(lo, hi));
-            // Where it can go, best first: beside the page (level with the card on a side edge, from the page's top or bottom edge
-            // otherwise), then under or over it. The first spot that is on screen and clear of the page wins; failing that, the spot
-            // that hides the least of the page.
-            Rect At(double x, double y) => new(Clamp(x, screen.Left, screen.Right - size.Width), Clamp(y, screen.Top, screen.Bottom - size.Height), size.Width, size.Height);
-            var sideY = edge switch { ScreenEdge.Top => page.Top, ScreenEdge.Bottom => page.Bottom - size.Height, _ => card0.Top };
-            var centreX = card0.Left + (card0.Width - size.Width) / 2;
-            Rect right = At(page.Right + gap, sideY), left = At(page.Left - size.Width - gap, sideY);
-            Rect below = At(centreX, page.Bottom + gap), above = At(centreX, page.Top - size.Height - gap);
-            Rect[] order = edge switch
-            {
-                ScreenEdge.Left => [right, left, below, above],
-                ScreenEdge.Right => [left, right, below, above],
-                ScreenEdge.Top => [right, left, below, above],
-                _ => [right, left, above, below]
-            };
-            double Hidden(Rect r) { var i = Rect.Intersect(r, page); return i.IsEmpty ? 0 : i.Width * i.Height; }
-            var spot = order.FirstOrDefault(r => Hidden(r) == 0, order.MinBy(Hidden));
-            tip.HorizontalOffset = spot.X;
-            tip.VerticalOffset = spot.Y;
+            // On the side of the page that faces the middle of the monitor: right of it when the page is in the left half, left of it when
+            // in the right half, whichever edge the bar is on; the other side only when this one has no room. Level with the hovered card.
+            var rightFirst = page.Left + page.Width / 2 < screen.Left + screen.Width / 2;
+            var rightRoom = screen.Right - (page.Right + gap) >= size.Width;
+            var leftRoom = page.Left - gap - screen.Left >= size.Width;
+            var onRight = rightFirst ? rightRoom || !leftRoom : !leftRoom && rightRoom;
+            tip.HorizontalOffset = Clamp(onRight ? page.Right + gap : page.Left - size.Width - gap, screen.Left, screen.Right - size.Width);
+            tip.VerticalOffset = Clamp(card0.Top, screen.Top, screen.Bottom - size.Height);
         };
         return tip;
     }
+
+    // The work area of the monitor the window is on, in DIPs.
+    private static Rect MonitorOf(Window window, System.Windows.Media.Matrix fromDevice)
+    {
+        var info = new MonitorInfo { Size = System.Runtime.InteropServices.Marshal.SizeOf<MonitorInfo>() };
+        var monitor = MonitorFromWindow(new System.Windows.Interop.WindowInteropHelper(window).Handle, 2);
+        if (!GetMonitorInfo(monitor, ref info)) return new Rect(SystemParameters.WorkArea.Left, SystemParameters.WorkArea.Top, SystemParameters.WorkArea.Width, SystemParameters.WorkArea.Height);
+        var topLeft = fromDevice.Transform(new Point(info.Work.Left, info.Work.Top));
+        var bottomRight = fromDevice.Transform(new Point(info.Work.Right, info.Work.Bottom));
+        return new Rect(topLeft, bottomRight);
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] private struct NativeRect { public int Left, Top, Right, Bottom; }
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] private struct MonitorInfo { public int Size; public NativeRect Monitor, Work; public int Flags; }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr window, int flags);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
 
     // The popup colour with its transparency taken out: a tooltip is its own window and must not show the desktop through it.
     private static Color OpaquePopup() { var c = PanelTheme.ColorOf("popup"); c.A = 255; return c; }
