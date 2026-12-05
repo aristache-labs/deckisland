@@ -59,6 +59,7 @@ public partial class App
     internal void EnsureSpeedHistory()
     {
         if (_speedHistory is not null) return;
+        EnsureSpeedTraffic();
         var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland");
         _speedPrices ??= new global::AgentSpeed.Core.Pricing.PriceBook();
         try { _speedEstimator ??= new global::AgentSpeed.Core.Quota.Estimate.QuotaEstimator(folder, _speedPrices, global::AgentSpeed.Core.Quota.QuotaSignIn.Files()); }
@@ -70,16 +71,21 @@ public partial class App
         _speedHistory.Start();
         // Today's peak is kept with the day: only a day watched live has one.
         _peakTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-        _peakTimer.Tick += (_, _) => _speedHistory?.ObservePeak(Speed.Snapshot(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), new DateTimeOffset(DateTime.Today).ToUnixTimeMilliseconds(), null, "history").TodayPeak);
+        _peakTimer.Tick += (_, _) =>
+        {
+            var snapshot = Speed.Snapshot(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), new DateTimeOffset(DateTime.Today).ToUnixTimeMilliseconds(), null, "history");
+            _speedHistory?.ObservePeak(snapshot.TodayPeak);
+            UpdateTrafficAgents(snapshot);
+        };
         _peakTimer.Start();
     }
 
     // Sources or folders changed in settings: the history is analysed again.
-    internal void SpeedHistorySettingsChanged() => _speedHistory?.Update(SpeedHistoryConfiguration());
+    internal void SpeedHistorySettingsChanged() { _speedHistory?.Update(SpeedHistoryConfiguration()); EnsureSpeedTraffic(); }
 
     internal void PreviewSpeed() { foreach (var deck in Decks) deck.StartSpeedDemo(); }
 
-    private void StopSpeed() { _speedWatcher?.Dispose(); _speedWatcher = null; _peakTimer?.Stop(); _speedQuota?.Dispose(); _speedQuota = null; _speedEstimator?.Flush(); _speedEstimator = null; _speedHistory?.Dispose(); _speedHistory = null; }
+    private void StopSpeed() { _speedWatcher?.Dispose(); _speedWatcher = null; _peakTimer?.Stop(); StopSpeedTraffic(); _speedQuota?.Dispose(); _speedQuota = null; _speedEstimator?.Flush(); _speedEstimator = null; _speedHistory?.Dispose(); _speedHistory = null; }
 
     // The record's cost in USD, or null for a model without a price. A SpeedResponse counts every input token together; the
     // price table wants the categories apart.

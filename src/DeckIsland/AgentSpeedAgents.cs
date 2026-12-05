@@ -85,7 +85,11 @@ public partial class MainWindow
         var live = s.LiveByAgent.GetValueOrDefault(agent.Key);
         var name = agent.Project.Length > 0 ? agent.Project : sourceName;
 
+        var signals = s.Signals.GetValueOrDefault(agent.Key);
         var title = SpeedText(name, 12.5, Look.Primary, FontWeights.SemiBold);
+        // An amber loop mark before the name while the agent goes in circles (METRICS 6.10).
+        if (signals?.IsLooping == true)
+            title.Inlines.InsertBefore(title.Inlines.FirstInline, new System.Windows.Documents.Run(" ") { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 11, Foreground = UI.Brush("#F59E0B") });
         var sub = SpeedText((child ? Loc.T("子智能体 · ", "Sub-agent · ") : "") + sourceName + (agent.Model.Length > 0 ? " · " + agent.Model : ""), 10.5, Look.Secondary);
         // One line, cut with an ellipsis: the column takes what the page's width leaves it.
         sub.TextWrapping = TextWrapping.NoWrap; sub.TextTrimming = TextTrimming.CharacterEllipsis; title.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -121,7 +125,7 @@ public partial class MainWindow
                 Margin = new Thickness(10, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center
             };
         row.Children.Add(At(rateCell, 0, 2));
-        card = () => BuildCard(agent, perf, colour, sourceName);
+        card = () => BuildCard(agent, perf, colour, sourceName, signals);
         return row;
     }
 
@@ -291,7 +295,7 @@ public partial class MainWindow
     // The popup colour with its transparency taken out: a tooltip is its own window and must not show the desktop through it.
     private static Color OpaquePopup() { var c = PanelTheme.ColorOf("popup"); c.A = 255; return c; }
 
-    private FrameworkElement BuildCard(SpeedAgent agent, SpeedPerf? perf, string colour, string sourceName)
+    private FrameworkElement BuildCard(SpeedAgent agent, SpeedPerf? perf, string colour, string sourceName, AgentSpeed.Core.Work.WorkSignals? signals = null)
     {
         var stack = new StackPanel { Width = 360 };
         stack.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { SpeedDot(colour, 8), SpeedText(agent.Project.Length > 0 ? agent.Project : sourceName, 14, Look.Primary, FontWeights.SemiBold) } });
@@ -315,6 +319,31 @@ public partial class MainWindow
             if (perf.Provisional) stack.Children.Add(Wrap(Loc.T($"目前只有 {perf.N} 次计时请求，分数还会波动；到 10 次后虚线消失。", $"Only {perf.N} timed requests so far, so the score can still swing; the dotted line goes away at 10."), 11, Look.Tertiary, 4));
             stack.Children.Add(CardGroup(Loc.T("速度", "SPEED"), perf, PerfPart.T, PerfPart.L, PerfPart.R));
             stack.Children.Add(CardGroup(Loc.T("效率", "EFFICIENCY"), perf, PerfPart.N, PerfPart.U, PerfPart.S, PerfPart.H));
+        }
+        if (signals is { } work && (work.Looping is not null || work.Repeating is not null || work.Novelty is not null))
+        {
+            stack.Children.Add(CardRule());
+            var head = SpeedText(Loc.T("行为", "BEHAVIOUR"), 10.5, Look.Secondary, FontWeights.SemiBold); head.Margin = new Thickness(0, 0, 0, 4);
+            stack.Children.Add(head);
+            TextBlock Mark(string glyph, string colour2, string text)
+            {
+                var line = Wrap(text, 12, Look.Primary, 3);
+                line.Inlines.InsertBefore(line.Inlines.FirstInline, new System.Windows.Documents.Run(glyph + " ") { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 11, Foreground = UI.Brush(colour2) });
+                return line;
+            }
+            if (work.Looping is { } loops) stack.Children.Add(Mark("", "#F59E0B", Loc.T($"在原地打转：相同的操作重复了 {loops} 次，其中有失败", $"Going in circles: the same actions repeated {loops} times, some failing")));
+            else if (work.Repeating is { } repeats) stack.Children.Add(Mark("", Look.Secondary, Loc.T($"重复相同的操作 {repeats} 次（没有失败，可能在等待）", $"Repeating the same actions {repeats} times (no failures, possibly waiting)")));
+            if (work.Novelty is { } novelty)
+                stack.Children.Add(Wrap(Loc.T($"新操作 {Math.Round(novelty * 100)}% · 失败 {work.Failed} · 已恢复 {work.Recovered}", $"New actions {Math.Round(novelty * 100)}% · failed {work.Failed} · recovered {work.Recovered}"), 12, Look.Secondary, 3));
+        }
+        // The network bytes of this agent and its tools today, and now (METRICS 10.6), when the helper measures them.
+        if (_app.SpeedTrafficSnapshot.Agents.TryGetValue(agent.Key, out var traffic))
+        {
+            var today = traffic.Today.Total(true);
+            var net = Loc.T("网络 今天 ↓ ", "Network today ↓ ") + AgentSpeed.Core.Traffic.TrafficFormat.Total(today.Rx) + "  ↑ " + AgentSpeed.Core.Traffic.TrafficFormat.Total(today.Tx);
+            if (traffic.LiveWithTools is { } now) net += Loc.T("   现在 ↓ ", "   now ↓ ") + AgentSpeed.Core.Traffic.TrafficFormat.Rate(now.Rx) + "  ↑ " + AgentSpeed.Core.Traffic.TrafficFormat.Rate(now.Tx);
+            stack.Children.Add(CardRule());
+            stack.Children.Add(Wrap(net, 12, Look.Secondary, 0));
         }
         stack.Children.Add(CardRule());
         if (perf is { N: > 0 }) stack.Children.Add(SpeedText(Loc.T($"{perf.N} 次计时请求 · 最近 30 分钟", $"{perf.N} timed requests · last 30 minutes"), 11.5, Look.Primary));

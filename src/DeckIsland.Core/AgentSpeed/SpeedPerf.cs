@@ -18,7 +18,13 @@ public readonly record struct PerfComponent(PerfPart Part, PerfAbsence Reason, i
 }
 
 // One tool call of an agent: when it was made, when its first result came, and whether that result said it failed (null: unknown).
-public sealed record SpeedAction(string Id, long AtMs, long? ResultMs = null, bool? Failed = null);
+public sealed record SpeedAction(string Id, long AtMs, long? ResultMs = null, bool? Failed = null)
+{
+    // For the work signals: the tool, a digest of its input and whether it was read while seeding.
+    public string Tool { get; init; } = "";
+    public ulong Digest { get; init; }
+    public bool Seeded { get; init; }
+}
 
 // The last 64 actions of one file, shared between the parser that writes them and the engine that reads them.
 public sealed class SpeedActions

@@ -255,6 +255,9 @@ public partial class MainWindow
         _speedPageOrb.Set(s.Live, redline, tier);
         _speedPageOrb.InvalidateVisual();
         _speedPageCounts!.Text = Loc.T($"{s.Generating} 个生成中 · {s.InTools} 个在用工具", $"{s.Generating} generating · {s.InTools} in tools");
+        // The machine's network rate beside it while traffic is measured (METRICS 10.2).
+        if (Settings.SpeedTraffic && _app.SpeedTrafficSnapshot.MachineLive is { } net)
+            _speedPageCounts.Text += "  ·  ↓ " + AgentSpeed.Core.Traffic.TrafficFormat.Rate(net.Rx) + "  ↑ " + AgentSpeed.Core.Traffic.TrafficFormat.Rate(net.Tx);
 
         var shown = s.Buckets.Skip(Math.Max(0, s.Buckets.Count - Settings.AgentSpeedSpan)).ToList();
         _speedPageChart!.Set(shown, s.TodayPeak, redline, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());

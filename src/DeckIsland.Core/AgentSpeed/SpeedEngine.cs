@@ -67,6 +67,8 @@ public sealed record SpeedSnapshot(double Live, double EstimatedShare, double Co
     // Agents shown as rows: the working ones and those idle ones that still have a score; and each one's performance score by agent key.
     public IReadOnlyList<SpeedAgent> Rows { get; init; } = [];
     public IReadOnlyDictionary<string, SpeedPerf> Perf { get; init; } = new Dictionary<string, SpeedPerf>();
+    // Each agent's work signals (METRICS 6.10): going in circles, repeating, how much is new, and what failed and recovered.
+    public IReadOnlyDictionary<string, global::AgentSpeed.Core.Work.WorkSignals> Signals { get; init; } = new Dictionary<string, global::AgentSpeed.Core.Work.WorkSignals>();
 
     // A made-up reading of a whole session for Preview Effects on the page: the curve of SpeedDemo `seconds` into the demo, the five
     // minutes before it as the chart's history, three sources and four agents sharing the speed, and growing totals.
@@ -120,7 +122,7 @@ public sealed record SpeedSnapshot(double Live, double EstimatedShare, double Co
         return new SpeedSnapshot(live, 0.4, live * 0.00001, 1, agents.Count(a => a.Phase == SpeedPhase.Generating), agents.Count(a => a.Phase == SpeedPhase.Tools),
             peak, buckets, total, 118, bySource, perSource, agents)
         {
-            Rows = agents, Perf = perf, TodayCostUsd = cost.Values.Sum(), TodayCostBySource = cost, TodayPeakAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), LiveByAgent = byAgent
+            Rows = agents, Perf = perf, Signals = new Dictionary<string, global::AgentSpeed.Core.Work.WorkSignals> { ["demo1"] = new(4, null, 0.25, 3, 1) }, TodayCostUsd = cost.Values.Sum(), TodayCostBySource = cost, TodayPeakAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), LiveByAgent = byAgent
         };
     }
 
@@ -244,6 +246,7 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
             var known = costSegments.Count == 0 ? 1 : KnownShare(nowMs, Wanted);
             var costBySource = today.GroupBy(r => r.Source).ToDictionary(g => g.Key, g => g.Sum(Cost));
             var perf = new Dictionary<string, SpeedPerf>();
+            var signals = new Dictionary<string, global::AgentSpeed.Core.Work.WorkSignals>();
             var rows = new List<SpeedAgent>();
             foreach (var a in _agents.Values.Where(a => Wanted(a.Source) && nowMs - a.LastLineMs <= SpeedPerfMath.WindowMs))
             {
@@ -251,12 +254,14 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
                 var sample = SpeedPerfMath.Sample(_responses.Values.Where(r => r.AgentKey == a.Key), nowMs);
                 var evaluation = SpeedPerfMath.Evaluate(a.Source, idle, sample, _actions.TryGetValue(a.Key, out var list) ? list.Copy() : [], nowMs);
                 perf[a.Key] = evaluation;
+                if (_actions.TryGetValue(a.Key, out var recent))
+                    signals[a.Key] = global::AgentSpeed.Core.Monitoring.PortWork.Signals(recent.Copy().Select(x => new global::AgentSpeed.Core.Monitoring.PortAction(x.AtMs, x.ResultMs, x.Failed) { Tool = x.Tool, Digest = x.Digest, Seeded = x.Seeded }), nowMs);
                 if (!idle || evaluation.Score is not null) rows.Add(a);
             }
             return new SpeedSnapshot(live, share, costRate, known,
                 agents.Count(a => a.Phase == SpeedPhase.Generating), agents.Count(a => a.Phase == SpeedPhase.Tools),
                 peak.Value, buckets, Totals(today), duration > 0 ? measuredToday.Sum(r => r.Output) / duration : 0, bySource, perSource, agents)
-            { Rows = rows, Perf = perf, TodayCostUsd = costBySource.Values.Sum(), TodayCostBySource = costBySource, TodayPeakAtMs = peak.At,
+            { Rows = rows, Perf = perf, Signals = signals, TodayCostUsd = costBySource.Values.Sum(), TodayCostBySource = costBySource, TodayPeakAtMs = peak.At,
               LiveByAgent = agents.ToDictionary(a => a.Key, a => Sum(segments.Where(x => x.Agent == a.Key).ToList(), nowMs - WindowMs, nowMs) is var (m, e) ? (m + e) / (WindowMs / 1000.0) : 0) };
         }
     }

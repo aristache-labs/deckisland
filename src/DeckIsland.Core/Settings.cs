@@ -1037,6 +1037,8 @@ public sealed class DeckSettings
     public int SpeedRedline { get; set; } = 2000;
     // Sources turned off in Settings > Agent speed > Data sources, and the folders each transcript format is read from ("claude", "codex");
     // a format with no entry reads its default folders.
+    // Network traffic per agent (METRICS 10): off until the user turns it on; the machine totals need no helper, the per-process ones do.
+    public bool SpeedTraffic { get; set; }
     public List<string> SpeedDisabled { get; set; } = [];
     public Dictionary<string, List<string>> SpeedFolders { get; set; } = [];
     // Today's screen time in the collapsed row: an hourglass and the total.

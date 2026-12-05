@@ -43,6 +43,9 @@ internal sealed class UsageHistoryWindow : Window
         (HistoryRange.All, "全部", "All"), (HistoryRange.Custom, "自定义…", "Custom…"),
     ];
 
+    private const string CursorId = "cursor";
+    private bool _hasCursor;
+
     private sealed record HistorySource(string Id, string Name, string Colour, bool Subscription);
 
     internal static void Open(App app, IReadOnlyCollection<string>? sources, int? days = null)
@@ -117,6 +120,10 @@ internal sealed class UsageHistoryWindow : Window
         var hub = _app.SpeedHistoryHub;
         var days = hub.Days;
         var sources = KnownSources(days);
+        // Cursor keeps no per-response timing, so it has tokens, requests, models and cost from the AI usage page's records, and no speed.
+        var cursor = _app.Deck.Snapshots.FirstOrDefault(p => p.Id == ProviderId.Cursor && p.UsageAvailable && p.Entries.Count > 0);
+        _hasCursor = cursor is not null;
+        if (cursor is not null) sources.Add(new HistorySource(CursorId, "Cursor", UI.ColorFor(ProviderId.Cursor), true));
         if (_only is { } wanted) { wanted.IntersectWith(sources.Select(s => s.Id)); if (wanted.Count == 0) _only = null; }
         var first = days.Count == 0 ? (DateTime?)null : days.Min(d => DateTime.ParseExact(d.Day, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
         _span = UsageHistory.Resolve(_range, DateTime.Today, first, _custom);
@@ -127,7 +134,9 @@ internal sealed class UsageHistoryWindow : Window
         var from = new[] { previous.Start, trendStart }.Min();
 
         var chosen = sources.Where(s => _only is null || _only.Contains(s.Id)).ToList();
-        var bySource = chosen.ToDictionary(s => s, s => days.Where(d => PortMonitor.SourceId(d.Source) == s.Id).Select(ToDay)
+        List<HistoryDay> CursorDays() => UsageHistory.Days(CursorId, cursor!.Entries.Where(e => e.Time.LocalDateTime.Date >= from && e.Time.LocalDateTime.Date <= end),
+            list => _app.Prices.Summarize(list).Amount);
+        var bySource = chosen.ToDictionary(s => s, s => (s.Id == CursorId ? CursorDays() : days.Where(d => PortMonitor.SourceId(d.Source) == s.Id).Select(ToDay).ToList())
             .Where(d => d.Date >= from && d.Date <= end)
             .Select(d => _subscriptions || !s.Subscription ? d : d with { Cost = 0m }).OrderBy(d => d.Date).ToList());
         _code = _only is { Count: 1 } ? _only.First() : "all";
@@ -425,7 +434,8 @@ internal sealed class UsageHistoryWindow : Window
             HistoryStateKind.Failed => Loc.T("分析失败：", "Analysis failed: ") + state.Error,
             _ => Loc.T("等待分析", "Waiting to analyse")
         };
-        var note = Text(status + "   ·   " + Loc.T("只统计每天的合计，不保存对话内容。", "Daily totals only; no conversation content is kept."), 11, _p.Tertiary);
+        var note = Text(status + "   ·   " + Loc.T("只统计每天的合计，不保存对话内容。", "Daily totals only; no conversation content is kept.")
+            + (_hasCursor ? "   ·   " + Loc.T("Cursor 没有逐次请求的计时，所以没有速度。", "Cursor keeps no per-response timing, so it has no speed.") : ""), 11, _p.Tertiary);
         row.Children.Add(note);
         return row;
     }

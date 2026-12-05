@@ -18,7 +18,20 @@ public enum PortFamily { Codex, Claude, Gemini, Antigravity, Kimi, GrokBuild, Op
 public sealed record PortResponse(string Key, string Source, string AgentId, string? Model, long? StartMs, long EndMs, long Input, long CacheRead,
     long CacheWrite, long CacheWrite1h, long Output, long Reasoning, bool Final, long? FirstMs, long? CostMicroUsd, long Requests);
 
-public sealed record PortAction(long AtMs, long? ResultMs, bool? Failed);
+public sealed record PortAction(long AtMs, long? ResultMs, bool? Failed)
+{
+    // What the work signals need: which tool, a digest of its input (never the input), and whether the action was read while seeding.
+    public string Tool { get; init; } = "";
+    public ulong Digest { get; init; }
+    public bool Seeded { get; init; }
+}
+
+// The signals of an agent's actions at a time (METRICS 6.10): looping, repeating, novelty, failed and recovered.
+public static class PortWork
+{
+    public static WorkSignals Signals(IEnumerable<PortAction> actions, long nowMs) =>
+        WorkSignals.Of([.. actions.Select(a => new WorkAction(a.AtMs, a.Tool, a.Digest, a.Failed) { ResultMs = a.ResultMs, Seeded = a.Seeded })], nowMs);
+}
 
 public sealed record PortAgent(string Id, string Source, string? Project, string? Model, bool IsSubagent, string Phase, long? InFlightStartMs,
     long? LastLineMs, string? Effort, IReadOnlyList<PortAction> Actions)
@@ -298,7 +311,7 @@ public sealed class PortMonitor : IDisposable
         var speed = ExecutionModes.Current(ExecutionModeKind.Speed, parser.Modes, parser.SessionModes, configured);
         Agent?.Invoke(new PortAgent(parser.AgentId, SourceId(parser.Source), parser.Project, parser.Model, parser.IsSubagent, parser.Phase.ToString(),
             parser.InFlightStartMs, parser.LastLineMs, effort.IsKnown ? effort.Mode : null,
-            [.. parser.WorkActions.Select(a => new PortAction(a.AtMs, a.ResultMs, a.Failed))])
+            [.. parser.WorkActions.Select(a => new PortAction(a.AtMs, a.ResultMs, a.Failed) { Tool = a.Tool, Digest = a.Digest, Seeded = a.Seeded })])
         { EffortConfigured = effort.IsKnown && effort.IsConfigured, Speed = speed.IsKnown ? speed.Mode : null });
     }
 

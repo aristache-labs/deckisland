@@ -77,3 +77,9 @@ public readonly record struct TokenTotals(
         a.Requests + b.Requests, a.Input + b.Input, a.CachedInput + b.CachedInput, a.CacheWriteInput + b.CacheWriteInput,
         a.Output + b.Output, a.Reasoning + b.Reasoning);
 }
+
+/// <summary>An agent as the traffic measuring needs it: who it is, whether it works, and its transcript's id (METRICS 6.7, 10.6).</summary>
+public sealed record AgentStatus(string Id, SourceKind Source, string Project, string? Model, AgentPhase Phase, bool IsSubagent, DateTimeOffset LastActivity, string? ParentId = null)
+{
+    public bool IsLocal => true;
+}
