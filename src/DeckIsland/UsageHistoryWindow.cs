@@ -227,7 +227,7 @@ internal sealed class UsageHistoryWindow : Window
 
         _traffic = trafficRows.GroupBy(t => (Day: IsoDay(t.Day), Source: PortMonitor.SourceId(t.Source!.Value)))
             .Where(g => g.Key.Day >= start && g.Key.Day <= end)
-            .ToDictionary(g => g.Key, g => new TrafficBytes(g.Sum(t => t.Total(true).Rx), g.Sum(t => t.Total(true).Tx)));
+            .ToDictionary(g => g.Key, g => new TrafficBytes(g.Sum(t => t.Total(_app.Settings.SpeedTrafficIncludeTools).Rx), g.Sum(t => t.Total(_app.Settings.SpeedTrafficIncludeTools).Tx)));
         var bySource = chosen.ToDictionary(s => s, s => UsageHistory.Merge(days.Where(d => PortMonitor.SourceId(d.Source) == s.Id)
             .Select(ToDay).Where(d => d.Date >= from && d.Date <= end)
             .Select(d => _subscriptions || !s.Subscription ? d : d with { Cost = 0m }), s.Id));

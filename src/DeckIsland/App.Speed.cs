@@ -120,7 +120,17 @@ public partial class App
 
     internal void SpeedHistorySettingsChanged() { _speedHistory?.Update(SpeedHistoryConfiguration()); EnsureSpeedTraffic(); }
 
-    internal void PreviewSpeed() { foreach (var deck in Decks) deck.StartSpeedDemo(); }
+    private long _speedPreviewUntil;
+    internal long SpeedPreviewRemainingMs => Math.Max(0, _speedPreviewUntil - Environment.TickCount64);
+
+    internal void PreviewSpeed()
+    {
+        if (SpeedPreviewRemainingMs > 0) return;
+        var decks = Decks.ToArray();
+        if (decks.Length == 0) return;
+        _speedPreviewUntil = Environment.TickCount64 + (long)(SpeedDemo.Seconds * 1000);
+        foreach (var deck in decks) deck.StartSpeedDemo();
+    }
 
     private void StopSpeed() { _speedWatcher?.Dispose(); _speedWatcher = null; _peakTimer?.Stop(); StopSpeedTraffic(); _speedQuota?.Dispose(); _speedQuota = null; _speedEstimator?.Flush(); _speedEstimator = null; _speedHistory?.Dispose(); _speedHistory = null; }
 
