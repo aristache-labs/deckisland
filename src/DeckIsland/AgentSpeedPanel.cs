@@ -265,13 +265,11 @@ public partial class MainWindow
         return symbol + money.ToString("0.00", CultureInfo.InvariantCulture);
     }
 
-    // Sources only Preview Effects shows, so the list can be seen with as many sources as agent-speed lists.
+    // Sources only Preview Effects shows: enough to see the list scroll, few enough to keep the page light.
     private static readonly (string Id, string Name, string Colour)[] SpeedDemoSources =
     [
-        ("dsh", "DSH", "#5B7CFA"), ("opencode", "OpenCode", "#F5B041"), ("gemini", "Gemini CLI", "#38BDF8"), ("omp", "omp", "#84CC16"), ("antigravity", "Antigravity", "#EC4899"),
-        ("workbuddy", "WorkBuddy", "#14A38B"), ("workbuddy-ai", "WorkBuddy AI", "#0284C7"), ("zcode", "ZCode", "#5B6CFF"), ("kimi", "Kimi Code CLI", "#E5707E"), ("grok", "Grok Build", "#8892A4"),
-        ("pi", "Pi", "#A855F7"), ("openclaw", "OpenClaw", "#DC2626"), ("hermes", "Hermes Agent", "#CA8A04"), ("droid", "Factory Droid", "#A0614B"), ("devin", "Devin", "#65810F"),
-        ("qoder", "Qoder IDE", "#BE3A9B"), ("qoder-cli", "Qoder CLI", "#8B6FD6"), ("codebuddy", "CodeBuddy Code", "#16A34A"), ("openbitfun", "OpenBitFun", "#E83EE8")
+        ("dsh", "DSH", "#5B7CFA"), ("opencode", "OpenCode", "#F5B041"), ("gemini", "Gemini CLI", "#38BDF8"), ("omp", "omp", "#84CC16"),
+        ("antigravity", "Antigravity", "#EC4899"), ("workbuddy", "WorkBuddy", "#14A38B"), ("zcode", "ZCode", "#5B6CFF"), ("pi", "Pi", "#A855F7")
     ];
 
     private Ellipse SpeedDot(string colour, double size = 7) => new() { Width = size, Height = size, Fill = UI.Brush(colour), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };

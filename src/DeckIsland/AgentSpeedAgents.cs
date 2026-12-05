@@ -221,22 +221,27 @@ public partial class MainWindow
             PlacementTarget = owner, Placement = PlacementMode.Absolute, HasDropShadow = false, Background = Brushes.Transparent,
             BorderThickness = new Thickness(0), Padding = new Thickness(0), IsHitTestVisible = false
         };
-        ToolTipService.SetInitialShowDelay(owner, 250); ToolTipService.SetShowDuration(owner, 120_000);
+        // Opened and closed here, not by WPF's tooltip service, which closes a tooltip on every click: this one shows 250 ms after the
+        // pointer comes onto the owner and stays, clicks or not, until the pointer leaves.
+        ToolTipService.SetIsEnabled(owner, false);
+        var delay = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        owner.MouseEnter += (_, _) => { if (!tip.IsOpen) delay.Start(); };
         // WPF keeps a tooltip open while the pointer is on it; this one closes as soon as the pointer leaves its owner, and when the owner
         // goes away (the page collapses or is rebuilt), so it can never be left behind on the desktop.
-        owner.MouseLeave += (_, _) => tip.IsOpen = false;
-        // WPF closes a tooltip on a click; this one stays while the pointer is on the owner, so it is opened again right after.
-        owner.PreviewMouseDown += (_, _) => owner.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () => { if (owner.IsMouseOver && owner.IsVisible) tip.IsOpen = true; });
-        owner.IsVisibleChanged += (_, e) => { if (e.NewValue is false) tip.IsOpen = false; };
-        owner.Unloaded += (_, _) => tip.IsOpen = false;
+        owner.MouseLeave += (_, _) => { delay.Stop(); tip.IsOpen = false; };
+
+        owner.IsVisibleChanged += (_, e) => { if (e.NewValue is false) { delay.Stop(); tip.IsOpen = false; } };
+        owner.Unloaded += (_, _) => { delay.Stop(); tip.IsOpen = false; };
         // The pointer passes through the tooltip's window, so moving onto it counts as leaving the owner.
         tip.Opened += (_, _) =>
         {
             if (System.Windows.PresentationSource.FromVisual(tip) is System.Windows.Interop.HwndSource popup)
                 SetWindowLong(popup.Handle, GwlExStyle, GetWindowLong(popup.Handle, GwlExStyle) | WsExTransparent | WsExNoActivate);
         };
-        owner.ToolTipOpening += (_, _) =>
+        delay.Tick += (_, _) =>
         {
+            delay.Stop();
+            if (!owner.IsMouseOver || !owner.IsVisible) return;
             var card = content();
             tip.Content = card;
             card.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -256,6 +261,7 @@ public partial class MainWindow
             var onRight = rightFirst ? rightRoom || !leftRoom : !leftRoom && rightRoom;
             tip.HorizontalOffset = Clamp(onRight ? page.Right + gap : page.Left - size.Width - gap, screen.Left, screen.Right - size.Width);
             tip.VerticalOffset = Clamp(card0.Top, screen.Top, screen.Bottom - size.Height);
+            tip.IsOpen = true;
         };
         return tip;
     }
