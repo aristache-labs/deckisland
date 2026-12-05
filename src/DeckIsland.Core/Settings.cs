@@ -1035,6 +1035,10 @@ public sealed class DeckSettings
     // Every 20 s each orb shows its source's name for 3 s in place of its figure, so orbs can be told apart.
     public bool SpeedNames { get; set; } = true;
     public int SpeedRedline { get; set; } = 2000;
+    // Sources turned off in Settings > Agent speed > Data sources, and the folders each transcript format is read from ("claude", "codex");
+    // a format with no entry reads its default folders.
+    public List<string> SpeedDisabled { get; set; } = [];
+    public Dictionary<string, List<string>> SpeedFolders { get; set; } = [];
     // Today's screen time in the collapsed row: an hourglass and the total.
     public bool NotchScreenTime { get; set; } = true;
     public bool CapsuleScreenTime { get; set; } = true;

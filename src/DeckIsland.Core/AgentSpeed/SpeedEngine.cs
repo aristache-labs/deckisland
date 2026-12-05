@@ -118,6 +118,8 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
     private readonly object _gate = new();
     private readonly Dictionary<string, SpeedResponse> _responses = [];
     private readonly Dictionary<string, SpeedAgent> _agents = [];
+    // Whether a source is read at all (Settings > Data sources); what a turned-off source already counted stays until the day ends.
+    public Func<string, bool> Enabled { get; set; } = _ => true;
     private long _peakDay;
     // Today's peak per caller (each orb and the page count their own sources), and when it was set.
     private readonly Dictionary<string, (double Value, long At)> _peaks = [];
@@ -125,6 +127,7 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
     // Insert or replace the response with this key. A key already seen under another agent is ignored: forks and resumes copy history.
     public bool Upsert(SpeedResponse response)
     {
+        if (!Enabled(response.Source)) return false;
         lock (_gate)
         {
             if (_responses.TryGetValue(response.Key, out var old) && old.AgentKey != response.AgentKey) return false;
@@ -138,7 +141,7 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
         lock (_gate) return _responses.TryGetValue(key, out var old) && old.AgentKey != agentKey;
     }
 
-    public void SetAgent(SpeedAgent agent) { lock (_gate) _agents[agent.Key] = agent; }
+    public void SetAgent(SpeedAgent agent) { if (Enabled(agent.Source)) lock (_gate) _agents[agent.Key] = agent; }
 
     // Drop what can no longer reach today's totals or any estimate window.
     public void Prune(long nowMs, long todayStartMs)

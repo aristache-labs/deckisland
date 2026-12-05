@@ -8,7 +8,8 @@ public sealed class SpeedWatcher : IDisposable
 {
     private static readonly TimeSpan ActiveWindow = TimeSpan.FromMinutes(30), StartBackfill = TimeSpan.FromMinutes(15);
     private readonly SpeedEngine _engine;
-    private readonly string[] _claudeRoots, _codexRoots;
+    private readonly Func<string, IReadOnlyList<string>> _roots;
+    private readonly string[] _defaultClaude, _defaultCodex;
     private readonly Timer _timer;
     private readonly object _gate = new();
     private readonly Dictionary<string, Tail> _files = new(StringComparer.OrdinalIgnoreCase);
@@ -22,17 +23,30 @@ public sealed class SpeedWatcher : IDisposable
         public long Offset = start;
         public DateTime Modified;
         public string Partial = "";
+        public string Format = "";
     }
 
-    public SpeedWatcher(SpeedEngine engine, DataLocations locations)
+    public const string ClaudeFormat = "claude", CodexFormat = "codex";
+
+    // The folders a format is read from by default.
+    public static IReadOnlyList<string> DefaultFolders(DataLocations locations, string format) => format == CodexFormat
+        ? [Path.Combine(locations.CodexHome, "sessions")]
+        : new[] { locations.ClaudeHome, locations.CodeAgentHome }.Where(p => !string.IsNullOrEmpty(p)).Select(p => Path.Combine(p, "projects")).ToArray();
+
+    // custom: the folders chosen in settings for a format, or null for its default folders; asked again at every scan.
+    public SpeedWatcher(SpeedEngine engine, DataLocations locations, Func<string, IReadOnlyList<string>?>? custom = null)
     {
         _engine = engine;
-        _claudeRoots = new[] { locations.ClaudeHome, locations.CodeAgentHome }.Where(p => !string.IsNullOrEmpty(p)).Select(p => Path.Combine(p, "projects")).ToArray();
-        _codexRoots = [Path.Combine(locations.CodexHome, "sessions")];
+        _defaultClaude = [.. DefaultFolders(locations, ClaudeFormat)];
+        _defaultCodex = [.. DefaultFolders(locations, CodexFormat)];
+        _roots = format => custom?.Invoke(format) ?? (format == CodexFormat ? _defaultCodex : _defaultClaude);
         _timer = new Timer(_ => Poll(), null, TimeSpan.Zero, TimeSpan.FromSeconds(1));
     }
 
     public int FilesWatched { get { lock (_gate) return _files.Count; } }
+
+    // Transcripts of one format found in its folders.
+    public int Found(string format) { lock (_gate) return _files.Values.Count(t => t.Format == format); }
 
     private void Poll()
     {
@@ -53,11 +67,14 @@ public sealed class SpeedWatcher : IDisposable
     private void Discover()
     {
         var since = DateTime.Today - StartBackfill;
-        foreach (var root in _claudeRoots) Scan(root, "*.jsonl", since, path => new ClaudeSpeedFile(_engine, path, path.Contains(Path.DirectorySeparatorChar + "subagents" + Path.DirectorySeparatorChar)).Feed);
-        foreach (var root in _codexRoots) Scan(root, "*.jsonl", since, path => new CodexSpeedFile(_engine, path).Feed);
+        // Files of a folder that was removed in settings stop being read.
+        lock (_gate)
+            foreach (var gone in _files.Where(f => !_roots(f.Value.Format).Any(r => f.Key.StartsWith(r, StringComparison.OrdinalIgnoreCase))).Select(f => f.Key).ToList()) _files.Remove(gone);
+        foreach (var root in _roots(ClaudeFormat)) Scan(root, "*.jsonl", since, path => new ClaudeSpeedFile(_engine, path, path.Contains(Path.DirectorySeparatorChar + "subagents" + Path.DirectorySeparatorChar)).Feed, ClaudeFormat);
+        foreach (var root in _roots(CodexFormat)) Scan(root, "*.jsonl", since, path => new CodexSpeedFile(_engine, path).Feed, CodexFormat);
     }
 
-    private void Scan(string root, string pattern, DateTime since, Func<string, Action<string>> make)
+    private void Scan(string root, string pattern, DateTime since, Func<string, Action<string>> make, string format)
     {
         if (!Directory.Exists(root)) return;
         try
@@ -67,7 +84,7 @@ public sealed class SpeedWatcher : IDisposable
                 lock (_gate) if (_files.ContainsKey(path)) continue;
                 var modified = File.GetLastWriteTime(path);
                 // An old file is read to its end without feeding, so only changes after startup count.
-                lock (_gate) _files[path] = new Tail(modified >= since ? make(path) : _ => { }, modified >= since ? 0 : new FileInfo(path).Length) { Modified = modified.ToUniversalTime() };
+                lock (_gate) _files[path] = new Tail(modified >= since ? make(path) : _ => { }, modified >= since ? 0 : new FileInfo(path).Length) { Modified = modified.ToUniversalTime(), Format = format };
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }

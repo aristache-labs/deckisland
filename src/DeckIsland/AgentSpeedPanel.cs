@@ -139,7 +139,8 @@ public partial class MainWindow
         _speedPageToday = new Grid();
         var todayHead = new DockPanel { Margin = new Thickness(0, 0, 0, 5) };
         var history = SpeedText("⟲ " + Loc.T("历史", "History"), 11, Look.Secondary);
-        history.ToolTip = Loc.T("使用历史即将推出", "Usage History is coming next");
+        history.ToolTip = Loc.T("打开使用历史", "Open Usage History"); history.Cursor = System.Windows.Input.Cursors.Hand; history.Background = Brushes.Transparent;
+        history.MouseLeftButtonUp += (_, _) => UsageHistoryWindow.Open(_app, null);
         DockPanel.SetDock(history, DockSide.Right);
         todayHead.Children.Add(history);
         todayHead.Children.Add(TitleWithTag(Loc.T("今天", "Today")));

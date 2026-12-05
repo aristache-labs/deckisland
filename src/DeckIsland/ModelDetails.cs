@@ -38,15 +38,8 @@ public partial class MainWindow
         _knownModelApps.Clear(); _knownModelApps.UnionWith(enabled);
     }
 
-    internal void OpenModelDetails(ProviderId provider, int days)
-    {
-        if (!IsUsagePage && Settings.UsagePage) SelectPage(DeckPage.Usage, remember: false);
-        _modelApps.Clear(); _modelApps.Add(provider);
-        _knownModelApps.Clear(); _knownModelApps.UnionWith(Settings.StatisticsProviders);
-        _usageHandover = _details ? Handover.Dissolve : Handover.Forward;
-        _customRange = null; _historyStart = null; _days = days; _details = true;
-        ResetModelScroll(); RenderUsage();
-    }
+    // The Today and Week rows open the Usage History window, with the row's app chosen.
+    internal void OpenModelDetails(ProviderId provider, int days) => UsageHistoryWindow.Open(_app, provider, days);
 
     private void ResetModelScroll() { _modelScroll?.ScrollToTop(); _modelScroll = null; _modelScrollOffset = 0; }
     internal void ToggleModelApp(ProviderId provider)
