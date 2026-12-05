@@ -8,7 +8,12 @@
              Opacity="0"
              Visibility="Collapsed">
     <UserControl.Resources>
+        <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="/DeckIsland;component/AgentSpeed/Theme/HistoryStyles.xaml" />
+        </ResourceDictionary.MergedDictionaries>
         <BooleanToVisibilityConverter x:Key="Visible" />
+            </ResourceDictionary>
     </UserControl.Resources>
 
     <!-- The margin leaves room for the shadow inside the overlay canvas. -->

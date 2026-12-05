@@ -13,7 +13,8 @@
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="/AgentSpeed;component/History/Perf/PerfResources.xaml" />
+                <ResourceDictionary Source="/DeckIsland;component/AgentSpeed/Theme/HistoryStyles.xaml" />
+                <ResourceDictionary Source="/DeckIsland;component/AgentSpeed/History/Perf/PerfResources.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
             <!-- The empty room to the right of the last column. -->

@@ -51,9 +51,11 @@ internal sealed partial class HistoryWindow : Window
     private int? _hoverIndex;
     private double _dividerTarget;
 
-    public HistoryWindow(HistoryViewModel model, CapsuleAppearance appearance)
+    /// <param name="prepare">Port note: DeckIsland fills the window's theme resources here, before anything reads them.</param>
+    public HistoryWindow(HistoryViewModel model, CapsuleAppearance appearance, Action<Window>? prepare = null)
     {
         InitializeComponent();
+        prepare?.Invoke(this);
         _model = model;
         DataContext = model;
         _scroller = new SmoothScroller(PageScroller);

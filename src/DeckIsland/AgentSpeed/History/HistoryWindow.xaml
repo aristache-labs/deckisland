@@ -17,6 +17,10 @@
         Foreground="{DynamicResource TextFillColorPrimaryBrush}"
         AutomationProperties.Name="{loc:Loc history.title}">
     <Window.Resources>
+        <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="/DeckIsland;component/AgentSpeed/Theme/HistoryStyles.xaml" />
+        </ResourceDictionary.MergedDictionaries>
         <BooleanToVisibilityConverter x:Key="Visible" />
         <controls:InverseBoolToVisibilityConverter x:Key="Hidden" />
 
@@ -502,6 +506,7 @@
             <Setter Property="AutomationProperties.HelpText" Value="" />
             <Setter Property="Margin" Value="0" />
         </Style>
+            </ResourceDictionary>
     </Window.Resources>
 
     <Grid x:Name="Root">

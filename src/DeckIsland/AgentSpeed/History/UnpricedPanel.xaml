@@ -8,6 +8,10 @@
     <!-- The unknown-prices popover's content (DESIGN 9, Unknown prices): header, source groups that scroll, priced-now
          note, and the copy footer. 348 DIP of content inside the flyout's 16 DIP padding make the 380 DIP card. -->
     <UserControl.Resources>
+        <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="/DeckIsland;component/AgentSpeed/Theme/HistoryStyles.xaml" />
+        </ResourceDictionary.MergedDictionaries>
         <BooleanToVisibilityConverter x:Key="Visible" />
 
         <!-- The reason chip: the label colour at 9 % fill and a 0.5 DIP stroke at 16 %, the same neutral look for every
@@ -102,6 +106,7 @@
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
+            </ResourceDictionary>
     </UserControl.Resources>
 
     <Grid MaxHeight="440">
