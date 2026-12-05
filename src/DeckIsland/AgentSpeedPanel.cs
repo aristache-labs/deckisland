@@ -127,7 +127,7 @@ public partial class MainWindow
         };
         var orbHost = new Grid { Width = side, Height = side, HorizontalAlignment = HorizontalAlignment.Center, Children = { _speedPageOrb, _speedPageUnit } };
         _speedPageCounts = SpeedText("", 11, Look.Secondary);
-        _speedPageCounts.HorizontalAlignment = HorizontalAlignment.Center; _speedPageCounts.VerticalAlignment = VerticalAlignment.Bottom; _speedPageCounts.Margin = new Thickness(0, 0, 0, 2);
+        _speedPageCounts.HorizontalAlignment = HorizontalAlignment.Center; _speedPageCounts.VerticalAlignment = VerticalAlignment.Bottom; _speedPageCounts.Margin = new Thickness(0, 0, 36, 2);
         _speedPagePreviews.Clear();
         grid.Children.Add(At(new StackPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 8, 0), Children = { orbHost, new Border { Height = 22 } } }, 0, 0));
         grid.Children.Add(At(_speedPageCounts, 0, 1));
