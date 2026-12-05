@@ -179,8 +179,13 @@ public partial class MainWindow
         var sourcesHead = TitleWithTag(Loc.T("来源", "Sources"));
         DockPanel.SetDock(sourcesHead, DockSide.Top);
         sources.Children.Add(sourcesHead); sources.Children.Add(Scroll(_speedPageSources));
-        // Asks for no height of its own: the list scrolls inside the rows the left side sets, and never makes them taller.
-        var sourcesHost = new SpeedNoHeight { Child = sources };
+        // The list takes the height the two top rows get from the left side, and starts at none so it never makes them taller; it scrolls inside.
+        var sourcesHost = new Border { Child = sources, Height = 0, VerticalAlignment = VerticalAlignment.Top };
+        grid.LayoutUpdated += (_, _) =>
+        {
+            var height = grid.RowDefinitions[0].ActualHeight + grid.RowDefinitions[1].ActualHeight;
+            if (Math.Abs(sourcesHost.Height - height) > 0.5) sourcesHost.Height = height;
+        };
         Grid.SetRowSpan(sourcesHost, 2);
         grid.Children.Add(At(sourcesHost, 0, 3));
         grid.Children.Add(At(Rule(true), 2, 3));
@@ -305,10 +310,7 @@ public partial class MainWindow
             {
                 block.Background = Brushes.Transparent;
                 // The window under the pointer: the first for its lines and the title, the second for the lower line.
-                var tip = SpeedTip(block, tips[0]);
-                tip.Background = Brushes.Transparent; tip.BorderThickness = new Thickness(0); tip.Padding = new Thickness(0); tip.HasDropShadow = false;
-                block.ToolTipOpening += (_, _) => tip.Content = tips[tips.Count > 1 && System.Windows.Input.Mouse.GetPosition(block).Y > block.ActualHeight * 0.66 ? 1 : 0];
-                block.ToolTip = tip;
+                block.ToolTip = SpeedTip(block, () => tips[tips.Count > 1 && System.Windows.Input.Mouse.GetPosition(block).Y > block.ActualHeight * 0.66 ? 1 : 0]);
             }
             _speedPageSources.Children.Add(block);
         }
@@ -425,7 +427,7 @@ public partial class MainWindow
         return new Border
         {
             Child = stack, Padding = new Thickness(14, 10, 14, 10), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
-            Background = UI.Brush(PanelTheme.Hex("popup")), BorderBrush = UI.Brush(PanelTheme.Hex("popupBorder"))
+            Background = new SolidColorBrush(OpaquePopup()), BorderBrush = UI.Brush(PanelTheme.Hex("popupBorder"))
         };
     }
 
@@ -471,6 +473,8 @@ public partial class MainWindow
         }
         // The day's peak with its time, and its cost at API prices with an info button that says what the cost is, under the orb.
         var peakAt = s.TodayPeakAtMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(s.TodayPeakAtMs).LocalDateTime.ToString("t", CultureInfo.CurrentUICulture) : "";
+        // While the pointer is on the boxes they stay, so the cost's tooltip is not torn down by a refresh.
+        if (_speedPagePills!.IsMouseOver && _speedPagePills.Children.Count > 0) return;
         _speedPagePills!.Children.Clear();
         var pills = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Margin = new Thickness(0, 6, 0, 0) };
         var peak = SpeedPill(Loc.T("峰值", "Peak"), Math.Round(s.TodayPeak) + " tok/s", peakAt, null);
@@ -506,12 +510,8 @@ public partial class MainWindow
             var line = SpeedText(text, 11, Look.Secondary); line.TextWrapping = TextWrapping.Wrap; line.Margin = new Thickness(0, 6, 0, 0);
             body.Children.Add(line);
         }
-        var popup = new System.Windows.Controls.Primitives.Popup
-        {
-            PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Top, StaysOpen = false, AllowsTransparency = true,
-            Child = new Border { Background = UI.Brush(Look.Hex("popup")), BorderBrush = UI.Brush(Look.Hex("popupBorder")), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(Look.Corner(8)), Child = body }
-        };
-        button.MouseLeftButtonUp += (_, _) => popup.IsOpen = !popup.IsOpen;
+        // Opens on hover and closes when the pointer leaves the icon.
+        button.ToolTip = SpeedTip(button, () => new Border { Background = new SolidColorBrush(OpaquePopup()), BorderBrush = UI.Brush(Look.Hex("popupBorder")), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(Look.Corner(8)), Child = body });
         return button;
     }
 
@@ -713,21 +713,3 @@ internal sealed class SpeedChart : FrameworkElement
             new Typeface(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, strong ? FontWeights.SemiBold : FontWeights.Normal, FontStretches.Normal), size, brush, ppd);
 }
 
-// Takes the width its child wants and none of its height, then gives the child whatever height it is arranged in.
-internal sealed class SpeedNoHeight : Decorator
-{
-    protected override Size MeasureOverride(Size available)
-    {
-        // Measured with all the height it wants, so its title keeps its own; only what it reports back is none.
-        Child?.Measure(new Size(available.Width, double.PositiveInfinity));
-        return new Size(Child?.DesiredSize.Width ?? 0, 0);
-    }
-
-    protected override Size ArrangeOverride(Size final)
-    {
-        // Measured again at the height it really has, so the list inside knows how much it must scroll.
-        Child?.Measure(final);
-        Child?.Arrange(new Rect(final));
-        return final;
-    }
-}

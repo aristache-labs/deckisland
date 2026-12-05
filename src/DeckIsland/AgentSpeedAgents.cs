@@ -182,50 +182,53 @@ public partial class MainWindow
 
     // ---- the score card ----
 
-    private ToolTip AgentCard(FrameworkElement owner, SpeedAgent agent, SpeedPerf? perf, string colour, string sourceName)
-    {
-        var tip = SpeedTip(owner, BuildCard(agent, perf, colour, sourceName));
-        tip.Background = Brushes.Transparent; tip.BorderThickness = new Thickness(0); tip.Padding = new Thickness(0); tip.HasDropShadow = false;
-        return tip;
-    }
+    private ToolTip AgentCard(FrameworkElement owner, SpeedAgent agent, SpeedPerf? perf, string colour, string sourceName) =>
+        SpeedTip(owner, () => BuildCard(agent, perf, colour, sourceName));
 
-    // A tooltip that opens beside the expanded page, on the side away from the bar: right of it when the bar is on the left edge, left of
-    // it when on the right; centred under or over the hovered card when the bar is on the top or bottom edge.
-    private ToolTip SpeedTip(FrameworkElement owner, object content)
+    // A tooltip beside the expanded page, on the side away from the bar: right of it when the bar is on the left edge, left of it when on
+    // the right; centred under or over the hovered element when the bar is on the top or bottom edge. Its place is worked out in screen
+    // coordinates each time it opens and then stays: nothing moves it while the pointer moves over the owner. It is its own window, so
+    // the pointer passes through it, and it closes when the pointer leaves the owner.
+    private ToolTip SpeedTip(FrameworkElement owner, Func<FrameworkElement> content)
     {
-        var tip = new ToolTip { Content = content, PlacementTarget = owner, Placement = PlacementMode.Custom };
-        var edge = Settings.CompactEdge(EffectiveStyle);
-        const double gap = 8;
-        tip.CustomPopupPlacementCallback = (popup, target, _) =>
+        var tip = new ToolTip
         {
-            // The page's rectangle in the owner's coordinates.
-            var origin = AgentSpeedContent.TranslatePoint(new Point(), owner);
-            var page = new Rect(origin.X, origin.Y, AgentSpeedContent.ActualWidth, AgentSpeedContent.ActualHeight);
-            CustomPopupPlacement Beside(bool right) => new(new Point(right ? page.Right + gap : page.Left - popup.Width - gap, 0), PopupPrimaryAxis.Horizontal);
-            CustomPopupPlacement Centred(bool below) => new(new Point((target.Width - popup.Width) / 2, below ? target.Height + gap : -popup.Height - gap), PopupPrimaryAxis.Vertical);
-            return edge switch
-            {
-                ScreenEdge.Left => [Beside(true), Beside(false)],
-                ScreenEdge.Right => [Beside(false), Beside(true)],
-                ScreenEdge.Bottom => [Centred(false), Centred(true)],
-                _ => [Centred(true), Centred(false)],
-            };
+            PlacementTarget = owner, Placement = PlacementMode.Absolute, HasDropShadow = false, Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0), Padding = new Thickness(0), IsHitTestVisible = false
         };
         ToolTipService.SetInitialShowDelay(owner, 250); ToolTipService.SetShowDuration(owner, 120_000);
-        // The pointer passes through the tooltip's window: it never counts as leaving the page, and the tooltip closes when the pointer
-        // leaves the card, wherever the tooltip lies.
-        tip.IsHitTestVisible = false;
-        tip.Opened += (_, _) =>
+        owner.ToolTipOpening += (_, _) =>
         {
-            if (System.Windows.PresentationSource.FromVisual(tip) is System.Windows.Interop.HwndSource source)
-                SetWindowLong(source.Handle, GwlExStyle, GetWindowLong(source.Handle, GwlExStyle) | WsExTransparent | WsExNoActivate);
+            var card = content();
+            tip.Content = card;
+            card.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var size = card.DesiredSize;
+            if (System.Windows.PresentationSource.FromVisual(owner) is not { } source) return;
+            var fromDevice = source.CompositionTarget.TransformFromDevice;
+            Rect Bounds(FrameworkElement element) => new(fromDevice.Transform(element.PointToScreen(new Point())), new Size(element.ActualWidth, element.ActualHeight));
+            Rect page = Bounds(AgentSpeedContent), card0 = Bounds(owner);
+            const double gap = 8;
+            var screen = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+            var x = Settings.CompactEdge(EffectiveStyle) switch
+            {
+                ScreenEdge.Left => page.Right + gap,
+                ScreenEdge.Right => page.Left - size.Width - gap,
+                _ => card0.Left + (card0.Width - size.Width) / 2
+            };
+            var y = Settings.CompactEdge(EffectiveStyle) switch
+            {
+                ScreenEdge.Top => card0.Bottom + gap,
+                ScreenEdge.Bottom => card0.Top - size.Height - gap,
+                _ => card0.Top
+            };
+            tip.HorizontalOffset = Math.Clamp(x, screen.Left, Math.Max(screen.Left, screen.Right - size.Width));
+            tip.VerticalOffset = Math.Clamp(y, screen.Top, Math.Max(screen.Top, screen.Bottom - size.Height));
         };
         return tip;
     }
 
-    private const int GwlExStyle = -20, WsExTransparent = 0x20, WsExNoActivate = 0x08000000;
-    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr window, int index);
-    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr window, int index, int value);
+    // The popup colour with its transparency taken out: a tooltip is its own window and must not show the desktop through it.
+    private static Color OpaquePopup() { var c = PanelTheme.ColorOf("popup"); c.A = 255; return c; }
 
     private FrameworkElement BuildCard(SpeedAgent agent, SpeedPerf? perf, string colour, string sourceName)
     {
@@ -259,7 +262,7 @@ public partial class MainWindow
         return new Border
         {
             Child = stack, Padding = new Thickness(16, 14, 16, 14), CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1),
-            Background = UI.Brush(PanelTheme.Hex("popup")), BorderBrush = UI.Brush(PanelTheme.Hex("popupBorder"))
+            Background = new SolidColorBrush(OpaquePopup()), BorderBrush = UI.Brush(PanelTheme.Hex("popupBorder"))
         };
     }
 
