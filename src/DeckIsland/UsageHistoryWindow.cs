@@ -285,13 +285,13 @@ internal sealed class UsageHistoryWindow : Window
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         bar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         bar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        bar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var filters = new StackPanel { Orientation = Orientation.Horizontal };
-        var source = new ComboBox { Style = (Style)FindResource("SettingsCombo"), Width = 184, Height = 32, VerticalContentAlignment = VerticalAlignment.Center, FontSize = 12 };
+        var source = new ComboBox { Style = (Style)FindResource("SettingsCombo"), Width = 160, Height = 32, VerticalContentAlignment = VerticalAlignment.Center, FontSize = 12 };
         Automation(source, Loc.T("来源", "Source"));
         source.Resources[new DataTemplateKey(typeof(SourceOption))] = SourceTemplate();
         var all = selected is { Count: > 1 } ? Loc.T("已选来源", "Selected Sources") : Loc.T("全部来源", "All Sources");
-        var colours = sources.Take(4).Select(s => (SolidColorBrush)UI.Brush(s.Colour)).ToArray();
+        var withData = _app.SpeedHistoryHub.Days.Select(d => PortMonitor.SourceId(d.Source)).ToHashSet();
+        var colours = sources.Where(x => withData.Contains(x.Id)).Take(4).Select(s => (SolidColorBrush)UI.Brush(s.Colour)).ToArray();
         Brush allSwatch = colours.Length < 2 ? colours.FirstOrDefault() ?? UI.Brush(_p.Accent) : new LinearGradientBrush
         {
             StartPoint = new Point(0, 0), EndPoint = new Point(1, 1),
@@ -320,42 +320,40 @@ internal sealed class UsageHistoryWindow : Window
             controls.Add(check);
         }
         bar.Children.Add(filters);
-        var ranges = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center };
+        var ranges = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
         foreach (var (range, zh, en) in Ranges)
         {
             var button = Chip(Loc.T(zh, en), _range == range, () => { _range = range; _custom ??= (DateTime.Today.AddDays(-6), DateTime.Today); Render(); });
+            button.Padding = new Thickness(5, 4, 5, 4);
             ranges.Children.Add(button);
             controls.Add(button);
         }
         var rangeBox = Segment(ranges);
-        rangeBox.HorizontalAlignment = HorizontalAlignment.Center;
-        bar.Children.Add(rangeBox);
+        // Keep the ranges inline while allowing wider labels to fit a compact window.
+        var rangeFit = new Viewbox
+        {
+            Child = rangeBox, StretchDirection = StretchDirection.DownOnly,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(8, 0, 8, 0)
+        };
+        Grid.SetColumn(rangeFit, 1);
+        bar.Children.Add(rangeFit);
         var export = Chip(Loc.T("导出 CSV…", "Export CSV…"), false, ExportCsv);
         AddExportIcon(export, true);
         export.ToolTip = Loc.T("导出 CSV…", "Export CSV…");
         export.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(export, 2);
-        bar.Children.Add(export);
+        var exportBox = new Border { Child = export, BorderThickness = new Thickness(1), BorderBrush = UI.Brush(_rule), CornerRadius = new CornerRadius(6), Padding = new Thickness(4, 2, 4, 2), VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(exportBox, 2);
+        bar.Children.Add(exportBox);
         controls.Add(export);
         if (_range == HistoryRange.Custom)
         {
             var pickers = CustomPickers();
-            Grid.SetRow(pickers, 2);
+            Grid.SetRow(pickers, 1);
             Grid.SetColumnSpan(pickers, 3);
             bar.Children.Add(pickers);
         }
         source.HorizontalContentAlignment = HorizontalAlignment.Left;
-        void Place()
-        {
-            // Inline when the three groups fit side by side, like agent-speed's toolbar.
-            var wide = filters.DesiredSize.Width + rangeBox.DesiredSize.Width + export.DesiredSize.Width + 24 <= bar.ActualWidth;
-            Grid.SetRow(rangeBox, wide ? 0 : 1);
-            Grid.SetColumn(rangeBox, wide ? 1 : 0);
-            Grid.SetColumnSpan(rangeBox, wide ? 1 : 3);
-            rangeBox.Margin = wide ? new Thickness(8, 0, 8, 0) : new Thickness(0, 8, 0, 0);
-        }
-        bar.SizeChanged += (_, _) => Place();
-        Place();
         return (bar, controls);
     }
 
@@ -419,7 +417,7 @@ internal sealed class UsageHistoryWindow : Window
         button.Content = null;
         var icon = new System.Windows.Shapes.Path
         {
-            Data = Geometry.Parse("M 1,1 V 11 M 11,2 L 15,6 L 11,10 M 4,6 H 15"), Stroke = UI.Brush(_p.Primary),
+            Data = Geometry.Parse("M 1,6 H 12 M 8,2 L 12,6 L 8,10 M 15,1 V 11"), Stroke = UI.Brush(_p.Primary),
             StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0)
         };
         if (iconOnly) { icon.Margin = new Thickness(0, 2, 0, 2); button.Content = icon; return; }
@@ -557,7 +555,14 @@ internal sealed class UsageHistoryWindow : Window
     private static double? Speed(IEnumerable<HistoryDay> rows) =>
         rows.Sum(d => d.MeasuredMs) is > 0 and var ms ? rows.Sum(d => d.MeasuredOutput) * 1000.0 / ms : null;
     private static string SpeedLabel(double? speed) => speed is { } value ? value.ToString("0") + " tok/s" : "—";
-    private static string Count(double count) => count < 1000 ? count.ToString("0") : UsageHistory.Compact(count);
+    // Three significant digits like agent-speed: 2.89M, 18.4k, 142M.
+    private static string Count(double count)
+    {
+        if (count < 999.5) return count.ToString("0");
+        var (scaled, suffix) = count >= 999_500_000 ? (count / 1e9, "B") : count >= 999_500 ? (count / 1e6, "M") : (count / 1e3, "k");
+        var shown = scaled < 10 ? Math.Floor(scaled * 100) / 100 : scaled < 100 ? Math.Floor(scaled * 10) / 10 : Math.Floor(scaled);
+        return shown.ToString(scaled < 10 ? "0.00" : scaled < 100 ? "0.0" : "0", CultureInfo.InvariantCulture) + suffix;
+    }
     // In the display currency of the app (Converter's base) at the last known rate; dollars when no rate is known.
     private string Money(decimal cost)
     {

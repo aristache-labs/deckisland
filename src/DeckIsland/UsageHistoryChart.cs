@@ -127,7 +127,7 @@ internal sealed class UsageHistoryChart(DateTime start, UsageHistoryPoint[] days
         }
     }
 
-    internal static void DrawTrend(DrawingContext dc, List<Point> points, Pen pen, double bottom, bool shade, bool markAll = true)
+    internal static void DrawTrend(DrawingContext dc, List<Point> points, Pen pen, double bottom, bool shade, bool markAll = true, bool smooth = true)
     {
         if (points.Count == 0) return;
         if (points.Count > 1)
@@ -153,7 +153,8 @@ internal sealed class UsageHistoryChart(DateTime start, UsageHistoryPoint[] days
                 {
                     var previous = points[i - 1];
                     var next = points[i];
-                    var offset = (next.X - previous.X) / 3;
+                    var offset = smooth ? (next.X - previous.X) / 3 : 0;
+                    if (!smooth) { ctx.LineTo(next, true, true); continue; }
                     ctx.BezierTo(new Point(previous.X + offset, previous.Y), new Point(next.X - offset, next.Y), next, true, true);
                 }
                 if (area)
@@ -222,7 +223,7 @@ internal sealed class UsageHistorySpark : FrameworkElement
                 points.Add(new Point(i * (ActualWidth - 4) / Math.Max(1, _values.Length - 1) + 2, 2 + (1 - (v - min) / range) * (ActualHeight - 5)));
                 continue;
             }
-            UsageHistoryChart.DrawTrend(dc, points, pen, ActualHeight - 2, false, false);
+            UsageHistoryChart.DrawTrend(dc, points, pen, ActualHeight - 2, false, false, false);
             points.Clear();
         }
     }
