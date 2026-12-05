@@ -17,6 +17,27 @@ internal static class AgentSpeedTests
 
     internal static void Run(Action<string, bool> check)
     {
+        // Performance score: every component at its reference value is 1000; components without samples are left out.
+        var sample = Enumerable.Range(0, 3).Select(i => new SpeedResponse("p" + i, SpeedSources.ClaudeCode, "a", "m", T0 + i * 20_000, T0 + i * 20_000 + 2000, 100, 95, 0, 0, 100, true) { FirstMs = T0 + i * 20_000 + 500 }).ToList();
+        var perf = SpeedPerfMath.Evaluate(SpeedSources.ClaudeCode, false, sample, [], T0 + 60_000);
+        check("Throughput and cache give a score, absent parts are left out", perf.Score is { } sc && sc > 0 && perf.Part(PerfPart.N).Reason == PerfAbsence.FewSamples && perf.Part(PerfPart.R).Reason == PerfAbsence.NotRecorded);
+        check("Fewer than three timed requests give no score", SpeedPerfMath.Evaluate(SpeedSources.Codex, false, sample.Take(2).ToList(), [], T0 + 60_000).Score is null);
+        var tools = new SpeedActions();
+        foreach (var i in new[] { 1, 2, 3 }) { tools.Call("t" + i, T0 + i * 1000); tools.Result("t" + i, T0 + i * 1000 + 400, i == 3 ? true : false); }
+        var withTools = SpeedPerfMath.Evaluate(SpeedSources.ClaudeCode, true, sample, tools.Copy(), T0 + 60_000);
+        check("Tool calls give pace, time and success; idle with a score is resting", withTools.Part(PerfPart.S).Measure is { } ok && Math.Abs(ok - 2.0 / 3) < 1e-9 && withTools.Form == PerfForm.Resting);
+        tools.Result("t1", T0 + 99_999, true);
+        check("Only a call's first result counts", tools.Copy()[0].ResultMs == T0 + 1400 && tools.Copy()[0].Failed == false);
+
+        // Effort and tool actions from the logs.
+        var effortEngine = new SpeedEngine();
+        var effortFile = new ClaudeSpeedFile(effortEngine, "e");
+        effortFile.Feed(ClaudeLine("api-request", T0));
+        effortFile.Feed(ClaudeLine("assistant", T0 + 3000, ",\"effort\":\"high\",\"message\":{\"id\":\"m9\",\"model\":\"claude-x\",\"stop_reason\":\"tool_use\",\"content\":[{\"type\":\"tool_use\",\"id\":\"tu1\",\"name\":\"Bash\"}],\"usage\":{\"input_tokens\":1,\"output_tokens\":50}}"));
+        effortFile.Feed(ClaudeLine("user", T0 + 4000, ",\"message\":{\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"tu1\",\"is_error\":true}]}"));
+        var effortSnap = effortEngine.Snapshot(T0 + 5000, T0 - 1000);
+        check("Claude effort comes from the assistant line", effortSnap.Rows.Count == 1 && effortSnap.Rows[0].Effort == "high");
+
         // Claude: a finished 10 s response of 1000 tokens is 100 tok/s while it overlaps the 3 s window.
         var engine = new SpeedEngine();
         var file = new ClaudeSpeedFile(engine, "a");

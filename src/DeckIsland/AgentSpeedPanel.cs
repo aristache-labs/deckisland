@@ -182,14 +182,11 @@ public partial class MainWindow
         Grid.SetRowSpan(sources, 2);
         grid.Children.Add(At(sources, 0, 3));
         grid.Children.Add(At(Rule(true), 2, 3));
-        var agentsHead = new DockPanel();
-        var rate = SpeedText("tok/s", 10, Look.Secondary);
-        DockPanel.SetDock(rate, DockSide.Right);
-        agentsHead.Children.Add(rate);
-        agentsHead.Children.Add(TitleWithTag(Loc.T("智能体", "Agents")));
+        var agentsHead = AgentsHeader();
         var agents = new DockPanel();
-        DockPanel.SetDock(agentsHead, DockSide.Top);
-        agents.Children.Add(agentsHead); agents.Children.Add(Scroll(_speedPageAgents));
+        Grid.SetIsSharedSizeScope(agents, true);
+        // The header scrolls with the rows, so a scroll bar narrows both alike and Perf and tok/s stay over their values.
+        agents.Children.Add(Scroll(new StackPanel { Children = { agentsHead, _speedPageAgents } }));
         grid.Children.Add(At(agents, 3, 3));
         AgentSpeedContent.Children.Add(grid);
     }
@@ -265,7 +262,9 @@ public partial class MainWindow
 
     private void FillSpeedSources(SpeedSnapshot s, bool demo)
     {
-        _speedPageSources!.Children.Clear();
+        // The list stands still while the pointer is on it, so a quota's tooltip stays open.
+        if (_speedPageSources!.IsMouseOver && _speedPageSources.Children.Count > 0) return;
+        _speedPageSources.Children.Clear();
         foreach (var (id, name, colour) in SpeedSourceRows)
         {
             var hasToday = s.TodayBySource.TryGetValue(id, out var totals);
@@ -342,7 +341,31 @@ public partial class MainWindow
         }
         var reset = SpeedText(quota.ResetAt is { } at ? ResetText(at) : "", 10.5, Look.Secondary); reset.TextAlignment = TextAlignment.Right; reset.Margin = new Thickness(6, 0, 0, 0);
         foreach (var cell in new FrameworkElement[] { name, bar, share, price, reset }) cell.Margin = new Thickness(cell.Margin.Left, 3, cell.Margin.Right, 0);
+        var tip = QuotaTip(quota, minutes, used, usd, snapshot, demo);
+        foreach (var cell in new FrameworkElement[] { name, bar, share, price, reset }) { cell.ToolTip = tip; ToolTipService.SetInitialShowDelay(cell, 250); ToolTipService.SetShowDuration(cell, 120_000); }
         return [At(name, 0, 0), At(bar, 0, 1), At(share, 0, 2), At(price, 0, 3), At(reset, 0, 4)];
+    }
+
+    // What a quota window's tooltip says: when it resets, how far through it is, and what its used share cost at API prices.
+    private string QuotaTip(Quota quota, int minutes, double used, double usd, ProviderSnapshot? snapshot, bool demo)
+    {
+        var lines = new List<string>();
+        if (quota.ResetAt is { } at && at > DateTimeOffset.Now)
+        {
+            var left = at - DateTimeOffset.Now;
+            lines.Add(Loc.T("重置于 ", "resets in ") + (left.TotalHours >= 1 ? $"{(int)left.TotalHours} h " : "") + $"{left.Minutes + (left.Seconds > 0 ? 1 : 0)} min");
+            lines.Add(Loc.T($"窗口已过去 {Math.Round(100 * (1 - left.TotalMinutes / minutes))}%", $"{Math.Clamp(Math.Round(100 * (1 - left.TotalMinutes / minutes)), 0, 100)}% of the window has passed"));
+        }
+        if (!demo && snapshot?.QuotaTime is { } updated) lines.Insert(Math.Min(1, lines.Count), Loc.T("更新于 ", "Updated ") + updated.LocalDateTime.ToString("t", CultureInfo.CurrentUICulture));
+        if (usd > 0)
+        {
+            lines.Add("");
+            lines.Add(Loc.T($"在这台电脑上已用 {SpeedMoneyText(usd)}", $"{SpeedMoneyText(usd)} used on this computer"));
+            if (used >= 1) lines.Add(Loc.T($"上限约 {SpeedMoneyText(usd * 100 / used)}", $"Cap about {SpeedMoneyText(usd * 100 / used)}"));
+            lines.Add("");
+            lines.Add(Loc.T("按 API 等价美元，由厂商给出的百分比和这里测得的用量估算；不是厂商公布的数字。", "Estimated in API-equivalent dollars from the vendor's percent and the usage measured here; not a number the vendor publishes."));
+        }
+        return string.Join(Environment.NewLine, lines);
     }
 
     // The columns every source shares: the window's name, its bar, the share, the price, a gap, and the resets and rates at the right.
@@ -365,33 +388,6 @@ public partial class MainWindow
         if (left < TimeSpan.FromHours(1)) return Math.Ceiling(left.TotalMinutes) + "m";
         if (left < TimeSpan.FromDays(1)) return Math.Round(left.TotalHours) + "h";
         return at.LocalDateTime.ToString("ddd", CultureInfo.CurrentUICulture);
-    }
-
-    private void FillSpeedAgents(SpeedSnapshot s)
-    {
-        _speedPageAgents!.Children.Clear();
-        foreach (var agent in s.Agents.OrderBy(a => a.Phase).ThenByDescending(a => s.LiveByAgent.GetValueOrDefault(a.Key)).Take(8))
-        {
-            var source = SpeedSourceRows.FirstOrDefault(r => r.Id == agent.Source);
-            var sourceName = source.Name ?? agent.Source;
-            var live = s.LiveByAgent.GetValueOrDefault(agent.Key);
-            var rate = SpeedText(live >= 0.5 ? SpeedFormat.Tokens(live) : "–", 12, live >= 0.5 ? Look.Primary : Look.Secondary, FontWeights.SemiBold);
-            rate.MinWidth = 40; rate.TextAlignment = TextAlignment.Right;
-            // Generating: three dots in the source's colour; waiting on tools: a small "tools" tag.
-            FrameworkElement phase = agent.Phase == SpeedPhase.Generating
-                ? new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { SpeedDot(source.Colour ?? "#94A3B8", 4), SpeedDot(source.Colour ?? "#94A3B8", 4), SpeedDot(source.Colour ?? "#94A3B8", 4) } }
-                : SpeedText(Loc.T("工具", "tools"), 10, Look.Secondary);
-            phase.Margin = new Thickness(8, 0, 4, 0);
-            foreach (var dot in (phase as StackPanel)?.Children.OfType<Ellipse>() ?? []) dot.Margin = new Thickness(0, 0, 3, 0);
-            var title = SpeedText(agent.Project.Length > 0 ? agent.Project : sourceName, 12.5, Look.Primary, FontWeights.SemiBold);
-            var sub = SpeedText(sourceName + (agent.Model.Length > 0 ? " · " + agent.Model : ""), 10.5, Look.Secondary);
-            var line = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
-            DockPanel.SetDock(rate, DockSide.Right); DockPanel.SetDock(phase, DockSide.Right);
-            line.Children.Add(rate); line.Children.Add(phase);
-            line.Children.Add(new StackPanel { Children = { title, sub } });
-            _speedPageAgents.Children.Add(line);
-        }
-        if (_speedPageAgents.Children.Count == 0) _speedPageAgents.Children.Add(SpeedEmpty(Loc.T("现在没有智能体在工作", "No agents are working right now")));
     }
 
     private void FillSpeedToday(SpeedSnapshot s)
