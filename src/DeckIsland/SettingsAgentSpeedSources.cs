@@ -28,37 +28,100 @@ public sealed partial class SettingsWindow
     private void AgentSpeedSourcesSettings()
     {
         var intro = TextLine(Loc.T("每个来源可以读取多个文件夹，例如同一工具的两个版本把会话分开存放时。所有位置一起读取，每条记录只算一次。", "Each source can read several folders, for example when two builds of the same tool keep their sessions apart. All locations are read together, and each record counts once."), 12.5, TextSecondary);
-        intro.TextWrapping = TextWrapping.Wrap; intro.Margin = new Thickness(0, 0, 0, 14);
+        intro.TextWrapping = TextWrapping.Wrap; intro.Margin = new Thickness(0, 0, 0, 16);
         Target.Children.Add(intro);
-        // One card per transcript family: a switch per source it holds, then the folders it is read from.
-        (PortFamily Family, string Title, (string Id, string Name)[] Sources)[] cards =
-        [
-            (PortFamily.Codex, "Codex", [(SpeedSources.Codex, "Codex")]),
-            (PortFamily.Claude, "Claude", [(SpeedSources.ClaudeCode, "Claude Code"), (SpeedSources.ClaudeDesktop, Loc.T("Claude 桌面版", "Claude Desktop"))]),
-            (PortFamily.OpenCode, "OpenCode", [(SpeedSources.OpenCode, "OpenCode")]),
-            (PortFamily.Gemini, "Gemini CLI", [("gemini", "Gemini CLI")]),
-            (PortFamily.Antigravity, "Antigravity", [("antigravity", "Antigravity")]),
-            (PortFamily.Kimi, "Kimi Code CLI", [("kimi", "Kimi Code CLI")]),
-            (PortFamily.GrokBuild, "Grok Build", [("grok-build", "Grok Build")]),
-        ];
-        foreach (var (family, title, sources) in cards)
-            Target.Children.Add(OptionsCard(title, "", [.. sources.Select(x => SourceSwitch(x.Id, x.Name, family)), .. FolderRows(family)]));
+
+        // One card per transcript family, as in agent-speed: a row per source with its switch, the quota switches, the folders, and
+        // Add Folder and Reset; a line of help under the card.
+        SourceCard(PortFamily.Codex, [(SpeedSources.Codex, "Codex")], [(SpeedSources.Codex, Loc.T("显示 Codex 配额", "Show Codex quota"), Loc.T("从 Codex 的会话日志读取，每次响应后更新。", "Read from Codex's session logs and updated with every response."))], "");
+        SourceCard(PortFamily.Claude, [(SpeedSources.ClaudeCode, "Claude Code"), (SpeedSources.ClaudeDesktop, Loc.T("Claude 桌面版", "Claude Desktop"))],
+            [(SpeedSources.ClaudeDesktop, Loc.T("显示 Claude 桌面版配额", "Show Claude Desktop quota"), Loc.T("读取 Claude 桌面版在本机缓存里保存的用量响应：只读，不联网，不读取登录数据。桌面版运行时约每 15 分钟更新一次。这不是公开接口，桌面版更新后可能失效。", "Reads the usage response Claude Desktop keeps in its own cache on this computer: read-only, no network, no sign-in data. It updates about every 15 minutes while Desktop runs. This is not a public interface, so a Desktop update may stop it.")),
+             (SpeedSources.ClaudeCode, Loc.T("显示 Claude Code 配额", "Show Claude Code quota"), Loc.T("读取 Claude Code 自己保存在 ~/.claude.json 里的用量缓存：只读，不联网。", "Reads the usage cache Claude Code keeps in ~/.claude.json: read-only, no network."))],
+            Loc.T("Claude Code 和 Claude 桌面版共用这个文件夹，并会自动区分。", "Claude Code and Claude Desktop share this folder and are told apart automatically."));
+        SourceCard(PortFamily.OpenCode, [(SpeedSources.OpenCode, "OpenCode")], [], Loc.T("OpenCode 命令行和桌面版共用这个数据库；只会读取。", "The OpenCode CLI and desktop app share this database; it is only ever read."));
+        SourceCard(PortFamily.Gemini, [(SpeedSources.Gemini, "Gemini CLI")], [], Loc.T("Gemini CLI 的对话文件夹。", "The Gemini CLI conversation folder."));
+        SourceCard(PortFamily.Antigravity, [(SpeedSources.Antigravity, "Antigravity")], [(SpeedSources.Antigravity, Loc.T("显示 Antigravity 配额", "Show Antigravity quota"), Loc.T("使用「AI 用量」页已经读取到的 Antigravity 用量。", "Uses the usage the AI usage page already reads for Antigravity."))],
+            Loc.T("包含对话的 Antigravity 文件夹，例如 ~/.gemini/antigravity-cli。命令行、桌面版和 IDE 的文件夹会自动读取；对话只读，不会被修改。", "The Antigravity folder that contains conversations, e.g. ~/.gemini/antigravity-cli. The CLI, desktop app and IDE folders are read automatically; conversations are only read, never changed."));
+        SourceCard(PortFamily.Kimi, [(SpeedSources.Kimi, "Kimi Code CLI")], [(SpeedSources.Kimi, Loc.T("显示 Kimi 配额", "Show Kimi quota"), Loc.T("使用「AI 用量」页已经读取到的 Kimi 用量。", "Uses the usage the AI usage page already reads for Kimi."))],
+            Loc.T("读取 Kimi Code CLI 的会话文件夹，包括主智能体和子智能体。", "Reads Kimi Code CLI's sessions folder, including main agents and subagents."));
+        SourceCard(PortFamily.GrokBuild, [(SpeedSources.GrokBuild, "Grok Build")], [(SpeedSources.GrokBuild, Loc.T("显示 Grok Build 配额", "Show Grok Build quota"), Loc.T("使用「AI 用量」页已经读取到的 Grok 用量。", "Uses the usage the AI usage page already reads for Grok."))],
+            Loc.T("读取 Grok Build 的会话文件夹及其会话更新记录。", "Reads Grok Build's sessions folder and its session update records."));
+        Target.Children.Add(HistoryCard());
     }
 
-    private FrameworkElement SourceSwitch(string id, string name, PortFamily family)
+    // The frame of the page's other cards, holding rows with a line between them.
+    private Border RowsCard(IEnumerable<FrameworkElement> rows)
+    {
+        var stack = new StackPanel();
+        var first = true;
+        foreach (var row in rows)
+        {
+            if (!first) stack.Children.Add(new Border { Height = 1, Background = UI.Brush(_palette.RowDivider) });
+            first = false;
+            stack.Children.Add(row);
+        }
+        return new Border { Background = UI.Brush(_palette.Card), CornerRadius = new CornerRadius(12), BorderBrush = UI.Brush(_palette.Border), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 8), Child = stack };
+    }
+
+    private static FrameworkElement Padded(FrameworkElement content) { var box = new Border { Padding = new Thickness(20, 12, 20, 12), Child = content }; return box; }
+
+    private void SourceCard(PortFamily family, (string Id, string Name)[] sources, (string Id, string Title, string Help)[] quotas, string hint)
+    {
+        var rows = new List<FrameworkElement>();
+        foreach (var (id, name) in sources) rows.Add(Padded(SourceRow(id, name, family)));
+        foreach (var (id, title, help) in quotas) rows.Add(Padded(QuotaRow(id, title, help)));
+        rows.AddRange(FolderRows(family).Select(Padded));
+        Target.Children.Add(RowsCard(rows));
+        if (hint.Length > 0)
+        {
+            var note = TextLine(hint, 12, TextTertiary); note.TextWrapping = TextWrapping.Wrap; note.Margin = new Thickness(0, 0, 0, 16);
+            Target.Children.Add(note);
+        }
+        else Target.Children.Add(new Border { Height = 8 });
+    }
+
+    // The source's dot in its colour, its name, how many sessions were found (or that it is off), and its switch.
+    private FrameworkElement SourceRow(string id, string name, PortFamily family)
     {
         var on = !S.SpeedDisabled.Contains(id);
-        var found = _app.SpeedFound(family);
-        var note = !on ? Loc.T("已关闭", "Off") : found == 0 ? Loc.T("没有找到会话", "No sessions found") : Loc.T($"找到 {found} 个会话", found == 1 ? "1 session found" : $"{found} sessions found");
-        return SwitchRow(name, note, on, value =>
-        {
-            Change(s => { s.SpeedDisabled.Remove(id); if (!value) s.SpeedDisabled.Add(id); });
-            ShowPage(AgentSpeedSourcesPage);
-        });
+        var found = _app.SpeedFound(id, family);
+        var status = !on ? Loc.T("已关闭", "Off") : found == 0 ? Loc.T("没有检测到会话", "Not detected") : Loc.T($"找到 {found} 个会话", found == 1 ? "1 session found" : $"{found} sessions found");
+        var colour = SpeedSources.Catalog.FirstOrDefault(c => c.Id == id).Colour ?? TextSecondary;
+        var toggle = Toggle(on, name, value => { Change(s => { s.SpeedDisabled.Remove(id); if (!value) s.SpeedDisabled.Add(id); }); ShowPage(AgentSpeedSourcesPage); });
+        var title = new StackPanel { Orientation = Orientation.Horizontal, Children = { new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = UI.Brush(colour), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center }, TextLine(name, 13, TextPrimary, FontWeights.SemiBold) } };
+        var line = TextLine(status, 12, TextTertiary); line.Margin = new Thickness(18, 3, 0, 0);
+        var row = new DockPanel();
+        DockPanel.SetDock(toggle, Dock.Right); row.Children.Add(toggle);
+        row.Children.Add(new StackPanel { Children = { title, line } });
+        return row;
     }
 
-    // One row per folder, then Add Folder and Reset.
-    private FrameworkElement[] FolderRows(PortFamily family)
+    private FrameworkElement QuotaRow(string id, string title, string help)
+    {
+        var shown = !S.SpeedQuotaHidden.Contains(id);
+        var toggle = Toggle(shown, title, value => { Change(s => { s.SpeedQuotaHidden.Remove(id); if (!value) s.SpeedQuotaHidden.Add(id); }); ShowPage(AgentSpeedSourcesPage); });
+        var icon = Stroke("M 2,4.5 H 14 M 2,8 H 14 M 2,11.5 H 9", 14, 14, TextSecondary); icon.StrokeThickness = 1.3; icon.Margin = new Thickness(0, 0, 10, 0); icon.VerticalAlignment = VerticalAlignment.Top;
+        var name = TextLine(title, 13, TextPrimary, FontWeights.SemiBold);
+        var note = TextLine(help, 12, TextTertiary); note.TextWrapping = TextWrapping.Wrap; note.Margin = new Thickness(0, 3, 0, 0);
+        var text = new StackPanel { Children = { name, note } };
+        var row = new DockPanel();
+        DockPanel.SetDock(toggle, Dock.Right); toggle.Margin = new Thickness(16, 0, 0, 0); row.Children.Add(toggle);
+        DockPanel.SetDock(icon, Dock.Left); row.Children.Add(icon);
+        row.Children.Add(text);
+        return row;
+    }
+
+    private CheckBox Toggle(bool value, string name, Action<bool> changed)
+    {
+        var toggle = new CheckBox { Style = (Style)FindResource("SettingsToggle"), IsChecked = value, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0), ToolTip = name };
+        System.Windows.Automation.AutomationProperties.SetName(toggle, name);
+        toggle.Checked += (_, _) => changed(true);
+        toggle.Unchecked += (_, _) => changed(false);
+        return toggle;
+    }
+
+    // One row per folder (a folder in yellow, paler with a warning when it is missing, the default marked), then Add Folder and Reset.
+    private List<FrameworkElement> FolderRows(PortFamily family)
     {
         var format = SpeedFeed.Key(family);
         var defaults = PortMonitor.DefaultRoots(family);
@@ -68,16 +131,22 @@ public sealed partial class SettingsWindow
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         foreach (var folder in folders)
         {
-            var shown = folder.StartsWith(home, StringComparison.OrdinalIgnoreCase) ? "~" + folder[home.Length..] : folder;
-            var line = new DockPanel { Margin = new Thickness(0, 8, 0, 8) };
-            var remove = GlyphButton("M 3,8 H 13", 16, 16, Loc.T("移除", "Remove"), () => Save([.. folders.Where(f => f != folder)]));
-            var open = GlyphButton("M 2,4 H 6 L 8,6 H 14 V 13 H 2 Z", 16, 16, Loc.T("在资源管理器中打开", "Show in Explorer"), () => { if (Directory.Exists(folder)) Process.Start("explorer.exe", folder); });
+            var exists = Directory.Exists(folder);
+            var shown = (folder.StartsWith(home, StringComparison.OrdinalIgnoreCase) ? "~" + folder[home.Length..] : folder).Replace('/', '\\');
+            var icon = Stroke("M 1.5,4 H 6 L 7.5,5.5 H 14.5 V 13 H 1.5 Z", 18, 16, exists ? "#F6C453" : "#9A8040"); icon.StrokeThickness = 1.2; icon.Fill = UI.Brush(exists ? "#F6C453" : "#9A8040"); icon.Margin = new Thickness(0, 0, 12, 0); icon.VerticalAlignment = VerticalAlignment.Top;
+            var path = new StackPanel { Orientation = Orientation.Horizontal, Children = { TextLine(shown, 13, exists ? TextPrimary : TextSecondary, FontWeights.Normal) } };
+            if (defaults.Contains(folder, StringComparer.OrdinalIgnoreCase))
+                path.Children.Add(new Border { Background = UI.Brush(_palette.Inset), CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 1, 8, 2), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Child = TextLine(Loc.T("默认", "Default"), 11, TextSecondary) });
+            var column = new StackPanel { Children = { path } };
+            if (!exists) { var warning = TextLine("⚠  " + Loc.T("找不到文件夹", "Folder not found"), 12, "#E5B93C"); warning.Margin = new Thickness(0, 3, 0, 0); column.Children.Add(warning); }
+            var open = GlyphButton("M 1.5,4 H 6 L 7.5,5.5 H 14.5 V 13 H 1.5 Z", 16, 16, Loc.T("在资源管理器中打开", "Show in Explorer"), () => { if (Directory.Exists(folder)) Process.Start("explorer.exe", folder); });
+            var remove = GlyphButton("M 8,1.5 A 6.5,6.5 0 1 0 8.01,1.5 M 4.5,8 H 11.5", 16, 16, Loc.T("移除", "Remove"), () => Save([.. folders.Where(f => f != folder)]));
+            open.IsEnabled = exists; remove.IsEnabled = folders.Count > 1;
+            var row = new DockPanel();
             DockPanel.SetDock(remove, Dock.Right); DockPanel.SetDock(open, Dock.Right);
-            line.Children.Add(remove); line.Children.Add(open);
-            var text = new StackPanel { Orientation = Orientation.Horizontal, Children = { TextLine(shown, 13, Directory.Exists(folder) ? TextPrimary : TextTertiary) } };
-            if (defaults.Contains(folder, StringComparer.OrdinalIgnoreCase)) text.Children.Add(TextLine("  " + Loc.T("默认", "Default"), 11, TextSecondary));
-            line.Children.Add(text);
-            rows.Add(line);
+            row.Children.Add(remove); row.Children.Add(open);
+            DockPanel.SetDock(icon, Dock.Left); row.Children.Add(icon); row.Children.Add(column);
+            rows.Add(row);
         }
         var add = ActionButton(Loc.T("添加文件夹…", "Add Folder…"), () =>
         {
@@ -86,7 +155,29 @@ public sealed partial class SettingsWindow
         });
         var reset = ActionButton(Loc.T("重置", "Reset"), () => { Change(s => s.SpeedFolders.Remove(format)); ShowPage(AgentSpeedSourcesPage); });
         reset.IsEnabled = S.SpeedFolders.ContainsKey(format); reset.Margin = new Thickness(8, 0, 0, 0);
-        rows.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 10), Children = { add, reset } });
-        return [.. rows];
+        rows.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { add, reset } });
+        return rows;
+    }
+
+    // The history's own card: what is kept, the window that shows it, and Clear History.
+    private FrameworkElement HistoryCard()
+    {
+        var title = TextLine(Loc.T("使用历史", "Usage History"), 13, TextPrimary, FontWeights.SemiBold);
+        var note = TextLine(Loc.T("只保存每天的合计和各模型每天的性能数据——绝不保存请求或对话内容。", "Only daily totals and each model's daily performance figures are kept — never requests or conversation content."), 12, TextTertiary);
+        note.TextWrapping = TextWrapping.Wrap; note.Margin = new Thickness(0, 3, 0, 10);
+        var open = ActionButton(Loc.T("使用历史…", "Usage History…"), () => UsageHistoryWindow.Open(_app, null));
+        var clear = ActionButton(Loc.T("清除历史…", "Clear History…"), () =>
+        {
+            if (Confirm(Loc.T("清除历史", "Clear History"), Loc.T("清除全部历史？它会根据仍然存在的日志重新计算；日志已被删除的日期无法恢复。网络流量历史也会一并清除，且无法从日志重建。", "Clear all history? It will be recomputed from the logs that still exist; days whose logs were deleted cannot be recovered. Network traffic history is cleared too and can't be rebuilt from logs."), Loc.T("清除", "Clear")))
+                _app.ClearSpeedHistory();
+        });
+        clear.Margin = new Thickness(8, 0, 0, 0);
+        var icon = Stroke("M 8,1.5 A 6.5,6.5 0 1 1 1.5,8 M 1.5,3 V 8 H 6.5 M 8,4.5 V 8 L 10.5,9.5", 20, 20, TextSecondary); icon.StrokeThickness = 1.3; icon.Margin = new Thickness(0, 0, 14, 0); icon.VerticalAlignment = VerticalAlignment.Top;
+        var row = new DockPanel();
+        DockPanel.SetDock(icon, Dock.Left); row.Children.Add(icon);
+        row.Children.Add(new StackPanel { Children = { title, note, new StackPanel { Orientation = Orientation.Horizontal, Children = { open, clear } } } });
+        var card = RowsCard([Padded(row)]);
+        card.Margin = new Thickness(0, 8, 0, 20);
+        return card;
     }
 }

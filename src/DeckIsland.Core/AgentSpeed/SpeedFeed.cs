@@ -25,6 +25,8 @@ public sealed class SpeedFeed : IDisposable
     // What the Codex rollouts say about the account's rate limits; the quota monitor reads it.
     public global::AgentSpeed.Core.Quota.CodexQuotaCollector CodexQuota => _monitor.CodexQuota;
 
+    public int FoundSource(string sourceId, PortFamily family) => _monitor.FoundSource(sourceId, family);
+
     public int Found(PortFamily family) => _monitor.Found(family);
     public int FilesWatched => Enum.GetValues<PortFamily>().Sum(_monitor.Found);
 

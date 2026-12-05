@@ -21,6 +21,7 @@ public sealed class HistoryService : IDisposable
     private MonitorConfiguration _configuration;
     private Thread? _thread;
     private bool _disposed;
+    private bool _clearRequested;
 
     /// <param name="storePath">The SQLite file of the history; created on first use.</param>
     /// <param name="pricing">Shared with whatever prices live responses (METRICS 9.7); null uses the bundled table.</param>
@@ -56,6 +57,13 @@ public sealed class HistoryService : IDisposable
 
     public void Refresh() => _wake.Set();
 
+    // Forgets the whole store and analyses the logs that still exist again (days whose logs were deleted are gone).
+    public void Clear()
+    {
+        lock (_gate) _clearRequested = true;
+        _wake.Set();
+    }
+
     // Today's peak speed as the live monitor saw it; it is stored with the next run (METRICS 8: peak only for days seen live).
     public void ObservePeak(double tokensPerSecond)
     {
@@ -75,8 +83,19 @@ public sealed class HistoryService : IDisposable
             while (!_stop.IsCancellationRequested)
             {
                 var delay = RunInterval;
+                bool clear;
+                lock (_gate) { clear = _clearRequested; _clearRequested = false; }
                 try
                 {
+                    if (clear)
+                    {
+                        store?.Dispose(); store = null; analyzer = null;
+                        Pricing.ClearBindings();
+                        lock (HistoryStore.FileGate) HistoryStore.Delete(_storePath);
+                        lock (_livePeaks) _livePeaks.Clear();
+                        _hub.Publish(HistoryState.NotLoaded, []);
+                    }
+
                     if (analyzer is null)
                     {
                         store = HistoryStore.Open(_storePath);

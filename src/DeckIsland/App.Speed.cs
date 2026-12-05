@@ -23,7 +23,7 @@ public partial class App
     internal global::AgentSpeed.Core.Quota.Estimate.QuotaWindowEstimate? SpeedEstimateOf(string sourceId, global::AgentSpeed.Core.Quota.QuotaWindow window) =>
         SpeedKind(sourceId) is { } kind ? _speedQuota?.EstimateOf(kind, window) : null;
 
-    internal int SpeedFound(AgentSpeed.Core.Monitoring.PortFamily family) => _speedWatcher?.Found(family) ?? 0;
+    internal int SpeedFound(string sourceId, AgentSpeed.Core.Monitoring.PortFamily family) => _speedWatcher?.FoundSource(sourceId, family) ?? 0;
     internal int SpeedFilesWatched => _speedWatcher?.FilesWatched ?? 0;
 
     internal bool WantsSpeed => ShownSettings.Any(settings => settings.ShowsAgentSpeed(CompactStyle.Notch) || settings.ShowsAgentSpeed(CompactStyle.Capsule));
@@ -81,6 +81,9 @@ public partial class App
     }
 
     // Sources or folders changed in settings: the history is analysed again.
+    // Clear History: the store is forgotten and computed again from the logs that still exist.
+    internal void ClearSpeedHistory() { EnsureSpeedHistory(); _speedHistory?.Clear(); }
+
     internal void SpeedHistorySettingsChanged() { _speedHistory?.Update(SpeedHistoryConfiguration()); EnsureSpeedTraffic(); }
 
     internal void PreviewSpeed() { foreach (var deck in Decks) deck.StartSpeedDemo(); }

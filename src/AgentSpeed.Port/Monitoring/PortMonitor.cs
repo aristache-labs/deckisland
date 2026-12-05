@@ -78,6 +78,8 @@ public sealed class PortMonitor : IDisposable
         public TranscriptTailer Tailer { get; } = tailer;
         public TranscriptParser Parser { get; } = parser;
         public DateTime Modified { get; set; }
+        // A session found: its file was read (it changed since the start, or when it was found), not one skipped as old.
+        public bool Counted { get; set; }
         public int PushedVersion { get; set; } = -1;
     }
 
@@ -93,10 +95,18 @@ public sealed class PortMonitor : IDisposable
         _timer = new Timer(_ => Poll(), null, TimeSpan.Zero, TimeSpan.FromSeconds(1));
     }
 
+    // Sessions of one source: Claude Code and Claude Desktop share a folder and are told apart by what their files say, so a file counts
+    // for one of them once its first lines were read; every other source has a folder of its own.
+    public int FoundSource(string sourceId, PortFamily family)
+    {
+        if (family != PortFamily.Claude) return Found(family);
+        lock (_files) return _files.Values.Count(t => t.Family == family && t.Counted && t.Parser.SourceDecided && SourceId(t.Parser.Source) == sourceId);
+    }
+
     public int Found(PortFamily family)
     {
         if (family == PortFamily.OpenCode) return _openCode?.Agents.Count() ?? 0;
-        lock (_files) return _files.Values.Count(t => t.Family == family);
+        lock (_files) return _files.Values.Count(t => t.Family == family && t.Counted);
     }
 
     // The folders each family is read from when settings name none (METRICS 2, 2.1).
@@ -208,6 +218,7 @@ public sealed class PortMonitor : IDisposable
                     if (modifiedMs < todayStartMs - BacklogWindowMs) StartAtEnd(tracked, file);
                     else
                     {
+                        tracked.Counted = true;
                         // A big file is entered 64 MiB before its end, at a line start.
                         if (file.Length > LargeFileBytes && tracked.Tailer is FileTailer) tracked.Tailer.StartAt(file.Length - LargeFileTailBytes, StartAlignment.SkipToNextLine);
                         else tracked.Tailer.StartAt(0);
@@ -282,6 +293,7 @@ public sealed class PortMonitor : IDisposable
             tracked.Parser.PrepareBatch(batch, tracked.Tailer.Offset);
             var result = tracked.Tailer.ReadAppended(batch, _stop.Token);
             if (result.WasReset) tracked.Parser.Reset();
+            if (result.BytesRead > 0) tracked.Counted = true;
             tracked.Modified = result.LastWriteUtc;
             _collector.Items.Clear();
             tracked.Parser.Seeding = seeded;

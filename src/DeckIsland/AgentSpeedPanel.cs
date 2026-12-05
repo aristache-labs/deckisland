@@ -297,7 +297,7 @@ public partial class MainWindow
             // The source's quota windows, read where the AI usage page reads them (Codex's rate limits, Claude's plan usage).
             var provider = SpeedQuotaProvider(id) ?? ProviderId.Claude;
             var snapshot = SpeedQuotaProvider(id) is null ? null : Snapshots.FirstOrDefault(p => p.Id == provider);
-            var quotas = demo ? SpeedDemoQuotas(id) : SpeedPortQuotas(id) is { Count: > 0 } fromFiles ? fromFiles : snapshot?.Quotas ?? [];
+            var quotas = !demo && Settings.SpeedQuotaHidden.Contains(id) ? [] : demo ? SpeedDemoQuotas(id) : SpeedPortQuotas(id) is { Count: > 0 } fromFiles ? fromFiles : snapshot?.Quotas ?? [];
             var tips = new List<FrameworkElement>();
             for (var i = 0; i < Math.Min(2, quotas.Count); i++)
             {
