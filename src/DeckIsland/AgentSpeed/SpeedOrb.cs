@@ -262,8 +262,13 @@ internal sealed partial class SpeedOrb : FrameworkElement
         // A word (the idle label) is dimmer than a figure; the value shrinks until it fits inside the gauge.
         var word = char.IsLetter(Number[0]);
         FormattedText Value(double size) => new(Number, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, face, size, Fill(Alpha(Colors.White, word ? 0.6 : 0.96)), dpi);
-        var value = Value(0.24 * S);
-        if (value.Width > 0.62 * S) value = Value(0.24 * S * 0.62 * S / value.Width);
+        // The idle label is small and on two lines; a figure is smaller than the spec's 0.24 S so a cost fits too.
+        var size = word ? 0.115 * S : 0.16 * S;
+        var room = word ? 0.32 * S : 0.42 * S;
+        var value = Value(size);
+        if (value.Width > room) value = Value(size * room / value.Width);
+        // Centred line by line: the alignment works inside a maximum width, which is the text's own.
+        if (word) { value.MaxTextWidth = Math.Ceiling(value.Width) + 1; value.TextAlignment = TextAlignment.Center; }
         if (Unit.Length == 0 && Title.Length == 0)
         {
             dc.DrawText(value, new Point(_c.X - value.Width / 2, _c.Y - value.Height / 2));
