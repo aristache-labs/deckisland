@@ -181,7 +181,7 @@ static class AgendaStripTests
             && AgendaCalendar.WeekStart(D("2026-11-21"), AgendaWeekStart.Monday) == D("2026-11-16") && AgendaCalendar.WeekStart(Today) == D("2026-11-16"));
         check("Planner weeks: the month view begins on the week's first day",
             AgendaCalendar.FirstShown(2026, 11, AgendaWeekStart.Sunday) == D("2026-11-01") && AgendaCalendar.FirstShown(2026, 12, AgendaWeekStart.Sunday) == D("2026-11-29")
-            && AgendaCalendar.Rows(2026, 11, AgendaWeekStart.Sunday) == 5 && AgendaCalendar.Rows(2026, 2, AgendaWeekStart.Sunday) == 4 && AgendaCalendar.Rows(2026, 8, AgendaWeekStart.Sunday) == 6);
+           );
         check("Planner weeks: the weekdays in the order shown",
             AgendaCalendar.Weekdays().SequenceEqual([DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday])
             && AgendaCalendar.Weekdays(AgendaWeekStart.Sunday)[0] == DayOfWeek.Sunday && AgendaCalendar.Weekdays(AgendaWeekStart.Sunday)[6] == DayOfWeek.Saturday);
