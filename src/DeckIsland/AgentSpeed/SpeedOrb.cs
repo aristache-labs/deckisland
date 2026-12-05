@@ -259,7 +259,16 @@ internal sealed partial class SpeedOrb : FrameworkElement
     {
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var face = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
-        var value = new FormattedText(Number, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, face, 0.24 * S, Fill(Alpha(Colors.White, 0.96)), dpi);
+        // A word (the idle label) is dimmer than a figure; the value shrinks until it fits inside the gauge.
+        var word = char.IsLetter(Number[0]);
+        FormattedText Value(double size) => new(Number, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, face, size, Fill(Alpha(Colors.White, word ? 0.6 : 0.96)), dpi);
+        var value = Value(0.24 * S);
+        if (value.Width > 0.62 * S) value = Value(0.24 * S * 0.62 * S / value.Width);
+        if (Unit.Length == 0 && Title.Length == 0)
+        {
+            dc.DrawText(value, new Point(_c.X - value.Width / 2, _c.Y - value.Height / 2));
+            return;
+        }
         var unit = new FormattedText(Unit.Length > 0 ? Unit : Title, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, face, Math.Max(6, 0.072 * S), Fill(Alpha(Colors.White, 0.55)), dpi);
         // With both a unit and a title (the page's orb), the title follows under the unit in the heat colour, tracked out (DESIGN 2 layer 6).
         FormattedText? title = null;

@@ -24,6 +24,8 @@ public partial class MainWindow
     private SpeedOrb? _speedPageOrb;
     private TextBlock? _speedPageCounts, _speedPageAxis, _speedPageEstimating;
     private FrameworkElement? _speedPagePreview;
+    private TextBlock? _speedPageUnit;
+    private StackPanel? _speedPagePills;
     private int _speedPageDemoStep;
     private readonly Dictionary<string, (long At, double Usd)> _speedWindowCost = [];
     private SpeedChart? _speedPageChart;
@@ -86,35 +88,49 @@ public partial class MainWindow
     private void BuildSpeedPage(SpeedOrbDef def)
     {
         var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = 150 });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.9, GridUnitType.Star), MinWidth = 215 });
-        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.5, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 270 });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         var height = Math.Max(240, ContentCanvas.Height);
 
-        // Row 1, column 1: the orb with the value, its unit and the speed title inside, and the agents at work under it.
-        var side = Math.Clamp(Math.Round(height * 0.33), 84, 112);
+        // Row 1, column 1: the orb with its value in the middle (the idle label while nothing runs) and its unit at the bottom, a
+        // click on which swaps tokens for money; under it the agents at work, and the day's peak and cost.
+        var side = Math.Clamp(Math.Round(height * 0.31), 80, 104);
         _speedPageOrb = new SpeedOrb { Side = side, OrbStyle = def.Style, Intensity = Settings.SpeedIntensity, Animate = Settings.Animations, HorizontalAlignment = HorizontalAlignment.Center };
+        _speedPageUnit = SpeedText("tok/s", 10.5, Look.Secondary, FontWeights.SemiBold);
+        _speedPageUnit.HorizontalAlignment = HorizontalAlignment.Center; _speedPageUnit.VerticalAlignment = VerticalAlignment.Bottom;
+        _speedPageUnit.Margin = new Thickness(0, 0, 0, side * 0.2); _speedPageUnit.Cursor = System.Windows.Input.Cursors.Hand; _speedPageUnit.Background = Brushes.Transparent;
+        _speedPageUnit.ToolTip = Loc.T("点击切换 token/秒 与 费用/秒", "Click to switch between tokens and cost per second");
+        _speedPageUnit.MouseLeftButtonUp += (_, _) =>
+        {
+            var first = SpeedPageDef;
+            first.Unit = first.Unit == SpeedUnit.Tokens ? SpeedUnit.Cost : SpeedUnit.Tokens;
+            _app.QueueSave();
+            RenderAgentSpeed();
+        };
+        var orbHost = new Grid { Width = side, Height = side, HorizontalAlignment = HorizontalAlignment.Center, Children = { _speedPageOrb, _speedPageUnit } };
         _speedPageCounts = SpeedText("", 11, Look.Secondary);
         _speedPageCounts.HorizontalAlignment = HorizontalAlignment.Center; _speedPageCounts.Margin = new Thickness(0, 4, 0, 0);
         var previewing = SpeedText(Loc.T("预览中…", "Previewing…"), 10, Look.Secondary);
         _speedPagePreview = new Border { Background = UI.Brush(Look.Fill), CornerRadius = new CornerRadius(Look.Corner(9)), Padding = new Thickness(8, 1, 8, 2), Margin = new Thickness(0, 3, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, Visibility = Visibility.Collapsed, Child = previewing };
-        grid.Children.Add(At(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0), Children = { _speedPageOrb, _speedPageCounts, _speedPagePreview } }, 0, 0));
+        _speedPagePills = new StackPanel { Margin = new Thickness(0, 2, 12, 0) };
+        grid.Children.Add(At(new StackPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 14, 0), Children = { orbHost, _speedPageCounts, _speedPagePreview, _speedPagePills } }, 0, 0));
 
-        // Row 1, column 2: today's totals, peak and cost.
+        // Row 1, column 2: today's totals, level with the Sources title.
         _speedPageToday = new Grid();
-        var todayHead = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+        var todayHead = new DockPanel { Margin = new Thickness(0, 0, 0, 2) };
         var history = SpeedText("⟲ " + Loc.T("历史", "History"), 11, Look.Secondary);
         history.ToolTip = Loc.T("使用历史即将推出", "Usage History is coming next");
         DockPanel.SetDock(history, DockSide.Right);
         todayHead.Children.Add(history);
         todayHead.Children.Add(SpeedText(Loc.T("今天", "Today"), 14, Look.Primary, FontWeights.SemiBold));
-        grid.Children.Add(At(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { todayHead, _speedPageToday } }, 0, 1));
+        grid.Children.Add(At(new StackPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 0, 0), Children = { todayHead, _speedPageToday } }, 0, 1));
 
-        // Row 2, columns 1 and 2: the live chart, with its legend and 1m / 2m / 5m switch.
+        // Row 3, columns 1 and 2: the live chart, with its legend and 1m / 2m / 5m switch.
         var spans = Segmented(new[] { 60, 120, 300 }.Select(sec => new SegmentItem(sec / 60 + "m", sec / 60 + " min", Settings.AgentSpeedSpan == sec, () =>
         {
             Settings.AgentSpeedSpan = sec; _app.QueueSave();
@@ -193,9 +209,11 @@ public partial class MainWindow
         }
         var cost = def.Unit == SpeedUnit.Cost;
         var (rate, symbol) = _app.SpeedMoney(s.CostPerSecondUsd, Shared.ConverterBaseCurrency);
-        _speedPageOrb.Number = cost ? (s.CostKnownShare < 0.995 && rate > 0 ? "≥" : "") + SpeedFormat.Money(rate) : SpeedFormat.Tokens(s.Live);
-        _speedPageOrb.Unit = cost ? symbol + "/s" : "tok/s";
-        _speedPageOrb.Title = SpeedHeat.Title(s.Live, redline);
+        // Idle, the label stands where the value will be; the unit under it is the one to click.
+        _speedPageOrb.Number = tier == SpeedTier.Idle ? Loc.T("休息中", "OFF DUTY")
+            : cost ? (s.CostKnownShare < 0.995 && rate > 0 ? "≥" : "") + SpeedFormat.Money(rate) : SpeedFormat.Tokens(s.Live);
+        _speedPageOrb.Unit = ""; _speedPageOrb.Title = "";
+        _speedPageUnit!.Text = cost ? symbol + "/s" : "tok/s";
         _speedPageOrb.Set(s.Live, redline, tier);
         _speedPageOrb.InvalidateVisual();
         _speedPageCounts!.Text = Loc.T($"{s.Generating} 个生成中 · {s.InTools} 个在用工具", $"{s.Generating} generating · {s.InTools} in tools");
@@ -340,7 +358,7 @@ public partial class MainWindow
     {
         var today = _speedPageToday!;
         today.Children.Clear(); today.RowDefinitions.Clear(); today.ColumnDefinitions.Clear();
-        today.ColumnDefinitions.Add(new ColumnDefinition()); today.ColumnDefinitions.Add(new ColumnDefinition());
+        today.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); today.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         (string Label, string Value)[] cells =
         [
             (Loc.T("输出", "Output"), SpeedFormat.Tokens(s.Today.Output)),
@@ -351,14 +369,14 @@ public partial class MainWindow
         for (var i = 0; i < cells.Length; i++)
         {
             if (i % 2 == 0) today.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var cell = new StackPanel { Margin = new Thickness(0, 3, 8, 1), Children = { SpeedText(cells[i].Label, 10, Look.Secondary), SpeedText(cells[i].Value, 14, Look.Primary, FontWeights.SemiBold) } };
+            var cell = new StackPanel { Margin = new Thickness(0, 3, 22, 1), Children = { SpeedText(cells[i].Label, 10, Look.Secondary), SpeedText(cells[i].Value, 14, Look.Primary, FontWeights.SemiBold) } };
             today.Children.Add(At(cell, i / 2, i % 2));
         }
-        // The day's peak with its time, and its cost at API prices with an info button that says what the cost is.
+        // The day's peak with its time, and its cost at API prices with an info button that says what the cost is, under the orb.
         var peakAt = s.TodayPeakAtMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(s.TodayPeakAtMs).LocalDateTime.ToString("t", CultureInfo.CurrentUICulture) : "";
-        today.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        today.Children.Add(At(SpeedPill(Loc.T("峰值", "Peak"), Math.Round(s.TodayPeak) + " tok/s", peakAt, null), 2, 0));
-        today.Children.Add(At(SpeedPill(Loc.T("费用", "Cost"), SpeedMoneyText(s.TodayCostUsd), "", SpeedCostInfo()), 2, 1));
+        _speedPagePills!.Children.Clear();
+        _speedPagePills.Children.Add(SpeedPill(Loc.T("峰值", "Peak"), Math.Round(s.TodayPeak) + " tok/s", peakAt, null));
+        _speedPagePills.Children.Add(SpeedPill(Loc.T("费用", "Cost"), SpeedMoneyText(s.TodayCostUsd), "", SpeedCostInfo()));
     }
 
     // The note the cost's info button opens: what the figure is, which sources are subscriptions, and the rate it was converted at.
@@ -406,7 +424,7 @@ public partial class MainWindow
         var line = new DockPanel();
         DockPanel.SetDock(right, DockSide.Right);
         line.Children.Add(right); line.Children.Add(SpeedText(label, 10.5, Look.Secondary));
-        return new Border { Background = UI.Brush(Look.Fill), CornerRadius = new CornerRadius(Look.Corner(8)), Padding = new Thickness(8, 5, 8, 5), Margin = new Thickness(0, 5, 6, 0), Child = line };
+        return new Border { Background = UI.Brush(Look.Fill), CornerRadius = new CornerRadius(Look.Corner(8)), Padding = new Thickness(8, 5, 8, 5), Margin = new Thickness(0, 4, 0, 0), Child = line };
     }
 }
 
