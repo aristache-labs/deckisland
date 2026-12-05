@@ -249,6 +249,16 @@ internal static class SpeedFormat
         return shown.ToString(scaled < 10 ? "0.#" : "0", Culture) + suffix;
     }
 
+    // Three significant digits with the same rounding as the upstream dashboard and history.
+    public static string Usage(double value)
+    {
+        var (scaled, suffix) = value >= 999_500_000 ? (value / 1e9, "B") : value >= 999_500 ? (value / 1e6, "M")
+            : value >= 999.5 ? (value / 1e3, "k") : (value, "");
+        var digits = suffix.Length == 0 ? 0 : Math.Round(scaled, 2, MidpointRounding.AwayFromZero) < 10 ? 2
+            : Math.Round(scaled, 1, MidpointRounding.AwayFromZero) < 100 ? 1 : 0;
+        return Math.Round(scaled, digits, MidpointRounding.AwayFromZero).ToString("F" + digits, Culture) + suffix;
+    }
+
     // The tiny per-second amounts of a price, without the leading zero: .0037, then 1.23, 12.3, 123.
     public static string Money(decimal amount) => amount switch
     {

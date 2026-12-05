@@ -1044,6 +1044,9 @@ public sealed class DeckSettings
     // Sources whose quota windows are not shown on the Agent speed page (Data sources: "Show … quota").
     public List<string> SpeedQuotaHidden { get; set; } = [];
     public List<string> SpeedDisabled { get; set; } = [];
+    // Sources on a flat-rate plan (Settings > Agent speed > Cost): left out of costs unless SpeedCountSubscriptions is on.
+    public List<string> SpeedSubscriptions { get; set; } = [AgentSpeed.SpeedSources.Codex, AgentSpeed.SpeedSources.ClaudeCode, AgentSpeed.SpeedSources.ClaudeDesktop];
+    public bool SpeedCountSubscriptions { get; set; }
     public Dictionary<string, List<string>> SpeedFolders { get; set; } = [];
     // Today's screen time in the collapsed row: an hourglass and the total.
     public bool NotchScreenTime { get; set; } = true;
