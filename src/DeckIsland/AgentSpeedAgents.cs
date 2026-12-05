@@ -66,9 +66,9 @@ public partial class MainWindow
 
     private void FillSpeedAgents(SpeedSnapshot s)
     {
-        // The list stands still while the pointer is on it, so its hover card stays open.
-        if (_speedPageAgents!.IsMouseOver && _speedPageAgents.Children.Count > 0) return;
-        _speedPageAgents.Children.Clear();
+        // The list stands still only while one of its hover cards is open; otherwise it follows every reading.
+        if (SpeedTipOpenIn(_speedPageAgents!)) return;
+        _speedPageAgents!.Children.Clear();
         var keys = s.Rows.Select(r => r.Key).ToHashSet();
         var tops = s.Rows.Where(r => r.ParentKey is null || !keys.Contains(r.ParentKey))
             .OrderBy(a => a.Phase == SpeedPhase.Idle).ThenByDescending(a => s.LiveByAgent.GetValueOrDefault(a.Key));
@@ -188,6 +188,10 @@ public partial class MainWindow
     // A tooltip beside the expanded page, never over it, on the side facing the middle of the monitor. Its place is worked out in screen
     // coordinates each time it opens and then stays: nothing moves it while the pointer moves over the owner. It is its own window, so
     // the pointer passes through it, and it closes when the pointer leaves the owner.
+    // The element whose tooltip is open, if any: a list holds still while it is one of its own, and only then.
+    private FrameworkElement? _speedTipOwner;
+    private bool SpeedTipOpenIn(Panel list) => _speedTipOwner is { } owner && list.IsAncestorOf(owner) && owner.IsVisible;
+
     private ToolTip SpeedTip(FrameworkElement owner, Func<FrameworkElement> content)
     {
         var tip = new ToolTip
@@ -198,6 +202,8 @@ public partial class MainWindow
         ToolTipService.SetInitialShowDelay(owner, 250); ToolTipService.SetShowDuration(owner, 120_000);
         // WPF keeps a tooltip open while the pointer is on it; this one closes as soon as the pointer leaves its owner, and when the owner
         // goes away (the page collapses or is rebuilt), so it can never be left behind on the desktop.
+        tip.Opened += (_, _) => _speedTipOwner = owner;
+        tip.Closed += (_, _) => { if (_speedTipOwner == owner) _speedTipOwner = null; };
         owner.MouseLeave += (_, _) => tip.IsOpen = false;
         owner.IsVisibleChanged += (_, e) => { if (e.NewValue is false) tip.IsOpen = false; };
         owner.Unloaded += (_, _) => tip.IsOpen = false;

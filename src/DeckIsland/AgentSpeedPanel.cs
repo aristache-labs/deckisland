@@ -278,9 +278,9 @@ public partial class MainWindow
 
     private void FillSpeedSources(SpeedSnapshot s, bool demo)
     {
-        // The list stands still while the pointer is on it, so a quota's tooltip stays open.
-        if (_speedPageSources!.IsMouseOver && _speedPageSources.Children.Count > 0) return;
-        _speedPageSources.Children.Clear();
+        // The list stands still only while one of its tooltips is open, so the tooltip is not torn down; otherwise it follows every reading.
+        if (SpeedTipOpenIn(_speedPageSources!)) return;
+        _speedPageSources!.Children.Clear();
         foreach (var (id, name, colour) in SpeedSourceRows)
         {
             var hasToday = s.TodayBySource.TryGetValue(id, out var totals);
@@ -473,8 +473,8 @@ public partial class MainWindow
         }
         // The day's peak with its time, and its cost at API prices with an info button that says what the cost is, under the orb.
         var peakAt = s.TodayPeakAtMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(s.TodayPeakAtMs).LocalDateTime.ToString("t", CultureInfo.CurrentUICulture) : "";
-        // While the pointer is on the boxes they stay, so the cost's tooltip is not torn down by a refresh.
-        if (_speedPagePills!.IsMouseOver && _speedPagePills.Children.Count > 0) return;
+        // The boxes stand still only while the cost's tooltip is open.
+        if (SpeedTipOpenIn(_speedPagePills!)) return;
         _speedPagePills!.Children.Clear();
         var pills = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Margin = new Thickness(0, 6, 0, 0) };
         var peak = SpeedPill(Loc.T("峰值", "Peak"), Math.Round(s.TodayPeak) + " tok/s", peakAt, null);
