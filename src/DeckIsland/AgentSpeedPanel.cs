@@ -139,7 +139,8 @@ public partial class MainWindow
         _speedPageToday = new Grid();
         var todayHead = new DockPanel { Margin = new Thickness(0, 0, 0, 5) };
         var history = SpeedText("⟲ " + Loc.T("历史", "History"), 11, Look.Secondary);
-        history.ToolTip = Loc.T("使用历史即将推出", "Usage History is coming next");
+        history.ToolTip = Loc.T("打开使用历史", "Open Usage History"); history.Cursor = System.Windows.Input.Cursors.Hand; history.Background = Brushes.Transparent;
+        history.MouseLeftButtonUp += (_, _) => UsageHistoryWindow.Open(_app, null);
         DockPanel.SetDock(history, DockSide.Right);
         todayHead.Children.Add(history);
         todayHead.Children.Add(TitleWithTag(Loc.T("今天", "Today")));
@@ -159,7 +160,7 @@ public partial class MainWindow
         liveHead.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { SpeedText(Loc.T("实时", "Live"), 14, Look.Primary, FontWeights.SemiBold), PreviewTag(), _speedPageEstimating } });
         _speedPageAxis = SpeedText("", 10, Look.Secondary);
         _speedPageAxis.VerticalAlignment = VerticalAlignment.Top;
-        _speedPageChart = new SpeedChart { Span = Settings.AgentSpeedSpan, Track = UI.Brush(Look.Secondary), Label = UI.Brush(Look.Secondary) };
+        _speedPageChart = new SpeedChart { Span = Settings.AgentSpeedSpan, Track = UI.Brush(Look.Outline), Label = UI.Brush(Look.Secondary), Bubble = UI.Brush(PanelTheme.Hex("popup")) };
         var live = new DockPanel();
         DockPanel.SetDock(liveHead, DockSide.Top);
         live.Children.Add(liveHead);
@@ -178,17 +179,21 @@ public partial class MainWindow
         var sourcesHead = TitleWithTag(Loc.T("来源", "Sources"));
         DockPanel.SetDock(sourcesHead, DockSide.Top);
         sources.Children.Add(sourcesHead); sources.Children.Add(Scroll(_speedPageSources));
-        Grid.SetRowSpan(sources, 2);
-        grid.Children.Add(At(sources, 0, 3));
+        // The list takes the height the two top rows get from the left side, and starts at none so it never makes them taller; it scrolls inside.
+        var sourcesHost = new Border { Child = sources, Height = 0, VerticalAlignment = VerticalAlignment.Top };
+        grid.LayoutUpdated += (_, _) =>
+        {
+            var height = grid.RowDefinitions[0].ActualHeight + grid.RowDefinitions[1].ActualHeight;
+            if (Math.Abs(sourcesHost.Height - height) > 0.5) sourcesHost.Height = height;
+        };
+        Grid.SetRowSpan(sourcesHost, 2);
+        grid.Children.Add(At(sourcesHost, 0, 3));
         grid.Children.Add(At(Rule(true), 2, 3));
-        var agentsHead = new DockPanel();
-        var rate = SpeedText("tok/s", 10, Look.Secondary);
-        DockPanel.SetDock(rate, DockSide.Right);
-        agentsHead.Children.Add(rate);
-        agentsHead.Children.Add(TitleWithTag(Loc.T("智能体", "Agents")));
+        var agentsHead = AgentsHeader();
         var agents = new DockPanel();
-        DockPanel.SetDock(agentsHead, DockSide.Top);
-        agents.Children.Add(agentsHead); agents.Children.Add(Scroll(_speedPageAgents));
+        Grid.SetIsSharedSizeScope(agents, true);
+        // The header scrolls with the rows, so a scroll bar narrows both alike and Perf and tok/s stay over their values.
+        agents.Children.Add(Scroll(new StackPanel { Children = { agentsHead, _speedPageAgents } }));
         grid.Children.Add(At(agents, 3, 3));
         AgentSpeedContent.Children.Add(grid);
     }
@@ -245,7 +250,7 @@ public partial class MainWindow
         _speedPageCounts!.Text = Loc.T($"{s.Generating} 个生成中 · {s.InTools} 个在用工具", $"{s.Generating} generating · {s.InTools} in tools");
 
         var shown = s.Buckets.Skip(Math.Max(0, s.Buckets.Count - Settings.AgentSpeedSpan)).ToList();
-        _speedPageChart!.Set(shown, s.TodayPeak, SpeedOrb.HeatColor(Math.Max(0.12, SpeedHeat.Heat(s.Live, redline))));
+        _speedPageChart!.Set(shown, s.TodayPeak, redline, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         _speedPageAxis!.Text = SpeedFormat.Tokens(_speedPageChart.Top);
         _speedPageEstimating!.Visibility = shown.Any(b => b.Estimated > 0) ? Visibility.Visible : Visibility.Hidden;
 
@@ -260,11 +265,18 @@ public partial class MainWindow
         return symbol + money.ToString("0.00", CultureInfo.InvariantCulture);
     }
 
+    // Sources only Preview Effects shows: enough to see the list scroll, few enough to keep the page light.
+    private static readonly (string Id, string Name, string Colour)[] SpeedDemoSources =
+    [
+        ("dsh", "DSH", "#5B7CFA"), ("opencode", "OpenCode", "#F5B041"), ("gemini", "Gemini CLI", "#38BDF8"), ("omp", "omp", "#84CC16"),
+        ("antigravity", "Antigravity", "#EC4899"), ("workbuddy", "WorkBuddy", "#14A38B"), ("zcode", "ZCode", "#5B6CFF"), ("pi", "Pi", "#A855F7")
+    ];
+
     private Ellipse SpeedDot(string colour, double size = 7) => new() { Width = size, Height = size, Fill = UI.Brush(colour), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
 
     private void FillSpeedSources(SpeedSnapshot s, bool demo)
     {
-        _speedPageSources!.Children.Clear();
+        var rows = new List<UIElement>();
         foreach (var (id, name, colour) in SpeedSourceRows)
         {
             var hasToday = s.TodayBySource.TryGetValue(id, out var totals);
@@ -275,7 +287,7 @@ public partial class MainWindow
             var output = SpeedText(SpeedFormat.Tokens(totals?.Output ?? 0), 11, Look.Secondary);
             var title = new StackPanel { Orientation = Orientation.Horizontal, Children = { SpeedDot(colour), SpeedText(name, 12.5, Look.Primary) } };
             var block = SpeedSourceGrid();
-            block.Margin = new Thickness(0, 7, 0, 0);
+            block.Margin = new Thickness(0, 15, 0, 0);
             block.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             block.Children.Add(At(title, 0, 0, 2)); block.Children.Add(At(output, 0, 2, 2)); block.Children.Add(At(rate, 0, 4));
             output.Margin = new Thickness(6, 0, 0, 0);
@@ -283,14 +295,33 @@ public partial class MainWindow
             var provider = id == SpeedSources.Codex ? ProviderId.Codex : ProviderId.Claude;
             var snapshot = Snapshots.FirstOrDefault(p => p.Id == provider);
             var quotas = demo ? SpeedDemoQuotas(id) : snapshot?.Quotas ?? [];
+            var tips = new List<FrameworkElement>();
             for (var i = 0; i < Math.Min(2, quotas.Count); i++)
             {
                 block.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                foreach (var cell in QuotaCells(quotas[i], i, colour, provider, snapshot, demo)) { Grid.SetRow(cell, i + 1); block.Children.Add(cell); }
+                foreach (var cell in QuotaCells(quotas[i], i, colour, provider, snapshot, demo, tips)) { Grid.SetRow(cell, i + 1); block.Children.Add(cell); }
             }
-            _speedPageSources.Children.Add(block);
+            // The whole card, from its first line to its last, is the tooltip's area: it stays open as the pointer moves over it. The window
+            // under the pointer: the first for its lines and the title, the second for the lower line.
+            rows.Add(SpeedHost("src:" + id, block, tips.Count == 0 ? null
+                : host => tips[tips.Count > 1 && System.Windows.Input.Mouse.GetPosition(host).Y > host.ActualHeight * 0.66 ? 1 : 0]));
         }
-        if (_speedPageSources.Children.Count == 0) _speedPageSources.Children.Add(SpeedEmpty(Loc.T("今天还没有记录", "Nothing recorded today")));
+        if (demo)
+            foreach (var (id, name, colour) in SpeedDemoSources)
+            {
+                var busy = id is "dsh" or "antigravity";
+                var title = new StackPanel { Orientation = Orientation.Horizontal, Children = { SpeedDot(colour), SpeedText(name, 12.5, Look.Primary) } };
+                var count = SpeedText("2.42k · " + SpeedMoneyText(0), 11, Look.Secondary);
+                var rate = SpeedText(busy ? SpeedFormat.Tokens(s.Live * 0.35) + " tok/s" : "–", 11.5, busy ? Look.Primary : Look.Secondary, busy ? FontWeights.SemiBold : FontWeights.Normal);
+                rate.TextAlignment = TextAlignment.Right; rate.HorizontalAlignment = HorizontalAlignment.Right; count.Margin = new Thickness(6, 0, 0, 0);
+                var block = SpeedSourceGrid();
+                block.Margin = new Thickness(0, 15, 0, 0);
+                block.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                block.Children.Add(At(title, 0, 0, 2)); block.Children.Add(At(count, 0, 2, 2)); block.Children.Add(At(rate, 0, 4));
+                rows.Add(SpeedHost("src:" + id, block, null));
+            }
+        if (rows.Count == 0) rows.Add(SpeedEmpty(Loc.T("今天还没有记录", "Nothing recorded today")));
+        SetSpeedRows(_speedPageSources!, rows, "src:");
     }
 
     private static List<Quota> SpeedDemoQuotas(string id) => id switch
@@ -316,7 +347,7 @@ public partial class MainWindow
 
     // A quota window as agent-speed's dashboard shows it, in one tight line: 5h / 7d, a short bar, the used share, what the window
     // cost so far at API prices with what it would come to in full (≈), and when it resets.
-    private IEnumerable<FrameworkElement> QuotaCells(Quota quota, int index, string colour, ProviderId provider, ProviderSnapshot? snapshot, bool demo)
+    private IEnumerable<FrameworkElement> QuotaCells(Quota quota, int index, string colour, ProviderId provider, ProviderSnapshot? snapshot, bool demo, List<FrameworkElement> tips)
     {
         var used = Math.Clamp(quota.UsedPercent, 0, 100);
         var minutes = quota.Minutes ?? (index == 0 ? 300 : 10080);
@@ -328,9 +359,10 @@ public partial class MainWindow
         Grid.SetColumnSpan(track, 2);
         bar.Children.Add(track); bar.Children.Add(new Border { Background = UI.Brush(colour), CornerRadius = new CornerRadius(2) });
         var name = SpeedText(label, 10.5, Look.Secondary, FontWeights.SemiBold);
+        name.Margin = new Thickness(15, 0, 0, 0); // under the source's name, past its dot
         var share = SpeedText(Math.Round(used) + "%", 10.5, Look.Primary, FontWeights.SemiBold); share.MinWidth = 28; share.TextAlignment = TextAlignment.Right;
         // The price beside the share: this window's cost so far, and ≈ what it comes to when the share is used up.
-        var price = SpeedText("", 10.5, Look.Secondary); price.Margin = new Thickness(6, 0, 0, 0);
+        var price = SpeedText("", 10.5, Look.Secondary); price.Margin = new Thickness(6, 0, 0, 0); price.TextWrapping = TextWrapping.NoWrap; price.TextTrimming = TextTrimming.None;
         var from = quota.ResetAt is { } resetAt ? resetAt - TimeSpan.FromMinutes(minutes) : DateTimeOffset.Now - TimeSpan.FromMinutes(minutes);
         var usd = demo ? used * (index == 0 ? 0.025 : 0.7) : SpeedWindowCost(provider, snapshot, from);
         if (usd > 0)
@@ -341,15 +373,63 @@ public partial class MainWindow
         }
         var reset = SpeedText(quota.ResetAt is { } at ? ResetText(at) : "", 10.5, Look.Secondary); reset.TextAlignment = TextAlignment.Right; reset.Margin = new Thickness(6, 0, 0, 0);
         foreach (var cell in new FrameworkElement[] { name, bar, share, price, reset }) cell.Margin = new Thickness(cell.Margin.Left, 3, cell.Margin.Right, 0);
+        tips.Add(QuotaTip(quota, minutes, used, usd, snapshot, demo));
         return [At(name, 0, 0), At(bar, 0, 1), At(share, 0, 2), At(price, 0, 3), At(reset, 0, 4)];
+    }
+
+    // A money figure as agent-speed's quota tooltip writes it: in the display currency, with the dollars after it when they differ.
+    private string QuotaMoney(double usd)
+    {
+        var shown = SpeedMoneyText(usd);
+        return Shared.ConverterBaseCurrency == "USD" ? shown : shown + " ($" + usd.ToString("0.00", CultureInfo.InvariantCulture) + ")";
+    }
+
+    // A quota window's tooltip: when it resets and how far through it is, then what its used share cost at API prices here and what the
+    // whole window would come to. The range is the cap the vendor's whole percent allows.
+    private FrameworkElement QuotaTip(Quota quota, int minutes, double used, double usd, ProviderSnapshot? snapshot, bool demo)
+    {
+        var stack = new StackPanel { MaxWidth = 340 };
+        TextBlock Line(string text, bool small = false)
+        {
+            var block = SpeedText(text, small ? 11.5 : 13, small ? Look.Secondary : Look.Primary);
+            block.TextWrapping = TextWrapping.Wrap; block.TextTrimming = TextTrimming.None; block.Margin = new Thickness(0, small ? 0 : 1, 0, 1);
+            return block;
+        }
+        if (quota.ResetAt is { } at && at > DateTimeOffset.Now)
+        {
+            var left = at - DateTimeOffset.Now;
+            var minutesLeft = (int)Math.Ceiling(left.TotalMinutes);
+            stack.Children.Add(Line(Loc.T("重置于 ", "resets in ") + (minutesLeft >= 60 ? $"{minutesLeft / 60} h " : "") + $"{minutesLeft % 60} min"));
+            if (!demo && snapshot?.QuotaTime is { } updated) stack.Children.Add(Line(Loc.T("更新于 ", "Updated ") + updated.LocalDateTime.ToString("t", CultureInfo.CurrentUICulture)));
+            stack.Children.Add(Line(Loc.T($"窗口已过去 {Math.Clamp(Math.Round(100 * (1 - left.TotalMinutes / minutes)), 0, 100)}%", $"{Math.Clamp(Math.Round(100 * (1 - left.TotalMinutes / minutes)), 0, 100)}% of the window has passed")));
+        }
+        if (usd > 0)
+        {
+            if (stack.Children.Count > 0) stack.Children.Add(new Border { Height = 1, Background = UI.Brush(Look.Hairline), Margin = new Thickness(0, 8, 0, 8) });
+            stack.Children.Add(Line(Loc.T($"在这台电脑上已用 {QuotaMoney(usd)}", $"{QuotaMoney(usd)} used on this computer")));
+            if (used >= 1)
+            {
+                var cap = usd * 100 / used;
+                stack.Children.Add(Line(Loc.T($"上限约 {QuotaMoney(cap)}（范围 {SpeedMoneyText(usd * 100 / (used + 0.5))}–{SpeedMoneyText(usd * 100 / Math.Max(0.5, used - 0.5))}）",
+                    $"Cap about {QuotaMoney(cap)} (range {SpeedMoneyText(usd * 100 / (used + 0.5))}–{SpeedMoneyText(usd * 100 / Math.Max(0.5, used - 0.5))})")));
+            }
+            var note = Line(Loc.T("按 API 等价美元，由厂商给出的百分比和这里测得的用量估算；不是厂商公布的数字。", "Estimated in API-equivalent US dollars from the vendor's percent and the usage measured here; not a number the vendor publishes."), true);
+            note.Margin = new Thickness(0, 8, 0, 0); note.Foreground = UI.Brush(Look.Tertiary);
+            stack.Children.Add(note);
+        }
+        return new Border
+        {
+            Child = stack, Padding = new Thickness(14, 10, 14, 10), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
+            Background = new SolidColorBrush(OpaquePopup()), BorderBrush = UI.Brush(PanelTheme.Hex("popupBorder"))
+        };
     }
 
     // The columns every source shares: the window's name, its bar, the share, the price, a gap, and the resets and rates at the right.
     private static Grid SpeedSourceGrid()
     {
         var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(37) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(112) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -364,33 +444,6 @@ public partial class MainWindow
         if (left < TimeSpan.FromHours(1)) return Math.Ceiling(left.TotalMinutes) + "m";
         if (left < TimeSpan.FromDays(1)) return Math.Round(left.TotalHours) + "h";
         return at.LocalDateTime.ToString("ddd", CultureInfo.CurrentUICulture);
-    }
-
-    private void FillSpeedAgents(SpeedSnapshot s)
-    {
-        _speedPageAgents!.Children.Clear();
-        foreach (var agent in s.Agents.OrderBy(a => a.Phase).ThenByDescending(a => s.LiveByAgent.GetValueOrDefault(a.Key)).Take(8))
-        {
-            var source = SpeedSourceRows.FirstOrDefault(r => r.Id == agent.Source);
-            var sourceName = source.Name ?? agent.Source;
-            var live = s.LiveByAgent.GetValueOrDefault(agent.Key);
-            var rate = SpeedText(live >= 0.5 ? SpeedFormat.Tokens(live) : "–", 12, live >= 0.5 ? Look.Primary : Look.Secondary, FontWeights.SemiBold);
-            rate.MinWidth = 40; rate.TextAlignment = TextAlignment.Right;
-            // Generating: three dots in the source's colour; waiting on tools: a small "tools" tag.
-            FrameworkElement phase = agent.Phase == SpeedPhase.Generating
-                ? new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { SpeedDot(source.Colour ?? "#94A3B8", 4), SpeedDot(source.Colour ?? "#94A3B8", 4), SpeedDot(source.Colour ?? "#94A3B8", 4) } }
-                : SpeedText(Loc.T("工具", "tools"), 10, Look.Secondary);
-            phase.Margin = new Thickness(8, 0, 4, 0);
-            foreach (var dot in (phase as StackPanel)?.Children.OfType<Ellipse>() ?? []) dot.Margin = new Thickness(0, 0, 3, 0);
-            var title = SpeedText(agent.Project.Length > 0 ? agent.Project : sourceName, 12.5, Look.Primary, FontWeights.SemiBold);
-            var sub = SpeedText(sourceName + (agent.Model.Length > 0 ? " · " + agent.Model : ""), 10.5, Look.Secondary);
-            var line = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
-            DockPanel.SetDock(rate, DockSide.Right); DockPanel.SetDock(phase, DockSide.Right);
-            line.Children.Add(rate); line.Children.Add(phase);
-            line.Children.Add(new StackPanel { Children = { title, sub } });
-            _speedPageAgents.Children.Add(line);
-        }
-        if (_speedPageAgents.Children.Count == 0) _speedPageAgents.Children.Add(SpeedEmpty(Loc.T("现在没有智能体在工作", "No agents are working right now")));
     }
 
     private void FillSpeedToday(SpeedSnapshot s)
@@ -413,6 +466,8 @@ public partial class MainWindow
         }
         // The day's peak with its time, and its cost at API prices with an info button that says what the cost is, under the orb.
         var peakAt = s.TodayPeakAtMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(s.TodayPeakAtMs).LocalDateTime.ToString("t", CultureInfo.CurrentUICulture) : "";
+        // The boxes stand still while the pointer is on the cost's icon: rebuilt, its tooltip would start over or close.
+        if (_speedCostIcon?.IsMouseOver == true) return;
         _speedPagePills!.Children.Clear();
         var pills = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Margin = new Thickness(0, 6, 0, 0) };
         var peak = SpeedPill(Loc.T("峰值", "Peak"), Math.Round(s.TodayPeak) + " tok/s", peakAt, null);
@@ -423,6 +478,8 @@ public partial class MainWindow
     }
 
     // The note the cost's info button opens: what the figure is, which sources are subscriptions, and the rate it was converted at.
+    private FrameworkElement? _speedCostIcon;
+
     private FrameworkElement SpeedCostInfo()
     {
         var button = new Border
@@ -448,12 +505,9 @@ public partial class MainWindow
             var line = SpeedText(text, 11, Look.Secondary); line.TextWrapping = TextWrapping.Wrap; line.Margin = new Thickness(0, 6, 0, 0);
             body.Children.Add(line);
         }
-        var popup = new System.Windows.Controls.Primitives.Popup
-        {
-            PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Top, StaysOpen = false, AllowsTransparency = true,
-            Child = new Border { Background = UI.Brush(Look.Hex("popup")), BorderBrush = UI.Brush(Look.Hex("popupBorder")), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(Look.Corner(8)), Child = body }
-        };
-        button.MouseLeftButtonUp += (_, _) => popup.IsOpen = !popup.IsOpen;
+        _speedCostIcon = button;
+        // Opens on hover and closes when the pointer leaves the icon.
+        button.ToolTip = SpeedTip(button, () => new Border { Background = new SolidColorBrush(OpaquePopup()), BorderBrush = UI.Brush(Look.Hex("popupBorder")), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(Look.Corner(8)), Child = body });
         return button;
     }
 
@@ -473,63 +527,185 @@ public partial class MainWindow
 
 // The live chart: one-second buckets as an area, the measured part solid and the estimated part fainter on top of it, and a
 // dashed line at today's peak, labelled, when it falls within the scale (DESIGN 4, Live).
+// The live chart as agent-speed's LiveChart draws it (MIT, © 2026 zoefix; see THIRD-PARTY-NOTICES): smooth Catmull-Rom curves,
+// a gradient that takes its colour from the speed at each height, a dashed estimate, a peak line coloured by its heat, and a crosshair
+// with the second's time and speed.
 internal sealed class SpeedChart : FrameworkElement
 {
     private IReadOnlyList<SpeedBucket> _buckets = [];
-    private double _peak;
-    private Color _colour = SpeedOrb.HeatColor(0.12);
+    private double _peak, _redline = 400, _scaleMax = 10;
+    private long _nowMs;
+    private Point? _hover;
     public int Span { get; set; } = 120;
     public Brush Track { get; set; } = Brushes.Gray;
     public Brush Label { get; set; } = Brushes.Gray;
-    // The value at the top of the chart: the highest second shown, or today's peak when close, never under 10 tok/s.
-    public double Top { get; private set; } = 10;
+    public Brush Bubble { get; set; } = Brushes.Black;
+    // The value at the top of the chart.
+    public double Top => _scaleMax;
 
-    public void Set(IReadOnlyList<SpeedBucket> buckets, double peak, Color colour)
+    public SpeedChart() { Cursor = System.Windows.Input.Cursors.Cross; }
+
+    // nowMs is the time of the newest bucket.
+    public void Set(IReadOnlyList<SpeedBucket> buckets, double peak, double redline, long nowMs)
     {
-        _buckets = buckets; _peak = peak; _colour = colour;
-        var highest = buckets.Count == 0 ? 0 : buckets.Max(b => b.Measured + b.Estimated);
-        Top = Math.Max(10, Math.Max(highest, peak <= highest * 1.6 || highest < 1 ? peak : 0) * 1.15);
+        _buckets = buckets; _peak = double.IsFinite(peak) ? peak : 0; _redline = redline; _nowMs = nowMs;
         InvalidateVisual();
     }
 
+    protected override void OnMouseMove(System.Windows.Input.MouseEventArgs e) { _hover = e.GetPosition(this); InvalidateVisual(); }
+    protected override void OnMouseLeave(System.Windows.Input.MouseEventArgs e) { _hover = null; InvalidateVisual(); }
+
+    private static double NiceCeiling(double value)
+    {
+        if (!double.IsFinite(value) || value <= 0) return 1;
+        var magnitude = Math.Pow(10, Math.Floor(Math.Log10(value)));
+        var fraction = value / magnitude;
+        return (fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 2.5 ? 2.5 : fraction <= 5 ? 5 : 10) * magnitude;
+    }
+
+    // Catmull-Rom as Béziers, each control point held between its segment's ends so a curve never overshoots.
+    private static (Point C1, Point C2, Point End)[] Smooth(Point[] p)
+    {
+        var segments = new (Point, Point, Point)[Math.Max(0, p.Length - 1)];
+        for (var i = 0; i < segments.Length; i++)
+        {
+            var (p0, p1, p2, p3) = (p[Math.Max(i - 1, 0)], p[i], p[i + 1], p[Math.Min(i + 2, p.Length - 1)]);
+            double lo = Math.Min(p1.Y, p2.Y), hi = Math.Max(p1.Y, p2.Y);
+            segments[i] = (new Point(p1.X + (p2.X - p0.X) / 6, Math.Clamp(p1.Y + (p2.Y - p0.Y) / 6, lo, hi)),
+                new Point(p2.X - (p3.X - p1.X) / 6, Math.Clamp(p2.Y - (p3.Y - p1.Y) / 6, lo, hi)), p2);
+        }
+        return segments;
+    }
+
+    private static Geometry Area(Point[] points, double bottom)
+    {
+        var geometry = new StreamGeometry();
+        using (var g = geometry.Open())
+        {
+            g.BeginFigure(new Point(points[0].X, bottom), true, true);
+            g.LineTo(points[0], false, false);
+            foreach (var (c1, c2, end) in Smooth(points)) g.BezierTo(c1, c2, end, false, true);
+            g.LineTo(new Point(points[^1].X, bottom), false, false);
+        }
+        geometry.Freeze();
+        return geometry;
+    }
+
+    private static Geometry Line(Point[] points, int from)
+    {
+        var slice = points.Skip(from).ToArray();
+        var geometry = new StreamGeometry();
+        if (slice.Length >= 2)
+            using (var g = geometry.Open())
+            {
+                g.BeginFigure(slice[0], false, false);
+                foreach (var (c1, c2, end) in Smooth(slice)) g.BezierTo(c1, c2, end, true, true);
+            }
+        geometry.Freeze();
+        return geometry;
+    }
+
+    // The colour at each height is the heat of the speed there; the fill fades toward the baseline.
+    private LinearGradientBrush HeatGradient(double top, double height, double alpha)
+    {
+        var brush = new LinearGradientBrush { MappingMode = BrushMappingMode.Absolute, StartPoint = new Point(0, top), EndPoint = new Point(0, height) };
+        for (var i = 0; i <= 8; i++)
+        {
+            var offset = i / 8.0;
+            var colour = SpeedOrb.HeatColor(SpeedHeat.Heat(_scaleMax * (1 - offset), _redline));
+            colour.A = (byte)Math.Round(255 * (alpha < 1 ? alpha * (1 - offset * 0.8) : alpha));
+            brush.GradientStops.Add(new GradientStop(colour, offset));
+        }
+        brush.Freeze();
+        return brush;
+    }
+
+    private static double Snap(double value, double ppd) => (Math.Round(value * ppd - 0.5) + 0.5) / ppd;
+
+    private static string Speed(double v) => SpeedFormat.Tokens(v);
+
     protected override void OnRender(DrawingContext dc)
     {
-        double w = ActualWidth, h = ActualHeight, top = 14;
-        if (w <= 0 || h <= 0) return;
+        double w = ActualWidth, h = ActualHeight;
+        if (w <= 4 || h <= 4) return;
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, h));
-        var axis = new Pen(new SolidColorBrush(Color.FromArgb(70, 255, 255, 255)), 1); axis.Freeze();
-        dc.DrawLine(axis, new Point(0, h - 0.5), new Point(w, h - 0.5));
-        double Y(double v) => h - Math.Min(1, v / Top) * (h - top);
-        if (_buckets.Count >= 2)
+        var ppd = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        var count = _buckets.Count;
+        var measured = new double[Math.Max(count, 2)];
+        var total = new double[Math.Max(count, 2)];
+        var estimatedFrom = -1;
+        for (var i = 0; i < count; i++)
         {
-            Geometry Area(Func<SpeedBucket, double> value)
-            {
-                var geometry = new StreamGeometry();
-                using (var g = geometry.Open())
-                {
-                    g.BeginFigure(new Point(0, h), true, true);
-                    for (var i = 0; i < _buckets.Count; i++) g.LineTo(new Point(w * i / (_buckets.Count - 1), Y(value(_buckets[i]))), true, true);
-                    g.LineTo(new Point(w, h), true, false);
-                }
-                geometry.Freeze();
-                return geometry;
-            }
-            var estimated = new LinearGradientBrush(Color.FromArgb(90, _colour.R, _colour.G, _colour.B), Color.FromArgb(8, _colour.R, _colour.G, _colour.B), 90); estimated.Freeze();
-            var estimatedEdge = new Pen(new SolidColorBrush(Color.FromArgb(200, _colour.R, _colour.G, _colour.B)), 1.2) { DashStyle = new DashStyle([3, 2], 0) }; estimatedEdge.Freeze();
-            var measured = new LinearGradientBrush(Color.FromArgb(150, _colour.R, _colour.G, _colour.B), Color.FromArgb(20, _colour.R, _colour.G, _colour.B), 90); measured.Freeze();
-            var edge = new Pen(new SolidColorBrush(_colour), 1.4); edge.Freeze();
-            if (_buckets.Any(b => b.Estimated > 0)) dc.DrawGeometry(estimated, estimatedEdge, Area(b => b.Measured + b.Estimated));
-            dc.DrawGeometry(measured, edge, Area(b => b.Measured));
+            var m = Math.Max(0, _buckets[i].Measured); var e = Math.Max(0, _buckets[i].Estimated);
+            measured[i] = m; total[i] = m + e;
+            if (e > 0.05 && estimatedFrom < 0) estimatedFrom = i;
         }
-        if (_peak > 0 && _peak <= Top)
+        if (count < 2) { measured[1] = measured[0]; total[1] = total[0]; }
+
+        // The scale: room above the data, the peak in view when it is near, rounded up to a round number.
+        var dataMax = total.Max();
+        var target = Math.Max(10, dataMax * 1.15);
+        var peakInRange = _peak > 0 && _peak <= Math.Max(dataMax * 2.5, 20);
+        if (peakInRange) target = Math.Max(target, _peak * 1.08);
+        _scaleMax = NiceCeiling(target);
+        peakInRange = peakInRange && _peak <= _scaleMax;
+
+        const double top = 14;
+        var plot = h - top;
+        var axis = new Pen(Track, 1); axis.Freeze();
+        var baseline = Snap(h - 0.5, ppd);
+        dc.DrawLine(axis, new Point(0, baseline), new Point(w, baseline));
+
+        Point[] Project(double[] values)
         {
-            var y = Y(_peak);
-            var peakColour = Color.FromArgb(170, 0x38, 0xBD, 0xF8);
-            var dash = new Pen(new SolidColorBrush(peakColour), 1) { DashStyle = new DashStyle([4, 3], 0) }; dash.Freeze();
-            dc.DrawLine(dash, new Point(0, y), new Point(w, y));
-            var text = new FormattedText(Loc.T("峰值 ", "Peak ") + Math.Round(_peak), CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-                new Typeface("Segoe UI"), 10, Label, VisualTreeHelper.GetDpi(this).PixelsPerDip);
-            dc.DrawText(text, new Point(w - text.Width - 2, Math.Max(0, y - text.Height - 1)));
+            var step = values.Length > 1 ? w / (values.Length - 1) : 0;
+            return values.Select((v, i) => new Point(i * step, top + plot - Math.Clamp(v, 0, _scaleMax) / _scaleMax * plot)).ToArray();
+        }
+        var stroke = HeatGradient(top, h, 1);
+        var fill = HeatGradient(top, h, 0.42);
+        var totalPoints = Project(total);
+        var measuredPoints = Project(measured);
+
+        if (estimatedFrom >= 0) { dc.PushOpacity(0.45); dc.DrawGeometry(fill, null, Area(totalPoints, h)); dc.Pop(); }
+        dc.DrawGeometry(fill, null, Area(measuredPoints, h));
+        var solid = new Pen(stroke, 1.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }; solid.Freeze();
+        dc.DrawGeometry(null, solid, Line(measuredPoints, 0));
+        if (estimatedFrom >= 0)
+        {
+            var dashed = new Pen(stroke, 1.5) { DashStyle = new DashStyle([2, 2], 0), DashCap = PenLineCap.Round }; dashed.Freeze();
+            dc.PushOpacity(0.8); dc.DrawGeometry(null, dashed, Line(totalPoints, Math.Max(0, estimatedFrom - 1))); dc.Pop();
+        }
+
+        if (peakInRange)
+        {
+            var y = Snap(top + plot * (1 - _peak / _scaleMax), ppd);
+            var colour = SpeedOrb.HeatColor(SpeedHeat.Heat(_peak, _redline)); colour.A = 204;
+            var pen = new Pen(new SolidColorBrush(colour), 1) { DashStyle = new DashStyle([3, 3], 0) }; pen.Freeze();
+            dc.DrawLine(pen, new Point(0, y), new Point(w, y));
+            var text = Text(Loc.T("峰值 ", "Peak ") + Speed(_peak), 10, Label, ppd, false);
+            dc.DrawText(text, new Point(w - text.WidthIncludingTrailingWhitespace, y - text.Height - 1 < 0 ? y + 2 : y - text.Height - 1));
+        }
+
+        if (_hover is { } hover && count > 0)
+        {
+            var index = count <= 1 ? 0 : Math.Clamp((int)Math.Round(hover.X / w * (count - 1)), 0, count - 1);
+            var point = totalPoints[Math.Min(index, totalPoints.Length - 1)];
+            var x = Snap(point.X, ppd);
+            var line = new Pen(Label, 1); line.Freeze();
+            dc.DrawLine(line, new Point(x, 0), new Point(x, h));
+            var dot = SpeedOrb.HeatColor(SpeedHeat.Heat(total[index], _redline));
+            dc.DrawEllipse(new SolidColorBrush(dot), new Pen(Bubble, 1.5), point, 3.5, 3.5);
+            var time = DateTimeOffset.FromUnixTimeMilliseconds(_nowMs - (count - 1 - index) * 1000L).ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+            var label = Text($"{time} · {Speed(total[index])} tok/s", 11, Label, ppd, true);
+            var bw = label.WidthIncludingTrailingWhitespace + 12;
+            var bx = Math.Clamp(x - bw / 2, 0, Math.Max(0, w - bw));
+            dc.DrawRoundedRectangle(Bubble, new Pen(Track, 1), new Rect(bx, -2, bw, label.Height + 4), 4, 4);
+            dc.DrawText(label, new Point(bx + 6, 0));
         }
     }
+
+    private static FormattedText Text(string text, double size, Brush brush, double ppd, bool strong) =>
+        new(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            new Typeface(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, strong ? FontWeights.SemiBold : FontWeights.Normal, FontStretches.Normal), size, brush, ppd);
 }
+

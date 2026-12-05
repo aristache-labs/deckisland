@@ -55,13 +55,6 @@ public sealed partial class SettingsWindow
         Target.Children.Add(OptionsCard(Loc.T("圆环", "Orbs") + "   " + orbs.Count + " / " + DeckSettings.SpeedOrbMax, Loc.T("每个圆环统计自己的来源，并有自己的样式和单位。", "Each orb counts its own sources and has its own style and unit."), OrbList(orbs)));
         Target.Children.Add(OptionsCard(Loc.T("来源：", "Sources: ") + SpeedOrbName(orb), "", SourceChecks(orb)));
         Target.Children.Add(OptionsCard(Loc.T("样式", "Style"), "", StyleCards(orb)));
-        Target.Children.Add(OptionsCard(Loc.T("效果", "Effects"), "",
-            ChoiceRow(Loc.T("强度", "Intensity"), Loc.T("光晕和动画的强度。系统关闭动画时不显示效果。", "How strong the glow and motion are. With animations off, no effects show."),
-                ProfileCombo(Loc.T("强度", "Intensity"), [Loc.T("关闭", "Off"), Loc.T("柔和", "Soft"), Loc.T("标准", "Standard"), Loc.T("最大", "Max")], (int)S.SpeedIntensity, index => Change(s => s.SpeedIntensity = (SpeedIntensity)index), width: 150)),
-            SwitchRow(Loc.T("庆祝新纪录", "Celebrate new peaks"), Loc.T("今天的速度创新高时，圆环迸出金色光芒。", "A burst of gold rays when today's speed sets a new peak."), S.SpeedCelebratePeaks, value => Change(s => s.SpeedCelebratePeaks = value)),
-            SwitchRow(Loc.T("回复脉冲", "Response pulses"), Loc.T("每完成一次回复，圆环泛起一圈波纹。", "A ring ripples out each time a response completes."), S.SpeedPulses, value => Change(s => s.SpeedPulses = value)),
-            ChoiceRow(Loc.T("预览效果", "Preview effects"), Loc.T("20 秒演示，依次经过每个档位。需要先在折叠栏上显示圆环。", "A 20-second demo that sweeps through every tier. Show the orbs on the collapsed bar first."),
-                ActionButton(Loc.T("预览效果", "Preview effects"), () => _app.PreviewSpeed()))));
     }
 
     // Changes the chosen orb, found again by its id.

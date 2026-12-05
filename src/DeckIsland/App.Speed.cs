@@ -9,12 +9,13 @@ public partial class App
     private SpeedEngine? _speed;
     private SpeedWatcher? _speedWatcher;
 
-    internal SpeedEngine Speed => _speed ??= new SpeedEngine(SpeedPrice);
+    internal SpeedEngine Speed => _speed ??= new SpeedEngine(SpeedPrice) { Enabled = id => !Settings.SpeedDisabled.Contains(id) };
+    internal int SpeedFound(string format) => _speedWatcher?.Found(format) ?? 0;
     internal int SpeedFilesWatched => _speedWatcher?.FilesWatched ?? 0;
 
     internal bool WantsSpeed => ShownSettings.Any(settings => settings.ShowsAgentSpeed(CompactStyle.Notch) || settings.ShowsAgentSpeed(CompactStyle.Capsule));
 
-    internal void EnsureSpeedWatcher() => _speedWatcher ??= new SpeedWatcher(Speed, DataLocations.Detect());
+    internal void EnsureSpeedWatcher() => _speedWatcher ??= new SpeedWatcher(Speed, DataLocations.Detect(), format => Settings.SpeedFolders.TryGetValue(format, out var folders) ? folders : null);
 
     internal void PreviewSpeed() { foreach (var deck in Decks) deck.StartSpeedDemo(); }
 

@@ -24,6 +24,8 @@ internal static class SpeedJson
         Text(line, "timestamp") is { } s && DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var t)
             ? t.ToUnixTimeMilliseconds() : null;
 
+    public static bool IsTrue(JsonElement parent, string name) => parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
+
     public static string Project(string? cwd) =>
         string.IsNullOrWhiteSpace(cwd) ? "" : Path.GetFileName(cwd.TrimEnd('\\', '/'));
 }
@@ -32,13 +34,18 @@ internal static class SpeedJson
 public sealed class ClaudeSpeedFile(SpeedEngine engine, string agentKey, bool subagent = false)
 {
     private readonly Dictionary<string, SpeedResponse> _local = [];
+    // A sub-agent file lives in <session>/subagents/; its parent is that session's own file.
+    private string? Parent => agentKey.LastIndexOf(Path.DirectorySeparatorChar + "subagents" + Path.DirectorySeparatorChar, StringComparison.Ordinal) is var at and > 0 ? agentKey[..at] + ".jsonl" : null;
+    private readonly SpeedActions _actions = new();
     private string _source = SpeedSources.ClaudeCode, _project = "", _model = "";
+    private string? _effort;
     private long? _pendingStart;
-    private bool _precise, _sourceKnown;
+    private bool _precise, _sourceKnown, _registered;
     private long _lastLine;
 
     public void Feed(string text)
     {
+        if (!_registered) { engine.SetActions(agentKey, _actions); _registered = true; }
         JsonDocument doc;
         try { doc = JsonDocument.Parse(text); } catch (JsonException) { return; }
         using (doc)
@@ -67,6 +74,9 @@ public sealed class ClaudeSpeedFile(SpeedEngine engine, string agentKey, bool su
     private void User(JsonElement line, long ts)
     {
         var message = SpeedJson.Child(line, "message");
+        if (SpeedJson.Child(message, "content") is { ValueKind: JsonValueKind.Array } blocks)
+            foreach (var block in blocks.EnumerateArray())
+                if (SpeedJson.Text(block, "type") == "tool_result" && SpeedJson.Text(block, "tool_use_id") is { } id) _actions.Result(id, ts, SpeedJson.IsTrue(block, "is_error"));
         if (Interrupted(SpeedJson.Child(message, "content")) || line.TryGetProperty("toolEndsTurn", out var ends) && ends.ValueKind == JsonValueKind.True)
         {
             _pendingStart = null; _precise = false; Phase(SpeedPhase.Idle, ts, null); return;
@@ -100,7 +110,7 @@ public sealed class ClaudeSpeedFile(SpeedEngine engine, string agentKey, bool su
         if (created)
         {
             if (engine.OwnedElsewhere(key, agentKey)) return;
-            old = new SpeedResponse(key, _source, agentKey, model, _pendingStart, ts, 0, 0, 0, 0, 0, false);
+            old = new SpeedResponse(key, _source, agentKey, model, _pendingStart, ts, 0, 0, 0, 0, 0, false) { FirstMs = ts };
             _pendingStart = null; _precise = false;
         }
         var wasFinal = old!.Final;
@@ -111,13 +121,17 @@ public sealed class ClaudeSpeedFile(SpeedEngine engine, string agentKey, bool su
         var stop = SpeedJson.Text(message, "stop_reason");
         var merged = old with
         {
-            Source = _source, Model = model, EndMs = Math.Max(old.EndMs, ts),
+            Source = _source, Model = model, EndMs = Math.Max(old.EndMs, ts), FirstMs = Math.Min(old.FirstMs ?? ts, ts),
             Input = Math.Max(old.Input, SpeedJson.Tokens(usage, "input_tokens") + cacheWrite + cacheRead),
             CacheRead = Math.Max(old.CacheRead, cacheRead), CacheWrite = Math.Max(old.CacheWrite, cacheWrite),
             CacheWrite1h = Math.Max(old.CacheWrite1h, hour), Output = Math.Max(old.Output, SpeedJson.Tokens(usage, "output_tokens")),
             Final = old.Final || stop is not null
         };
         _local[key] = merged; _model = model;
+        if ((SpeedJson.Text(line, "perTurnEffort") ?? SpeedJson.Text(line, "effort")) is { } effort) _effort = effort;
+        if (SpeedJson.Child(message, "content") is { ValueKind: JsonValueKind.Array } content)
+            foreach (var block in content.EnumerateArray())
+                if (SpeedJson.Text(block, "type") == "tool_use" && SpeedJson.Text(block, "id") is { } callId && SpeedJson.Text(block, "name") is not null) _actions.Call(callId, ts);
         engine.Upsert(merged);
         if (replay) { Touch(); return; }
         switch (stop)
@@ -149,13 +163,17 @@ public sealed class ClaudeSpeedFile(SpeedEngine engine, string agentKey, bool su
         Touch();
     }
 
-    private void Touch() => engine.SetAgent(new SpeedAgent(agentKey, _source, _project, _model, _phase, _phaseSince, _inFlight, _lastLine));
+    private void Touch() => engine.SetAgent(new SpeedAgent(agentKey, _source, _project, _model, _phase, _phaseSince, _inFlight, _lastLine) { Effort = _effort, ParentKey = Parent });
 }
 
 // One Codex rollout file.
 public sealed class CodexSpeedFile(SpeedEngine engine, string agentKey)
 {
+    private readonly SpeedActions _actions = new();
     private string _project = "", _model = "";
+    private string? _effort;
+    private long _firstOutput;
+    private bool _registered;
     private string? _threadId;
     private string _thread => _threadId ?? agentKey;
     private long? _pendingStart;
@@ -168,6 +186,7 @@ public sealed class CodexSpeedFile(SpeedEngine engine, string agentKey)
 
     public void Feed(string text)
     {
+        if (!_registered) { engine.SetActions(agentKey, _actions); _registered = true; }
         JsonDocument doc;
         try { doc = JsonDocument.Parse(text); } catch (JsonException) { return; }
         using (doc)
@@ -188,12 +207,15 @@ public sealed class CodexSpeedFile(SpeedEngine engine, string agentKey)
             else if (type == "turn_context")
             {
                 _model = SpeedJson.Text(payload, "model") ?? _model;
+                _effort = SpeedJson.Text(payload, "effort") ?? SpeedJson.Text(SpeedJson.Child(SpeedJson.Child(payload, "collaboration_mode"), "settings"), "reasoning_effort") ?? _effort;
                 if (SpeedJson.Text(payload, "cwd") is { } cwd) _project = SpeedJson.Project(cwd);
             }
-            else if (IsInput(type, inner, payload)) { if (!_streaming) { _pendingStart = ts; Phase(SpeedPhase.Generating, ts, _pendingStart); } }
+            else if (IsInput(type, inner, payload)) { Result(payload, inner, ts); if (!_streaming) { _pendingStart = ts; Phase(SpeedPhase.Generating, ts, _pendingStart); } }
             else if (IsOutput(type, inner, payload))
             {
+                if (!_streaming) _firstOutput = ts;
                 _streaming = true;
+                Call(payload, inner, ts);
                 Phase(SpeedPhase.Generating, ts, _pendingStart ?? ts);
             }
             else if (type == "token_usage_record") Modern(payload, ts);
@@ -205,6 +227,33 @@ public sealed class CodexSpeedFile(SpeedEngine engine, string agentKey)
             else if (type == "event_msg" && inner is "task_complete" or "turn_aborted") { _pendingStart = null; _streaming = false; Phase(SpeedPhase.Idle, ts, null); }
             Touch();
         }
+    }
+
+    private void Call(JsonElement payload, string? inner, long ts)
+    {
+        if (inner is "function_call" or "custom_tool_call" && SpeedJson.Text(payload, "call_id") is { } id && SpeedJson.Text(payload, "name") is not null) _actions.Call(id, ts);
+    }
+
+    // The first result of a call; failed only when the output's leading JSON object has an integer exit_code other than 0.
+    private void Result(JsonElement payload, string? inner, long ts)
+    {
+        if (inner?.EndsWith("_output", StringComparison.Ordinal) != true || SpeedJson.Text(payload, "call_id") is not { } id) return;
+        _actions.Result(id, ts, ExitFailed(SpeedJson.Child(payload, "output")));
+    }
+
+    private static bool? ExitFailed(JsonElement output)
+    {
+        var text = output.ValueKind == JsonValueKind.String ? output.GetString()
+            : output.ValueKind == JsonValueKind.Array ? output.EnumerateArray().Select(i => SpeedJson.Text(i, "type") == "input_text" ? SpeedJson.Text(i, "text") : null).FirstOrDefault(t => t is not null) : null;
+        if (text is null || !text.TrimStart().StartsWith('{')) return null;
+        try
+        {
+            var reader = new Utf8JsonReader(System.Text.Encoding.UTF8.GetBytes(text.TrimStart()));
+            if (!reader.Read()) return null;
+            using var doc = JsonDocument.ParseValue(ref reader);
+            return doc.RootElement.TryGetProperty("exit_code", out var code) && code.ValueKind == JsonValueKind.Number && code.TryGetInt64(out var value) ? value != 0 : null;
+        }
+        catch (JsonException) { return null; }
     }
 
     private static bool IsInput(string? type, string? inner, JsonElement payload) =>
@@ -221,7 +270,7 @@ public sealed class CodexSpeedFile(SpeedEngine engine, string agentKey)
         _sawModern = true;
         var key = SpeedJson.Text(payload, "response_id") ?? $"codex:{_thread}:{ts}";
         var usage = SpeedJson.Child(payload, "usage");
-        Emit(key, ts, SpeedJson.Tokens(usage, "input_tokens"), SpeedJson.Tokens(usage, "cached_input_tokens"), SpeedJson.Tokens(usage, "cache_write_input_tokens"), SpeedJson.Tokens(usage, "output_tokens"));
+        Emit(key, ts, SpeedJson.Tokens(usage, "input_tokens"), SpeedJson.Tokens(usage, "cached_input_tokens"), SpeedJson.Tokens(usage, "cache_write_input_tokens"), SpeedJson.Tokens(usage, "output_tokens"), SpeedJson.Tokens(usage, "reasoning_output_tokens"));
     }
 
     private void Legacy(JsonElement payload, long ts)
@@ -244,10 +293,10 @@ public sealed class CodexSpeedFile(SpeedEngine engine, string agentKey)
     private static (long Input, long Cached, long Output, long Total) Read(JsonElement usage) =>
         (SpeedJson.Tokens(usage, "input_tokens"), SpeedJson.Tokens(usage, "cached_input_tokens"), SpeedJson.Tokens(usage, "output_tokens"), SpeedJson.Tokens(usage, "total_tokens"));
 
-    private void Emit(string key, long ts, long input, long cached, long cacheWrite, long output)
+    private void Emit(string key, long ts, long input, long cached, long cacheWrite, long output, long reasoning = 0)
     {
         if (!engine.OwnedElsewhere(key, agentKey))
-            engine.Upsert(new SpeedResponse(key, SpeedSources.Codex, agentKey, _model, _pendingStart, ts, input, cached, cacheWrite, 0, output, true));
+            engine.Upsert(new SpeedResponse(key, SpeedSources.Codex, agentKey, _model, _pendingStart, ts, input, cached, cacheWrite, 0, output, true) { FirstMs = _streaming ? _firstOutput : null, Reasoning = reasoning });
         _pendingStart = ts; _streaming = false; Phase(SpeedPhase.Tools, ts, null);
     }
 
@@ -257,5 +306,5 @@ public sealed class CodexSpeedFile(SpeedEngine engine, string agentKey)
         _inFlight = phase == SpeedPhase.Generating ? inFlight : null;
     }
 
-    private void Touch() => engine.SetAgent(new SpeedAgent(agentKey, SpeedSources.Codex, _project, _model, _phase, _phaseSince, _inFlight, _lastLine));
+    private void Touch() => engine.SetAgent(new SpeedAgent(agentKey, SpeedSources.Codex, _project, _model, _phase, _phaseSince, _inFlight, _lastLine) { Effort = _effort });
 }

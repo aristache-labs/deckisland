@@ -21,6 +21,12 @@ if (args is ["--agent-speed"])
     Console.WriteLine($"Passed {passed} agent speed checks.");
     return;
 }
+if (args is ["--usage-history"])
+{
+    UsageHistoryTests.Run(Check);
+    Console.WriteLine($"Passed {passed} usage history checks.");
+    return;
+}
 var root = Path.Combine(Path.GetTempPath(), "DeckIsland-Tests-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(root);
 try
