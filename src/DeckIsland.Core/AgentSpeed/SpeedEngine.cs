@@ -4,7 +4,16 @@ namespace DeckIsland.Core.AgentSpeed;
 
 public static class SpeedSources
 {
-    public const string ClaudeCode = "claude-code", ClaudeDesktop = "claude-desktop", Codex = "codex";
+    public const string ClaudeCode = "claude-code", ClaudeDesktop = "claude-desktop", Codex = "codex", OpenCode = "opencode", Gemini = "gemini",
+        Antigravity = "antigravity", Kimi = "kimi", GrokBuild = "grok-build";
+
+    // The sources the page, the orbs and the settings know, with their colours.
+    public static readonly (string Id, string Name, string Colour)[] Catalog =
+    [
+        (Codex, "Codex", "#34D399"), (ClaudeCode, "Claude Code", "#FB923C"), (ClaudeDesktop, "Claude Desktop", "#A78BFA"),
+        (OpenCode, "OpenCode", "#F5B041"), (Gemini, "Gemini CLI", "#38BDF8"), (Antigravity, "Antigravity", "#EC4899"),
+        (Kimi, "Kimi Code CLI", "#E5707E"), (GrokBuild, "Grok Build", "#8892A4")
+    ];
 }
 
 public enum SpeedPhase { Idle, Generating, Tools }
@@ -30,6 +39,9 @@ public sealed record SpeedAgent(string Key, string Source, string Project, strin
 {
     // The reasoning effort the agent last logged ("medium", "high", "xhigh"...); null when it logs none.
     public string? Effort { get; init; }
+    // The effort comes from a config file only, not from what the agent logged; and the speed it runs at.
+    public bool EffortConfigured { get; init; }
+    public string? Speed { get; init; }
     // The key of the agent that started this sub-agent; null for an agent of its own.
     public string? ParentKey { get; init; }
 }
@@ -55,6 +67,8 @@ public sealed record SpeedSnapshot(double Live, double EstimatedShare, double Co
     // Agents shown as rows: the working ones and those idle ones that still have a score; and each one's performance score by agent key.
     public IReadOnlyList<SpeedAgent> Rows { get; init; } = [];
     public IReadOnlyDictionary<string, SpeedPerf> Perf { get; init; } = new Dictionary<string, SpeedPerf>();
+    // Each agent's work signals (METRICS 6.10): going in circles, repeating, how much is new, and what failed and recovered.
+    public IReadOnlyDictionary<string, global::AgentSpeed.Core.Work.WorkSignals> Signals { get; init; } = new Dictionary<string, global::AgentSpeed.Core.Work.WorkSignals>();
 
     // A made-up reading of a whole session for Preview Effects on the page: the curve of SpeedDemo `seconds` into the demo, the five
     // minutes before it as the chart's history, three sources and four agents sharing the speed, and growing totals.
@@ -76,11 +90,11 @@ public sealed record SpeedSnapshot(double Live, double EstimatedShare, double Co
             (SpeedSources.ClaudeCode, 0.15, "nova", "claude-sonnet-5-5", SpeedPhase.Generating),
             (SpeedSources.ClaudeCode, 0.08, "nova", "claude-haiku-5-5", SpeedPhase.Generating),
             (SpeedSources.ClaudeDesktop, 0.10, "deckisland", "claude-opus-5-5", seconds > 9 ? SpeedPhase.Tools : SpeedPhase.Generating),
-            ("antigravity", 0, "halo", "gemini-3.1-pro", SpeedPhase.Tools),
-            ("dsh", 0, "quasar", "deepseek-flash", SpeedPhase.Tools),
-            ("omp", 0, "meridian", "claude-opus-5-5", SpeedPhase.Tools)
+            (SpeedSources.Antigravity, 0, "halo", "gemini-3.1-pro", SpeedPhase.Tools),
+            (SpeedSources.Gemini, 0, "quasar", "gemini-3.1-flash", SpeedPhase.Tools),
+            (SpeedSources.Kimi, 0, "meridian", "kimi-k2.5", SpeedPhase.Tools)
         ];
-        var agents = shares.Select((x, i) => new SpeedAgent("demo" + i, x.Source, x.Project, x.Model, x.Phase, 0, null, 0) { Effort = i == 0 ? "xhigh" : i == 1 ? "high" : i == 2 ? "medium" : i == 3 ? "low" : "medium", ParentKey = i is 2 or 3 ? "demo1" : null }).ToList();
+        var agents = shares.Select((x, i) => new SpeedAgent("demo" + i, x.Source, x.Project, x.Model, x.Phase, 0, null, 0) { Speed = i == 0 ? "fast" : null, Effort = i == 0 ? "ultra" : i == 1 ? "high" : i == 2 ? "medium" : i == 3 ? "low" : "medium", ParentKey = i is 2 or 3 ? "demo1" : null }).ToList();
         // Made-up measures per agent, so the rows and the score card have something to show.
         var perf = agents.Select((a, i) =>
         {
@@ -95,7 +109,12 @@ public sealed record SpeedSnapshot(double Live, double EstimatedShare, double Co
         {
             [SpeedSources.Codex] = new((long)(18 * grown), (long)(9_400_000 * grown), (long)(41_000 * grown)),
             [SpeedSources.ClaudeCode] = new((long)(12 * grown), (long)(7_100_000 * grown), (long)(26_000 * grown)),
-            [SpeedSources.ClaudeDesktop] = new((long)(9 * grown), (long)(4_600_000 * grown), (long)(16_000 * grown))
+            [SpeedSources.ClaudeDesktop] = new((long)(9 * grown), (long)(4_600_000 * grown), (long)(16_000 * grown)),
+            [SpeedSources.OpenCode] = new((long)(5 * grown), (long)(900_000 * grown), (long)(2_400 * grown)),
+            [SpeedSources.Gemini] = new((long)(7 * grown), (long)(1_300_000 * grown), (long)(3_100 * grown)),
+            [SpeedSources.Antigravity] = new((long)(6 * grown), (long)(1_100_000 * grown), (long)(2_800 * grown)),
+            [SpeedSources.Kimi] = new((long)(4 * grown), (long)(700_000 * grown), (long)(1_900 * grown)),
+            [SpeedSources.GrokBuild] = new((long)(3 * grown), (long)(500_000 * grown), (long)(1_200 * grown))
         };
         var cost = new Dictionary<string, double> { [SpeedSources.Codex] = 0.9 * grown, [SpeedSources.ClaudeCode] = 4.1 * grown, [SpeedSources.ClaudeDesktop] = 2.3 * grown };
         var total = new SpeedTotals(perSource.Values.Sum(t => t.Requests), perSource.Values.Sum(t => t.Input), perSource.Values.Sum(t => t.Output));
@@ -103,7 +122,7 @@ public sealed record SpeedSnapshot(double Live, double EstimatedShare, double Co
         return new SpeedSnapshot(live, 0.4, live * 0.00001, 1, agents.Count(a => a.Phase == SpeedPhase.Generating), agents.Count(a => a.Phase == SpeedPhase.Tools),
             peak, buckets, total, 118, bySource, perSource, agents)
         {
-            Rows = agents, Perf = perf, TodayCostUsd = cost.Values.Sum(), TodayCostBySource = cost, TodayPeakAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), LiveByAgent = byAgent
+            Rows = agents, Perf = perf, Signals = new Dictionary<string, global::AgentSpeed.Core.Work.WorkSignals> { ["demo1"] = new(4, null, 0.25, 3, 1) }, TodayCostUsd = cost.Values.Sum(), TodayCostBySource = cost, TodayPeakAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), LiveByAgent = byAgent
         };
     }
 
@@ -167,6 +186,8 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
     private readonly Dictionary<string, SpeedActions> _actions = [];
     public void SetActions(string agentKey, SpeedActions actions) { lock (_gate) _actions[agentKey] = actions; }
 
+    public void RemoveAgent(string key) { lock (_gate) { _agents.Remove(key); _actions.Remove(key); } }
+
     public void SetAgent(SpeedAgent agent) { if (Enabled(agent.Source)) lock (_gate) _agents[agent.Key] = agent; }
 
     // Drop what can no longer reach today's totals or any estimate window.
@@ -225,6 +246,7 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
             var known = costSegments.Count == 0 ? 1 : KnownShare(nowMs, Wanted);
             var costBySource = today.GroupBy(r => r.Source).ToDictionary(g => g.Key, g => g.Sum(Cost));
             var perf = new Dictionary<string, SpeedPerf>();
+            var signals = new Dictionary<string, global::AgentSpeed.Core.Work.WorkSignals>();
             var rows = new List<SpeedAgent>();
             foreach (var a in _agents.Values.Where(a => Wanted(a.Source) && nowMs - a.LastLineMs <= SpeedPerfMath.WindowMs))
             {
@@ -232,12 +254,14 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
                 var sample = SpeedPerfMath.Sample(_responses.Values.Where(r => r.AgentKey == a.Key), nowMs);
                 var evaluation = SpeedPerfMath.Evaluate(a.Source, idle, sample, _actions.TryGetValue(a.Key, out var list) ? list.Copy() : [], nowMs);
                 perf[a.Key] = evaluation;
+                if (_actions.TryGetValue(a.Key, out var recent))
+                    signals[a.Key] = global::AgentSpeed.Core.Monitoring.PortWork.Signals(recent.Copy().Select(x => new global::AgentSpeed.Core.Monitoring.PortAction(x.AtMs, x.ResultMs, x.Failed) { Tool = x.Tool, Digest = x.Digest, Seeded = x.Seeded }), nowMs);
                 if (!idle || evaluation.Score is not null) rows.Add(a);
             }
             return new SpeedSnapshot(live, share, costRate, known,
                 agents.Count(a => a.Phase == SpeedPhase.Generating), agents.Count(a => a.Phase == SpeedPhase.Tools),
                 peak.Value, buckets, Totals(today), duration > 0 ? measuredToday.Sum(r => r.Output) / duration : 0, bySource, perSource, agents)
-            { Rows = rows, Perf = perf, TodayCostUsd = costBySource.Values.Sum(), TodayCostBySource = costBySource, TodayPeakAtMs = peak.At,
+            { Rows = rows, Perf = perf, Signals = signals, TodayCostUsd = costBySource.Values.Sum(), TodayCostBySource = costBySource, TodayPeakAtMs = peak.At,
               LiveByAgent = agents.ToDictionary(a => a.Key, a => Sum(segments.Where(x => x.Agent == a.Key).ToList(), nowMs - WindowMs, nowMs) is var (m, e) ? (m + e) / (WindowMs / 1000.0) : 0) };
         }
     }

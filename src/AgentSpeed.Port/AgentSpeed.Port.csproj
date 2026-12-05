@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>AgentSpeed.Core</RootNamespace>
+    <AssemblyName>AgentSpeed.Port</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="AgentSpeed.Port.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="assets\prices.json" LogicalName="AgentSpeed.Prices.json" />
+    <EmbeddedResource Include="assets\currencies.json" LogicalName="AgentSpeed.Currencies.json" />
+  </ItemGroup>
+</Project>

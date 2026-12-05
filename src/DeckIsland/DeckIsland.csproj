@@ -87,6 +87,18 @@
     </ItemGroup>
   </Target>
 
+  <!-- The release build also publishes the Claude Code status line helper (NativeAOT, win-x64) and passes the file here; it is embedded and
+       copied to the data folder only when the user turns the status line quota on (Native.StatuslineHelperSetup). -->
+  <ItemGroup Condition="'$(StatuslineHelperExe)' != '' And Exists('$(StatuslineHelperExe)')">
+    <EmbeddedResource Include="$(StatuslineHelperExe)" LogicalName="DeckIsland.Statusline.exe" />
+  </ItemGroup>
+
+  <!-- The release build publishes the traffic helper (NativeAOT, win-x64) first and passes the file here; it is embedded and installed only
+       on the user's click (Native.TrafficHelperSetup). A build without it has no helper to install. -->
+  <ItemGroup Condition="'$(TrafficHelperExe)' != '' And Exists('$(TrafficHelperExe)')">
+    <EmbeddedResource Include="$(TrafficHelperExe)" LogicalName="DeckIsland.TrafficHelper.exe" />
+  </ItemGroup>
+
   <!-- The release build publishes the sensor service first and passes its SHA-256 here: the copy downloaded when the user turns
        enhanced sensors on must match it (Native.SensorSetup). A build without it uses DeckIsland.Sensors.exe beside DeckIsland.exe. -->
   <ItemGroup Condition="'$(SensorsSha256)' != ''">

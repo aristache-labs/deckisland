@@ -16,6 +16,7 @@
     <EmbeddedResource Include="Themes\*.json" LogicalName="DeckIsland.Core.Themes.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Templates\theme-template.json" LogicalName="DeckIsland.Core.Templates.theme-template.json" />
     <ProjectReference Include="..\DeckIsland.Protocol\DeckIsland.Protocol.csproj" />
+    <ProjectReference Include="..\AgentSpeed.Port\AgentSpeed.Port.csproj" />
     <!-- Release notes for the What's new window; see ReleaseHistory. The file name is the version. -->
     <EmbeddedResource Include="..\..\releases\*.md" LogicalName="DeckIsland.Core.Releases.%(Filename)%(Extension)" />
   </ItemGroup>

@@ -33,8 +33,15 @@ public partial class MainWindow
     private Grid? _speedPageToday;
     private bool _speedPageHooked;
 
-    private static readonly (string Id, string Name, string Colour)[] SpeedSourceRows =
-        [(SpeedSources.Codex, "Codex", "#34D399"), (SpeedSources.ClaudeCode, "Claude Code", "#FB923C"), (SpeedSources.ClaudeDesktop, "Claude Desktop", "#A78BFA")];
+    private static (string Id, string Name, string Colour)[] SpeedSourceRows => SpeedSources.Catalog;
+
+    // The AI usage page provider that holds a source's quota windows; null for a source with none.
+    private static ProviderId? SpeedQuotaProvider(string id) => id switch
+    {
+        SpeedSources.Codex => ProviderId.Codex, SpeedSources.ClaudeCode or SpeedSources.ClaudeDesktop => ProviderId.Claude,
+        // The vendors whose usage the AI usage page already reads; Gemini CLI and OpenCode show no quota.
+        SpeedSources.Antigravity => ProviderId.Antigravity, SpeedSources.Kimi => ProviderId.Kimi, SpeedSources.GrokBuild => ProviderId.GrokBot, _ => null
+    };
 
     private void AgentSpeedPage_Click(object sender, RoutedEventArgs e) => SelectPage(DeckPage.AgentSpeed);
 
@@ -248,6 +255,9 @@ public partial class MainWindow
         _speedPageOrb.Set(s.Live, redline, tier);
         _speedPageOrb.InvalidateVisual();
         _speedPageCounts!.Text = Loc.T($"{s.Generating} 个生成中 · {s.InTools} 个在用工具", $"{s.Generating} generating · {s.InTools} in tools");
+        // The machine's network rate beside it while traffic is measured (METRICS 10.2).
+        if (Settings.SpeedTraffic && _app.SpeedTrafficSnapshot.MachineLive is { } net)
+            _speedPageCounts.Text += "  ·  ↓ " + AgentSpeed.Core.Traffic.TrafficFormat.Rate(net.Rx) + "  ↑ " + AgentSpeed.Core.Traffic.TrafficFormat.Rate(net.Tx);
 
         var shown = s.Buckets.Skip(Math.Max(0, s.Buckets.Count - Settings.AgentSpeedSpan)).ToList();
         _speedPageChart!.Set(shown, s.TodayPeak, redline, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
@@ -264,13 +274,6 @@ public partial class MainWindow
         var (money, symbol) = _app.SpeedMoney(usd, Shared.ConverterBaseCurrency);
         return symbol + money.ToString("0.00", CultureInfo.InvariantCulture);
     }
-
-    // Sources only Preview Effects shows: enough to see the list scroll, few enough to keep the page light.
-    private static readonly (string Id, string Name, string Colour)[] SpeedDemoSources =
-    [
-        ("dsh", "DSH", "#5B7CFA"), ("opencode", "OpenCode", "#F5B041"), ("gemini", "Gemini CLI", "#38BDF8"), ("omp", "omp", "#84CC16"),
-        ("antigravity", "Antigravity", "#EC4899"), ("workbuddy", "WorkBuddy", "#14A38B"), ("zcode", "ZCode", "#5B6CFF"), ("pi", "Pi", "#A855F7")
-    ];
 
     private Ellipse SpeedDot(string colour, double size = 7) => new() { Width = size, Height = size, Fill = UI.Brush(colour), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
 
@@ -292,36 +295,32 @@ public partial class MainWindow
             block.Children.Add(At(title, 0, 0, 2)); block.Children.Add(At(output, 0, 2, 2)); block.Children.Add(At(rate, 0, 4));
             output.Margin = new Thickness(6, 0, 0, 0);
             // The source's quota windows, read where the AI usage page reads them (Codex's rate limits, Claude's plan usage).
-            var provider = id == SpeedSources.Codex ? ProviderId.Codex : ProviderId.Claude;
-            var snapshot = Snapshots.FirstOrDefault(p => p.Id == provider);
-            var quotas = demo ? SpeedDemoQuotas(id) : snapshot?.Quotas ?? [];
+            var provider = SpeedQuotaProvider(id) ?? ProviderId.Claude;
+            var snapshot = SpeedQuotaProvider(id) is null ? null : Snapshots.FirstOrDefault(p => p.Id == provider);
+            var quotas = !demo && Settings.SpeedQuotaHidden.Contains(id) ? [] : demo ? SpeedDemoQuotas(id) : SpeedPortQuotas(id) is { Count: > 0 } fromFiles ? fromFiles : snapshot?.Quotas ?? [];
             var tips = new List<FrameworkElement>();
             for (var i = 0; i < Math.Min(2, quotas.Count); i++)
             {
                 block.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                foreach (var cell in QuotaCells(quotas[i], i, colour, provider, snapshot, demo, tips)) { Grid.SetRow(cell, i + 1); block.Children.Add(cell); }
+                foreach (var cell in QuotaCells(quotas[i], i, colour, provider, snapshot, demo, tips, id)) { Grid.SetRow(cell, i + 1); block.Children.Add(cell); }
             }
             // The whole card, from its first line to its last, is the tooltip's area: it stays open as the pointer moves over it. The window
             // under the pointer: the first for its lines and the title, the second for the lower line.
             rows.Add(SpeedHost("src:" + id, block, tips.Count == 0 ? null
                 : host => tips[tips.Count > 1 && System.Windows.Input.Mouse.GetPosition(host).Y > host.ActualHeight * 0.66 ? 1 : 0]));
         }
-        if (demo)
-            foreach (var (id, name, colour) in SpeedDemoSources)
-            {
-                var busy = id is "dsh" or "antigravity";
-                var title = new StackPanel { Orientation = Orientation.Horizontal, Children = { SpeedDot(colour), SpeedText(name, 12.5, Look.Primary) } };
-                var count = SpeedText("2.42k · " + SpeedMoneyText(0), 11, Look.Secondary);
-                var rate = SpeedText(busy ? SpeedFormat.Tokens(s.Live * 0.35) + " tok/s" : "–", 11.5, busy ? Look.Primary : Look.Secondary, busy ? FontWeights.SemiBold : FontWeights.Normal);
-                rate.TextAlignment = TextAlignment.Right; rate.HorizontalAlignment = HorizontalAlignment.Right; count.Margin = new Thickness(6, 0, 0, 0);
-                var block = SpeedSourceGrid();
-                block.Margin = new Thickness(0, 15, 0, 0);
-                block.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                block.Children.Add(At(title, 0, 0, 2)); block.Children.Add(At(count, 0, 2, 2)); block.Children.Add(At(rate, 0, 4));
-                rows.Add(SpeedHost("src:" + id, block, null));
-            }
         if (rows.Count == 0) rows.Add(SpeedEmpty(Loc.T("今天还没有记录", "Nothing recorded today")));
         SetSpeedRows(_speedPageSources!, rows, "src:");
+    }
+
+    // The windows agent-speed's readers found in this computer's files (the 5-hour and the weekly one), in the page's own terms.
+    private List<Quota> SpeedPortQuotas(string id)
+    {
+        if (_app.SpeedQuotaOf(id) is not { } snapshot) return [];
+        return [.. snapshot.Windows.Where(w => w.Kind is global::AgentSpeed.Core.Quota.QuotaWindowKind.FiveHour or global::AgentSpeed.Core.Quota.QuotaWindowKind.SevenDay)
+            .OrderBy(w => w.Minutes ?? int.MaxValue)
+            .Select(w => new Quota(w.Kind == global::AgentSpeed.Core.Quota.QuotaWindowKind.FiveHour ? "5h" : "7d", w.UsedPercent,
+                w.ResetsAtMs is { } at ? DateTimeOffset.FromUnixTimeMilliseconds(at) : null, w.Minutes))];
     }
 
     private static List<Quota> SpeedDemoQuotas(string id) => id switch
@@ -347,7 +346,7 @@ public partial class MainWindow
 
     // A quota window as agent-speed's dashboard shows it, in one tight line: 5h / 7d, a short bar, the used share, what the window
     // cost so far at API prices with what it would come to in full (≈), and when it resets.
-    private IEnumerable<FrameworkElement> QuotaCells(Quota quota, int index, string colour, ProviderId provider, ProviderSnapshot? snapshot, bool demo, List<FrameworkElement> tips)
+    private IEnumerable<FrameworkElement> QuotaCells(Quota quota, int index, string colour, ProviderId provider, ProviderSnapshot? snapshot, bool demo, List<FrameworkElement> tips, string sourceId)
     {
         var used = Math.Clamp(quota.UsedPercent, 0, 100);
         var minutes = quota.Minutes ?? (index == 0 ? 300 : 10080);
@@ -364,8 +363,14 @@ public partial class MainWindow
         // The price beside the share: this window's cost so far, and ≈ what it comes to when the share is used up.
         var price = SpeedText("", 10.5, Look.Secondary); price.Margin = new Thickness(6, 0, 0, 0); price.TextWrapping = TextWrapping.NoWrap; price.TextTrimming = TextTrimming.None;
         var from = quota.ResetAt is { } resetAt ? resetAt - TimeSpan.FromMinutes(minutes) : DateTimeOffset.Now - TimeSpan.FromMinutes(minutes);
-        var usd = demo ? used * (index == 0 ? 0.025 : 0.7) : SpeedWindowCost(provider, snapshot, from);
-        if (usd > 0)
+        var estimate = demo ? null : SpeedWindowEstimate(sourceId, minutes);
+        var usd = demo ? used * (index == 0 ? 0.025 : 0.7) : estimate is { UsedMicroUsd: > 0 } ? estimate.UsedMicroUsd / 1e6 : SpeedWindowCost(provider, snapshot, from);
+        if (estimate is { CapMicroUsd: { } cap })
+        {
+            var (spent, symbol) = _app.SpeedMoney(usd, Shared.ConverterBaseCurrency);
+            price.Text = symbol + spent.ToString("0.00", CultureInfo.InvariantCulture) + " / ≈" + _app.SpeedMoney(cap / 1e6, Shared.ConverterBaseCurrency).Amount.ToString("0.00", CultureInfo.InvariantCulture);
+        }
+        else if (usd > 0)
         {
             var (spent, symbol) = _app.SpeedMoney(usd, Shared.ConverterBaseCurrency);
             price.Text = symbol + spent.ToString("0.00", CultureInfo.InvariantCulture);
@@ -373,7 +378,7 @@ public partial class MainWindow
         }
         var reset = SpeedText(quota.ResetAt is { } at ? ResetText(at) : "", 10.5, Look.Secondary); reset.TextAlignment = TextAlignment.Right; reset.Margin = new Thickness(6, 0, 0, 0);
         foreach (var cell in new FrameworkElement[] { name, bar, share, price, reset }) cell.Margin = new Thickness(cell.Margin.Left, 3, cell.Margin.Right, 0);
-        tips.Add(QuotaTip(quota, minutes, used, usd, snapshot, demo));
+        tips.Add(QuotaTip(quota, minutes, used, usd, snapshot, demo, estimate));
         return [At(name, 0, 0), At(bar, 0, 1), At(share, 0, 2), At(price, 0, 3), At(reset, 0, 4)];
     }
 
@@ -386,7 +391,11 @@ public partial class MainWindow
 
     // A quota window's tooltip: when it resets and how far through it is, then what its used share cost at API prices here and what the
     // whole window would come to. The range is the cap the vendor's whole percent allows.
-    private FrameworkElement QuotaTip(Quota quota, int minutes, double used, double usd, ProviderSnapshot? snapshot, bool demo)
+    // The estimate of the window of the source whose length is this, when its windows are read from this computer's files.
+    private global::AgentSpeed.Core.Quota.Estimate.QuotaWindowEstimate? SpeedWindowEstimate(string sourceId, int minutes) =>
+        _app.SpeedQuotaOf(sourceId) is { } snapshot && snapshot.Windows.FirstOrDefault(w => w.Minutes == minutes) is { } window ? _app.SpeedEstimateOf(sourceId, window) : null;
+
+    private FrameworkElement QuotaTip(Quota quota, int minutes, double used, double usd, ProviderSnapshot? snapshot, bool demo, global::AgentSpeed.Core.Quota.Estimate.QuotaWindowEstimate? estimate = null)
     {
         var stack = new StackPanel { MaxWidth = 340 };
         TextBlock Line(string text, bool small = false)
@@ -403,15 +412,36 @@ public partial class MainWindow
             if (!demo && snapshot?.QuotaTime is { } updated) stack.Children.Add(Line(Loc.T("更新于 ", "Updated ") + updated.LocalDateTime.ToString("t", CultureInfo.CurrentUICulture)));
             stack.Children.Add(Line(Loc.T($"窗口已过去 {Math.Clamp(Math.Round(100 * (1 - left.TotalMinutes / minutes)), 0, 100)}%", $"{Math.Clamp(Math.Round(100 * (1 - left.TotalMinutes / minutes)), 0, 100)}% of the window has passed")));
         }
-        if (usd > 0)
+        // The estimate of agent-speed (QUOTAS 10) when it has one; otherwise what this computer's records come to and the cap the vendor's whole percent allows.
+        if (estimate is { UsedMicroUsd: > 0 } || usd > 0)
         {
             if (stack.Children.Count > 0) stack.Children.Add(new Border { Height = 1, Background = UI.Brush(Look.Hairline), Margin = new Thickness(0, 8, 0, 8) });
-            stack.Children.Add(Line(Loc.T($"在这台电脑上已用 {QuotaMoney(usd)}", $"{QuotaMoney(usd)} used on this computer")));
-            if (used >= 1)
+            var spent = estimate is { UsedMicroUsd: > 0 } ? estimate.UsedMicroUsd / 1_000_000.0 : usd;
+            stack.Children.Add(Line(Loc.T($"在这台电脑上已用 {QuotaMoney(spent)}", $"{QuotaMoney(spent)} used on this computer")));
+            if (estimate is { CapMicroUsd: { } capMicro, LowMicroUsd: { } low, HighMicroUsd: { } high })
+                stack.Children.Add(Line(Loc.T($"上限约 {QuotaMoney(capMicro / 1e6)}（范围 {SpeedMoneyText(low / 1e6)}–{SpeedMoneyText(high / 1e6)}）",
+                    $"Cap about {QuotaMoney(capMicro / 1e6)} (range {SpeedMoneyText(low / 1e6)}–{SpeedMoneyText(high / 1e6)})")));
+            else if (estimate is { HasAtLeast: true, LowMicroUsd: { } atLeast })
+                stack.Children.Add(Line(Loc.T($"上限至少 {QuotaMoney(atLeast / 1e6)}", $"Cap at least {QuotaMoney(atLeast / 1e6)}")));
+            else if (used >= 1)
             {
                 var cap = usd * 100 / used;
                 stack.Children.Add(Line(Loc.T($"上限约 {QuotaMoney(cap)}（范围 {SpeedMoneyText(usd * 100 / (used + 0.5))}–{SpeedMoneyText(usd * 100 / Math.Max(0.5, used - 0.5))}）",
                     $"Cap about {QuotaMoney(cap)} (range {SpeedMoneyText(usd * 100 / (used + 0.5))}–{SpeedMoneyText(usd * 100 / Math.Max(0.5, used - 0.5))})")));
+            }
+            if (estimate is { AccountUsedMicroUsd: { } account })
+                stack.Children.Add(Line(Loc.T($"整个账号约已用 {QuotaMoney(account / 1e6)}", $"About {QuotaMoney(account / 1e6)} used by the whole account")));
+            if (estimate is { Coverage: { } coverage, Confidence: not global::AgentSpeed.Core.Quota.Estimate.EstimateConfidence.None })
+                stack.Children.Add(Line(Loc.T($"这台电脑看到了该窗口 {Math.Round(coverage * 100)}% 的用量", $"This computer saw {Math.Round(coverage * 100)}% of this window's usage")));
+            if (estimate is { Confidence: not global::AgentSpeed.Core.Quota.Estimate.EstimateConfidence.None, Windows: > 0 } confident)
+            {
+                var level = confident.Confidence switch
+                {
+                    global::AgentSpeed.Core.Quota.Estimate.EstimateConfidence.High => Loc.T("高", "High"),
+                    global::AgentSpeed.Core.Quota.Estimate.EstimateConfidence.Medium => Loc.T("中", "Medium"),
+                    _ => Loc.T("低", "Low")
+                };
+                stack.Children.Add(Line(Loc.T($"{level}可信度 · 基于 {confident.Windows} 个窗口", $"{level} confidence · Based on {confident.Windows} window{(confident.Windows == 1 ? "" : "s")}")));
             }
             var note = Line(Loc.T("按 API 等价美元，由厂商给出的百分比和这里测得的用量估算；不是厂商公布的数字。", "Estimated in API-equivalent US dollars from the vendor's percent and the usage measured here; not a number the vendor publishes."), true);
             note.Margin = new Thickness(0, 8, 0, 0); note.Foreground = UI.Brush(Look.Tertiary);
@@ -489,7 +519,7 @@ public partial class MainWindow
             Child = new TextBlock { Text = "i", FontSize = 9, FontWeight = FontWeights.SemiBold, Foreground = UI.Brush(Look.Secondary), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
         };
         AutomationProperties.SetName(button, Loc.T("今天的费用，API 等价", "Today's cost, API-equivalent"));
-        var subscriptions = string.Join(", ", SpeedSourceRows.Where(row => Snapshots.FirstOrDefault(p => p.Id == (row.Id == SpeedSources.Codex ? ProviderId.Codex : ProviderId.Claude))?.Quotas.Count > 0).Select(row => row.Name));
+        var subscriptions = string.Join(", ", SpeedSourceRows.Where(row => SpeedQuotaProvider(row.Id) is { } quota && Snapshots.FirstOrDefault(p => p.Id == quota)?.Quotas.Count > 0).Select(row => row.Name));
         var rate = Shared.ConverterBaseCurrency == "USD" ? "" : _app.Rates.Convert(1m, "USD", Shared.ConverterBaseCurrency) is { } one
             ? "\n$1 = " + SpeedSymbol(one, Shared.ConverterBaseCurrency) + (_app.Rates.UpdatedAt is { } at ? " · " + at.LocalDateTime.ToString("d", CultureInfo.CurrentUICulture) : "") : "";
         var body = new StackPanel { MaxWidth = 300, Margin = new Thickness(12, 10, 12, 10) };

@@ -1,0 +1,5320 @@
+{
+ "version": 1,
+ "now": 1794338773000,
+ "timeZone": "Asia/Taipei",
+ "codex": [
+  {
+   "name": "weekOnly",
+   "lines": [
+    {
+     "line": {
+      "timestamp": "2026-11-10T19:11:22.318Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 23.0,
+         "window_minutes": 10080,
+         "resets_at": 1794897479
+        },
+        "secondary": null
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "source": "codex",
+    "observedMs": 1794337882318,
+    "windows": [
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 23.0,
+      "resetsAtMs": 1794897479000
+     }
+    ]
+   }
+  },
+  {
+   "name": "bothWindows",
+   "lines": [
+    {
+     "line": {
+      "timestamp": "2026-11-10T19:11:22.318Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 6.0,
+         "window_minutes": 300,
+         "resets_at": 1794354000
+        },
+        "secondary": {
+         "used_percent": 23.0,
+         "window_minutes": 10080,
+         "resets_at": 1794897479
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "source": "codex",
+    "observedMs": 1794337882318,
+    "windows": [
+     {
+      "kind": "fiveHour",
+      "name": null,
+      "minutes": 300,
+      "usedPercent": 6.0,
+      "resetsAtMs": 1794354000000
+     },
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 23.0,
+      "resetsAtMs": 1794897479000
+     }
+    ]
+   }
+  },
+  {
+   "name": "zeroWindowSkipped",
+   "lines": [
+    {
+     "line": {
+      "timestamp": "2026-11-03T11:32:36.462Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 0.0,
+         "window_minutes": 0,
+         "resets_at": 1
+        },
+        "secondary": {
+         "used_percent": 23.0,
+         "window_minutes": 10080,
+         "resets_at": 1794897479
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "source": "codex",
+    "observedMs": 1793705556462,
+    "windows": [
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 23.0,
+      "resetsAtMs": 1794897479000
+     }
+    ]
+   }
+  },
+  {
+   "name": "premiumIgnored",
+   "lines": [
+    {
+     "line": {
+      "timestamp": "2026-11-10T19:12:00Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "premium",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 23.0,
+         "window_minutes": 10080,
+         "resets_at": 1794897479
+        },
+        "secondary": null
+       }
+      }
+     }
+    }
+   ],
+   "expected": null
+  },
+  {
+   "name": "nullWindowsReplaceNothing",
+   "lines": [
+    {
+     "line": {
+      "timestamp": "2026-11-10T19:00:00Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 23.0,
+         "window_minutes": 10080,
+         "resets_at": 1794897479
+        },
+        "secondary": null
+       }
+      }
+     }
+    },
+    {
+     "line": {
+      "timestamp": "2026-11-10T19:30:00Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": null,
+        "secondary": null
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "source": "codex",
+    "observedMs": 1794337200000,
+    "windows": [
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 23.0,
+      "resetsAtMs": 1794897479000
+     }
+    ]
+   }
+  },
+  {
+   "name": "legacyResetsIn",
+   "lines": [
+    {
+     "line": {
+      "timestamp": "2025-09-01T10:00:00Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 2.0,
+         "window_minutes": 299,
+         "resets_in_seconds": 15212
+        },
+        "secondary": {
+         "used_percent": 30.5,
+         "window_minutes": 10079,
+         "resets_in_seconds": 400000
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "source": "codex",
+    "observedMs": 1756720800000,
+    "windows": [
+     {
+      "kind": "fiveHour",
+      "name": null,
+      "minutes": 300,
+      "usedPercent": 2.0,
+      "resetsAtMs": 1756736012000
+     },
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 30.5,
+      "resetsAtMs": 1757120800000
+     }
+    ]
+   }
+  },
+  {
+   "name": "newestWins",
+   "lines": [
+    {
+     "line": {
+      "timestamp": "2026-11-10T19:30:00Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 25.0,
+         "window_minutes": 10080,
+         "resets_at": 1794897479
+        },
+        "secondary": null
+       }
+      }
+     }
+    },
+    {
+     "line": {
+      "timestamp": "2026-11-10T19:00:00Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 24.0,
+         "window_minutes": 10080,
+         "resets_at": 1794897479
+        },
+        "secondary": null
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "source": "codex",
+    "observedMs": 1794339000000,
+    "windows": [
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 25.0,
+      "resetsAtMs": 1794897479000
+     }
+    ]
+   }
+  },
+  {
+   "name": "copiedIgnored",
+   "lines": [
+    {
+     "line": {
+      "timestamp": "2026-11-10T19:00:00Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 23.0,
+         "window_minutes": 10080,
+         "resets_at": 1794897479
+        },
+        "secondary": null
+       }
+      }
+     }
+    },
+    {
+     "copied": true,
+     "line": {
+      "timestamp": "2026-11-10T19:40:00Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 99.0,
+         "window_minutes": 10080,
+         "resets_at": 1794897479
+        },
+        "secondary": null
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "source": "codex",
+    "observedMs": 1794337200000,
+    "windows": [
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 23.0,
+      "resetsAtMs": 1794897479000
+     }
+    ]
+   }
+  },
+  {
+   "name": "otherLength",
+   "lines": [
+    {
+     "line": {
+      "timestamp": "2026-11-10T19:00:00Z",
+      "type": "event_msg",
+      "payload": {
+       "type": "token_count",
+       "info": {},
+       "rate_limits": {
+        "limit_id": "codex",
+        "limit_name": null,
+        "credits": {
+         "has_credits": false
+        },
+        "plan_type": "promax",
+        "primary": {
+         "used_percent": 50.0,
+         "window_minutes": 1440,
+         "resets_at": 1794400000
+        },
+        "secondary": null
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "source": "codex",
+    "observedMs": 1794337200000,
+    "windows": [
+     {
+      "kind": "other",
+      "name": null,
+      "minutes": 1440,
+      "usedPercent": 50.0,
+      "resetsAtMs": 1794400000000
+     }
+    ]
+   }
+  }
+ ],
+ "entries": [
+  {
+   "file": "zstd-ultra.bin",
+   "expected": {
+    "url": "https://claude.ai/api/organizations/0fba5d0f-43ab-4376-8ca3-f41e01ec4623/usage",
+    "observedMs": 1794338773000,
+    "windows": [
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 94.0,
+      "resetsAtMs": 1794380399589
+     },
+     {
+      "kind": "modelWeek",
+      "name": "Fable",
+      "minutes": 10080,
+      "usedPercent": 27.0,
+      "resetsAtMs": 1794380399589
+     }
+    ]
+   }
+  },
+  {
+   "file": "identity-max.bin",
+   "expected": {
+    "url": "https://claude.ai/api/organizations/0fba5d0f-43ab-4376-8ca3-f41e01ec4623/usage?skip_spend=1",
+    "observedMs": 1794338773000,
+    "windows": [
+     {
+      "kind": "fiveHour",
+      "name": null,
+      "minutes": 300,
+      "usedPercent": 23.5,
+      "resetsAtMs": 1794348000000
+     },
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 41.2,
+      "resetsAtMs": 1794618000000
+     },
+     {
+      "kind": "modelWeek",
+      "name": "Opus",
+      "minutes": 10080,
+      "usedPercent": 12.0,
+      "resetsAtMs": 1794618000000
+     }
+    ]
+   }
+  },
+  {
+   "file": "gzip-max.bin",
+   "expected": {
+    "url": "https://claude.ai/api/organizations/0fba5d0f-43ab-4376-8ca3-f41e01ec4623/usage?at_wall=1&skip_spend=1",
+    "observedMs": 1794339805000,
+    "windows": [
+     {
+      "kind": "fiveHour",
+      "name": null,
+      "minutes": 300,
+      "usedPercent": 23.5,
+      "resetsAtMs": 1794348000000
+     },
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 41.2,
+      "resetsAtMs": 1794618000000
+     },
+     {
+      "kind": "modelWeek",
+      "name": "Opus",
+      "minutes": 10080,
+      "usedPercent": 12.0,
+      "resetsAtMs": 1794618000000
+     }
+    ]
+   }
+  },
+  {
+   "file": "br-ultra.bin",
+   "expected": {
+    "url": "https://claude.ai/api/organizations/0fba5d0f-43ab-4376-8ca3-f41e01ec4623/usage?cedar_ember=1&skip_spend=1",
+    "observedMs": 1794337800000,
+    "windows": [
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 94.0,
+      "resetsAtMs": 1794380399589
+     },
+     {
+      "kind": "modelWeek",
+      "name": "Fable",
+      "minutes": 10080,
+      "usedPercent": 27.0,
+      "resetsAtMs": 1794380399589
+     }
+    ]
+   }
+  },
+  {
+   "file": "partitioned.bin",
+   "expected": {
+    "url": "https://claude.ai/api/organizations/0fba5d0f-43ab-4376-8ca3-f41e01ec4623/usage",
+    "observedMs": 1794338773000,
+    "windows": [
+     {
+      "kind": "fiveHour",
+      "name": null,
+      "minutes": 300,
+      "usedPercent": 23.5,
+      "resetsAtMs": 1794348000000
+     },
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 41.2,
+      "resetsAtMs": 1794618000000
+     },
+     {
+      "kind": "modelWeek",
+      "name": "Opus",
+      "minutes": 10080,
+      "usedPercent": 12.0,
+      "resetsAtMs": 1794618000000
+     }
+    ]
+   }
+  },
+  {
+   "file": "status-304.bin",
+   "expected": null
+  },
+  {
+   "file": "other-url.bin",
+   "expected": null
+  },
+  {
+   "file": "no-key-sha.bin",
+   "expected": {
+    "url": "https://claude.ai/api/organizations/0fba5d0f-43ab-4376-8ca3-f41e01ec4623/usage?y=1",
+    "observedMs": 1794338773000,
+    "windows": [
+     {
+      "kind": "fiveHour",
+      "name": null,
+      "minutes": 300,
+      "usedPercent": 23.5,
+      "resetsAtMs": 1794348000000
+     },
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 41.2,
+      "resetsAtMs": 1794618000000
+     },
+     {
+      "kind": "modelWeek",
+      "name": "Opus",
+      "minutes": 10080,
+      "usedPercent": 12.0,
+      "resetsAtMs": 1794618000000
+     }
+    ]
+   }
+  },
+  {
+   "file": "version-4.bin",
+   "expected": null
+  },
+  {
+   "file": "unknown-encoding.bin",
+   "expected": null
+  },
+  {
+   "file": "truncated.bin",
+   "expected": null
+  },
+  {
+   "file": "bad-magic.bin",
+   "expected": null
+  }
+ ],
+ "fileName": {
+  "key": "1/0/https://claude.ai/api/organizations/0fba5d0f-43ab-4376-8ca3-f41e01ec4623/usage",
+  "expected": "383706cf5aea4bcc_0"
+ },
+ "desktopNewest": {
+  "files": [
+   "zstd-ultra.bin",
+   "identity-max.bin",
+   "gzip-max.bin",
+   "br-ultra.bin"
+  ],
+  "mtimeMs": 1794338773000,
+  "expected": {
+   "source": "claudeDesktop",
+   "observedMs": 1794339805000,
+   "file": "gzip-max.bin",
+   "windows": [
+    {
+     "kind": "fiveHour",
+     "name": null,
+     "minutes": 300,
+     "usedPercent": 23.5,
+     "resetsAtMs": 1794348000000
+    },
+    {
+     "kind": "sevenDay",
+     "name": null,
+     "minutes": 10080,
+     "usedPercent": 41.2,
+     "resetsAtMs": 1794618000000
+    },
+    {
+     "kind": "modelWeek",
+     "name": "Opus",
+     "minutes": 10080,
+     "usedPercent": 12.0,
+     "resetsAtMs": 1794618000000
+    }
+   ]
+  }
+ },
+ "helper": [
+  {
+   "input": {
+    "rate_limits": {
+     "five_hour": {
+      "used_percentage": 6,
+      "resets_at": 1794354000
+     },
+     "seven_day": {
+      "used_percentage": 86,
+      "resets_at": 1794448800
+     }
+    }
+   },
+   "nowMs": 1794338773000,
+   "expected": {
+    "version": 1,
+    "receivedMs": 1794338773000,
+    "windows": {
+     "five_hour": {
+      "used_percentage": 6,
+      "resets_at": 1794354000
+     },
+     "seven_day": {
+      "used_percentage": 86,
+      "resets_at": 1794448800
+     }
+    }
+   },
+   "line": "5h 6% · 7d 86%"
+  },
+  {
+   "input": {
+    "rate_limits": {
+     "seven_day": {
+      "used_percentage": 83,
+      "resets_at": 1794448800
+     }
+    }
+   },
+   "nowMs": 1794338833000,
+   "expected": {
+    "version": 1,
+    "receivedMs": 1794338773000,
+    "windows": {
+     "five_hour": {
+      "used_percentage": 6,
+      "resets_at": 1794354000
+     },
+     "seven_day": {
+      "used_percentage": 86,
+      "resets_at": 1794448800
+     }
+    }
+   },
+   "line": "5h 6% · 7d 86%"
+  },
+  {
+   "input": {
+    "rate_limits": {
+     "seven_day": {
+      "used_percentage": 88,
+      "resets_at": 1794448830
+     }
+    }
+   },
+   "nowMs": 1794338893000,
+   "expected": {
+    "version": 1,
+    "receivedMs": 1794338893000,
+    "windows": {
+     "five_hour": {
+      "used_percentage": 6,
+      "resets_at": 1794354000
+     },
+     "seven_day": {
+      "used_percentage": 88,
+      "resets_at": 1794448830
+     }
+    }
+   },
+   "line": "5h 6% · 7d 88%"
+  },
+  {
+   "input": {
+    "model": {
+     "id": "claude-opus-5-5"
+    }
+   },
+   "nowMs": 1794338953000,
+   "expected": {
+    "version": 1,
+    "receivedMs": 1794338893000,
+    "windows": {
+     "five_hour": {
+      "used_percentage": 6,
+      "resets_at": 1794354000
+     },
+     "seven_day": {
+      "used_percentage": 88,
+      "resets_at": 1794448830
+     }
+    }
+   },
+   "line": "5h 6% · 7d 88%"
+  },
+  {
+   "input": {
+    "rate_limits": {
+     "five_hour": {
+      "used_percentage": 2,
+      "resets_at": 1794372000
+     }
+    }
+   },
+   "nowMs": 1794339013000,
+   "expected": {
+    "version": 1,
+    "receivedMs": 1794339013000,
+    "windows": {
+     "five_hour": {
+      "used_percentage": 2,
+      "resets_at": 1794372000
+     },
+     "seven_day": {
+      "used_percentage": 88,
+      "resets_at": 1794448830
+     }
+    }
+   },
+   "line": "5h 2% · 7d 88%"
+  },
+  {
+   "input": {
+    "rate_limits": {
+     "five_hour": {
+      "used_percentage": 40,
+      "resets_at": 1794336000
+     }
+    }
+   },
+   "nowMs": 1794339073000,
+   "expected": {
+    "version": 1,
+    "receivedMs": 1794339013000,
+    "windows": {
+     "five_hour": {
+      "used_percentage": 2,
+      "resets_at": 1794372000
+     },
+     "seven_day": {
+      "used_percentage": 88,
+      "resets_at": 1794448830
+     }
+    }
+   },
+   "line": "5h 2% · 7d 88%"
+  }
+ ],
+ "helperExpired": {
+  "stored": {
+   "version": 1,
+   "receivedMs": 1794339013000,
+   "windows": {
+    "five_hour": {
+     "used_percentage": 2,
+     "resets_at": 1794372000
+    },
+    "seven_day": {
+     "used_percentage": 88,
+     "resets_at": 1794448830
+    }
+   }
+  },
+  "nowMs": 1794372000000,
+  "line": "7d 88%"
+ },
+ "commands": {
+  "posix": [
+   [
+    "/Users/me/Library/Application Support/AgentSpeed/bin/agent-speed-statusline",
+    "'/Users/me/Library/Application Support/AgentSpeed/bin/agent-speed-statusline'"
+   ],
+   [
+    "/Users/o'neil/Library/Application Support/AgentSpeed/bin/agent-speed-statusline",
+    "'/Users/o'\\''neil/Library/Application Support/AgentSpeed/bin/agent-speed-statusline'"
+   ]
+  ],
+  "windows": [
+   [
+    "C:\\Users\\me\\AppData\\Local\\AgentSpeed\\bin\\agent-speed-statusline.exe",
+    "\"C:/Users/me/AppData/Local/AgentSpeed/bin/agent-speed-statusline.exe\""
+   ]
+  ]
+ },
+ "bridge": [
+  {
+   "name": "noFile",
+   "settings": null,
+   "sidecar": null,
+   "on": {
+    "status": "on",
+    "settings": "{\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"'/Users/me/Library/Application Support/AgentSpeed/bin/agent-speed-statusline'\"\n  }\n}\n",
+    "previous": {
+     "version": 1
+    }
+   },
+   "off": {
+    "status": "off",
+    "settings": "{}\n"
+   }
+  },
+  {
+   "name": "noStatusLine",
+   "settings": "{\n  \"env\": {},\n  \"permissions\": {\n    \"allow\": [\n      \"Bash\"\n    ]\n  },\n  \"model\": \"opus\"\n}\n",
+   "sidecar": null,
+   "on": {
+    "status": "on",
+    "settings": "{\n  \"env\": {},\n  \"permissions\": {\n    \"allow\": [\n      \"Bash\"\n    ]\n  },\n  \"model\": \"opus\",\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"'/Users/me/Library/Application Support/AgentSpeed/bin/agent-speed-statusline'\"\n  }\n}\n",
+    "previous": {
+     "version": 1
+    }
+   },
+   "off": {
+    "status": "off",
+    "settings": "{\n  \"env\": {},\n  \"permissions\": {\n    \"allow\": [\n      \"Bash\"\n    ]\n  },\n  \"model\": \"opus\"\n}\n"
+   }
+  },
+  {
+   "name": "withPadding",
+   "settings": "{\n  \"env\": {},\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"~/bin/line.sh\",\n    \"padding\": 0\n  },\n  \"model\": \"opus\"\n}\n",
+   "sidecar": null,
+   "on": {
+    "status": "on",
+    "settings": "{\n  \"env\": {},\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"'/Users/me/Library/Application Support/AgentSpeed/bin/agent-speed-statusline'\",\n    \"padding\": 0\n  },\n  \"model\": \"opus\"\n}\n",
+    "previous": {
+     "version": 1,
+     "statusLine": {
+      "type": "command",
+      "command": "~/bin/line.sh",
+      "padding": 0
+     }
+    }
+   },
+   "off": {
+    "status": "off",
+    "settings": "{\n  \"env\": {},\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"~/bin/line.sh\",\n    \"padding\": 0\n  },\n  \"model\": \"opus\"\n}\n"
+   }
+  },
+  {
+   "name": "alreadyOurs",
+   "settings": "{\n  \"env\": {},\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"'/Users/me/Library/Application Support/AgentSpeed/bin/agent-speed-statusline'\",\n    \"padding\": 0\n  },\n  \"model\": \"opus\"\n}\n",
+   "sidecar": {
+    "version": 1,
+    "statusLine": {
+     "type": "command",
+     "command": "~/bin/line.sh",
+     "padding": 0
+    }
+   },
+   "on": {
+    "status": "on",
+    "settings": "{\n  \"env\": {},\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"'/Users/me/Library/Application Support/AgentSpeed/bin/agent-speed-statusline'\",\n    \"padding\": 0\n  },\n  \"model\": \"opus\"\n}\n",
+    "previous": {
+     "version": 1,
+     "statusLine": {
+      "type": "command",
+      "command": "~/bin/line.sh",
+      "padding": 0
+     }
+    }
+   },
+   "off": {
+    "status": "off",
+    "settings": "{\n  \"env\": {},\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"~/bin/line.sh\",\n    \"padding\": 0\n  },\n  \"model\": \"opus\"\n}\n"
+   }
+  },
+  {
+   "name": "notAnObject",
+   "settings": "[1, 2]\n",
+   "sidecar": null,
+   "on": {
+    "status": "unreadable",
+    "settings": null,
+    "previous": null
+   },
+   "off": null
+  },
+  {
+   "name": "brokenJson",
+   "settings": "{\"env\": \n",
+   "sidecar": null,
+   "on": {
+    "status": "unreadable",
+    "settings": null,
+    "previous": null
+   },
+   "off": null
+  },
+  {
+   "name": "replacedByUser",
+   "settings": "{\n  \"env\": {},\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"npx ccstatusline\"\n  }\n}\n",
+   "sidecar": {
+    "version": 1
+   },
+   "on": null,
+   "off": {
+    "status": "off",
+    "settings": null
+   }
+  }
+ ],
+ "bridgeStatus": [
+  {
+   "settings": "{\n  \"env\": {},\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"'/Users/me/Library/Application Support/AgentSpeed/bin/agent-speed-statusline'\",\n    \"padding\": 0\n  },\n  \"model\": \"opus\"\n}\n",
+   "quotaFile": false,
+   "expected": "waiting"
+  },
+  {
+   "settings": "{\n  \"env\": {},\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"'/Users/me/Library/Application Support/AgentSpeed/bin/agent-speed-statusline'\",\n    \"padding\": 0\n  },\n  \"model\": \"opus\"\n}\n",
+   "quotaFile": true,
+   "expected": "ok"
+  },
+  {
+   "settings": "{\n  \"env\": {},\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"npx ccstatusline\"\n  }\n}\n",
+   "quotaFile": true,
+   "expected": "replaced"
+  },
+  {
+   "settings": "nope",
+   "quotaFile": false,
+   "expected": "unreadable"
+  }
+ ],
+ "shown": {
+  "snapshot": {
+   "source": "x",
+   "observedMs": 1794338773000,
+   "windows": [
+    {
+     "kind": "sevenDay",
+     "name": null,
+     "minutes": 10080,
+     "usedPercent": 94.0,
+     "resetsAtMs": 1794380399589
+    },
+    {
+     "kind": "modelWeek",
+     "name": "Fable",
+     "minutes": 10080,
+     "usedPercent": 27.0,
+     "resetsAtMs": 1794380399589
+    },
+    {
+     "kind": "fiveHour",
+     "name": null,
+     "minutes": 300,
+     "usedPercent": 103.4,
+     "resetsAtMs": 1794338772000
+    },
+    {
+     "kind": "other",
+     "name": null,
+     "minutes": 1440,
+     "usedPercent": 49.5,
+     "resetsAtMs": null
+    },
+    {
+     "kind": "modelWeek",
+     "name": "Opus",
+     "minutes": 10080,
+     "usedPercent": 12.0,
+     "resetsAtMs": null
+    }
+   ]
+  },
+  "expected": [
+   {
+    "label": "5h",
+    "percent": 0,
+    "bar": 0.0,
+    "resetsAtMs": null,
+    "passed": true
+   },
+   {
+    "label": "1d",
+    "percent": 50,
+    "bar": 49.5,
+    "resetsAtMs": null,
+    "passed": false
+   },
+   {
+    "label": "7d",
+    "percent": 94,
+    "bar": 94.0,
+    "resetsAtMs": 1794380399589,
+    "passed": false
+   },
+   {
+    "label": "Fable 7d",
+    "percent": 27,
+    "bar": 27.0,
+    "resetsAtMs": 1794380399589,
+    "passed": false
+   },
+   {
+    "label": "Opus 7d",
+    "percent": 12,
+    "bar": 12.0,
+    "resetsAtMs": null,
+    "passed": false
+   }
+  ]
+ },
+ "resetTexts": [
+  {
+   "resetsAtMs": 1794339073000,
+   "long": {
+    "zh-Hant": "5 分後重置",
+    "zh-Hans": "5 分钟后重置",
+    "en": "resets in 5 min",
+    "ja": "5分後にリセット"
+   },
+   "short": {
+    "zh-Hant": "5m",
+    "zh-Hans": "5m",
+    "en": "5m",
+    "ja": "5m"
+   }
+  },
+  {
+   "resetsAtMs": 1794341352000,
+   "long": {
+    "zh-Hant": "42 分後重置",
+    "zh-Hans": "42 分钟后重置",
+    "en": "resets in 42 min",
+    "ja": "42分後にリセット"
+   },
+   "short": {
+    "zh-Hant": "42m",
+    "zh-Hans": "42m",
+    "en": "42m",
+    "ja": "42m"
+   }
+  },
+  {
+   "resetsAtMs": 1794349573000,
+   "long": {
+    "zh-Hant": "3 小時後重置",
+    "zh-Hans": "3 小时后重置",
+    "en": "resets in 3 h",
+    "ja": "3時間後にリセット"
+   },
+   "short": {
+    "zh-Hant": "3h",
+    "zh-Hans": "3h",
+    "en": "3h",
+    "ja": "3h"
+   }
+  },
+  {
+   "resetsAtMs": 1794350323000,
+   "long": {
+    "zh-Hant": "3 小時 12 分後重置",
+    "zh-Hans": "3 小时 12 分后重置",
+    "en": "resets in 3 h 12 min",
+    "ja": "3時間12分後にリセット"
+   },
+   "short": {
+    "zh-Hant": "3h",
+    "zh-Hans": "3h",
+    "en": "3h",
+    "ja": "3h"
+   }
+  },
+  {
+   "resetsAtMs": 1794425113000,
+   "long": {
+    "zh-Hant": "23 小時 59 分後重置",
+    "zh-Hans": "23 小时 59 分后重置",
+    "en": "resets in 23 h 59 min",
+    "ja": "23時間59分後にリセット"
+   },
+   "short": {
+    "zh-Hant": "23h",
+    "zh-Hans": "23h",
+    "en": "23h",
+    "ja": "23h"
+   }
+  },
+  {
+   "resetsAtMs": 1794529573000,
+   "long": {
+    "zh-Hant": "週五 08:26 重置",
+    "zh-Hans": "周五 08:26 重置",
+    "en": "resets Fri 08:26",
+    "ja": "金 08:26にリセット"
+   },
+   "short": {
+    "zh-Hant": "週五",
+    "zh-Hans": "周五",
+    "en": "Fri",
+    "ja": "金"
+   }
+  },
+  {
+   "resetsAtMs": 1794939973000,
+   "long": {
+    "zh-Hant": "11/18 02:26 重置",
+    "zh-Hans": "11/18 02:26 重置",
+    "en": "resets 11/18 02:26",
+    "ja": "11/18 02:26にリセット"
+   },
+   "short": {
+    "zh-Hant": "11/18",
+    "zh-Hans": "11/18",
+    "en": "11/18",
+    "ja": "11/18"
+   }
+  }
+ ],
+ "ageTexts": [
+  {
+   "observedMs": 1794336973000,
+   "expected": {
+    "zh-Hant": null,
+    "zh-Hans": null,
+    "en": null,
+    "ja": null
+   }
+  },
+  {
+   "observedMs": 1794335173000,
+   "expected": {
+    "zh-Hant": "1 小時前更新",
+    "zh-Hans": "1 小时前更新",
+    "en": "updated 1 h ago",
+    "ja": "1時間前に更新"
+   }
+  },
+  {
+   "observedMs": 1794317233000,
+   "expected": {
+    "zh-Hant": "5 小時前更新",
+    "zh-Hans": "5 小时前更新",
+    "en": "updated 5 h ago",
+    "ja": "5時間前に更新"
+   }
+  },
+  {
+   "observedMs": 1794075973000,
+   "expected": {
+    "zh-Hant": "3 天前更新",
+    "zh-Hans": "3 天前更新",
+    "en": "updated 3 d ago",
+    "ja": "3日前に更新"
+   }
+  }
+ ],
+ "pace": [
+  {
+   "window": {
+    "kind": "fiveHour",
+    "name": null,
+    "minutes": 300,
+    "usedPercent": 10.0,
+    "resetsAtMs": 1794345973000
+   },
+   "expected": 0.6
+  },
+  {
+   "window": {
+    "kind": "sevenDay",
+    "name": null,
+    "minutes": 10080,
+    "usedPercent": 10.0,
+    "resetsAtMs": 1794943574000
+   },
+   "expected": 0.0
+  },
+  {
+   "window": {
+    "kind": "sevenDay",
+    "name": null,
+    "minutes": 10080,
+    "usedPercent": 10.0,
+    "resetsAtMs": null
+   },
+   "expected": null
+  },
+  {
+   "window": {
+    "kind": "fiveHour",
+    "name": null,
+    "minutes": 300,
+    "usedPercent": 10.0,
+    "resetsAtMs": 1794338772999
+   },
+   "expected": null
+  }
+ ],
+ "labels": [
+  [
+   {
+    "kind": "fiveHour",
+    "name": null,
+    "minutes": 300,
+    "usedPercent": 1,
+    "resetsAtMs": null
+   },
+   {
+    "zh-Hant": "5h",
+    "zh-Hans": "5h",
+    "en": "5h",
+    "ja": "5h"
+   }
+  ],
+  [
+   {
+    "kind": "sevenDay",
+    "name": null,
+    "minutes": 10080,
+    "usedPercent": 1,
+    "resetsAtMs": null
+   },
+   {
+    "zh-Hant": "7d",
+    "zh-Hans": "7d",
+    "en": "7d",
+    "ja": "7d"
+   }
+  ],
+  [
+   {
+    "kind": "modelWeek",
+    "name": "Fable",
+    "minutes": 10080,
+    "usedPercent": 1,
+    "resetsAtMs": null
+   },
+   {
+    "zh-Hant": "Fable 7d",
+    "zh-Hans": "Fable 7d",
+    "en": "Fable 7d",
+    "ja": "Fable 7d"
+   }
+  ],
+  [
+   {
+    "kind": "other",
+    "name": null,
+    "minutes": 1440,
+    "usedPercent": 1,
+    "resetsAtMs": null
+   },
+   {
+    "zh-Hant": "1d",
+    "zh-Hans": "1d",
+    "en": "1d",
+    "ja": "1d"
+   }
+  ],
+  [
+   {
+    "kind": "other",
+    "name": null,
+    "minutes": 120,
+    "usedPercent": 1,
+    "resetsAtMs": null
+   },
+   {
+    "zh-Hant": "2h",
+    "zh-Hans": "2h",
+    "en": "2h",
+    "ja": "2h"
+   }
+  ],
+  [
+   {
+    "kind": "other",
+    "name": null,
+    "minutes": 45,
+    "usedPercent": 1,
+    "resetsAtMs": null
+   },
+   {
+    "zh-Hant": "45m",
+    "zh-Hans": "45m",
+    "en": "45m",
+    "ja": "45m"
+   }
+  ],
+  [
+   {
+    "kind": "month",
+    "name": null,
+    "minutes": 43200,
+    "usedPercent": 1,
+    "resetsAtMs": null
+   },
+   {
+    "zh-Hant": "月",
+    "zh-Hans": "月",
+    "en": "mo",
+    "ja": "月"
+   }
+  ],
+  [
+   {
+    "kind": "credits",
+    "name": null,
+    "minutes": null,
+    "usedPercent": 1,
+    "resetsAtMs": null
+   },
+   {
+    "zh-Hant": "點數",
+    "zh-Hans": "积分",
+    "en": "credits",
+    "ja": "クレジット"
+   }
+  ],
+  [
+   {
+    "kind": "fiveHour",
+    "name": "Gemini",
+    "minutes": 300,
+    "usedPercent": 1,
+    "resetsAtMs": null
+   },
+   {
+    "zh-Hant": "Gemini 5h",
+    "zh-Hans": "Gemini 5h",
+    "en": "Gemini 5h",
+    "ja": "Gemini 5h"
+   }
+  ],
+  [
+   {
+    "kind": "month",
+    "name": "MCP",
+    "minutes": 43200,
+    "usedPercent": 1,
+    "resetsAtMs": null
+   },
+   {
+    "zh-Hant": "MCP 月",
+    "zh-Hans": "MCP 月",
+    "en": "MCP mo",
+    "ja": "MCP 月"
+   }
+  ]
+ ],
+ "order": {
+  "windows": [
+   {
+    "kind": "month",
+    "name": null,
+    "minutes": 43200,
+    "usedPercent": 5,
+    "resetsAtMs": null
+   },
+   {
+    "kind": "sevenDay",
+    "name": "Claude/GPT",
+    "minutes": 10080,
+    "usedPercent": 4,
+    "resetsAtMs": null
+   },
+   {
+    "kind": "credits",
+    "name": null,
+    "minutes": null,
+    "usedPercent": 3,
+    "resetsAtMs": null
+   },
+   {
+    "kind": "fiveHour",
+    "name": "Gemini",
+    "minutes": 300,
+    "usedPercent": 2,
+    "resetsAtMs": null
+   },
+   {
+    "kind": "sevenDay",
+    "name": null,
+    "minutes": 10080,
+    "usedPercent": 1,
+    "resetsAtMs": null
+   },
+   {
+    "kind": "fiveHour",
+    "name": "Claude/GPT",
+    "minutes": 300,
+    "usedPercent": 6,
+    "resetsAtMs": null
+   },
+   {
+    "kind": "other",
+    "name": null,
+    "minutes": 1440,
+    "usedPercent": 7,
+    "resetsAtMs": null
+   },
+   {
+    "kind": "sevenDay",
+    "name": "Gemini",
+    "minutes": 10080,
+    "usedPercent": 8,
+    "resetsAtMs": null
+   },
+   {
+    "kind": "fiveHour",
+    "name": null,
+    "minutes": 300,
+    "usedPercent": 9,
+    "resetsAtMs": null
+   }
+  ],
+  "expected": [
+   "5h",
+   "1d",
+   "7d",
+   "mo",
+   "credits",
+   "Claude/GPT 5h",
+   "Claude/GPT 7d",
+   "Gemini 5h",
+   "Gemini 7d"
+  ]
+ },
+ "vendors": {
+  "grokLog": {
+   "lines": [
+    "partial line",
+    "{\"ts\": \"2026-11-10T10:00:00Z\", \"msg\": \"billing: fetched credits config\", \"ctx\": {\"config\": {\"creditUsagePercent\": 12.5, \"currentPeriod\": {\"type\": \"PERIOD_TYPE_WEEKLY\", \"start\": \"2026-11-08T00:00:00Z\", \"end\": \"2026-11-15T00:00:00Z\"}}}}",
+    "{\"ts\": \"2026-11-10T12:00:00Z\", \"msg\": \"billing: fetched credits config\", \"ctx\": {\"config\": {\"isUnifiedBillingUser\": true, \"currentPeriod\": {\"type\": \"PERIOD_TYPE_MONTHLY\", \"start\": \"2026-11-01T00:00:00Z\", \"end\": \"2026-12-01T00:00:00Z\"}}}}",
+    "{\"ts\": \"2026-11-10T11:00:00Z\", \"msg\": \"other\"}"
+   ],
+   "expected": {
+    "observedMs": 1794312000000,
+    "windows": [
+     {
+      "kind": "month",
+      "name": null,
+      "minutes": 43200,
+      "usedPercent": 0.0,
+      "resetsAtMs": 1796083200000
+     }
+    ]
+   }
+  },
+  "grokApi": {
+   "body": {
+    "config": {
+     "creditUsagePercent": 64,
+     "billingPeriodEnd": "2026-11-12T00:00:00Z"
+    }
+   },
+   "expected": [
+    {
+     "kind": "sevenDay",
+     "name": null,
+     "minutes": 10080,
+     "usedPercent": 64.0,
+     "resetsAtMs": 1794441600000
+    }
+   ]
+  },
+  "grokUnknown": {
+   "config": {
+    "currentPeriod": {
+     "type": "WEEKLY"
+    }
+   },
+   "expected": []
+  },
+  "devin": {
+   "rows": [
+    [
+     "windsurf.reactSettings.cachedPlanInfoData:user-a",
+     "{\"endTimestamp\": 1790000000, \"dailyRemainingPercent\": 90, \"dailyResetAtUnix\": 1794400000, \"weeklyRemainingPercent\": 10, \"weeklyResetAtUnix\": 1794800000000}"
+    ],
+    [
+     "windsurf.reactSettings.cachedPlanInfoData:user-b",
+     "{\"endTimestamp\": 1800000000, \"dailyRemainingPercent\": 75, \"dailyResetAtUnix\": 1794400000, \"hideDailyQuota\": false, \"weeklyRemainingPercent\": 40, \"weeklyResetAtUnix\": 1794800000, \"hideWeeklyQuota\": true, \"accountIdentityText\": \"x\"}"
+    ],
+    [
+     "other",
+     "not json"
+    ]
+   ],
+   "expected": [
+    {
+     "kind": "other",
+     "name": null,
+     "minutes": 1440,
+     "usedPercent": 25.0,
+     "resetsAtMs": 1794400000000
+    }
+   ]
+  },
+  "antigravity": {
+   "body": {
+    "response": {
+     "groups": [
+      {
+       "displayName": "Gemini models",
+       "buckets": [
+        {
+         "bucketId": "gemini_5h",
+         "remainingFraction": 0.75,
+         "resetTime": "2026-11-10T22:00:00Z"
+        },
+        {
+         "window": "WEEKLY",
+         "remainingFraction": {
+          "case": "remainingFraction",
+          "value": 0.4
+         },
+         "resetTime": "2026-11-12T00:00:00Z"
+        }
+       ]
+      },
+      {
+       "displayName": "Claude and GPT (third party)",
+       "buckets": [
+        {
+         "displayName": "Five hour",
+         "remaining": {
+          "remainingFraction": 1.0
+         }
+        },
+        {
+         "bucketId": "weekly",
+         "remainingFraction": 0.1,
+         "disabled": true
+        }
+       ]
+      },
+      {
+       "displayName": "Gemini 4 Argon",
+       "buckets": [
+        {
+         "window": "7d",
+         "remainingFraction": 0.95,
+         "resetTime": 1794800000
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "expected": [
+    {
+     "kind": "fiveHour",
+     "name": "Gemini",
+     "minutes": 300,
+     "usedPercent": 25.0,
+     "resetsAtMs": 1794348000000
+    },
+    {
+     "kind": "sevenDay",
+     "name": "Gemini",
+     "minutes": 10080,
+     "usedPercent": 60.0,
+     "resetsAtMs": 1794441600000
+    },
+    {
+     "kind": "fiveHour",
+     "name": "Claude/GPT",
+     "minutes": 300,
+     "usedPercent": 0.0,
+     "resetsAtMs": null
+    },
+    {
+     "kind": "sevenDay",
+     "name": "Gemini Argon",
+     "minutes": 10080,
+     "usedPercent": 5.0,
+     "resetsAtMs": 1794800000000
+    }
+   ]
+  },
+  "antigravityStatus": {
+   "body": {
+    "userStatus": {
+     "cascadeModelConfigData": {
+      "clientModelConfigs": [
+       {
+        "label": "Gemini 3 Pro",
+        "quotaInfo": {
+         "remainingFraction": 0.6,
+         "resetTime": "2026-11-10T22:00:00Z"
+        }
+       },
+       {
+        "label": "x",
+        "quotaInfo": {}
+       }
+      ]
+     }
+    }
+   },
+   "expected": [
+    {
+     "kind": "fiveHour",
+     "name": "Gemini 3 Pro",
+     "minutes": 300,
+     "usedPercent": 40.0,
+     "resetsAtMs": 1794348000000
+    }
+   ]
+  },
+  "antigravityServers": [
+   {
+    "platform": "macos",
+    "executable": "/Applications/Antigravity.app/Contents/Resources/bin/language_server",
+    "arguments": [
+     "language_server",
+     "--standalone",
+     "--override_ide_name",
+     "antigravity",
+     "--subclient_type",
+     "hub",
+     "--https_server_port",
+     "0",
+     "--csrf_token",
+     "csrf-token-1",
+     "--app_data_dir",
+     "antigravity"
+    ],
+    "expected": true
+   },
+   {
+    "platform": "macos",
+    "executable": "/Applications/Antigravity.app/Contents/Resources/bin/language_server",
+    "arguments": [
+     "language_server"
+    ],
+    "expected": true
+   },
+   {
+    "platform": "macos",
+    "executable": "/usr/local/bin/language_server",
+    "arguments": [
+     "language_server",
+     "--stdio"
+    ],
+    "expected": false
+   },
+   {
+    "platform": "macos",
+    "executable": "/opt/lsp/language_server",
+    "arguments": [
+     "language_server",
+     "--app_data_dir",
+     "/Users/me/.gemini/antigravity"
+    ],
+    "expected": true
+   },
+   {
+    "platform": "macos",
+    "executable": "/opt/lsp/language_server",
+    "arguments": [
+     "language_server",
+     "--app_data_dir=/Users/me/.gemini/Antigravity-IDE"
+    ],
+    "expected": true
+   },
+   {
+    "platform": "macos",
+    "executable": "/opt/lsp/language_server",
+    "arguments": [
+     "language_server",
+     "--app_data_dir",
+     "/tmp/other",
+     "--name",
+     "x"
+    ],
+    "expected": false
+   },
+   {
+    "platform": "macos",
+    "executable": "/opt/lsp/language_server",
+    "arguments": [
+     "language_server",
+     "--antigravity"
+    ],
+    "expected": false
+   },
+   {
+    "platform": "macos",
+    "executable": "/Applications/Antigravity IDE.app/Contents/Resources/app/extensions/antigravity/bin/language_server_macos_arm",
+    "arguments": [
+     "language_server_macos_arm"
+    ],
+    "expected": true
+   },
+   {
+    "platform": "macos",
+    "executable": "/Users/me/.local/share/agy/language_server_macos_arm",
+    "arguments": [
+     "x",
+     "--app_data_dir",
+     "antigravity-cli"
+    ],
+    "expected": true
+   },
+   {
+    "platform": "macos",
+    "executable": "/usr/local/bin/language_serverx",
+    "arguments": [
+     "language_serverx",
+     "--app_data_dir",
+     "antigravity"
+    ],
+    "expected": false
+   },
+   {
+    "platform": "macos",
+    "executable": "/usr/local/bin/Language_Server",
+    "arguments": [
+     "Language_Server",
+     "--app_data_dir",
+     "antigravity"
+    ],
+    "expected": false
+   },
+   {
+    "platform": "windows",
+    "executable": "C:\\Users\\me\\AppData\\Local\\Programs\\Antigravity\\resources\\bin\\language_server.exe",
+    "arguments": [
+     "language_server.exe",
+     "--app_data_dir",
+     "antigravity"
+    ],
+    "expected": true
+   },
+   {
+    "platform": "windows",
+    "executable": "C:\\Tools\\LANGUAGE_SERVER.EXE",
+    "arguments": [
+     "LANGUAGE_SERVER.EXE",
+     "--app_data_dir=antigravity"
+    ],
+    "expected": true
+   },
+   {
+    "platform": "windows",
+    "executable": "C:\\Tools\\language_server.exe",
+    "arguments": [
+     "language_server.exe"
+    ],
+    "expected": false
+   }
+  ],
+  "antigravityCli": [
+   {
+    "name": "observed",
+    "stdout": "{\"status\": \"SUCCESS\", \"response\": \"group\\tbucket\\tremaining\\n\", \"num_turns\": 0, \"usage\": {\"input_tokens\": 0, \"output_tokens\": 0, \"total_tokens\": 0}, \"command\": {\"name\": \"usage\", \"data\": {\"groups\": [{\"name\": \"Gemini Models\", \"buckets\": [{\"id\": \"gemini-weekly\", \"name\": \"Weekly Limit Remaining\", \"window\": \"weekly\", \"remaining_fraction\": 0.9548, \"reset_time\": \"2026-11-21T02:28:26Z\"}]}, {\"name\": \"Claude and GPT models\", \"buckets\": [{\"id\": \"3p-weekly\", \"window\": \"weekly\", \"remaining_fraction\": 1, \"reset_time\": \"2026-11-21T08:37:43Z\"}]}]}}}\n",
+    "expected": [
+     {
+      "kind": "sevenDay",
+      "name": "Gemini",
+      "minutes": 10080,
+      "usedPercent": 4.52,
+      "resetsAtMs": 1795228106000
+     },
+     {
+      "kind": "sevenDay",
+      "name": "Claude/GPT",
+      "minutes": 10080,
+      "usedPercent": 0.0,
+      "resetsAtMs": 1795250263000
+     }
+    ]
+   },
+   {
+    "name": "mixedNames",
+    "stdout": "{\"status\": \"SUCCESS\", \"command\": {\"name\": \"usage\", \"data\": {\"groups\": [{\"displayName\": \"Gemini 4 Argon\", \"name\": \"ignored\", \"buckets\": [{\"id\": \"argon-5h\", \"remainingFraction\": 0.5, \"remaining_fraction\": 0.9, \"reset_time\": 1794800000}, {\"id\": \"argon-weekly\", \"remaining_fraction\": 0.25, \"disabled\": true}, {\"id\": \"argon-daily\", \"remaining_fraction\": 0.1}, {\"bucketId\": \"weekly\", \"id\": \"5h\", \"remaining\": {\"remainingFraction\": 0.8}}]}, \"not a group\", {\"name\": \"Gemini Models\", \"buckets\": [{\"name\": \"Five hour\", \"remaining_fraction\": \"0.5\"}]}]}}}",
+    "expected": [
+     {
+      "kind": "fiveHour",
+      "name": "Gemini Argon",
+      "minutes": 300,
+      "usedPercent": 50.0,
+      "resetsAtMs": 1794800000000
+     },
+     {
+      "kind": "sevenDay",
+      "name": "Gemini Argon",
+      "minutes": 10080,
+      "usedPercent": 20.0,
+      "resetsAtMs": null
+     }
+    ]
+   },
+   {
+    "name": "failedStatus",
+    "stdout": "{\"status\": \"ERROR\", \"response\": \"group\\tbucket\\tremaining\\n\", \"num_turns\": 0, \"usage\": {\"input_tokens\": 0, \"output_tokens\": 0, \"total_tokens\": 0}, \"command\": {\"name\": \"usage\", \"data\": {\"groups\": [{\"name\": \"Gemini Models\", \"buckets\": [{\"id\": \"gemini-weekly\", \"name\": \"Weekly Limit Remaining\", \"window\": \"weekly\", \"remaining_fraction\": 0.9548, \"reset_time\": \"2026-11-21T02:28:26Z\"}]}, {\"name\": \"Claude and GPT models\", \"buckets\": [{\"id\": \"3p-weekly\", \"window\": \"weekly\", \"remaining_fraction\": 1, \"reset_time\": \"2026-11-21T08:37:43Z\"}]}]}}}",
+    "expected": null
+   },
+   {
+    "name": "otherCommand",
+    "stdout": "{\"status\": \"SUCCESS\", \"response\": \"group\\tbucket\\tremaining\\n\", \"num_turns\": 0, \"usage\": {\"input_tokens\": 0, \"output_tokens\": 0, \"total_tokens\": 0}, \"command\": {\"name\": \"help\", \"data\": {\"groups\": [{\"name\": \"Gemini Models\", \"buckets\": [{\"id\": \"gemini-weekly\", \"name\": \"Weekly Limit Remaining\", \"window\": \"weekly\", \"remaining_fraction\": 0.9548, \"reset_time\": \"2026-11-21T02:28:26Z\"}]}, {\"name\": \"Claude and GPT models\", \"buckets\": [{\"id\": \"3p-weekly\", \"window\": \"weekly\", \"remaining_fraction\": 1, \"reset_time\": \"2026-11-21T08:37:43Z\"}]}]}}}",
+    "expected": null
+   },
+   {
+    "name": "dataNotAnObject",
+    "stdout": "{\"status\": \"SUCCESS\", \"response\": \"group\\tbucket\\tremaining\\n\", \"num_turns\": 0, \"usage\": {\"input_tokens\": 0, \"output_tokens\": 0, \"total_tokens\": 0}, \"command\": {\"name\": \"usage\", \"data\": []}}",
+    "expected": null
+   },
+   {
+    "name": "noCommand",
+    "stdout": "{\"status\": \"SUCCESS\", \"response\": \"Weekly 95%\"}",
+    "expected": null
+   },
+   {
+    "name": "noWindows",
+    "stdout": "{\"status\": \"SUCCESS\", \"response\": \"group\\tbucket\\tremaining\\n\", \"num_turns\": 0, \"usage\": {\"input_tokens\": 0, \"output_tokens\": 0, \"total_tokens\": 0}, \"command\": {\"name\": \"usage\", \"data\": {\"groups\": []}}}",
+    "expected": null
+   },
+   {
+    "name": "rootBuckets",
+    "stdout": "{\"status\": \"SUCCESS\", \"command\": {\"name\": \"usage\", \"data\": {\"buckets\": [{\"id\": \"gemini-5h\", \"remaining_fraction\": 0.6, \"reset_time\": \"2026-11-10T22:00:00Z\"}, {\"id\": \"3p-weekly\", \"remaining_fraction\": 1, \"reset_time\": \"2026-11-16T00:00:00Z\"}, {\"id\": \"other-weekly\", \"remaining_fraction\": 0.5}]}}}",
+    "expected": [
+     {
+      "kind": "fiveHour",
+      "name": "Gemini",
+      "minutes": 300,
+      "usedPercent": 40.0,
+      "resetsAtMs": 1794348000000
+     },
+     {
+      "kind": "sevenDay",
+      "name": "Claude/GPT",
+      "minutes": 10080,
+      "usedPercent": 0.0,
+      "resetsAtMs": 1794787200000
+     }
+    ]
+   },
+   {
+    "name": "notJson",
+    "stdout": "Please sign in to Antigravity: https://accounts.google.com/...\n",
+    "expected": null
+   },
+   {
+    "name": "empty",
+    "stdout": "",
+    "expected": null
+   },
+   {
+    "name": "array",
+    "stdout": "[]",
+    "expected": null
+   }
+  ],
+  "antigravityShapes": [
+   {
+    "name": "rootBucketsOnly",
+    "body": {
+     "buckets": [
+      {
+       "bucketId": "gemini-5h",
+       "remainingFraction": 0.25,
+       "resetTime": "2026-11-10T22:00:00Z"
+      },
+      {
+       "bucketId": "GEMINI_WEEKLY",
+       "remainingFraction": 0.77,
+       "resetTime": "2026-11-15T00:00:00Z"
+      },
+      {
+       "bucketId": "3p-weekly",
+       "remainingFraction": 1,
+       "resetTime": "2026-11-16T00:00:00Z"
+      },
+      {
+       "bucketId": "argon-5h",
+       "remainingFraction": 0.5
+      },
+      {
+       "bucketId": "gemini-daily",
+       "remainingFraction": 0.5
+      },
+      {
+       "bucketId": "3p-5h",
+       "remainingFraction": 0.5,
+       "disabled": true
+      },
+      {
+       "window": "5h",
+       "remainingFraction": 0.5
+      },
+      {
+       "bucketId": 7,
+       "remainingFraction": 0.5,
+       "window": "weekly"
+      },
+      "not a bucket",
+      {
+       "bucketId": "3p-weekly",
+       "remainingFraction": 0.5
+      }
+     ]
+    },
+    "expected": [
+     {
+      "kind": "fiveHour",
+      "name": "Gemini",
+      "minutes": 300,
+      "usedPercent": 75.0,
+      "resetsAtMs": 1794348000000
+     },
+     {
+      "kind": "sevenDay",
+      "name": "Gemini",
+      "minutes": 10080,
+      "usedPercent": 23.0,
+      "resetsAtMs": 1794700800000
+     },
+     {
+      "kind": "sevenDay",
+      "name": "Claude/GPT",
+      "minutes": 10080,
+      "usedPercent": 0.0,
+      "resetsAtMs": 1794787200000
+     }
+    ]
+   },
+   {
+    "name": "rootBucketsBesideGroups",
+    "body": {
+     "response": {
+      "groups": [
+       {
+        "displayName": "Gemini Models",
+        "buckets": [
+         {
+          "bucketId": "gemini-5h",
+          "remainingFraction": 0.75,
+          "resetTime": "2026-11-10T22:00:00Z"
+         }
+        ]
+       }
+      ],
+      "buckets": [
+       {
+        "bucketId": "gemini-5h",
+        "remainingFraction": 0.1,
+        "resetTime": "2026-11-10T22:00:00Z"
+       },
+       {
+        "bucketId": "gemini-weekly",
+        "remainingFraction": 0.77,
+        "resetTime": "2026-11-15T00:00:00Z"
+       },
+       {
+        "bucketId": "3p-5h",
+        "remainingFraction": 0.9,
+        "resetTime": "2026-11-11T00:00:00Z"
+       }
+      ]
+     }
+    },
+    "expected": [
+     {
+      "kind": "fiveHour",
+      "name": "Gemini",
+      "minutes": 300,
+      "usedPercent": 25.0,
+      "resetsAtMs": 1794348000000
+     },
+     {
+      "kind": "sevenDay",
+      "name": "Gemini",
+      "minutes": 10080,
+      "usedPercent": 23.0,
+      "resetsAtMs": 1794700800000
+     },
+     {
+      "kind": "fiveHour",
+      "name": "Claude/GPT",
+      "minutes": 300,
+      "usedPercent": 10.0,
+      "resetsAtMs": 1794355200000
+     }
+    ]
+   },
+   {
+    "name": "blankGroupNames",
+    "body": {
+     "groups": [
+      {
+       "displayName": "  ",
+       "buckets": [
+        {
+         "bucketId": "gemini-weekly",
+         "remainingFraction": 0.5,
+         "resetTime": "2026-11-15T00:00:00Z"
+        },
+        {
+         "bucketId": "3p-5h",
+         "remainingFraction": 0.9,
+         "resetTime": "2026-11-11T00:00:00Z"
+        },
+        {
+         "bucketId": "weekly",
+         "remainingFraction": 0.4
+        }
+       ]
+      },
+      {
+       "buckets": [
+        {
+         "bucketId": "gemini-5h",
+         "remainingFraction": 0.75,
+         "resetTime": "2026-11-10T22:00:00Z"
+        }
+       ]
+      },
+      {
+       "displayName": 5,
+       "buckets": [
+        {
+         "bucketId": "3p-weekly",
+         "remainingFraction": 1,
+         "resetTime": "2026-11-16T00:00:00Z"
+        }
+       ]
+      },
+      {
+       "displayName": "",
+       "buckets": [
+        {
+         "window": "5h",
+         "remainingFraction": 0.3
+        }
+       ]
+      }
+     ]
+    },
+    "expected": [
+     {
+      "kind": "sevenDay",
+      "name": "Gemini",
+      "minutes": 10080,
+      "usedPercent": 50.0,
+      "resetsAtMs": 1794700800000
+     },
+     {
+      "kind": "fiveHour",
+      "name": "Claude/GPT",
+      "minutes": 300,
+      "usedPercent": 10.0,
+      "resetsAtMs": 1794355200000
+     },
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 60.0,
+      "resetsAtMs": null
+     },
+     {
+      "kind": "fiveHour",
+      "name": "Gemini",
+      "minutes": 300,
+      "usedPercent": 25.0,
+      "resetsAtMs": 1794348000000
+     },
+     {
+      "kind": "sevenDay",
+      "name": "Claude/GPT",
+      "minutes": 10080,
+      "usedPercent": 0.0,
+      "resetsAtMs": 1794787200000
+     },
+     {
+      "kind": "fiveHour",
+      "name": null,
+      "minutes": 300,
+      "usedPercent": 70.0,
+      "resetsAtMs": null
+     }
+    ]
+   }
+  ],
+  "antigravityKeep": [
+   {
+    "name": "both",
+    "observedMs": 1794338773000,
+    "continues": false,
+    "body": {
+     "response": {
+      "groups": [
+       {
+        "displayName": "Gemini Models",
+        "buckets": [
+         {
+          "bucketId": "gemini-5h",
+          "remainingFraction": 0.75,
+          "resetTime": "2026-11-10T22:00:00Z"
+         },
+         {
+          "bucketId": "gemini-weekly",
+          "remainingFraction": 0.77,
+          "resetTime": "2026-11-15T00:00:00Z"
+         }
+        ]
+       },
+       {
+        "displayName": "Claude and GPT models",
+        "buckets": [
+         {
+          "bucketId": "3p-5h",
+          "remainingFraction": 1,
+          "resetTime": "2026-11-11T00:00:00Z"
+         },
+         {
+          "bucketId": "3p-weekly",
+          "remainingFraction": 1,
+          "resetTime": "2026-11-16T00:00:00Z"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "expected": {
+     "source": "antigravity",
+     "observedMs": 1794338773000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": "Gemini",
+       "minutes": 300,
+       "usedPercent": 25.0,
+       "resetsAtMs": 1794348000000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Gemini",
+       "minutes": 10080,
+       "usedPercent": 23.0,
+       "resetsAtMs": 1794700800000,
+       "observedMs": null
+      },
+      {
+       "kind": "fiveHour",
+       "name": "Claude/GPT",
+       "minutes": 300,
+       "usedPercent": 0.0,
+       "resetsAtMs": 1794355200000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Claude/GPT",
+       "minutes": 10080,
+       "usedPercent": 0.0,
+       "resetsAtMs": 1794787200000,
+       "observedMs": null
+      }
+     ]
+    },
+    "feed": [
+     {
+      "observedMs": 1794338773000,
+      "windows": [
+       {
+        "kind": "fiveHour",
+        "name": "Gemini",
+        "minutes": 300,
+        "usedPercent": 25.0,
+        "resetsAtMs": 1794348000000
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Gemini",
+        "minutes": 10080,
+        "usedPercent": 23.0,
+        "resetsAtMs": 1794700800000
+       },
+       {
+        "kind": "fiveHour",
+        "name": "Claude/GPT",
+        "minutes": 300,
+        "usedPercent": 0.0,
+        "resetsAtMs": 1794355200000
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Claude/GPT",
+        "minutes": 10080,
+        "usedPercent": 0.0,
+        "resetsAtMs": 1794787200000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "claudeOnlyKeepsGemini",
+    "observedMs": 1794342373000,
+    "continues": true,
+    "body": {
+     "response": {
+      "groups": [
+       {
+        "displayName": "Claude and GPT models",
+        "buckets": [
+         {
+          "bucketId": "3p-5h",
+          "remainingFraction": 0.9,
+          "resetTime": "2026-11-11T00:00:00Z"
+         },
+         {
+          "bucketId": "3p-weekly",
+          "remainingFraction": 0.95,
+          "resetTime": "2026-11-16T00:00:00Z"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "expected": {
+     "source": "antigravity",
+     "observedMs": 1794342373000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": "Gemini",
+       "minutes": 300,
+       "usedPercent": 25.0,
+       "resetsAtMs": 1794348000000,
+       "observedMs": 1794338773000
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Gemini",
+       "minutes": 10080,
+       "usedPercent": 23.0,
+       "resetsAtMs": 1794700800000,
+       "observedMs": 1794338773000
+      },
+      {
+       "kind": "fiveHour",
+       "name": "Claude/GPT",
+       "minutes": 300,
+       "usedPercent": 10.0,
+       "resetsAtMs": 1794355200000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Claude/GPT",
+       "minutes": 10080,
+       "usedPercent": 5.0,
+       "resetsAtMs": 1794787200000,
+       "observedMs": null
+      }
+     ]
+    },
+    "feed": [
+     {
+      "observedMs": 1794342373000,
+      "windows": [
+       {
+        "kind": "fiveHour",
+        "name": "Claude/GPT",
+        "minutes": 300,
+        "usedPercent": 10.0,
+        "resetsAtMs": 1794355200000
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Claude/GPT",
+        "minutes": 10080,
+        "usedPercent": 5.0,
+        "resetsAtMs": 1794787200000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "rootBucketsAfterGeminiFiveHourReset",
+    "observedMs": 1794349573000,
+    "continues": true,
+    "body": {
+     "buckets": [
+      {
+       "bucketId": "3p-5h",
+       "remainingFraction": 0.8,
+       "resetTime": "2026-11-11T00:00:00Z"
+      },
+      {
+       "bucketId": "3p-weekly",
+       "remainingFraction": 0.9,
+       "resetTime": "2026-11-16T00:00:00Z"
+      }
+     ]
+    },
+    "expected": {
+     "source": "antigravity",
+     "observedMs": 1794349573000,
+     "windows": [
+      {
+       "kind": "sevenDay",
+       "name": "Gemini",
+       "minutes": 10080,
+       "usedPercent": 23.0,
+       "resetsAtMs": 1794700800000,
+       "observedMs": 1794338773000
+      },
+      {
+       "kind": "fiveHour",
+       "name": "Claude/GPT",
+       "minutes": 300,
+       "usedPercent": 20.0,
+       "resetsAtMs": 1794355200000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Claude/GPT",
+       "minutes": 10080,
+       "usedPercent": 10.0,
+       "resetsAtMs": 1794787200000,
+       "observedMs": null
+      }
+     ]
+    },
+    "feed": [
+     {
+      "observedMs": 1794349573000,
+      "windows": [
+       {
+        "kind": "fiveHour",
+        "name": "Claude/GPT",
+        "minutes": 300,
+        "usedPercent": 20.0,
+        "resetsAtMs": 1794355200000
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Claude/GPT",
+        "minutes": 10080,
+        "usedPercent": 10.0,
+        "resetsAtMs": 1794787200000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "dayAfterGeminiWasSeen",
+    "observedMs": 1794425173000,
+    "continues": true,
+    "body": {
+     "response": {
+      "groups": [
+       {
+        "displayName": "Claude and GPT models",
+        "buckets": [
+         {
+          "bucketId": "3p-5h",
+          "remainingFraction": 0.9,
+          "resetTime": "2026-11-11T23:00:00Z"
+         },
+         {
+          "bucketId": "3p-weekly",
+          "remainingFraction": 0.95,
+          "resetTime": "2026-11-16T00:00:00Z"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "expected": {
+     "source": "antigravity",
+     "observedMs": 1794425173000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": "Claude/GPT",
+       "minutes": 300,
+       "usedPercent": 10.0,
+       "resetsAtMs": 1794438000000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Claude/GPT",
+       "minutes": 10080,
+       "usedPercent": 5.0,
+       "resetsAtMs": 1794787200000,
+       "observedMs": null
+      }
+     ]
+    },
+    "feed": [
+     {
+      "observedMs": 1794425173000,
+      "windows": [
+       {
+        "kind": "fiveHour",
+        "name": "Claude/GPT",
+        "minutes": 300,
+        "usedPercent": 10.0,
+        "resetsAtMs": 1794438000000
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Claude/GPT",
+        "minutes": 10080,
+        "usedPercent": 5.0,
+        "resetsAtMs": 1794787200000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "geminiBack",
+    "observedMs": 1794428773000,
+    "continues": true,
+    "body": {
+     "response": {
+      "groups": [
+       {
+        "displayName": "Gemini Models",
+        "buckets": [
+         {
+          "bucketId": "gemini-5h",
+          "remainingFraction": 0.5
+         },
+         {
+          "bucketId": "gemini-weekly",
+          "remainingFraction": 0.7,
+          "resetTime": "2026-11-15T00:00:00Z"
+         }
+        ]
+       },
+       {
+        "displayName": "Claude and GPT models",
+        "buckets": [
+         {
+          "bucketId": "3p-5h",
+          "remainingFraction": 0.9,
+          "resetTime": "2026-11-11T23:00:00Z"
+         },
+         {
+          "bucketId": "3p-weekly",
+          "remainingFraction": 0.95,
+          "resetTime": "2026-11-16T00:00:00Z"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "expected": {
+     "source": "antigravity",
+     "observedMs": 1794428773000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": "Gemini",
+       "minutes": 300,
+       "usedPercent": 50.0,
+       "resetsAtMs": null,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Gemini",
+       "minutes": 10080,
+       "usedPercent": 30.0,
+       "resetsAtMs": 1794700800000,
+       "observedMs": null
+      },
+      {
+       "kind": "fiveHour",
+       "name": "Claude/GPT",
+       "minutes": 300,
+       "usedPercent": 10.0,
+       "resetsAtMs": 1794438000000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Claude/GPT",
+       "minutes": 10080,
+       "usedPercent": 5.0,
+       "resetsAtMs": 1794787200000,
+       "observedMs": null
+      }
+     ]
+    },
+    "feed": [
+     {
+      "observedMs": 1794428773000,
+      "windows": [
+       {
+        "kind": "fiveHour",
+        "name": "Gemini",
+        "minutes": 300,
+        "usedPercent": 50.0,
+        "resetsAtMs": null
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Gemini",
+        "minutes": 10080,
+        "usedPercent": 30.0,
+        "resetsAtMs": 1794700800000
+       },
+       {
+        "kind": "fiveHour",
+        "name": "Claude/GPT",
+        "minutes": 300,
+        "usedPercent": 10.0,
+        "resetsAtMs": 1794438000000
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Claude/GPT",
+        "minutes": 10080,
+        "usedPercent": 5.0,
+        "resetsAtMs": 1794787200000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "unknownResetKeptInItsGroup",
+    "observedMs": 1794432373000,
+    "continues": true,
+    "body": {
+     "response": {
+      "groups": [
+       {
+        "displayName": "Gemini Models",
+        "buckets": [
+         {
+          "bucketId": "gemini-weekly",
+          "remainingFraction": 0.6,
+          "resetTime": "2026-11-15T00:00:00Z"
+         }
+        ]
+       },
+       {
+        "displayName": "Claude and GPT models",
+        "buckets": [
+         {
+          "bucketId": "3p-5h",
+          "remainingFraction": 0.9,
+          "resetTime": "2026-11-11T23:00:00Z"
+         },
+         {
+          "bucketId": "3p-weekly",
+          "remainingFraction": 0.95,
+          "resetTime": "2026-11-16T00:00:00Z"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "expected": {
+     "source": "antigravity",
+     "observedMs": 1794432373000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": "Gemini",
+       "minutes": 300,
+       "usedPercent": 50.0,
+       "resetsAtMs": null,
+       "observedMs": 1794428773000
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Gemini",
+       "minutes": 10080,
+       "usedPercent": 40.0,
+       "resetsAtMs": 1794700800000,
+       "observedMs": null
+      },
+      {
+       "kind": "fiveHour",
+       "name": "Claude/GPT",
+       "minutes": 300,
+       "usedPercent": 10.0,
+       "resetsAtMs": 1794438000000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Claude/GPT",
+       "minutes": 10080,
+       "usedPercent": 5.0,
+       "resetsAtMs": 1794787200000,
+       "observedMs": null
+      }
+     ]
+    },
+    "feed": [
+     {
+      "observedMs": 1794432373000,
+      "windows": [
+       {
+        "kind": "sevenDay",
+        "name": "Gemini",
+        "minutes": 10080,
+        "usedPercent": 40.0,
+        "resetsAtMs": 1794700800000
+       },
+       {
+        "kind": "fiveHour",
+        "name": "Claude/GPT",
+        "minutes": 300,
+        "usedPercent": 10.0,
+        "resetsAtMs": 1794438000000
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Claude/GPT",
+        "minutes": 10080,
+        "usedPercent": 5.0,
+        "resetsAtMs": 1794787200000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "afterARoundThatFailed",
+    "observedMs": 1794435973000,
+    "continues": false,
+    "body": {
+     "response": {
+      "groups": [
+       {
+        "displayName": "Claude and GPT models",
+        "buckets": [
+         {
+          "bucketId": "3p-5h",
+          "remainingFraction": 0.9,
+          "resetTime": "2026-11-11T23:00:00Z"
+         },
+         {
+          "bucketId": "3p-weekly",
+          "remainingFraction": 0.95,
+          "resetTime": "2026-11-16T00:00:00Z"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "expected": {
+     "source": "antigravity",
+     "observedMs": 1794435973000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": "Claude/GPT",
+       "minutes": 300,
+       "usedPercent": 10.0,
+       "resetsAtMs": 1794438000000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Claude/GPT",
+       "minutes": 10080,
+       "usedPercent": 5.0,
+       "resetsAtMs": 1794787200000,
+       "observedMs": null
+      }
+     ]
+    },
+    "feed": [
+     {
+      "observedMs": 1794435973000,
+      "windows": [
+       {
+        "kind": "fiveHour",
+        "name": "Claude/GPT",
+        "minutes": 300,
+        "usedPercent": 10.0,
+        "resetsAtMs": 1794438000000
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Claude/GPT",
+        "minutes": 10080,
+        "usedPercent": 5.0,
+        "resetsAtMs": 1794787200000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "noWindowsKeepsNothing",
+    "observedMs": 1794439573000,
+    "continues": true,
+    "body": {
+     "response": {
+      "groups": []
+     }
+    },
+    "expected": {
+     "source": "antigravity",
+     "observedMs": 1794439573000,
+     "windows": []
+    },
+    "feed": []
+   },
+   {
+    "name": "claudeListedFirst",
+    "observedMs": 1794443173000,
+    "continues": true,
+    "body": {
+     "response": {
+      "groups": [
+       {
+        "displayName": "Claude and GPT models",
+        "buckets": [
+         {
+          "bucketId": "3p-5h",
+          "remainingFraction": 0.9,
+          "resetTime": "2026-11-11T23:00:00Z"
+         },
+         {
+          "bucketId": "3p-weekly",
+          "remainingFraction": 0.95,
+          "resetTime": "2026-11-16T00:00:00Z"
+         }
+        ]
+       },
+       {
+        "displayName": "Gemini Models",
+        "buckets": [
+         {
+          "bucketId": "gemini-5h",
+          "remainingFraction": 0.4,
+          "resetTime": "2026-11-12T03:00:00Z"
+         },
+         {
+          "bucketId": "gemini-weekly",
+          "remainingFraction": 0.5,
+          "resetTime": "2026-11-15T00:00:00Z"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "expected": {
+     "source": "antigravity",
+     "observedMs": 1794443173000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": "Claude/GPT",
+       "minutes": 300,
+       "usedPercent": 10.0,
+       "resetsAtMs": 1794438000000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Claude/GPT",
+       "minutes": 10080,
+       "usedPercent": 5.0,
+       "resetsAtMs": 1794787200000,
+       "observedMs": null
+      },
+      {
+       "kind": "fiveHour",
+       "name": "Gemini",
+       "minutes": 300,
+       "usedPercent": 60.0,
+       "resetsAtMs": 1794452400000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Gemini",
+       "minutes": 10080,
+       "usedPercent": 50.0,
+       "resetsAtMs": 1794700800000,
+       "observedMs": null
+      }
+     ]
+    },
+    "feed": [
+     {
+      "observedMs": 1794443173000,
+      "windows": [
+       {
+        "kind": "fiveHour",
+        "name": "Claude/GPT",
+        "minutes": 300,
+        "usedPercent": 10.0,
+        "resetsAtMs": 1794438000000
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Claude/GPT",
+        "minutes": 10080,
+        "usedPercent": 5.0,
+        "resetsAtMs": 1794787200000
+       },
+       {
+        "kind": "fiveHour",
+        "name": "Gemini",
+        "minutes": 300,
+        "usedPercent": 60.0,
+        "resetsAtMs": 1794452400000
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Gemini",
+        "minutes": 10080,
+        "usedPercent": 50.0,
+        "resetsAtMs": 1794700800000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "geminiKeptAfterClaude",
+    "observedMs": 1794443473000,
+    "continues": true,
+    "body": {
+     "response": {
+      "groups": [
+       {
+        "displayName": "Claude and GPT models",
+        "buckets": [
+         {
+          "bucketId": "3p-5h",
+          "remainingFraction": 0.9,
+          "resetTime": "2026-11-11T23:00:00Z"
+         },
+         {
+          "bucketId": "3p-weekly",
+          "remainingFraction": 0.95,
+          "resetTime": "2026-11-16T00:00:00Z"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "expected": {
+     "source": "antigravity",
+     "observedMs": 1794443473000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": "Claude/GPT",
+       "minutes": 300,
+       "usedPercent": 10.0,
+       "resetsAtMs": 1794438000000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Claude/GPT",
+       "minutes": 10080,
+       "usedPercent": 5.0,
+       "resetsAtMs": 1794787200000,
+       "observedMs": null
+      },
+      {
+       "kind": "fiveHour",
+       "name": "Gemini",
+       "minutes": 300,
+       "usedPercent": 60.0,
+       "resetsAtMs": 1794452400000,
+       "observedMs": 1794443173000
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Gemini",
+       "minutes": 10080,
+       "usedPercent": 50.0,
+       "resetsAtMs": 1794700800000,
+       "observedMs": 1794443173000
+      }
+     ]
+    },
+    "feed": [
+     {
+      "observedMs": 1794443473000,
+      "windows": [
+       {
+        "kind": "fiveHour",
+        "name": "Claude/GPT",
+        "minutes": 300,
+        "usedPercent": 10.0,
+        "resetsAtMs": 1794438000000
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Claude/GPT",
+        "minutes": 10080,
+        "usedPercent": 5.0,
+        "resetsAtMs": 1794787200000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "threeGroups",
+    "observedMs": 1794446773000,
+    "continues": false,
+    "body": {
+     "response": {
+      "groups": [
+       {
+        "displayName": "Gemini Models",
+        "buckets": [
+         {
+          "bucketId": "gemini-5h",
+          "remainingFraction": 0.4,
+          "resetTime": "2026-11-12T03:00:00Z"
+         }
+        ]
+       },
+       {
+        "displayName": "Gemini 4 Argon",
+        "buckets": [
+         {
+          "bucketId": "argon-weekly",
+          "remainingFraction": 0.9,
+          "resetTime": "2026-11-14T00:00:00Z"
+         }
+        ]
+       },
+       {
+        "displayName": "Claude and GPT models",
+        "buckets": [
+         {
+          "bucketId": "3p-5h",
+          "remainingFraction": 0.9,
+          "resetTime": "2026-11-11T23:00:00Z"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "expected": {
+     "source": "antigravity",
+     "observedMs": 1794446773000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": "Gemini",
+       "minutes": 300,
+       "usedPercent": 60.0,
+       "resetsAtMs": 1794452400000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Gemini Argon",
+       "minutes": 10080,
+       "usedPercent": 10.0,
+       "resetsAtMs": 1794614400000,
+       "observedMs": null
+      },
+      {
+       "kind": "fiveHour",
+       "name": "Claude/GPT",
+       "minutes": 300,
+       "usedPercent": 10.0,
+       "resetsAtMs": 1794438000000,
+       "observedMs": null
+      }
+     ]
+    },
+    "feed": [
+     {
+      "observedMs": 1794446773000,
+      "windows": [
+       {
+        "kind": "fiveHour",
+        "name": "Gemini",
+        "minutes": 300,
+        "usedPercent": 60.0,
+        "resetsAtMs": 1794452400000
+       },
+       {
+        "kind": "sevenDay",
+        "name": "Gemini Argon",
+        "minutes": 10080,
+        "usedPercent": 10.0,
+        "resetsAtMs": 1794614400000
+       },
+       {
+        "kind": "fiveHour",
+        "name": "Claude/GPT",
+        "minutes": 300,
+        "usedPercent": 10.0,
+        "resetsAtMs": 1794438000000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "orderChangedArgonAfterGemini",
+    "observedMs": 1794447073000,
+    "continues": true,
+    "body": {
+     "response": {
+      "groups": [
+       {
+        "displayName": "Claude and GPT models",
+        "buckets": [
+         {
+          "bucketId": "3p-5h",
+          "remainingFraction": 0.85,
+          "resetTime": "2026-11-11T23:00:00Z"
+         }
+        ]
+       },
+       {
+        "displayName": "Gemini Models",
+        "buckets": [
+         {
+          "bucketId": "gemini-5h",
+          "remainingFraction": 0.3,
+          "resetTime": "2026-11-12T03:00:00Z"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "expected": {
+     "source": "antigravity",
+     "observedMs": 1794447073000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": "Claude/GPT",
+       "minutes": 300,
+       "usedPercent": 15.0,
+       "resetsAtMs": 1794438000000,
+       "observedMs": null
+      },
+      {
+       "kind": "fiveHour",
+       "name": "Gemini",
+       "minutes": 300,
+       "usedPercent": 70.0,
+       "resetsAtMs": 1794452400000,
+       "observedMs": null
+      },
+      {
+       "kind": "sevenDay",
+       "name": "Gemini Argon",
+       "minutes": 10080,
+       "usedPercent": 10.0,
+       "resetsAtMs": 1794614400000,
+       "observedMs": 1794446773000
+      }
+     ]
+    },
+    "feed": [
+     {
+      "observedMs": 1794447073000,
+      "windows": [
+       {
+        "kind": "fiveHour",
+        "name": "Claude/GPT",
+        "minutes": 300,
+        "usedPercent": 15.0,
+        "resetsAtMs": 1794438000000
+       },
+       {
+        "kind": "fiveHour",
+        "name": "Gemini",
+        "minutes": 300,
+        "usedPercent": 70.0,
+        "resetsAtMs": 1794452400000
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "agyVersions": [
+   {
+    "text": "1.5.9\n",
+    "version": [
+     1,
+     5,
+     9
+    ],
+    "supported": true
+   },
+   {
+    "text": "1.1.11",
+    "version": [
+     1,
+     1,
+     11
+    ],
+    "supported": true
+   },
+   {
+    "text": "1.1.10",
+    "version": [
+     1,
+     1,
+     10
+    ],
+    "supported": false
+   },
+   {
+    "text": "1.10.0",
+    "version": [
+     1,
+     10,
+     0
+    ],
+    "supported": true
+   },
+   {
+    "text": "  2.0.0  ",
+    "version": [
+     2,
+     0,
+     0
+    ],
+    "supported": true
+   },
+   {
+    "text": "1.2",
+    "version": null,
+    "supported": false
+   },
+   {
+    "text": "v1.5.9",
+    "version": null,
+    "supported": false
+   },
+   {
+    "text": "agy 1.5.9",
+    "version": null,
+    "supported": false
+   },
+   {
+    "text": "1.5.9-beta",
+    "version": null,
+    "supported": false
+   },
+   {
+    "text": "1.5.9\n1.6.0",
+    "version": null,
+    "supported": false
+   },
+   {
+    "text": "",
+    "version": null,
+    "supported": false
+   },
+   {
+    "text": "1.5.x",
+    "version": null,
+    "supported": false
+   }
+  ],
+  "kimiCurrent": {
+   "body": {
+    "usages": {
+     "limit_5h": {
+      "used_ratio": 0.25,
+      "reset_time": "2026-11-10T22:00:00Z"
+     },
+     "limit_7d": {
+      "used_ratio": 0.5,
+      "reset_time": "2026-11-12T00:00:00Z"
+     },
+     "limit_month_total": {
+      "used_ratio": 0.125,
+      "reset_time": "2026-12-01T00:00:00Z"
+     },
+     "limit_month": {
+      "used_ratio": 0.9
+     }
+    }
+   },
+   "expected": [
+    {
+     "kind": "fiveHour",
+     "name": null,
+     "minutes": 300,
+     "usedPercent": 25.0,
+     "resetsAtMs": 1794348000000
+    },
+    {
+     "kind": "sevenDay",
+     "name": null,
+     "minutes": 10080,
+     "usedPercent": 50.0,
+     "resetsAtMs": 1794441600000
+    },
+    {
+     "kind": "month",
+     "name": null,
+     "minutes": 43200,
+     "usedPercent": 12.5,
+     "resetsAtMs": 1796083200000
+    }
+   ]
+  },
+  "kimiLegacy": {
+   "body": {
+    "limits": [
+     {
+      "window": {
+       "duration": "300",
+       "timeUnit": "TIME_UNIT_MINUTE"
+      },
+      "detail": {
+       "limit": "200",
+       "remaining": "150",
+       "resetTime": "2026-11-10T22:00:00Z"
+      }
+     },
+     {
+      "window": {
+       "duration": 1,
+       "timeUnit": "TIME_UNIT_DAY"
+      },
+      "detail": {
+       "limit": 100,
+       "used": 10
+      }
+     }
+    ],
+    "usage": {
+     "limit": "2048",
+     "used": "512",
+     "reset_at": "2026-11-12T00:00:00Z"
+    }
+   },
+   "expected": [
+    {
+     "kind": "fiveHour",
+     "name": null,
+     "minutes": 300,
+     "usedPercent": 25.0,
+     "resetsAtMs": 1794348000000
+    },
+    {
+     "kind": "other",
+     "name": null,
+     "minutes": 1440,
+     "usedPercent": 10.0,
+     "resetsAtMs": null
+    },
+    {
+     "kind": "sevenDay",
+     "name": null,
+     "minutes": 10080,
+     "usedPercent": 25.0,
+     "resetsAtMs": 1794441600000
+    }
+   ]
+  },
+  "geminiProject": {
+   "body": {
+    "cloudaicompanionProject": {
+     "id": "proj-123"
+    }
+   },
+   "expected": "proj-123"
+  },
+  "gemini": {
+   "body": {
+    "buckets": [
+     {
+      "modelId": "gemini-3-pro",
+      "remainingFraction": 0.8,
+      "resetTime": "2026-11-12T00:00:00Z"
+     },
+     {
+      "modelId": "gemini-3-pro-preview",
+      "remainingFraction": 0.6,
+      "resetTime": "2026-11-12T00:00:00Z"
+     },
+     {
+      "modelId": "gemini-3-flash",
+      "remainingFraction": 1.0,
+      "resetTime": "2026-11-12T00:00:00Z"
+     },
+     {
+      "modelId": "gemini-3-flash-lite",
+      "remainingFraction": 0.95
+     },
+     {
+      "modelId": "imagen-4",
+      "remainingFraction": 0.5
+     }
+    ]
+   },
+   "expected": [
+    {
+     "kind": "other",
+     "name": "Pro",
+     "minutes": 1440,
+     "usedPercent": 40.0,
+     "resetsAtMs": 1794441600000
+    },
+    {
+     "kind": "other",
+     "name": "Flash",
+     "minutes": 1440,
+     "usedPercent": 0.0,
+     "resetsAtMs": 1794441600000
+    },
+    {
+     "kind": "other",
+     "name": "Flash Lite",
+     "minutes": 1440,
+     "usedPercent": 5.0,
+     "resetsAtMs": null
+    },
+    {
+     "kind": "other",
+     "name": "imagen-4",
+     "minutes": 1440,
+     "usedPercent": 50.0,
+     "resetsAtMs": null
+    }
+   ]
+  },
+  "droidEnv": [
+   [
+    "# comment\nOTHER=1\nexport FACTORY_API_KEY=\"fk-abc\"\n",
+    "fk-abc"
+   ],
+   [
+    "FACTORY_API_KEY=fk-plain",
+    "fk-plain"
+   ],
+   [
+    "NOPE=1",
+    null
+   ]
+  ],
+  "droid": {
+   "body": {
+    "limits": {
+     "standard": {
+      "fiveHour": {
+       "usedPercent": 20,
+       "secondsRemaining": 3600
+      },
+      "weekly": {
+       "usedPercent": 55,
+       "windowEnd": 1794800000
+      },
+      "monthly": {
+       "usedPercent": 70,
+       "windowEnd": "2026-11-01T00:00:00Z"
+      }
+     },
+     "core": {
+      "weekly": {
+       "usedPercent": 5,
+       "windowEnd": 1794800000000
+      }
+     }
+    }
+   },
+   "nowMs": 1794338773000,
+   "expected": [
+    {
+     "kind": "fiveHour",
+     "name": null,
+     "minutes": 300,
+     "usedPercent": 20.0,
+     "resetsAtMs": 1794342373000
+    },
+    {
+     "kind": "sevenDay",
+     "name": null,
+     "minutes": 10080,
+     "usedPercent": 55.0,
+     "resetsAtMs": 1794800000000
+    },
+    {
+     "kind": "month",
+     "name": null,
+     "minutes": 43200,
+     "usedPercent": 0.0,
+     "resetsAtMs": null
+    },
+    {
+     "kind": "sevenDay",
+     "name": "Core",
+     "minutes": 10080,
+     "usedPercent": 5.0,
+     "resetsAtMs": 1794800000000
+    }
+   ]
+  },
+  "zcode": {
+   "body": {
+    "success": true,
+    "code": 200,
+    "data": {
+     "limits": [
+      {
+       "type": "TOKENS_LIMIT",
+       "unit": 3,
+       "number": 5,
+       "percentage": 30,
+       "nextResetTime": 1794345973000
+      },
+      {
+       "type": "TOKENS_LIMIT",
+       "unit": 6,
+       "number": 1,
+       "usage": 1000,
+       "currentValue": 250,
+       "percentage": 99,
+       "nextResetTime": 1794770773000
+      },
+      {
+       "type": "TIME_LIMIT",
+       "unit": 5,
+       "number": 1,
+       "percentage": 40,
+       "nextResetTime": 1796066773000
+      },
+      {
+       "type": "TOKENS_LIMIT",
+       "unit": 3,
+       "number": 5,
+       "percentage": 1,
+       "nextResetTime": 1794362773000
+      }
+     ]
+    }
+   },
+   "nowMs": 1794338773000,
+   "expected": [
+    {
+     "kind": "fiveHour",
+     "name": null,
+     "minutes": 300,
+     "usedPercent": 30.0,
+     "resetsAtMs": 1794345973000
+    },
+    {
+     "kind": "sevenDay",
+     "name": null,
+     "minutes": 10080,
+     "usedPercent": 25.0,
+     "resetsAtMs": 1794770773000
+    },
+    {
+     "kind": "month",
+     "name": "MCP",
+     "minutes": 43200,
+     "usedPercent": 40.0,
+     "resetsAtMs": 1796066773000
+    },
+    {
+     "kind": "fiveHour",
+     "name": null,
+     "minutes": 300,
+     "usedPercent": 1.0,
+     "resetsAtMs": null
+    }
+   ]
+  },
+  "zcodeFailure": {
+   "body": {
+    "success": false,
+    "code": 401
+   },
+   "expected": null
+  },
+  "qoder": {
+   "body": {
+    "totalQuota": {
+     "quotaSummary": {
+      "usedValue": 30,
+      "limitValue": 100
+     }
+    },
+    "sharedQuota": {
+     "quotaSummary": {
+      "used_value": "20",
+      "limit_value": "100"
+     }
+    },
+    "next_reset_at": "2026-12-01T00:00:00+08:00"
+   },
+   "expected": [
+    {
+     "kind": "credits",
+     "name": null,
+     "minutes": null,
+     "usedPercent": 25.0,
+     "resetsAtMs": 1796054400000
+    }
+   ]
+  },
+  "qoderPercent": {
+   "body": {
+    "totalQuota": {
+     "quotaSummary": {
+      "usagePercentage": 42
+     }
+    },
+    "nextResetAt": 1796000000
+   },
+   "expected": [
+    {
+     "kind": "credits",
+     "name": null,
+     "minutes": null,
+     "usedPercent": 42.0,
+     "resetsAtMs": 1796000000000
+    }
+   ]
+  },
+  "workbuddy": {
+   "body": {
+    "code": 0,
+    "data": {
+     "Packages": [
+      {
+       "CycleTotalCapacity": "1000.00",
+       "CycleRemainCapacity": "250.5",
+       "CapacityUnit": "credits"
+      },
+      {
+       "CycleTotalCapacity": "500",
+       "CycleRemainCapacity": "500",
+       "CapacityUnit": "credits"
+      },
+      {
+       "CycleTotalCapacity": "9",
+       "CycleRemainCapacity": "1",
+       "CapacityUnit": "minutes"
+      }
+     ]
+    }
+   },
+   "expected": [
+    {
+     "kind": "month",
+     "name": null,
+     "minutes": 43200,
+     "usedPercent": 49.966667,
+     "resetsAtMs": null
+    }
+   ]
+  },
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
+  "cookies": {
+   "macV10": {
+    "password": "mac-safe-storage-password",
+    "iterations": 1003,
+    "metaVersion": 23,
+    "blob": "7631305e0374686d6a83eecf38c2ce7dd7552a",
+    "expected": "qoder-session-1"
+   },
+   "macV10HostHash": {
+    "password": "mac-safe-storage-password",
+    "iterations": 1003,
+    "metaVersion": 24,
+    "host": ".qoder.com",
+    "blob": "76313029a6c029cb944196fb8cf0ff5ec8692452640c38e1e0db949b7cae93a3bfa93e2d032448f507cf88b39c7a4b7802b5ef",
+    "expected": "qoder-session-2"
+   },
+   "linuxV10": {
+    "password": "peanuts",
+    "iterations": 1,
+    "metaVersion": 23,
+    "blob": "763130cf541b5310c45dabb5989e33f6b59c2c",
+    "expected": "wb-session"
+   },
+   "linuxV11HostHash": {
+    "password": "libsecret-password",
+    "iterations": 1,
+    "metaVersion": 24,
+    "host": "www.workbuddy.cn",
+    "blob": "7631317389450f149c624492228dedc8fbb25ccb42232a4db7ab5abd22aee3c97a750d8f62109315a6f55ab3b6180181c3ab08",
+    "expected": "wb-session-11"
+   },
+   "windowsGcm": {
+    "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "nonce": "a0a1a2a3a4a5a6a7a8a9aaab",
+    "ciphertextAndTag": "957d0f5e2ca46c820506eafe6415afb519c97466f3db370979330478b4637df5c1fcbcfa51a6ed7b",
+    "plaintext": "session=gcm-cookie-value",
+    "blob": "v10a0a1a2a3a4a5a6a7a8a9aaab"
+   }
+  },
+  "cookieHeader": {
+   "rows": [
+    [
+     ".qoder.com",
+     "sid",
+     "a1",
+     0
+    ],
+    [
+     "qoder.com",
+     "csrf",
+     "b2",
+     1794338833
+    ],
+    [
+     "old.qoder.com",
+     "gone",
+     "x",
+     1794338713
+    ],
+    [
+     "notqoder.com",
+     "evil",
+     "y",
+     0
+    ],
+    [
+     "api.qoder.com",
+     "region",
+     "sg",
+     0
+    ]
+   ],
+   "site": "qoder.com",
+   "nowS": 1794338773,
+   "expected": "sid=a1; csrf=b2; region=sg"
+  }
+ },
+ "claudeCodeCache": {
+  "files": [
+   {
+    "name": "observed",
+    "text": "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": {\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"emailAddress\": \"user@example.com\",\n    \"organizationUuid\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n    \"organizationType\": \"claude_max\",\n    \"organizationRateLimitTier\": \"default_claude_max_20x\"\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"cachedUsageUtilization\": {\n    \"fetchedAtMs\": 1794330373747,\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"utilization\": {\n      \"five_hour\": {\n        \"utilization\": 42,\n        \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\"\n      },\n      \"seven_day\": {\n        \"utilization\": 78,\n        \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\"\n      },\n      \"seven_day_oauth_apps\": null,\n      \"seven_day_opus\": null,\n      \"seven_day_sonnet\": null,\n      \"iguana_necktie\": null,\n      \"extra_usage\": {\n        \"is_enabled\": false,\n        \"monthly_limit\": null\n      },\n      \"limits\": [\n        {\n          \"kind\": \"session\",\n          \"percent\": 42,\n          \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"normal\",\n          \"group\": \"session\"\n        },\n        {\n          \"kind\": \"weekly_all\",\n          \"percent\": 78,\n          \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"warning\",\n          \"group\": \"weekly\"\n        },\n        {\n          \"kind\": \"weekly_scoped\",\n          \"percent\": 100,\n          \"resets_at\": \"2026-11-14T01:59:59.593936+00:00\",\n          \"scope\": {\n            \"model\": {\n              \"id\": null,\n              \"display_name\": \"Fable\"\n            },\n            \"surface\": null\n          },\n          \"is_active\": true,\n          \"severity\": \"critical\",\n          \"group\": \"weekly\"\n        }\n      ]\n    }\n  }\n}\n",
+    "expected": {
+     "source": "claudeCode",
+     "observedMs": 1794330373747,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 42.0,
+       "resetsAtMs": 1794344399593
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 78.0,
+       "resetsAtMs": 1794621599593
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Fable",
+       "minutes": 10080,
+       "usedPercent": 100.0,
+       "resetsAtMs": 1794621599593
+      }
+     ]
+    }
+   },
+   {
+    "name": "noOauthAccount",
+    "text": "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"cachedUsageUtilization\": {\n    \"fetchedAtMs\": 1794330373747,\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"utilization\": {\n      \"five_hour\": {\n        \"utilization\": 42,\n        \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\"\n      },\n      \"seven_day\": {\n        \"utilization\": 78,\n        \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\"\n      },\n      \"seven_day_oauth_apps\": null,\n      \"seven_day_opus\": null,\n      \"seven_day_sonnet\": null,\n      \"iguana_necktie\": null,\n      \"extra_usage\": {\n        \"is_enabled\": false,\n        \"monthly_limit\": null\n      },\n      \"limits\": [\n        {\n          \"kind\": \"session\",\n          \"percent\": 42,\n          \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"normal\",\n          \"group\": \"session\"\n        },\n        {\n          \"kind\": \"weekly_all\",\n          \"percent\": 78,\n          \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"warning\",\n          \"group\": \"weekly\"\n        },\n        {\n          \"kind\": \"weekly_scoped\",\n          \"percent\": 100,\n          \"resets_at\": \"2026-11-14T01:59:59.593936+00:00\",\n          \"scope\": {\n            \"model\": {\n              \"id\": null,\n              \"display_name\": \"Fable\"\n            },\n            \"surface\": null\n          },\n          \"is_active\": true,\n          \"severity\": \"critical\",\n          \"group\": \"weekly\"\n        }\n      ]\n    }\n  }\n}\n",
+    "expected": {
+     "source": "claudeCode",
+     "observedMs": 1794330373747,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 42.0,
+       "resetsAtMs": 1794344399593
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 78.0,
+       "resetsAtMs": 1794621599593
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Fable",
+       "minutes": 10080,
+       "usedPercent": 100.0,
+       "resetsAtMs": 1794621599593
+      }
+     ]
+    }
+   },
+   {
+    "name": "oauthAccountNotAnObject",
+    "text": "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": \"signed out\",\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"cachedUsageUtilization\": {\n    \"fetchedAtMs\": 1794330373747,\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"utilization\": {\n      \"five_hour\": {\n        \"utilization\": 42,\n        \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\"\n      },\n      \"seven_day\": {\n        \"utilization\": 78,\n        \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\"\n      },\n      \"seven_day_oauth_apps\": null,\n      \"seven_day_opus\": null,\n      \"seven_day_sonnet\": null,\n      \"iguana_necktie\": null,\n      \"extra_usage\": {\n        \"is_enabled\": false,\n        \"monthly_limit\": null\n      },\n      \"limits\": [\n        {\n          \"kind\": \"session\",\n          \"percent\": 42,\n          \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"normal\",\n          \"group\": \"session\"\n        },\n        {\n          \"kind\": \"weekly_all\",\n          \"percent\": 78,\n          \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"warning\",\n          \"group\": \"weekly\"\n        },\n        {\n          \"kind\": \"weekly_scoped\",\n          \"percent\": 100,\n          \"resets_at\": \"2026-11-14T01:59:59.593936+00:00\",\n          \"scope\": {\n            \"model\": {\n              \"id\": null,\n              \"display_name\": \"Fable\"\n            },\n            \"surface\": null\n          },\n          \"is_active\": true,\n          \"severity\": \"critical\",\n          \"group\": \"weekly\"\n        }\n      ]\n    }\n  }\n}\n",
+    "expected": {
+     "source": "claudeCode",
+     "observedMs": 1794330373747,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 42.0,
+       "resetsAtMs": 1794344399593
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 78.0,
+       "resetsAtMs": 1794621599593
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Fable",
+       "minutes": 10080,
+       "usedPercent": 100.0,
+       "resetsAtMs": 1794621599593
+      }
+     ]
+    }
+   },
+   {
+    "name": "noCachedUuid",
+    "text": "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": {\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"emailAddress\": \"user@example.com\",\n    \"organizationUuid\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n    \"organizationType\": \"claude_max\",\n    \"organizationRateLimitTier\": \"default_claude_max_20x\"\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"cachedUsageUtilization\": {\n    \"fetchedAtMs\": 1794330373747,\n    \"utilization\": {\n      \"five_hour\": {\n        \"utilization\": 42,\n        \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\"\n      },\n      \"seven_day\": {\n        \"utilization\": 78,\n        \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\"\n      },\n      \"seven_day_oauth_apps\": null,\n      \"seven_day_opus\": null,\n      \"seven_day_sonnet\": null,\n      \"iguana_necktie\": null,\n      \"extra_usage\": {\n        \"is_enabled\": false,\n        \"monthly_limit\": null\n      },\n      \"limits\": [\n        {\n          \"kind\": \"session\",\n          \"percent\": 42,\n          \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"normal\",\n          \"group\": \"session\"\n        },\n        {\n          \"kind\": \"weekly_all\",\n          \"percent\": 78,\n          \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"warning\",\n          \"group\": \"weekly\"\n        },\n        {\n          \"kind\": \"weekly_scoped\",\n          \"percent\": 100,\n          \"resets_at\": \"2026-11-14T01:59:59.593936+00:00\",\n          \"scope\": {\n            \"model\": {\n              \"id\": null,\n              \"display_name\": \"Fable\"\n            },\n            \"surface\": null\n          },\n          \"is_active\": true,\n          \"severity\": \"critical\",\n          \"group\": \"weekly\"\n        }\n      ]\n    }\n  }\n}\n",
+    "expected": {
+     "source": "claudeCode",
+     "observedMs": 1794330373747,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 42.0,
+       "resetsAtMs": 1794344399593
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 78.0,
+       "resetsAtMs": 1794621599593
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Fable",
+       "minutes": 10080,
+       "usedPercent": 100.0,
+       "resetsAtMs": 1794621599593
+      }
+     ]
+    }
+   },
+   {
+    "name": "emptyCachedUuid",
+    "text": "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": {\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"emailAddress\": \"user@example.com\",\n    \"organizationUuid\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n    \"organizationType\": \"claude_max\",\n    \"organizationRateLimitTier\": \"default_claude_max_20x\"\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"cachedUsageUtilization\": {\n    \"fetchedAtMs\": 1794330373747,\n    \"accountUuid\": \"\",\n    \"utilization\": {\n      \"five_hour\": {\n        \"utilization\": 42,\n        \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\"\n      },\n      \"seven_day\": {\n        \"utilization\": 78,\n        \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\"\n      },\n      \"seven_day_oauth_apps\": null,\n      \"seven_day_opus\": null,\n      \"seven_day_sonnet\": null,\n      \"iguana_necktie\": null,\n      \"extra_usage\": {\n        \"is_enabled\": false,\n        \"monthly_limit\": null\n      },\n      \"limits\": [\n        {\n          \"kind\": \"session\",\n          \"percent\": 42,\n          \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"normal\",\n          \"group\": \"session\"\n        },\n        {\n          \"kind\": \"weekly_all\",\n          \"percent\": 78,\n          \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"warning\",\n          \"group\": \"weekly\"\n        },\n        {\n          \"kind\": \"weekly_scoped\",\n          \"percent\": 100,\n          \"resets_at\": \"2026-11-14T01:59:59.593936+00:00\",\n          \"scope\": {\n            \"model\": {\n              \"id\": null,\n              \"display_name\": \"Fable\"\n            },\n            \"surface\": null\n          },\n          \"is_active\": true,\n          \"severity\": \"critical\",\n          \"group\": \"weekly\"\n        }\n      ]\n    }\n  }\n}\n",
+    "expected": {
+     "source": "claudeCode",
+     "observedMs": 1794330373747,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 42.0,
+       "resetsAtMs": 1794344399593
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 78.0,
+       "resetsAtMs": 1794621599593
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Fable",
+       "minutes": 10080,
+       "usedPercent": 100.0,
+       "resetsAtMs": 1794621599593
+      }
+     ]
+    }
+   },
+   {
+    "name": "cachedUuidNotAString",
+    "text": "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": {\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"emailAddress\": \"user@example.com\",\n    \"organizationUuid\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n    \"organizationType\": \"claude_max\",\n    \"organizationRateLimitTier\": \"default_claude_max_20x\"\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"cachedUsageUtilization\": {\n    \"fetchedAtMs\": 1794330373747,\n    \"accountUuid\": 7,\n    \"utilization\": {\n      \"five_hour\": {\n        \"utilization\": 42,\n        \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\"\n      },\n      \"seven_day\": {\n        \"utilization\": 78,\n        \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\"\n      },\n      \"seven_day_oauth_apps\": null,\n      \"seven_day_opus\": null,\n      \"seven_day_sonnet\": null,\n      \"iguana_necktie\": null,\n      \"extra_usage\": {\n        \"is_enabled\": false,\n        \"monthly_limit\": null\n      },\n      \"limits\": [\n        {\n          \"kind\": \"session\",\n          \"percent\": 42,\n          \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"normal\",\n          \"group\": \"session\"\n        },\n        {\n          \"kind\": \"weekly_all\",\n          \"percent\": 78,\n          \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"warning\",\n          \"group\": \"weekly\"\n        },\n        {\n          \"kind\": \"weekly_scoped\",\n          \"percent\": 100,\n          \"resets_at\": \"2026-11-14T01:59:59.593936+00:00\",\n          \"scope\": {\n            \"model\": {\n              \"id\": null,\n              \"display_name\": \"Fable\"\n            },\n            \"surface\": null\n          },\n          \"is_active\": true,\n          \"severity\": \"critical\",\n          \"group\": \"weekly\"\n        }\n      ]\n    }\n  }\n}\n",
+    "expected": {
+     "source": "claudeCode",
+     "observedMs": 1794330373747,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 42.0,
+       "resetsAtMs": 1794344399593
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 78.0,
+       "resetsAtMs": 1794621599593
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Fable",
+       "minutes": 10080,
+       "usedPercent": 100.0,
+       "resetsAtMs": 1794621599593
+      }
+     ]
+    }
+   },
+   {
+    "name": "otherAccount",
+    "text": "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": {\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"emailAddress\": \"user@example.com\",\n    \"organizationUuid\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n    \"organizationType\": \"claude_max\",\n    \"organizationRateLimitTier\": \"default_claude_max_20x\"\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"cachedUsageUtilization\": {\n    \"fetchedAtMs\": 1794330373747,\n    \"accountUuid\": \"0d9e8f7a-6b5c-4d3e-8f2a-9b8c7d6e5f40\",\n    \"utilization\": {\n      \"five_hour\": {\n        \"utilization\": 42,\n        \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\"\n      },\n      \"seven_day\": {\n        \"utilization\": 78,\n        \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\"\n      },\n      \"seven_day_oauth_apps\": null,\n      \"seven_day_opus\": null,\n      \"seven_day_sonnet\": null,\n      \"iguana_necktie\": null,\n      \"extra_usage\": {\n        \"is_enabled\": false,\n        \"monthly_limit\": null\n      },\n      \"limits\": [\n        {\n          \"kind\": \"session\",\n          \"percent\": 42,\n          \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"normal\",\n          \"group\": \"session\"\n        },\n        {\n          \"kind\": \"weekly_all\",\n          \"percent\": 78,\n          \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"warning\",\n          \"group\": \"weekly\"\n        },\n        {\n          \"kind\": \"weekly_scoped\",\n          \"percent\": 100,\n          \"resets_at\": \"2026-11-14T01:59:59.593936+00:00\",\n          \"scope\": {\n            \"model\": {\n              \"id\": null,\n              \"display_name\": \"Fable\"\n            },\n            \"surface\": null\n          },\n          \"is_active\": true,\n          \"severity\": \"critical\",\n          \"group\": \"weekly\"\n        }\n      ]\n    }\n  }\n}\n",
+    "expected": null
+   },
+   {
+    "name": "otherAccountBeforeOauthAccount",
+    "text": "{\n  \"cachedUsageUtilization\": {\n    \"fetchedAtMs\": 1794330373747,\n    \"accountUuid\": \"0d9e8f7a-6b5c-4d3e-8f2a-9b8c7d6e5f40\",\n    \"utilization\": {\n      \"five_hour\": {\n        \"utilization\": 42,\n        \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\"\n      },\n      \"seven_day\": {\n        \"utilization\": 78,\n        \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\"\n      },\n      \"seven_day_oauth_apps\": null,\n      \"seven_day_opus\": null,\n      \"seven_day_sonnet\": null,\n      \"iguana_necktie\": null,\n      \"extra_usage\": {\n        \"is_enabled\": false,\n        \"monthly_limit\": null\n      },\n      \"limits\": [\n        {\n          \"kind\": \"session\",\n          \"percent\": 42,\n          \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"normal\",\n          \"group\": \"session\"\n        },\n        {\n          \"kind\": \"weekly_all\",\n          \"percent\": 78,\n          \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"warning\",\n          \"group\": \"weekly\"\n        },\n        {\n          \"kind\": \"weekly_scoped\",\n          \"percent\": 100,\n          \"resets_at\": \"2026-11-14T01:59:59.593936+00:00\",\n          \"scope\": {\n            \"model\": {\n              \"id\": null,\n              \"display_name\": \"Fable\"\n            },\n            \"surface\": null\n          },\n          \"is_active\": true,\n          \"severity\": \"critical\",\n          \"group\": \"weekly\"\n        }\n      ]\n    }\n  },\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": {\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"emailAddress\": \"user@example.com\",\n    \"organizationUuid\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n    \"organizationType\": \"claude_max\",\n    \"organizationRateLimitTier\": \"default_claude_max_20x\"\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\"\n}\n",
+    "expected": null
+   },
+   {
+    "name": "oauthAccountWithoutUuid",
+    "text": "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": {\n    \"emailAddress\": \"user@example.com\"\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"cachedUsageUtilization\": {\n    \"fetchedAtMs\": 1794330373747,\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"utilization\": {\n      \"five_hour\": {\n        \"utilization\": 42,\n        \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\"\n      },\n      \"seven_day\": {\n        \"utilization\": 78,\n        \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\"\n      },\n      \"seven_day_oauth_apps\": null,\n      \"seven_day_opus\": null,\n      \"seven_day_sonnet\": null,\n      \"iguana_necktie\": null,\n      \"extra_usage\": {\n        \"is_enabled\": false,\n        \"monthly_limit\": null\n      },\n      \"limits\": [\n        {\n          \"kind\": \"session\",\n          \"percent\": 42,\n          \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"normal\",\n          \"group\": \"session\"\n        },\n        {\n          \"kind\": \"weekly_all\",\n          \"percent\": 78,\n          \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"warning\",\n          \"group\": \"weekly\"\n        },\n        {\n          \"kind\": \"weekly_scoped\",\n          \"percent\": 100,\n          \"resets_at\": \"2026-11-14T01:59:59.593936+00:00\",\n          \"scope\": {\n            \"model\": {\n              \"id\": null,\n              \"display_name\": \"Fable\"\n            },\n            \"surface\": null\n          },\n          \"is_active\": true,\n          \"severity\": \"critical\",\n          \"group\": \"weekly\"\n        }\n      ]\n    }\n  }\n}\n",
+    "expected": {
+     "source": "claudeCode",
+     "observedMs": 1794330373747,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 42.0,
+       "resetsAtMs": 1794344399593
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 78.0,
+       "resetsAtMs": 1794621599593
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Fable",
+       "minutes": 10080,
+       "usedPercent": 100.0,
+       "resetsAtMs": 1794621599593
+      }
+     ]
+    }
+   },
+   {
+    "name": "fetchedAtFraction",
+    "text": "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": {\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"emailAddress\": \"user@example.com\",\n    \"organizationUuid\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n    \"organizationType\": \"claude_max\",\n    \"organizationRateLimitTier\": \"default_claude_max_20x\"\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"cachedUsageUtilization\": {\n    \"fetchedAtMs\": 1794330373747.875,\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"utilization\": {\n      \"five_hour\": {\n        \"utilization\": 42,\n        \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\"\n      },\n      \"seven_day\": {\n        \"utilization\": 78,\n        \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\"\n      },\n      \"seven_day_oauth_apps\": null,\n      \"seven_day_opus\": null,\n      \"seven_day_sonnet\": null,\n      \"iguana_necktie\": null,\n      \"extra_usage\": {\n        \"is_enabled\": false,\n        \"monthly_limit\": null\n      },\n      \"limits\": [\n        {\n          \"kind\": \"session\",\n          \"percent\": 42,\n          \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"normal\",\n          \"group\": \"session\"\n        },\n        {\n          \"kind\": \"weekly_all\",\n          \"percent\": 78,\n          \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"warning\",\n          \"group\": \"weekly\"\n        },\n        {\n          \"kind\": \"weekly_scoped\",\n          \"percent\": 100,\n          \"resets_at\": \"2026-11-14T01:59:59.593936+00:00\",\n          \"scope\": {\n            \"model\": {\n              \"id\": null,\n              \"display_name\": \"Fable\"\n            },\n            \"surface\": null\n          },\n          \"is_active\": true,\n          \"severity\": \"critical\",\n          \"group\": \"weekly\"\n        }\n      ]\n    }\n  }\n}\n",
+    "expected": {
+     "source": "claudeCode",
+     "observedMs": 1794330373747,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 42.0,
+       "resetsAtMs": 1794344399593
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 78.0,
+       "resetsAtMs": 1794621599593
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Fable",
+       "minutes": 10080,
+       "usedPercent": 100.0,
+       "resetsAtMs": 1794621599593
+      }
+     ]
+    }
+   },
+   {
+    "name": "fetchedAtString",
+    "text": "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": {\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"emailAddress\": \"user@example.com\",\n    \"organizationUuid\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n    \"organizationType\": \"claude_max\",\n    \"organizationRateLimitTier\": \"default_claude_max_20x\"\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"cachedUsageUtilization\": {\n    \"fetchedAtMs\": \"1794330373747\",\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"utilization\": {\n      \"five_hour\": {\n        \"utilization\": 42,\n        \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\"\n      },\n      \"seven_day\": {\n        \"utilization\": 78,\n        \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\"\n      },\n      \"seven_day_oauth_apps\": null,\n      \"seven_day_opus\": null,\n      \"seven_day_sonnet\": null,\n      \"iguana_necktie\": null,\n      \"extra_usage\": {\n        \"is_enabled\": false,\n        \"monthly_limit\": null\n      },\n      \"limits\": [\n        {\n          \"kind\": \"session\",\n          \"percent\": 42,\n          \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"normal\",\n          \"group\": \"session\"\n        },\n        {\n          \"kind\": \"weekly_all\",\n          \"percent\": 78,\n          \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"warning\",\n          \"group\": \"weekly\"\n        },\n        {\n          \"kind\": \"weekly_scoped\",\n          \"percent\": 100,\n          \"resets_at\": \"2026-11-14T01:59:59.593936+00:00\",\n          \"scope\": {\n            \"model\": {\n              \"id\": null,\n              \"display_name\": \"Fable\"\n            },\n            \"surface\": null\n          },\n          \"is_active\": true,\n          \"severity\": \"critical\",\n          \"group\": \"weekly\"\n        }\n      ]\n    }\n  }\n}\n",
+    "expected": null
+   },
+   {
+    "name": "fetchedAtBoolean",
+    "text": "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": {\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"emailAddress\": \"user@example.com\",\n    \"organizationUuid\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n    \"organizationType\": \"claude_max\",\n    \"organizationRateLimitTier\": \"default_claude_max_20x\"\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"cachedUsageUtilization\": {\n    \"fetchedAtMs\": true,\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"utilization\": {\n      \"five_hour\": {\n        \"utilization\": 42,\n        \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\"\n      },\n      \"seven_day\": {\n        \"utilization\": 78,\n        \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\"\n      },\n      \"seven_day_oauth_apps\": null,\n      \"seven_day_opus\": null,\n      \"seven_day_sonnet\": null,\n      \"iguana_necktie\": null,\n      \"extra_usage\": {\n        \"is_enabled\": false,\n        \"monthly_limit\": null\n      },\n      \"limits\": [\n        {\n          \"kind\": \"session\",\n          \"percent\": 42,\n          \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"normal\",\n          \"group\": \"session\"\n        },\n        {\n          \"kind\": \"weekly_all\",\n          \"percent\": 78,\n          \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"warning\",\n          \"group\": \"weekly\"\n        },\n        {\n          \"kind\": \"weekly_scoped\",\n          \"percent\": 100,\n          \"resets_at\": \"2026-11-14T01:59:59.593936+00:00\",\n          \"scope\": {\n            \"model\": {\n              \"id\": null,\n              \"display_name\": \"Fable\"\n            },\n            \"surface\": null\n          },\n          \"is_active\": true,\n          \"severity\": \"critical\",\n          \"group\": \"weekly\"\n        }\n      ]\n    }\n  }\n}\n",
+    "expected": null
+   },
+   {
+    "name": "fetchedAtBefore2000",
+    "text": "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": {\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"emailAddress\": \"user@example.com\",\n    \"organizationUuid\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n    \"organizationType\": \"claude_max\",\n    \"organizationRateLimitTier\": \"default_claude_max_20x\"\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"cachedUsageUtilization\": {\n    \"fetchedAtMs\": 946684799999,\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"utilization\": {\n      \"five_hour\": {\n        \"utilization\": 42,\n        \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\"\n      },\n      \"seven_day\": {\n        \"utilization\": 78,\n        \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\"\n      },\n      \"seven_day_oauth_apps\": null,\n      \"seven_day_opus\": null,\n      \"seven_day_sonnet\": null,\n      \"iguana_necktie\": null,\n      \"extra_usage\": {\n        \"is_enabled\": false,\n        \"monthly_limit\": null\n      },\n      \"limits\": [\n        {\n          \"kind\": \"session\",\n          \"percent\": 42,\n          \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"normal\",\n          \"group\": \"session\"\n        },\n        {\n          \"kind\": \"weekly_all\",\n          \"percent\": 78,\n          \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"warning\",\n          \"group\": \"weekly\"\n        },\n        {\n          \"kind\": \"weekly_scoped\",\n          \"percent\": 100,\n          \"resets_at\": \"2026-11-14T01:59:59.593936+00:00\",\n          \"scope\": {\n            \"model\": {\n              \"id\": null,\n              \"display_name\": \"Fable\"\n            },\n            \"surface\": null\n          },\n          \"is_active\": true,\n          \"severity\": \"critical\",\n          \"group\": \"weekly\"\n        }\n      ]\n    }\n  }\n}\n",
+    "expected": null
+   },
+   {
+    "name": "fetchedAtAfter2100",
+    "text": "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": {\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"emailAddress\": \"user@example.com\",\n    \"organizationUuid\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n    \"organizationType\": \"claude_max\",\n    \"organizationRateLimitTier\": \"default_claude_max_20x\"\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"cachedUsageUtilization\": {\n    \"fetchedAtMs\": 4133980800000,\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"utilization\": {\n      \"five_hour\": {\n        \"utilization\": 42,\n        \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\"\n      },\n      \"seven_day\": {\n        \"utilization\": 78,\n        \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\"\n      },\n      \"seven_day_oauth_apps\": null,\n      \"seven_day_opus\": null,\n      \"seven_day_sonnet\": null,\n      \"iguana_necktie\": null,\n      \"extra_usage\": {\n        \"is_enabled\": false,\n        \"monthly_limit\": null\n      },\n      \"limits\": [\n        {\n          \"kind\": \"session\",\n          \"percent\": 42,\n          \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"normal\",\n          \"group\": \"session\"\n        },\n        {\n          \"kind\": \"weekly_all\",\n          \"percent\": 78,\n          \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"warning\",\n          \"group\": \"weekly\"\n        },\n        {\n          \"kind\": \"weekly_scoped\",\n          \"percent\": 100,\n          \"resets_at\": \"2026-11-14T01:59:59.593936+00:00\",\n          \"scope\": {\n            \"model\": {\n              \"id\": null,\n              \"display_name\": \"Fable\"\n            },\n            \"surface\": null\n          },\n          \"is_active\": true,\n          \"severity\": \"critical\",\n          \"group\": \"weekly\"\n        }\n      ]\n    }\n  }\n}\n",
+    "expected": null
+   },
+   {
+    "name": "fetchedAtMissing",
+    "text": "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": {\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"emailAddress\": \"user@example.com\",\n    \"organizationUuid\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n    \"organizationType\": \"claude_max\",\n    \"organizationRateLimitTier\": \"default_claude_max_20x\"\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"cachedUsageUtilization\": {\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"utilization\": {\n      \"five_hour\": {\n        \"utilization\": 42,\n        \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\"\n      },\n      \"seven_day\": {\n        \"utilization\": 78,\n        \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\"\n      },\n      \"seven_day_oauth_apps\": null,\n      \"seven_day_opus\": null,\n      \"seven_day_sonnet\": null,\n      \"iguana_necktie\": null,\n      \"extra_usage\": {\n        \"is_enabled\": false,\n        \"monthly_limit\": null\n      },\n      \"limits\": [\n        {\n          \"kind\": \"session\",\n          \"percent\": 42,\n          \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"normal\",\n          \"group\": \"session\"\n        },\n        {\n          \"kind\": \"weekly_all\",\n          \"percent\": 78,\n          \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"warning\",\n          \"group\": \"weekly\"\n        },\n        {\n          \"kind\": \"weekly_scoped\",\n          \"percent\": 100,\n          \"resets_at\": \"2026-11-14T01:59:59.593936+00:00\",\n          \"scope\": {\n            \"model\": {\n              \"id\": null,\n              \"display_name\": \"Fable\"\n            },\n            \"surface\": null\n          },\n          \"is_active\": true,\n          \"severity\": \"critical\",\n          \"group\": \"weekly\"\n        }\n      ]\n    }\n  }\n}\n",
+    "expected": null
+   },
+   {
+    "name": "utilizationArray",
+    "text": "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": {\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"emailAddress\": \"user@example.com\",\n    \"organizationUuid\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n    \"organizationType\": \"claude_max\",\n    \"organizationRateLimitTier\": \"default_claude_max_20x\"\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"cachedUsageUtilization\": {\n    \"fetchedAtMs\": 1794330373747,\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"utilization\": [\n      {\n        \"five_hour\": {\n          \"utilization\": 42,\n          \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\"\n        },\n        \"seven_day\": {\n          \"utilization\": 78,\n          \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\"\n        },\n        \"seven_day_oauth_apps\": null,\n        \"seven_day_opus\": null,\n        \"seven_day_sonnet\": null,\n        \"iguana_necktie\": null,\n        \"extra_usage\": {\n          \"is_enabled\": false,\n          \"monthly_limit\": null\n        },\n        \"limits\": [\n          {\n            \"kind\": \"session\",\n            \"percent\": 42,\n            \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\",\n            \"scope\": null,\n            \"is_active\": false,\n            \"severity\": \"normal\",\n            \"group\": \"session\"\n          },\n          {\n            \"kind\": \"weekly_all\",\n            \"percent\": 78,\n            \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\",\n            \"scope\": null,\n            \"is_active\": false,\n            \"severity\": \"warning\",\n            \"group\": \"weekly\"\n          },\n          {\n            \"kind\": \"weekly_scoped\",\n            \"percent\": 100,\n            \"resets_at\": \"2026-11-14T01:59:59.593936+00:00\",\n            \"scope\": {\n              \"model\": {\n                \"id\": null,\n                \"display_name\": \"Fable\"\n              },\n              \"surface\": null\n            },\n            \"is_active\": true,\n            \"severity\": \"critical\",\n            \"group\": \"weekly\"\n          }\n        ]\n      }\n    ]\n  }\n}\n",
+    "expected": null
+   },
+   {
+    "name": "utilizationMissing",
+    "text": "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": {\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"emailAddress\": \"user@example.com\",\n    \"organizationUuid\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n    \"organizationType\": \"claude_max\",\n    \"organizationRateLimitTier\": \"default_claude_max_20x\"\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"cachedUsageUtilization\": {\n    \"fetchedAtMs\": 1794330373747,\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\"\n  }\n}\n",
+    "expected": null
+   },
+   {
+    "name": "utilizationWithoutWindows",
+    "text": "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": {\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"emailAddress\": \"user@example.com\",\n    \"organizationUuid\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n    \"organizationType\": \"claude_max\",\n    \"organizationRateLimitTier\": \"default_claude_max_20x\"\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"cachedUsageUtilization\": {\n    \"fetchedAtMs\": 1794330373747,\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"utilization\": {\n      \"five_hour\": null,\n      \"limits\": []\n    }\n  }\n}\n",
+    "expected": {
+     "source": "claudeCode",
+     "observedMs": 1794330373747,
+     "windows": []
+    }
+   },
+   {
+    "name": "cacheNull",
+    "text": "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": {\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"emailAddress\": \"user@example.com\",\n    \"organizationUuid\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n    \"organizationType\": \"claude_max\",\n    \"organizationRateLimitTier\": \"default_claude_max_20x\"\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"cachedUsageUtilization\": null\n}\n",
+    "expected": null
+   },
+   {
+    "name": "cacheArray",
+    "text": "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": {\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"emailAddress\": \"user@example.com\",\n    \"organizationUuid\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n    \"organizationType\": \"claude_max\",\n    \"organizationRateLimitTier\": \"default_claude_max_20x\"\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"cachedUsageUtilization\": [\n    {\n      \"fetchedAtMs\": 1794330373747,\n      \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n      \"utilization\": {\n        \"five_hour\": {\n          \"utilization\": 42,\n          \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\"\n        },\n        \"seven_day\": {\n          \"utilization\": 78,\n          \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\"\n        },\n        \"seven_day_oauth_apps\": null,\n        \"seven_day_opus\": null,\n        \"seven_day_sonnet\": null,\n        \"iguana_necktie\": null,\n        \"extra_usage\": {\n          \"is_enabled\": false,\n          \"monthly_limit\": null\n        },\n        \"limits\": [\n          {\n            \"kind\": \"session\",\n            \"percent\": 42,\n            \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\",\n            \"scope\": null,\n            \"is_active\": false,\n            \"severity\": \"normal\",\n            \"group\": \"session\"\n          },\n          {\n            \"kind\": \"weekly_all\",\n            \"percent\": 78,\n            \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\",\n            \"scope\": null,\n            \"is_active\": false,\n            \"severity\": \"warning\",\n            \"group\": \"weekly\"\n          },\n          {\n            \"kind\": \"weekly_scoped\",\n            \"percent\": 100,\n            \"resets_at\": \"2026-11-14T01:59:59.593936+00:00\",\n            \"scope\": {\n              \"model\": {\n                \"id\": null,\n                \"display_name\": \"Fable\"\n              },\n              \"surface\": null\n            },\n            \"is_active\": true,\n            \"severity\": \"critical\",\n            \"group\": \"weekly\"\n          }\n        ]\n      }\n    }\n  ]\n}\n",
+    "expected": null
+   },
+   {
+    "name": "noCache",
+    "text": "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": {\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"emailAddress\": \"user@example.com\",\n    \"organizationUuid\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n    \"organizationType\": \"claude_max\",\n    \"organizationRateLimitTier\": \"default_claude_max_20x\"\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\"\n}\n",
+    "expected": null
+   },
+   {
+    "name": "notAnObject",
+    "text": "[1, 2]\n",
+    "expected": null
+   },
+   {
+    "name": "doesNotParse",
+    "text": "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": {\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"emailAddress\": \"user@example.com\",\n    \"organizationUuid\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n    \"organizationType\": \"claude_max\",\n    \"organizationRateLimitTier\": \"default_claude_max_20x\"\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"cachedUsageUtilization\": {\n    \"fetchedAtMs\": 1794330373747,\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"utilization\": {\n      \"five_hour\": {\n        \"utilization\": 42,\n        \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\"\n      },\n      \"seven_day\": {\n        \"utilization\": 78,\n        \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\"\n      },\n      \"seven_day_oauth_apps\": null,",
+    "expected": "unparsed"
+   },
+   {
+    "name": "empty",
+    "text": "",
+    "expected": "unparsed"
+   }
+  ],
+  "reads": {
+   "texts": [
+    "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": {\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"emailAddress\": \"user@example.com\",\n    \"organizationUuid\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n    \"organizationType\": \"claude_max\",\n    \"organizationRateLimitTier\": \"default_claude_max_20x\"\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"cachedUsageUtilization\": {\n    \"fetchedAtMs\": 1794330373747,\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"utilization\": {\n      \"five_hour\": {\n        \"utilization\": 42,\n        \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\"\n      },\n      \"seven_day\": {\n        \"utilization\": 78,\n        \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\"\n      },\n      \"seven_day_oauth_apps\": null,\n      \"seven_day_opus\": null,\n      \"seven_day_sonnet\": null,\n      \"iguana_necktie\": null,\n      \"extra_usage\": {\n        \"is_enabled\": false,\n        \"monthly_limit\": null\n      },\n      \"limits\": [\n        {\n          \"kind\": \"session\",\n          \"percent\": 42,\n          \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"normal\",\n          \"group\": \"session\"\n        },\n        {\n          \"kind\": \"weekly_all\",\n          \"percent\": 78,\n          \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"warning\",\n          \"group\": \"weekly\"\n        },\n        {\n          \"kind\": \"weekly_scoped\",\n          \"percent\": 100,\n          \"resets_at\": \"2026-11-14T01:59:59.593936+00:00\",\n          \"scope\": {\n            \"model\": {\n              \"id\": null,\n              \"display_name\": \"Fable\"\n            },\n            \"surface\": null\n          },\n          \"is_active\": true,\n          \"severity\": \"critical\",\n          \"group\": \"weekly\"\n        }\n      ]\n    }\n  }\n}\n",
+    "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projec",
+    "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": {\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"emailAddress\": \"user@example.com\",\n    \"organizationUuid\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n    \"organizationType\": \"claude_max\",\n    \"organizationRateLimitTier\": \"default_claude_max_20x\"\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"cachedUsageUtilization\": {\n    \"fetchedAtMs\": 1794330373747,\n    \"accountUuid\": \"0d9e8f7a-6b5c-4d3e-8f2a-9b8c7d6e5f40\",\n    \"utilization\": {\n      \"five_hour\": {\n        \"utilization\": 42,\n        \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\"\n      },\n      \"seven_day\": {\n        \"utilization\": 78,\n        \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\"\n      },\n      \"seven_day_oauth_apps\": null,\n      \"seven_day_opus\": null,\n      \"seven_day_sonnet\": null,\n      \"iguana_necktie\": null,\n      \"extra_usage\": {\n        \"is_enabled\": false,\n        \"monthly_limit\": null\n      },\n      \"limits\": [\n        {\n          \"kind\": \"session\",\n          \"percent\": 42,\n          \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"normal\",\n          \"group\": \"session\"\n        },\n        {\n          \"kind\": \"weekly_all\",\n          \"percent\": 78,\n          \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"warning\",\n          \"group\": \"weekly\"\n        },\n        {\n          \"kind\": \"weekly_scoped\",\n          \"percent\": 100,\n          \"resets_at\": \"2026-11-14T01:59:59.593936+00:00\",\n          \"scope\": {\n            \"model\": {\n              \"id\": null,\n              \"display_name\": \"Fable\"\n            },\n            \"surface\": null\n          },\n          \"is_active\": true,\n          \"severity\": \"critical\",\n          \"group\": \"weekly\"\n        }\n      ]\n    }\n  }\n}\n",
+    "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": {\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"emailAddress\": \"user@example.com\",\n    \"organizationUuid\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n    \"organizationType\": \"claude_max\",\n    \"organizationRateLimitTier\": \"default_claude_max_20x\"\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"cachedUsageUtilization\": {\n    \"fetchedAtMs\": 1794330373747,\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"utilization\": {\n      \"five_hour\": {\n        \"utilization\": 42,\n        \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\"\n      },\n      \"seven_day\": {\n        \"utilization\": 78,\n        \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\"\n      },\n      \"seven_day_oauth_apps\": null,\n      \"seven_day_opus\": null,\n      \"seven_day_sonnet\": null,\n      \"iguana_necktie\": null,\n      \"extra_usage\": {\n        \"is_enabled\": false,\n        \"monthly_limit\": null\n      },\n      \"limits\": [\n        {\n          \"kind\": \"session\",\n          \"percent\": 42,\n          \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"normal\",\n          \"group\": \"session\"\n        },\n        {\n          \"kind\": \"weekly_all\",\n          \"percent\": 78,\n          \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"warning\",\n          \"group\": \"weekly\"\n        },\n        {\n          \"kind\": \"weekly_scoped\",\n          \"percent\": 100,\n          \"resets_at\": \"2026-11-14T01:59:59.593936+00:00\",\n          \"scope\": {\n            \"model\": {\n              \"id\": null,\n              \"display_name\": \"Fable\"\n            },\n            \"surface\": null\n          },\n          \"is_active\": true,\n          \"severity\": \"critical\",\n          \"group\": \"weekly\"\n        }\n      ]\n    }\n  }",
+    "{\n  \"numStartups\": 412,\n  \"theme\": \"dark\",\n  \"tipsHistory\": {\n    \"memory-command\": 3\n  },\n  \"projects\": {\n    \"/Users/me/work/app\": {\n      \"allowedTools\": [],\n      \"history\": [\n        {\n          \"display\": \"fix the build\"\n        }\n      ],\n      \"cachedUsageUtilization\": {\n        \"fetchedAtMs\": 1,\n        \"utilization\": {}\n      }\n    }\n  },\n  \"oauthAccount\": {\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"emailAddress\": \"user@example.com\",\n    \"organizationUuid\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n    \"organizationType\": \"claude_max\",\n    \"organizationRateLimitTier\": \"default_claude_max_20x\"\n  },\n  \"userID\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"cachedUsageUtilization\": {\n    \"fetchedAtMs\": 1794330373747,\n    \"accountUuid\": \"6f1c2a7e-0b3d-4c5e-9f8a-1b2c3d4e5f60\",\n    \"utilization\": {\n      \"five_hour\": {\n        \"utilization\": 42,\n        \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\"\n      },\n      \"seven_day\": {\n        \"utilization\": 78,\n        \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\"\n      },\n      \"seven_day_oauth_apps\": null,\n      \"seven_day_opus\": null,\n      \"seven_day_sonnet\": null,\n      \"iguana_necktie\": null,\n      \"extra_usage\": {\n        \"is_enabled\": false,\n        \"monthly_limit\": null\n      },\n      \"limits\": [\n        {\n          \"kind\": \"session\",\n          \"percent\": 42,\n          \"resets_at\": \"2026-11-10T20:59:59.593791+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"normal\",\n          \"group\": \"session\"\n        },\n        {\n          \"kind\": \"weekly_all\",\n          \"percent\": 78,\n          \"resets_at\": \"2026-11-14T01:59:59.593809+00:00\",\n          \"scope\": null,\n          \"is_active\": false,\n          \"severity\": \"warning\",\n          \"group\": \"weekly\"\n        },\n        {\n          \"kind\": \"weekly_scoped\",\n          \"percent\": 100,\n          \"resets_at\": \"2026-11-14T01:59:59.593936+00:00\",\n          \"scope\": {\n            \"model\": {\n              \"id\": null,\n              \"display_name\": \"Fable\"\n            },\n            \"surface\": null\n          },\n          \"is_active\": true,\n          \"severity\": \"critical\",\n          \"group\": \"weekly\"\n        }\n      ]\n    }\n  }\n}\n"
+   ],
+   "expected": [
+    {
+     "source": "claudeCode",
+     "observedMs": 1794330373747,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 42.0,
+       "resetsAtMs": 1794344399593
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 78.0,
+       "resetsAtMs": 1794621599593
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Fable",
+       "minutes": 10080,
+       "usedPercent": 100.0,
+       "resetsAtMs": 1794621599593
+      }
+     ]
+    },
+    {
+     "source": "claudeCode",
+     "observedMs": 1794330373747,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 42.0,
+       "resetsAtMs": 1794344399593
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 78.0,
+       "resetsAtMs": 1794621599593
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Fable",
+       "minutes": 10080,
+       "usedPercent": 100.0,
+       "resetsAtMs": 1794621599593
+      }
+     ]
+    },
+    null,
+    null,
+    {
+     "source": "claudeCode",
+     "observedMs": 1794330373747,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 42.0,
+       "resetsAtMs": 1794344399593
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 78.0,
+       "resetsAtMs": 1794621599593
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Fable",
+       "minutes": 10080,
+       "usedPercent": 100.0,
+       "resetsAtMs": 1794621599593
+      }
+     ]
+    }
+   ]
+  },
+  "joins": [
+   {
+    "name": "observed",
+    "bridge": {
+     "source": "claudeCode",
+     "observedMs": 1794338473000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 52.0,
+       "resetsAtMs": 1794344400000
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 80.0,
+       "resetsAtMs": 1794621600000
+      }
+     ]
+    },
+    "cache": {
+     "source": "claudeCode",
+     "observedMs": 1794330373747,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 42.0,
+       "resetsAtMs": 1794344399593
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 78.0,
+       "resetsAtMs": 1794621599593
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Fable",
+       "minutes": 10080,
+       "usedPercent": 100.0,
+       "resetsAtMs": 1794621599593
+      }
+     ]
+    },
+    "expected": {
+     "source": "claudeCode",
+     "observedMs": 1794338473000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 52.0,
+       "resetsAtMs": 1794344400000,
+       "observedMs": 1794338473000
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 80.0,
+       "resetsAtMs": 1794621600000,
+       "observedMs": 1794338473000
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Fable",
+       "minutes": 10080,
+       "usedPercent": 100.0,
+       "resetsAtMs": 1794621599593,
+       "observedMs": 1794330373747
+      }
+     ]
+    }
+   },
+   {
+    "name": "cacheHigherInTheSameWindow",
+    "bridge": {
+     "source": "claudeCode",
+     "observedMs": 1794338473000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 52.0,
+       "resetsAtMs": 1794344400000
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 80.0,
+       "resetsAtMs": 1794621600000
+      }
+     ]
+    },
+    "cache": {
+     "source": "claudeCode",
+     "observedMs": 1794330373747,
+     "windows": [
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 81.0,
+       "resetsAtMs": 1794621599593
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Fable",
+       "minutes": 10080,
+       "usedPercent": 100.0,
+       "resetsAtMs": 1794621599593
+      }
+     ]
+    },
+    "expected": {
+     "source": "claudeCode",
+     "observedMs": 1794338473000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 52.0,
+       "resetsAtMs": 1794344400000,
+       "observedMs": 1794338473000
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 81.0,
+       "resetsAtMs": 1794621599593,
+       "observedMs": 1794338473000
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Fable",
+       "minutes": 10080,
+       "usedPercent": 100.0,
+       "resetsAtMs": 1794621599593,
+       "observedMs": 1794330373747
+      }
+     ]
+    }
+   },
+   {
+    "name": "tieKeepsTheBridge",
+    "bridge": {
+     "source": "claudeCode",
+     "observedMs": 1794338473000,
+     "windows": [
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 80.0,
+       "resetsAtMs": 1794621600000
+      }
+     ]
+    },
+    "cache": {
+     "source": "claudeCode",
+     "observedMs": 1794330373747,
+     "windows": [
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 80.0,
+       "resetsAtMs": 1794621659000
+      }
+     ]
+    },
+    "expected": {
+     "source": "claudeCode",
+     "observedMs": 1794338473000,
+     "windows": [
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 80.0,
+       "resetsAtMs": 1794621600000,
+       "observedMs": 1794338473000
+      }
+     ]
+    }
+   },
+   {
+    "name": "sixtySecondsApart",
+    "bridge": {
+     "source": "claudeCode",
+     "observedMs": 1794338473000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 52.0,
+       "resetsAtMs": 1794344400000
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 80.0,
+       "resetsAtMs": 1794621600000
+      }
+     ]
+    },
+    "cache": {
+     "source": "claudeCode",
+     "observedMs": 1794330373747,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 60.0,
+       "resetsAtMs": 1794344460000
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 85.0,
+       "resetsAtMs": 1794621660001
+      }
+     ]
+    },
+    "expected": {
+     "source": "claudeCode",
+     "observedMs": 1794338473000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 60.0,
+       "resetsAtMs": 1794344460000,
+       "observedMs": 1794338473000
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 85.0,
+       "resetsAtMs": 1794621660001,
+       "observedMs": 1794330373747
+      }
+     ]
+    }
+   },
+   {
+    "name": "cacheInANewerPeriod",
+    "bridge": {
+     "source": "claudeCode",
+     "observedMs": 1794338473000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 97.0,
+       "resetsAtMs": 1794326400000
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 80.0,
+       "resetsAtMs": 1794621600000
+      }
+     ]
+    },
+    "cache": {
+     "source": "claudeCode",
+     "observedMs": 1794330373747,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 3.0,
+       "resetsAtMs": 1794344400000
+      }
+     ]
+    },
+    "expected": {
+     "source": "claudeCode",
+     "observedMs": 1794338473000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 3.0,
+       "resetsAtMs": 1794344400000,
+       "observedMs": 1794330373747
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 80.0,
+       "resetsAtMs": 1794621600000,
+       "observedMs": 1794338473000
+      }
+     ]
+    }
+   },
+   {
+    "name": "bridgeInANewerPeriod",
+    "bridge": {
+     "source": "claudeCode",
+     "observedMs": 1794338473000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 4.0,
+       "resetsAtMs": 1794362400000
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 80.0,
+       "resetsAtMs": 1794621600000
+      }
+     ]
+    },
+    "cache": {
+     "source": "claudeCode",
+     "observedMs": 1794330373747,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 42.0,
+       "resetsAtMs": 1794344400000
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 99.0,
+       "resetsAtMs": 1794621539000
+      }
+     ]
+    },
+    "expected": {
+     "source": "claudeCode",
+     "observedMs": 1794338473000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 4.0,
+       "resetsAtMs": 1794362400000,
+       "observedMs": 1794338473000
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 80.0,
+       "resetsAtMs": 1794621600000,
+       "observedMs": 1794338473000
+      }
+     ]
+    }
+   },
+   {
+    "name": "bridgeOlderThanTheCache",
+    "bridge": {
+     "source": "claudeCode",
+     "observedMs": 1794330313747,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 52.0,
+       "resetsAtMs": 1794344400000
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 80.0,
+       "resetsAtMs": 1794621600000
+      }
+     ]
+    },
+    "cache": {
+     "source": "claudeCode",
+     "observedMs": 1794330373747,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 42.0,
+       "resetsAtMs": 1794344399593
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 78.0,
+       "resetsAtMs": 1794621599593
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Fable",
+       "minutes": 10080,
+       "usedPercent": 100.0,
+       "resetsAtMs": 1794621599593
+      }
+     ]
+    },
+    "expected": {
+     "source": "claudeCode",
+     "observedMs": 1794330373747,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 52.0,
+       "resetsAtMs": 1794344400000,
+       "observedMs": 1794330373747
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 80.0,
+       "resetsAtMs": 1794621600000,
+       "observedMs": 1794330373747
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Fable",
+       "minutes": 10080,
+       "usedPercent": 100.0,
+       "resetsAtMs": 1794621599593,
+       "observedMs": 1794330373747
+      }
+     ]
+    }
+   },
+   {
+    "name": "nullResets",
+    "bridge": {
+     "source": "claudeCode",
+     "observedMs": 1794338473000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 52.0,
+       "resetsAtMs": 1794344400000
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 80.0,
+       "resetsAtMs": 1794621600000
+      }
+     ]
+    },
+    "cache": {
+     "source": "claudeCode",
+     "observedMs": 1794330373747,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 90.0,
+       "resetsAtMs": null
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Opus",
+       "minutes": 10080,
+       "usedPercent": 12.0,
+       "resetsAtMs": null
+      }
+     ]
+    },
+    "expected": {
+     "source": "claudeCode",
+     "observedMs": 1794338473000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 52.0,
+       "resetsAtMs": 1794344400000,
+       "observedMs": 1794338473000
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 80.0,
+       "resetsAtMs": 1794621600000,
+       "observedMs": 1794338473000
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Opus",
+       "minutes": 10080,
+       "usedPercent": 12.0,
+       "resetsAtMs": null,
+       "observedMs": 1794330373747
+      }
+     ]
+    }
+   },
+   {
+    "name": "cacheOnly",
+    "bridge": null,
+    "cache": {
+     "source": "claudeCode",
+     "observedMs": 1794330373747,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 42.0,
+       "resetsAtMs": 1794344399593
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 78.0,
+       "resetsAtMs": 1794621599593
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Fable",
+       "minutes": 10080,
+       "usedPercent": 100.0,
+       "resetsAtMs": 1794621599593
+      }
+     ]
+    },
+    "expected": {
+     "source": "claudeCode",
+     "observedMs": 1794330373747,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 42.0,
+       "resetsAtMs": 1794344399593
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 78.0,
+       "resetsAtMs": 1794621599593
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Fable",
+       "minutes": 10080,
+       "usedPercent": 100.0,
+       "resetsAtMs": 1794621599593
+      }
+     ]
+    }
+   },
+   {
+    "name": "bridgeOnly",
+    "bridge": {
+     "source": "claudeCode",
+     "observedMs": 1794338473000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 52.0,
+       "resetsAtMs": 1794344400000
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 80.0,
+       "resetsAtMs": 1794621600000
+      }
+     ]
+    },
+    "cache": null,
+    "expected": {
+     "source": "claudeCode",
+     "observedMs": 1794338473000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 52.0,
+       "resetsAtMs": 1794344400000
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 80.0,
+       "resetsAtMs": 1794621600000
+      }
+     ]
+    }
+   },
+   {
+    "name": "noWindows",
+    "bridge": {
+     "source": "claudeCode",
+     "observedMs": 1794338473000,
+     "windows": []
+    },
+    "cache": {
+     "source": "claudeCode",
+     "observedMs": 1794330373747,
+     "windows": []
+    },
+    "expected": {
+     "source": "claudeCode",
+     "observedMs": 1794338473000,
+     "windows": []
+    }
+   },
+   {
+    "name": "neither",
+    "bridge": null,
+    "cache": null,
+    "expected": null
+   }
+  ],
+  "feed": [
+   {
+    "snapshot": {
+     "source": "claudeCode",
+     "observedMs": 1794338473000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 52.0,
+       "resetsAtMs": 1794344400000,
+       "observedMs": 1794338473000
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 80.0,
+       "resetsAtMs": 1794621600000,
+       "observedMs": 1794338473000
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Fable",
+       "minutes": 10080,
+       "usedPercent": 100.0,
+       "resetsAtMs": 1794621599593,
+       "observedMs": 1794330373747
+      }
+     ]
+    },
+    "expected": [
+     {
+      "observedMs": 1794330373747,
+      "windows": [
+       {
+        "kind": "modelWeek",
+        "name": "Fable",
+        "minutes": 10080,
+        "usedPercent": 100.0,
+        "resetsAtMs": 1794621599593
+       }
+      ]
+     },
+     {
+      "observedMs": 1794338473000,
+      "windows": [
+       {
+        "kind": "fiveHour",
+        "name": null,
+        "minutes": 300,
+        "usedPercent": 52.0,
+        "resetsAtMs": 1794344400000
+       },
+       {
+        "kind": "sevenDay",
+        "name": null,
+        "minutes": 10080,
+        "usedPercent": 80.0,
+        "resetsAtMs": 1794621600000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "snapshot": {
+     "source": "claudeCode",
+     "observedMs": 1794338473000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 52.0,
+       "resetsAtMs": 1794344400000,
+       "observedMs": 1794338473000
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 80.0,
+       "resetsAtMs": 1794621600000,
+       "observedMs": 1794338473000
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Fable",
+       "minutes": 10080,
+       "usedPercent": 100.0,
+       "resetsAtMs": 1794621599593,
+       "observedMs": 1794330373747
+      }
+     ]
+    },
+    "expected": []
+   },
+   {
+    "snapshot": {
+     "source": "claudeCode",
+     "observedMs": 1794338503000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 53.0,
+       "resetsAtMs": 1794344400000,
+       "observedMs": 1794338503000
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 80.0,
+       "resetsAtMs": 1794621600000,
+       "observedMs": 1794338503000
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Fable",
+       "minutes": 10080,
+       "usedPercent": 100.0,
+       "resetsAtMs": 1794621599593,
+       "observedMs": 1794330373747
+      }
+     ]
+    },
+    "expected": [
+     {
+      "observedMs": 1794338503000,
+      "windows": [
+       {
+        "kind": "fiveHour",
+        "name": null,
+        "minutes": 300,
+        "usedPercent": 53.0,
+        "resetsAtMs": 1794344400000
+       },
+       {
+        "kind": "sevenDay",
+        "name": null,
+        "minutes": 10080,
+        "usedPercent": 80.0,
+        "resetsAtMs": 1794621600000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "snapshot": {
+     "source": "claudeCode",
+     "observedMs": 1794338503000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 53.0,
+       "resetsAtMs": 1794344400000,
+       "observedMs": 1794338503000
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 81.0,
+       "resetsAtMs": 1794621600000,
+       "observedMs": 1794338503000
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Fable",
+       "minutes": 10080,
+       "usedPercent": 100.0,
+       "resetsAtMs": 1794621599593,
+       "observedMs": 1794338483000
+      }
+     ]
+    },
+    "expected": [
+     {
+      "observedMs": 1794338483000,
+      "windows": [
+       {
+        "kind": "modelWeek",
+        "name": "Fable",
+        "minutes": 10080,
+        "usedPercent": 100.0,
+        "resetsAtMs": 1794621599593
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "snapshot": {
+     "source": "claudeCode",
+     "observedMs": 1794338533000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 54.0,
+       "resetsAtMs": 1794344400000,
+       "observedMs": 1794338533000
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 80.0,
+       "resetsAtMs": 1794621600000,
+       "observedMs": 1794338503000
+      },
+      {
+       "kind": "modelWeek",
+       "name": "Fable",
+       "minutes": 10080,
+       "usedPercent": 100.0,
+       "resetsAtMs": 1794621599593,
+       "observedMs": 1794338533000
+      }
+     ]
+    },
+    "expected": [
+     {
+      "observedMs": 1794338533000,
+      "windows": [
+       {
+        "kind": "fiveHour",
+        "name": null,
+        "minutes": 300,
+        "usedPercent": 54.0,
+        "resetsAtMs": 1794344400000
+       },
+       {
+        "kind": "modelWeek",
+        "name": "Fable",
+        "minutes": 10080,
+        "usedPercent": 100.0,
+        "resetsAtMs": 1794621599593
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "snapshot": {
+     "source": "claudeCode",
+     "observedMs": 1794338503000,
+     "windows": [
+      {
+       "kind": "fiveHour",
+       "name": null,
+       "minutes": 300,
+       "usedPercent": 2.0,
+       "resetsAtMs": 1794362400000,
+       "observedMs": 1794338493000
+      },
+      {
+       "kind": "sevenDay",
+       "name": null,
+       "minutes": 10080,
+       "usedPercent": 80.0,
+       "resetsAtMs": 1794621600000,
+       "observedMs": 1794338503000
+      }
+     ]
+    },
+    "expected": []
+   }
+  ],
+  "ages": {
+   "nowMs": 1794338773000,
+   "snapshot": {
+    "source": "claudeCode",
+    "observedMs": 1794338473000,
+    "windows": [
+     {
+      "kind": "fiveHour",
+      "name": null,
+      "minutes": 300,
+      "usedPercent": 52.0,
+      "resetsAtMs": 1794344400000,
+      "observedMs": 1794338473000
+     },
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 80.0,
+      "resetsAtMs": 1794621600000,
+      "observedMs": 1794338473000
+     },
+     {
+      "kind": "modelWeek",
+      "name": "Fable",
+      "minutes": 10080,
+      "usedPercent": 100.0,
+      "resetsAtMs": 1794621599593,
+      "observedMs": 1794330373747
+     }
+    ]
+   },
+   "expected": [
+    {
+     "label": "5h",
+     "observedMs": 1794338473000,
+     "age": {
+      "zh-Hant": null,
+      "zh-Hans": null,
+      "en": null,
+      "ja": null
+     }
+    },
+    {
+     "label": "7d",
+     "observedMs": 1794338473000,
+     "age": {
+      "zh-Hant": null,
+      "zh-Hans": null,
+      "en": null,
+      "ja": null
+     }
+    },
+    {
+     "label": "Fable 7d",
+     "observedMs": 1794330373747,
+     "age": {
+      "zh-Hant": "2 小時前更新",
+      "zh-Hans": "2 小时前更新",
+      "en": "updated 2 h ago",
+      "ja": "2時間前に更新"
+     }
+    }
+   ],
+   "shown": [
+    {
+     "label": "5h",
+     "percent": 52,
+     "bar": 52.0,
+     "resetsAtMs": 1794344400000,
+     "passed": false
+    },
+    {
+     "label": "7d",
+     "percent": 80,
+     "bar": 80.0,
+     "resetsAtMs": 1794621600000,
+     "passed": false
+    },
+    {
+     "label": "Fable 7d",
+     "percent": 100,
+     "bar": 100.0,
+     "resetsAtMs": 1794621599593,
+     "passed": false
+    }
+   ]
+  },
+  "cacheOnlyAges": {
+   "nowMs": 1794338773000,
+   "snapshot": {
+    "source": "claudeCode",
+    "observedMs": 1794330373747,
+    "windows": [
+     {
+      "kind": "fiveHour",
+      "name": null,
+      "minutes": 300,
+      "usedPercent": 42.0,
+      "resetsAtMs": 1794344399593
+     },
+     {
+      "kind": "sevenDay",
+      "name": null,
+      "minutes": 10080,
+      "usedPercent": 78.0,
+      "resetsAtMs": 1794621599593
+     },
+     {
+      "kind": "modelWeek",
+      "name": "Fable",
+      "minutes": 10080,
+      "usedPercent": 100.0,
+      "resetsAtMs": 1794621599593
+     }
+    ]
+   },
+   "expected": [
+    {
+     "label": "5h",
+     "observedMs": 1794330373747,
+     "age": {
+      "zh-Hant": "2 小時前更新",
+      "zh-Hans": "2 小时前更新",
+      "en": "updated 2 h ago",
+      "ja": "2時間前に更新"
+     }
+    },
+    {
+     "label": "7d",
+     "observedMs": 1794330373747,
+     "age": {
+      "zh-Hant": "2 小時前更新",
+      "zh-Hans": "2 小时前更新",
+      "en": "updated 2 h ago",
+      "ja": "2時間前に更新"
+     }
+    },
+    {
+     "label": "Fable 7d",
+     "observedMs": 1794330373747,
+     "age": {
+      "zh-Hant": "2 小時前更新",
+      "zh-Hans": "2 小时前更新",
+      "en": "updated 2 h ago",
+      "ja": "2時間前に更新"
+     }
+    }
+   ]
+  }
+ },
+ "percents": [
+  [
+   0,
+   0
+  ],
+  [
+   0.49,
+   0
+  ],
+  [
+   0.5,
+   1
+  ],
+  [
+   22.5,
+   23
+  ],
+  [
+   99.6,
+   100
+  ],
+  [
+   100,
+   100
+  ],
+  [
+   103.4,
+   100
+  ],
+  [
+   -2,
+   0
+  ]
+ ]
+}

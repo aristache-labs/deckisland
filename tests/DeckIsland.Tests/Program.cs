@@ -18,6 +18,7 @@ if (args is ["--clipboard-tools"])
 if (args is ["--agent-speed"])
 {
     AgentSpeedTests.Run(Check);
+    SpeedPerfCaseTests.Run(Check);
     Console.WriteLine($"Passed {passed} agent speed checks.");
     return;
 }

@@ -14,7 +14,7 @@ public sealed partial class SettingsWindow
     internal const int AgentSpeedSettingsPage = 39;
 
     private static readonly (string Id, string Zh, string En)[] SpeedSourceChoices =
-        [(SpeedSources.ClaudeCode, "Claude Code", "Claude Code"), (SpeedSources.ClaudeDesktop, "Claude 桌面版", "Claude Desktop"), (SpeedSources.Codex, "Codex", "Codex")];
+        [.. SpeedSources.Catalog.Select(c => (c.Id, c.Id == SpeedSources.ClaudeDesktop ? "Claude 桌面版" : c.Name, c.Name))];
     private static readonly int[] SpeedRedlines = [100, 200, 400, 500, 1000, 2000];
     private int _speedOrbIndex;
 

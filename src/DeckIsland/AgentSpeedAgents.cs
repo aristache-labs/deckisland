@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using DockSide = System.Windows.Controls.Dock;
 using DeckIsland.Core;
+using AgentSpeed.Core;
 using DeckIsland.Core.AgentSpeed;
 
 namespace DeckIsland;
@@ -16,12 +17,6 @@ public partial class MainWindow
 {
     private const string SharedState = "speedState", SharedEffort = "speedEffort", SharedPerf = "speedPerf", SharedRate = "speedRate";
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
-
-    // Meter level 0-5 of an effort word (EXECUTION-MODES); null for a word without a level.
-    private static int? EffortLevel(string effort) => effort switch
-    {
-        "off" => 0, "minimal" or "low" => 1, "medium" => 2, "high" => 3, "xhigh" => 4, "max" or "ultra" or "ultracode" => 5, _ => null
-    };
 
     // Below 10,000 in full with grouping; from there three significant digits with k or M.
     private static string PerfText(int v)
@@ -83,14 +78,18 @@ public partial class MainWindow
 
     private FrameworkElement AgentRow(SpeedSnapshot s, SpeedAgent agent, bool child, out Func<FrameworkElement> card)
     {
-        var source = SpeedSourceRows.Concat(SpeedDemoSources).FirstOrDefault(r => r.Id == agent.Source);
+        var source = SpeedSourceRows.FirstOrDefault(r => r.Id == agent.Source);
         var sourceName = source.Name ?? agent.Source;
         var colour = source.Colour ?? "#94A3B8";
         var perf = s.Perf.GetValueOrDefault(agent.Key);
         var live = s.LiveByAgent.GetValueOrDefault(agent.Key);
         var name = agent.Project.Length > 0 ? agent.Project : sourceName;
 
+        var signals = s.Signals.GetValueOrDefault(agent.Key);
         var title = SpeedText(name, 12.5, Look.Primary, FontWeights.SemiBold);
+        // An amber loop mark before the name while the agent goes in circles (METRICS 6.10).
+        if (signals?.IsLooping == true)
+            title.Inlines.InsertBefore(title.Inlines.FirstInline, new System.Windows.Documents.Run(" ") { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 11, Foreground = UI.Brush("#F59E0B") });
         var sub = SpeedText((child ? Loc.T("子智能体 · ", "Sub-agent · ") : "") + sourceName + (agent.Model.Length > 0 ? " · " + agent.Model : ""), 10.5, Look.Secondary);
         // One line, cut with an ellipsis: the column takes what the page's width leaves it.
         sub.TextWrapping = TextWrapping.NoWrap; sub.TextTrimming = TextTrimming.CharacterEllipsis; title.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -113,7 +112,7 @@ public partial class MainWindow
         else row.Children.Add(At(names, 0, 0));
         var middle = MiddleColumns();
         middle.Children.Add(At(SpeedPhaseIcon(agent, colour), 0, 0));
-        middle.Children.Add(At(EffortCapsule(agent.Effort), 0, 1));
+        middle.Children.Add(At(EffortCapsule(agent), 0, 1));
         middle.Children.Add(At(PerfNumber(perf), 0, 2));
         row.Children.Add(At(middle, 0, 1));
         // A working agent that is not writing tokens right now (waiting on a tool or the model) shows an hourglass; one that has finished or stopped, a dash.
@@ -126,7 +125,7 @@ public partial class MainWindow
                 Margin = new Thickness(10, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center
             };
         row.Children.Add(At(rateCell, 0, 2));
-        card = () => BuildCard(agent, perf, colour, sourceName);
+        card = () => BuildCard(agent, perf, colour, sourceName, signals);
         return row;
     }
 
@@ -155,21 +154,29 @@ public partial class MainWindow
     }
 
     // The effort's meter (five rising bars, lit up to its level) and its word, in a pill; nothing when the agent logs no effort.
-    private FrameworkElement EffortCapsule(string? effort)
+    // The effort's meter (five rising bars, lit up to its level) and its word, in a pill; ultra and ultracode light the top rung in a gradient,
+    // a value only a config file holds is drawn paler and dotted, and a fast speed adds its bolts. Nothing when the agent has no effort.
+    private FrameworkElement EffortCapsule(SpeedAgent agent)
     {
-        if (effort is null) return new Border { Width = 0 };
-        var level = EffortLevel(effort);
+        if (agent.Effort is not { } effort) return new Border { Width = 0 };
+        var level = AgentSpeed.Core.EffortAndSpeed.Level(effort);
+        var top = AgentSpeed.Core.EffortAndSpeed.IsTopRung(effort);
         var bars = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
         for (var i = 0; i < 5; i++)
-            bars.Children.Add(new Border
-            {
-                Width = 2.5, Height = 4 + i * 1.8, Margin = new Thickness(0, 0, 1.5, 0), VerticalAlignment = VerticalAlignment.Bottom, CornerRadius = new CornerRadius(1),
-                Background = UI.Brush(level is { } l && i < l ? Look.Primary : Look.Outline)
-            });
+        {
+            var lit = level is { } l && i < l;
+            Brush fill = lit && top && i == 4 ? new LinearGradientBrush(Color.FromRgb(0xFB, 0xBF, 0x24), Color.FromRgb(0xEC, 0x48, 0x99), 90) : UI.Brush(lit ? Look.Primary : Look.Outline);
+            bars.Children.Add(new Border { Width = 2.5, Height = 4 + i * 1.8, Margin = new Thickness(0, 0, 1.5, 0), VerticalAlignment = VerticalAlignment.Bottom, CornerRadius = new CornerRadius(1), Background = fill });
+        }
+        var word = SpeedText(effort, 11, agent.EffortConfigured ? Look.Secondary : Look.Primary, FontWeights.SemiBold);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { bars, word } };
+        // A fast service tier or accelerator: one bolt, two for the fastest.
+        for (var i = 0; i < (agent.Speed is { } speed ? AgentSpeed.Core.EffortAndSpeed.Bolts(speed) : 0); i++)
+            row.Children.Add(new Path { Data = Geometry.Parse("M 6,0.5 L 1.5,7 H 5 L 4,11.5 L 8.5,5 H 5 Z"), Fill = UI.Brush("#FBBF24"), Width = 7, Height = 11, Stretch = Stretch.Uniform, Margin = new Thickness(i == 0 ? 6 : 2, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         var pill = new Border
         {
             Background = UI.Brush(Look.Fill), CornerRadius = new CornerRadius(10), Padding = new Thickness(7, 2, 9, 2), Margin = new Thickness(4, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center,
-            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { bars, SpeedText(effort, 11, Look.Primary, FontWeights.SemiBold) } }
+            Child = row, ToolTip = Loc.T("推理强度：", "Reasoning effort: ") + effort + (agent.EffortConfigured ? Loc.T("（来自配置文件）", " (from a config file)") : "")
         };
         return pill;
     }
@@ -288,7 +295,7 @@ public partial class MainWindow
     // The popup colour with its transparency taken out: a tooltip is its own window and must not show the desktop through it.
     private static Color OpaquePopup() { var c = PanelTheme.ColorOf("popup"); c.A = 255; return c; }
 
-    private FrameworkElement BuildCard(SpeedAgent agent, SpeedPerf? perf, string colour, string sourceName)
+    private FrameworkElement BuildCard(SpeedAgent agent, SpeedPerf? perf, string colour, string sourceName, AgentSpeed.Core.Work.WorkSignals? signals = null)
     {
         var stack = new StackPanel { Width = 360 };
         stack.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { SpeedDot(colour, 8), SpeedText(agent.Project.Length > 0 ? agent.Project : sourceName, 14, Look.Primary, FontWeights.SemiBold) } });
@@ -299,7 +306,7 @@ public partial class MainWindow
         var shown = perf?.Shown;
         var number = SpeedText(shown is { } v ? v.ToString("N0", Invariant) : "–", 34, perf?.Form == PerfForm.Live ? Look.Primary : Look.Secondary, FontWeights.SemiBold);
         number.Margin = new Thickness(0, 2, 0, 4);
-        stack.Children.Add(number);
+        stack.Children.Add(VsUsual(agent, perf) is { } vs ? new DockPanel { LastChildFill = false, Children = { number, vs } } : number);
         if (perf is null || perf.Score is null)
         {
             var n = perf?.N ?? 0;
@@ -313,6 +320,31 @@ public partial class MainWindow
             stack.Children.Add(CardGroup(Loc.T("速度", "SPEED"), perf, PerfPart.T, PerfPart.L, PerfPart.R));
             stack.Children.Add(CardGroup(Loc.T("效率", "EFFICIENCY"), perf, PerfPart.N, PerfPart.U, PerfPart.S, PerfPart.H));
         }
+        if (signals is { } work && (work.Looping is not null || work.Repeating is not null || work.Novelty is not null))
+        {
+            stack.Children.Add(CardRule());
+            var head = SpeedText(Loc.T("行为", "BEHAVIOUR"), 10.5, Look.Secondary, FontWeights.SemiBold); head.Margin = new Thickness(0, 0, 0, 4);
+            stack.Children.Add(head);
+            TextBlock Mark(string glyph, string colour2, string text)
+            {
+                var line = Wrap(text, 12, Look.Primary, 3);
+                line.Inlines.InsertBefore(line.Inlines.FirstInline, new System.Windows.Documents.Run(glyph + " ") { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 11, Foreground = UI.Brush(colour2) });
+                return line;
+            }
+            if (work.Looping is { } loops) stack.Children.Add(Mark("", "#F59E0B", Loc.T($"在原地打转：相同的操作重复了 {loops} 次，其中有失败", $"Going in circles: the same actions repeated {loops} times, some failing")));
+            else if (work.Repeating is { } repeats) stack.Children.Add(Mark("", Look.Secondary, Loc.T($"重复相同的操作 {repeats} 次（没有失败，可能在等待）", $"Repeating the same actions {repeats} times (no failures, possibly waiting)")));
+            if (work.Novelty is { } novelty)
+                stack.Children.Add(Wrap(Loc.T($"新操作 {Math.Round(novelty * 100)}% · 失败 {work.Failed} · 已恢复 {work.Recovered}", $"New actions {Math.Round(novelty * 100)}% · failed {work.Failed} · recovered {work.Recovered}"), 12, Look.Secondary, 3));
+        }
+        // The network bytes of this agent and its tools today, and now (METRICS 10.6), when the helper measures them.
+        if (_app.SpeedTrafficSnapshot.Agents.TryGetValue(agent.Key, out var traffic))
+        {
+            var today = traffic.Today.Total(true);
+            var net = Loc.T("网络 今天 ↓ ", "Network today ↓ ") + AgentSpeed.Core.Traffic.TrafficFormat.Total(today.Rx) + "  ↑ " + AgentSpeed.Core.Traffic.TrafficFormat.Total(today.Tx);
+            if (traffic.LiveWithTools is { } now) net += Loc.T("   现在 ↓ ", "   now ↓ ") + AgentSpeed.Core.Traffic.TrafficFormat.Rate(now.Rx) + "  ↑ " + AgentSpeed.Core.Traffic.TrafficFormat.Rate(now.Tx);
+            stack.Children.Add(CardRule());
+            stack.Children.Add(Wrap(net, 12, Look.Secondary, 0));
+        }
         stack.Children.Add(CardRule());
         if (perf is { N: > 0 }) stack.Children.Add(SpeedText(Loc.T($"{perf.N} 次计时请求 · 最近 30 分钟", $"{perf.N} timed requests · last 30 minutes"), 11.5, Look.Primary));
         if (agent.Effort is not null) stack.Children.Add(SpeedText(Loc.T("推理强度：", "Reasoning effort: ") + agent.Effort, 11.5, Look.Primary));
@@ -322,6 +354,24 @@ public partial class MainWindow
             Child = stack, Padding = new Thickness(16, 14, 16, 14), CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1),
             Background = new SolidColorBrush(OpaquePopup()), BorderBrush = UI.Brush(PanelTheme.Hex("popupBorder"))
         };
+    }
+
+    // The score against the same source and model on this computer over the 14 days before today (METRICS 6.11); none until 20 responses.
+    private FrameworkElement? VsUsual(SpeedAgent agent, SpeedPerf? perf)
+    {
+        if (perf?.Score is not { } score || perf.Model is null || _app.SpeedKind(agent.Source) is not { } kind) return null;
+        var today = DateTime.Now.ToString("yyyy-MM-dd", Invariant);
+        if (AgentSpeed.Core.Perf.PerfHistory.BaselineOf(_app.SpeedHistoryHub.PerfRecords, kind, perf.Model, today) is not { } baseline) return null;
+        var percent = SpeedPerf.Round(100 * (score / baseline - 1));
+        var text = (percent > 0 ? "+" : percent < 0 ? "−" : "±") + Math.Abs(percent).ToString(Invariant) + "% " + Loc.T("较平常", "vs usual");
+        var pill = new Border
+        {
+            Background = UI.Brush(Look.Fill), CornerRadius = new CornerRadius(10), Padding = new Thickness(9, 3, 9, 3), VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 0, 0), Child = SpeedText(text, 11.5, Look.Secondary, FontWeights.SemiBold),
+            ToolTip = Loc.T("与这台电脑上同一来源和模型前 14 天的汇总分数相比", "Compared with the pooled score of the same source and model on this computer over the 14 days before today")
+        };
+        DockPanel.SetDock(pill, DockSide.Right);
+        return pill;
     }
 
     private TextBlock Wrap(string text, double size, string colour, double top)

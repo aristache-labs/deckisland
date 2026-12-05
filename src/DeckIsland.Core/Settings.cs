@@ -1037,6 +1037,12 @@ public sealed class DeckSettings
     public int SpeedRedline { get; set; } = 2000;
     // Sources turned off in Settings > Agent speed > Data sources, and the folders each transcript format is read from ("claude", "codex");
     // a format with no entry reads its default folders.
+    // Network traffic per agent (METRICS 10): off until the user turns it on; the machine totals need no helper, the per-process ones do.
+    public bool SpeedTraffic { get; set; }
+    // Claude Code quota through its status line (QUOTAS 5): Claude Code's settings.json points at DeckIsland's helper while this is on.
+    public bool SpeedClaudeStatusLine { get; set; }
+    // Sources whose quota windows are not shown on the Agent speed page (Data sources: "Show … quota").
+    public List<string> SpeedQuotaHidden { get; set; } = [];
     public List<string> SpeedDisabled { get; set; } = [];
     public Dictionary<string, List<string>> SpeedFolders { get; set; } = [];
     // Today's screen time in the collapsed row: an hourglass and the total.

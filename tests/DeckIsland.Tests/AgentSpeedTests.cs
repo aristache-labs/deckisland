@@ -20,7 +20,7 @@ internal static class AgentSpeedTests
         // Performance score: every component at its reference value is 1000; components without samples are left out.
         var sample = Enumerable.Range(0, 3).Select(i => new SpeedResponse("p" + i, SpeedSources.ClaudeCode, "a", "m", T0 + i * 20_000, T0 + i * 20_000 + 2000, 100, 95, 0, 0, 100, true) { FirstMs = T0 + i * 20_000 + 500 }).ToList();
         var perf = SpeedPerfMath.Evaluate(SpeedSources.ClaudeCode, false, sample, [], T0 + 60_000);
-        check("Throughput and cache give a score, absent parts are left out", perf.Score is { } sc && sc > 0 && perf.Part(PerfPart.N).Reason == PerfAbsence.FewSamples && perf.Part(PerfPart.R).Reason == PerfAbsence.NotRecorded);
+        check("Throughput and cache give a score, absent parts are left out", perf.Score is { } sc && sc > 0 && perf.Part(PerfPart.N).Reason == PerfAbsence.FewSamples && perf.Part(PerfPart.R).Reason == PerfAbsence.FewSamples);
         check("Fewer than three timed requests give no score", SpeedPerfMath.Evaluate(SpeedSources.Codex, false, sample.Take(2).ToList(), [], T0 + 60_000).Score is null);
         var tools = new SpeedActions();
         foreach (var i in new[] { 1, 2, 3 }) { tools.Call("t" + i, T0 + i * 1000); tools.Result("t" + i, T0 + i * 1000 + 400, i == 3 ? true : false); }

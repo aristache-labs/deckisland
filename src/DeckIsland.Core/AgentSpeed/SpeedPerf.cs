@@ -18,7 +18,13 @@ public readonly record struct PerfComponent(PerfPart Part, PerfAbsence Reason, i
 }
 
 // One tool call of an agent: when it was made, when its first result came, and whether that result said it failed (null: unknown).
-public sealed record SpeedAction(string Id, long AtMs, long? ResultMs = null, bool? Failed = null);
+public sealed record SpeedAction(string Id, long AtMs, long? ResultMs = null, bool? Failed = null)
+{
+    // For the work signals: the tool, a digest of its input and whether it was read while seeding.
+    public string Tool { get; init; } = "";
+    public ulong Digest { get; init; }
+    public bool Seeded { get; init; }
+}
 
 // The last 64 actions of one file, shared between the parser that writes them and the engine that reads them.
 public sealed class SpeedActions
@@ -46,6 +52,9 @@ public sealed class SpeedActions
             if (i >= 0 && _list[i].ResultMs is null) _list[i] = _list[i] with { ResultMs = atMs, Failed = failed };
         }
     }
+
+    // The agent's whole list as its parser keeps it (the last 64 actions, oldest first).
+    public void Replace(IEnumerable<SpeedAction> actions) { lock (_gate) { _list.Clear(); _list.AddRange(actions.TakeLast(Cap)); } }
 
     public List<SpeedAction> Copy() { lock (_gate) return [.. _list]; }
 }
@@ -75,8 +84,10 @@ public static class SpeedPerfMath
     // T has a floor and no upper bound; every other ratio is clamped to [0.05, 20].
     private static double Clamp(PerfPart part, double ratio) => part == PerfPart.T ? Math.Max(0.01, ratio) : Math.Min(20, Math.Max(0.05, ratio));
 
-    // Claude never logs reasoning tokens; Codex does. Latency and tool calls are logged by all three sources.
-    private static bool NotRecorded(PerfPart part, string source) => part == PerfPart.R && source != SpeedSources.Codex;
+    // Only Claude and Codex write when a response's first content came and which tools were called (METRICS 6.9); a source that does not
+    // never has L, N, U or S. Every source here counts reasoning and cache reads when it logs them.
+    private static bool NotRecorded(PerfPart part, string source) => part is PerfPart.L or PerfPart.N or PerfPart.U or PerfPart.S
+        && source is not (SpeedSources.Codex or SpeedSources.ClaudeCode or SpeedSources.ClaudeDesktop);
 
     public static (PerfComponent[] Components, double? Score) Combine(string source, ReadOnlySpan<(double? Measure, int Samples)> measures)
     {
@@ -130,7 +141,7 @@ public static class SpeedPerfMath
             }
             measures[(int)PerfPart.T] = (output / (duration / 1000.0), n);
             measures[(int)PerfPart.L] = (latencies.Count >= MinSamples ? Median(latencies) : null, latencies.Count);
-            measures[(int)PerfPart.R] = source == SpeedSources.Codex ? (thought >= MinSamples ? reason / (reasonMs / 1000.0) : null, thought) : (null, 0);
+            measures[(int)PerfPart.R] = (thought >= MinSamples ? reason / (reasonMs / 1000.0) : null, thought);
             measures[(int)PerfPart.H] = (cached >= MinSamples ? (double)cachedSum / inputSum : null, cached);
             var k = calls.Count;
             if (k >= MinSamples)
