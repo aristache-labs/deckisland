@@ -508,6 +508,8 @@ internal sealed class UsageHistoryWindow : Window
                 Grid.SetColumn(spark, side ? 1 : 0);
                 Grid.SetColumnSpan(spark, side ? 1 : 2);
                 spark.Margin = side ? new Thickness(18, 6, 0, 0) : new Thickness(0, 7, 0, 5);
+                spark.Width = side ? 64 : double.NaN;
+                spark.HorizontalAlignment = side ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
             };
             tile.Margin = new Thickness(6, 0, 6, 0);
             tile.MinHeight = 136;
@@ -542,7 +544,11 @@ internal sealed class UsageHistoryWindow : Window
             laidWide = wide;
             top.Children.Clear();
             bottom.Children.Clear();
-            for (var i = 0; i < tiles.Count; i++) (wide || i < 3 ? top : bottom).Children.Add(tiles[i]);
+            for (var i = 0; i < tiles.Count; i++)
+            {
+                (wide || i < 3 ? top : bottom).Children.Add(tiles[i]);
+                tiles[i].MinHeight = wide || i < 3 ? 136 : 0;
+            }
             top.Columns = wide ? 5 : 3;
             bottom.Visibility = wide ? Visibility.Collapsed : Visibility.Visible;
         }
