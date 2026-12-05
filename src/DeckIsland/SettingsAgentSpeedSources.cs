@@ -37,7 +37,7 @@ public sealed partial class SettingsWindow
         SourceCard(PortFamily.Claude, [(SpeedSources.ClaudeCode, "Claude Code"), (SpeedSources.ClaudeDesktop, Loc.T("Claude 桌面版", "Claude Desktop"))],
             [(SpeedSources.ClaudeDesktop, Loc.T("显示 Claude 桌面版配额", "Show Claude Desktop quota"), Loc.T("读取 Claude 桌面版在本机缓存里保存的用量响应：只读，不联网，不读取登录数据。桌面版运行时约每 15 分钟更新一次。这不是公开接口，桌面版更新后可能失效。", "Reads the usage response Claude Desktop keeps in its own cache on this computer: read-only, no network, no sign-in data. It updates about every 15 minutes while Desktop runs. This is not a public interface, so a Desktop update may stop it.")),
              (SpeedSources.ClaudeCode, Loc.T("显示 Claude Code 配额", "Show Claude Code quota"), Loc.T("读取 Claude Code 自己保存在 ~/.claude.json 里的用量缓存：只读，不联网。", "Reads the usage cache Claude Code keeps in ~/.claude.json: read-only, no network."))],
-            Loc.T("Claude Code 和 Claude 桌面版共用这个文件夹，并会自动区分。", "Claude Code and Claude Desktop share this folder and are told apart automatically."));
+            Loc.T("Claude Code 和 Claude 桌面版共用这个文件夹，并会自动区分。", "Claude Code and Claude Desktop share this folder and are told apart automatically."), StatusLineRow);
         SourceCard(PortFamily.OpenCode, [(SpeedSources.OpenCode, "OpenCode")], [], Loc.T("OpenCode 命令行和桌面版共用这个数据库；只会读取。", "The OpenCode CLI and desktop app share this database; it is only ever read."));
         SourceCard(PortFamily.Gemini, [(SpeedSources.Gemini, "Gemini CLI")], [], Loc.T("Gemini CLI 的对话文件夹。", "The Gemini CLI conversation folder."));
         SourceCard(PortFamily.Antigravity, [(SpeedSources.Antigravity, "Antigravity")], [(SpeedSources.Antigravity, Loc.T("显示 Antigravity 配额", "Show Antigravity quota"), Loc.T("使用「AI 用量」页已经读取到的 Antigravity 用量。", "Uses the usage the AI usage page already reads for Antigravity."))],
@@ -65,11 +65,12 @@ public sealed partial class SettingsWindow
 
     private static FrameworkElement Padded(FrameworkElement content) { var box = new Border { Padding = new Thickness(20, 12, 20, 12), Child = content }; return box; }
 
-    private void SourceCard(PortFamily family, (string Id, string Name)[] sources, (string Id, string Title, string Help)[] quotas, string hint)
+    private void SourceCard(PortFamily family, (string Id, string Name)[] sources, (string Id, string Title, string Help)[] quotas, string hint, Func<FrameworkElement>? extra = null)
     {
         var rows = new List<FrameworkElement>();
         foreach (var (id, name) in sources) rows.Add(Padded(SourceRow(id, name, family)));
         foreach (var (id, title, help) in quotas) rows.Add(Padded(QuotaRow(id, title, help)));
+        if (extra is not null) rows.Add(Padded(extra()));
         rows.AddRange(FolderRows(family).Select(Padded));
         Target.Children.Add(RowsCard(rows));
         if (hint.Length > 0)
@@ -109,6 +110,52 @@ public sealed partial class SettingsWindow
         DockPanel.SetDock(icon, Dock.Left); row.Children.Add(icon);
         row.Children.Add(text);
         return row;
+    }
+
+    // Claude Code hands its quota only to a status line command: with the user's say-so its settings.json points at DeckIsland's helper.
+    private FrameworkElement StatusLineRow()
+    {
+        var available = Native.StatuslineHelperSetup.Available;
+        var on = S.SpeedClaudeStatusLine;
+        var title = Loc.T("通过状态栏显示 Claude Code 配额", "Show Claude Code quota through its status line");
+        var toggle = Toggle(on, title, value => SetStatusLine(value));
+        toggle.IsEnabled = available || on;
+        var icon = Stroke("M 2,4.5 H 14 M 2,8 H 14 M 2,11.5 H 9", 14, 14, TextSecondary); icon.StrokeThickness = 1.3; icon.Margin = new Thickness(0, 0, 10, 0); icon.VerticalAlignment = VerticalAlignment.Top;
+        var help = Loc.T("Claude Code 只会把配额交给状态栏命令。开启后，DeckIsland 会让 Claude Code 的状态栏先运行一个小助手把配额保存在本机，再照常运行你自己的状态栏；关闭会恢复原样。只有在终端里运行的 Claude Code 才有状态栏，桌面版的 Code 标签没有。",
+            "Claude Code hands its quota only to a status line command. When this is on, DeckIsland points Claude Code's status line at a small helper that saves the quota on this computer and still shows your own status line; turning it off restores it. Only Claude Code in a terminal runs a status line, not Desktop's Code tab.");
+        if (!available) help += Environment.NewLine + Loc.T("这个版本没有带状态栏助手，所以无法开启。", "This build does not include the status line helper, so it cannot be turned on.");
+        else if (on) help += Environment.NewLine + (_app.SpeedBridge.Status() switch
+        {
+            AgentSpeed.Core.Quota.ClaudeCliBridgeStatus.Ok => Loc.T("正常：已收到 Claude Code 的配额。", "Working: the quota of Claude Code is arriving."),
+            AgentSpeed.Core.Quota.ClaudeCliBridgeStatus.Waiting => Loc.T("等待：在终端里运行一次 Claude Code 后就会出现。", "Waiting: it appears after Claude Code runs in a terminal."),
+            AgentSpeed.Core.Quota.ClaudeCliBridgeStatus.Replaced => Loc.T("状态栏被别的程序改过了，需要重新开启。", "The status line was changed by something else; turn it on again."),
+            AgentSpeed.Core.Quota.ClaudeCliBridgeStatus.Unreadable => Loc.T("无法读取 Claude Code 的设置文件。", "Claude Code's settings file could not be read."),
+            _ => Loc.T("没有成功。", "It did not work.")
+        });
+        var name = TextLine(title, 13, TextPrimary, FontWeights.SemiBold);
+        var note = TextLine(help, 12, TextTertiary); note.TextWrapping = TextWrapping.Wrap; note.Margin = new Thickness(0, 3, 0, 0);
+        var row = new DockPanel();
+        DockPanel.SetDock(toggle, Dock.Right); toggle.Margin = new Thickness(16, 0, 0, 0); row.Children.Add(toggle);
+        DockPanel.SetDock(icon, Dock.Left); row.Children.Add(icon);
+        row.Children.Add(new StackPanel { Children = { name, note } });
+        return row;
+    }
+
+    private void SetStatusLine(bool on)
+    {
+        if (on)
+        {
+            if (!Confirm(Loc.T("连接 Claude Code 的状态栏？", "Connect to Claude Code's status line?"),
+                    Loc.T("DeckIsland 会在 ~/.claude/settings.json 里设置 statusLine，让它运行 DeckIsland 的助手。助手只把 5 小时和 7 天的配额保存在本机，然后照旧运行你自己的状态栏；如果没有，就显示类似“5h 6% · 7d 86%”的一行。这个文件会先备份，关闭时恢复。",
+                        "DeckIsland will set statusLine in ~/.claude/settings.json to run DeckIsland's helper. The helper only saves the 5h / 7d quota on this computer, then runs your own status line as before; without one it shows a line like “5h 6% · 7d 86%”. The file is backed up first and restored when you turn this off."),
+                    Loc.T("连接", "Connect"), danger: false))
+            { ShowPage(AgentSpeedSourcesPage); return; }
+            var status = _app.SpeedBridge.TurnOn();
+            if (status is AgentSpeed.Core.Quota.ClaudeCliBridgeStatus.Failed or AgentSpeed.Core.Quota.ClaudeCliBridgeStatus.Unreadable) { ShowPage(AgentSpeedSourcesPage); return; }
+        }
+        else _app.SpeedBridge.TurnOff();
+        Change(s => s.SpeedClaudeStatusLine = on);
+        ShowPage(AgentSpeedSourcesPage);
     }
 
     private CheckBox Toggle(bool value, string name, Action<bool> changed)

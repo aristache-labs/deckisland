@@ -11,6 +11,7 @@ public sealed class QuotaMonitor : IDisposable
     private const long TickMs = 5_000;
 
     private readonly QuotaEstimator? _estimator;
+    private readonly ClaudeCliQuotaReader? _statusLine;
     private readonly Func<QuotaSnapshot?> _codex;
     private readonly Func<string, bool> _enabled;
     private readonly DesktopQuotaReader _desktop = new(DesktopCacheFolders);
@@ -23,8 +24,9 @@ public sealed class QuotaMonitor : IDisposable
     private int _running;
 
     // codex: the collector the Codex parsers feed; enabled: whether a source id is read at all.
-    public QuotaMonitor(Func<QuotaSnapshot?> codex, Func<string, bool> enabled, QuotaEstimator? estimator = null)
+    public QuotaMonitor(Func<QuotaSnapshot?> codex, Func<string, bool> enabled, QuotaEstimator? estimator = null, string? statusLineQuotaFile = null)
     {
+        if (statusLineQuotaFile is not null) _statusLine = new ClaudeCliQuotaReader(statusLineQuotaFile);
         _estimator = estimator;
         _codex = codex;
         _enabled = enabled;
@@ -64,7 +66,8 @@ public sealed class QuotaMonitor : IDisposable
             if (_enabled("claude-code"))
             {
                 _claudeCode.Poll();
-                Update(SourceKind.ClaudeCode, ClaudeCodeRoutes.Join(null, _claudeCode.Snapshot));
+                _statusLine?.Poll();
+                Update(SourceKind.ClaudeCode, ClaudeCodeRoutes.Join(_statusLine?.Snapshot, _claudeCode.Snapshot));
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { }

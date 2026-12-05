@@ -23,13 +23,18 @@ public partial class App
     internal global::AgentSpeed.Core.Quota.Estimate.QuotaWindowEstimate? SpeedEstimateOf(string sourceId, global::AgentSpeed.Core.Quota.QuotaWindow window) =>
         SpeedKind(sourceId) is { } kind ? _speedQuota?.EstimateOf(kind, window) : null;
 
+    // The status line bridge of Claude Code (QUOTAS 5.2): its settings edit, backup and restore.
+    private AgentSpeed.Core.Quota.ClaudeCliBridge? _speedBridge;
+    internal AgentSpeed.Core.Quota.ClaudeCliBridge SpeedBridge => _speedBridge ??= Native.StatuslineHelperSetup.Create(
+        System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland"));
+
     internal int SpeedFound(string sourceId, AgentSpeed.Core.Monitoring.PortFamily family) => _speedWatcher?.FoundSource(sourceId, family) ?? 0;
     internal int SpeedFilesWatched => _speedWatcher?.FilesWatched ?? 0;
 
     internal bool WantsSpeed => ShownSettings.Any(settings => settings.ShowsAgentSpeed(CompactStyle.Notch) || settings.ShowsAgentSpeed(CompactStyle.Capsule));
 
     internal void EnsureSpeedWatcher() { EnsureSpeedHistory(); _speedWatcher ??= new SpeedFeed(Speed, family => Settings.SpeedFolders.TryGetValue(family, out var folders) ? folders : null, _speedPrices, _speedEstimator);
-        _speedQuota ??= new global::AgentSpeed.Core.Quota.QuotaMonitor(() => _speedWatcher!.CodexQuota.Snapshot, id => !Settings.SpeedDisabled.Contains(id), _speedEstimator);
+        _speedQuota ??= new global::AgentSpeed.Core.Quota.QuotaMonitor(() => _speedWatcher!.CodexQuota.Snapshot, id => !Settings.SpeedDisabled.Contains(id), _speedEstimator, SpeedBridge.Paths.QuotaFile);
     }
 
     // ---- the daily history (agent-speed's history store, METRICS 8) ----
@@ -60,6 +65,8 @@ public partial class App
     {
         if (_speedHistory is not null) return;
         EnsureSpeedTraffic();
+        // The helper copy stays current while the status line quota is on (the app may have been updated since).
+        if (Settings.SpeedClaudeStatusLine) SpeedBridge.EnsureHelper();
         var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland");
         _speedPrices ??= new global::AgentSpeed.Core.Pricing.PriceBook();
         try { _speedEstimator ??= new global::AgentSpeed.Core.Quota.Estimate.QuotaEstimator(folder, _speedPrices, global::AgentSpeed.Core.Quota.QuotaSignIn.Files()); }

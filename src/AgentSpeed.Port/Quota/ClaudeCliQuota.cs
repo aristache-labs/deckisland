@@ -24,7 +24,7 @@ internal sealed record CliQuotaState(long? ReceivedMs, CliWindowValue? FiveHour,
 /// </summary>
 internal static class ClaudeCliQuota
 {
-    public const string HelperName = "agent-speed-statusline";
+    public const string HelperName = "deckisland-statusline";
     public const string QuotaFolder = "quota";
     public const string QuotaFileName = "claude-cli.json";
     public const string SidecarFileName = "claude-statusline-previous.json";
