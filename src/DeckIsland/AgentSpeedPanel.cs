@@ -725,6 +725,8 @@ internal sealed class SpeedNoHeight : Decorator
 
     protected override Size ArrangeOverride(Size final)
     {
+        // Measured again at the height it really has, so the list inside knows how much it must scroll.
+        Child?.Measure(final);
         Child?.Arrange(new Rect(final));
         return final;
     }
