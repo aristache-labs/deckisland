@@ -373,7 +373,8 @@ public static class QuotaParser
         foreach (var (key, label) in new[] { ("autoPercentUsed", "Cursor 模型"), ("apiPercentUsed", "其他模型") })
             if (plan.Get(key).Number() is { } percent) result.Add(new(label, Math.Clamp(percent, 0, 100), reset));
         if (result.Count == 0 && plan.Get("totalPercentUsed").Number() is { } total) result.Add(new("账期额度", Math.Clamp(total, 0, 100), reset));
-        AddOnDemand(root, reset, result);
+        // Never the only row: a list with just this would stop the dashboard summary from supplying the plan quotas.
+        if (result.Count > 0) AddOnDemand(root, reset, result);
         return result;
     }
     // The on-demand spend limit, in cents, as its own row after the plan quotas: spend over the included usage is billed up to it.
@@ -391,7 +392,7 @@ public static class QuotaParser
         var (used, limit) = api.Get("individualLimit").Number() is not null ? (api.Get("individualUsed").Number(), api.Get("individualLimit").Number()) : (web.Get("used").Number(), web.Get("limit").Number());
         if (off || limit is not > 0) return null;
         double spent = Math.Max(used ?? 0, 0);
-        return new($"按需用量 · {Dollars(spent)} / {Dollars(limit.Value)}", Math.Clamp(spent / limit.Value * 100, 0, 100), reset);
+        return new($"按需用量 {Dollars(spent)} / {Dollars(limit.Value)}", Math.Clamp(spent / limit.Value * 100, 0, 100), reset);
     }
     private static string Dollars(double cents) => "$" + (cents / 100).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
     // GetSandUsageStatus reports one weekly figure for the Grok Bot / Cursor account: how much of the included

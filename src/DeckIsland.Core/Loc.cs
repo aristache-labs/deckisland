@@ -56,6 +56,7 @@ public static class Loc
         if (Regex.Match(text, @"^(\d+) 小时(额度)?$") is { Success: true } hours)
             return hours.Groups[1].Value + "-hour" + (hours.Groups[2].Success ? " limit" : "");
         if (text.EndsWith(" 每周", StringComparison.Ordinal)) return text[..^3] + " weekly";
+        if (text.StartsWith("按需用量 ", StringComparison.Ordinal)) return "On-demand " + text[5..];
         return text;
     }
 }

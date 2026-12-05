@@ -14,8 +14,10 @@ static class CursorUsageTests
         {
             var fromWeb = QuotaParser.Cursor(web.RootElement);
             check("Cursor on-demand spend becomes a row after the plan quotas, with dollars used and the limit",
-                fromWeb.Select(q => q.Label).SequenceEqual(["Cursor 模型", "其他模型", "按需用量 · $12.34 / $50.00"]) && Math.Abs(fromWeb[2].UsedPercent - 24.68) < 1e-9);
-            check("Cursor on-demand spend is read from the usage API's spend limit too", QuotaParser.Cursor(api.RootElement)[^1] is { Label: "按需用量 · $2.50 / $10.00", UsedPercent: 25 });
+                fromWeb.Select(q => q.Label).SequenceEqual(["Cursor 模型", "其他模型", "按需用量 $12.34 / $50.00"]) && Math.Abs(fromWeb[2].UsedPercent - 24.68) < 1e-9);
+            check("Cursor on-demand spend is read from the usage API's spend limit too", QuotaParser.Cursor(api.RootElement)[^1] is { Label: "按需用量 $2.50 / $10.00", UsedPercent: 25 });
+            using (var only = JsonDocument.Parse("""{"spendLimitUsage":{"individualUsed":0,"individualLimit":5000}}"""))
+                check("On-demand alone is no quota: without plan rows the list stays empty so the dashboard summary is asked", QuotaParser.Cursor(only.RootElement).Count == 0);
             check("No on-demand row while on-demand is off, and the plan quotas stay as they were", QuotaParser.Cursor(off.RootElement).Select(q => q.Label).SequenceEqual(["Cursor 模型"]));
         }
         var today = new DateTime(2026, 10, 25);
@@ -70,7 +72,7 @@ static class CursorUsageTests
         clock = clock.AddMinutes(1);
         var withOnDemand = await Refresh();
         check("An on-demand limit missing from the usage API is read from the dashboard summary",
-            withOnDemand.Quotas.Select(q => q.Label).SequenceEqual(["Cursor 模型", "其他模型", "Grok Bot", "按需用量 · $0.00 / $50.00"]));
+            withOnDemand.Quotas.Select(q => q.Label).SequenceEqual(["Cursor 模型", "其他模型", "Grok Bot", "按需用量 $0.00 / $50.00"]));
         handler.Summary = "{}";
 
         handler.Unified = true; handler.Calls.Clear();
