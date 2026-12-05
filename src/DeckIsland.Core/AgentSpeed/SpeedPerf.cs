@@ -78,8 +78,10 @@ public static class SpeedPerfMath
     // T has a floor and no upper bound; every other ratio is clamped to [0.05, 20].
     private static double Clamp(PerfPart part, double ratio) => part == PerfPart.T ? Math.Max(0.01, ratio) : Math.Min(20, Math.Max(0.05, ratio));
 
-    // Claude never logs reasoning tokens; Codex does. Latency and tool calls are logged by all three sources.
-    private static bool NotRecorded(PerfPart part, string source) => part == PerfPart.R && source != SpeedSources.Codex;
+    // Only Claude and Codex write when a response's first content came and which tools were called (METRICS 6.9); a source that does not
+    // never has L, N, U or S. Every source here counts reasoning and cache reads when it logs them.
+    private static bool NotRecorded(PerfPart part, string source) => part is PerfPart.L or PerfPart.N or PerfPart.U or PerfPart.S
+        && source is not (SpeedSources.Codex or SpeedSources.ClaudeCode or SpeedSources.ClaudeDesktop);
 
     public static (PerfComponent[] Components, double? Score) Combine(string source, ReadOnlySpan<(double? Measure, int Samples)> measures)
     {
@@ -133,7 +135,7 @@ public static class SpeedPerfMath
             }
             measures[(int)PerfPart.T] = (output / (duration / 1000.0), n);
             measures[(int)PerfPart.L] = (latencies.Count >= MinSamples ? Median(latencies) : null, latencies.Count);
-            measures[(int)PerfPart.R] = source == SpeedSources.Codex ? (thought >= MinSamples ? reason / (reasonMs / 1000.0) : null, thought) : (null, 0);
+            measures[(int)PerfPart.R] = (thought >= MinSamples ? reason / (reasonMs / 1000.0) : null, thought);
             measures[(int)PerfPart.H] = (cached >= MinSamples ? (double)cachedSum / inputSum : null, cached);
             var k = calls.Count;
             if (k >= MinSamples)

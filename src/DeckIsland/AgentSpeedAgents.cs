@@ -299,7 +299,7 @@ public partial class MainWindow
         var shown = perf?.Shown;
         var number = SpeedText(shown is { } v ? v.ToString("N0", Invariant) : "–", 34, perf?.Form == PerfForm.Live ? Look.Primary : Look.Secondary, FontWeights.SemiBold);
         number.Margin = new Thickness(0, 2, 0, 4);
-        stack.Children.Add(number);
+        stack.Children.Add(VsUsual(agent, perf) is { } vs ? new DockPanel { LastChildFill = false, Children = { number, vs } } : number);
         if (perf is null || perf.Score is null)
         {
             var n = perf?.N ?? 0;
@@ -322,6 +322,24 @@ public partial class MainWindow
             Child = stack, Padding = new Thickness(16, 14, 16, 14), CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1),
             Background = new SolidColorBrush(OpaquePopup()), BorderBrush = UI.Brush(PanelTheme.Hex("popupBorder"))
         };
+    }
+
+    // The score against the same source and model on this computer over the 14 days before today (METRICS 6.11); none until 20 responses.
+    private FrameworkElement? VsUsual(SpeedAgent agent, SpeedPerf? perf)
+    {
+        if (perf?.Score is not { } score || perf.Model is null || _app.SpeedKind(agent.Source) is not { } kind) return null;
+        var today = DateTime.Now.ToString("yyyy-MM-dd", Invariant);
+        if (AgentSpeed.Core.Perf.PerfHistory.BaselineOf(_app.SpeedHistoryHub.PerfRecords, kind, perf.Model, today) is not { } baseline) return null;
+        var percent = SpeedPerf.Round(100 * (score / baseline - 1));
+        var text = (percent > 0 ? "+" : percent < 0 ? "−" : "±") + Math.Abs(percent).ToString(Invariant) + "% " + Loc.T("较平常", "vs usual");
+        var pill = new Border
+        {
+            Background = UI.Brush(Look.Fill), CornerRadius = new CornerRadius(10), Padding = new Thickness(9, 3, 9, 3), VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 0, 0), Child = SpeedText(text, 11.5, Look.Secondary, FontWeights.SemiBold),
+            ToolTip = Loc.T("与这台电脑上同一来源和模型前 14 天的汇总分数相比", "Compared with the pooled score of the same source and model on this computer over the 14 days before today")
+        };
+        DockPanel.SetDock(pill, DockSide.Right);
+        return pill;
     }
 
     private TextBlock Wrap(string text, double size, string colour, double top)

@@ -28,7 +28,7 @@ public partial class App
     // What the history analysis publishes: the days of the sources DeckIsland reads, with the speed, peak and cost of each.
     internal HistoryHub SpeedHistoryHub { get; } = new(SynchronizationContext.Current);
 
-    private static SourceKind? SpeedKind(string id) => id switch
+    internal SourceKind? SpeedKind(string id) => id switch
     {
         SpeedSources.Codex => SourceKind.Codex, SpeedSources.ClaudeCode => SourceKind.ClaudeCode, SpeedSources.ClaudeDesktop => SourceKind.ClaudeDesktop,
         SpeedSources.OpenCode => SourceKind.OpenCode, SpeedSources.Gemini => SourceKind.Gemini, SpeedSources.Antigravity => SourceKind.Antigravity,

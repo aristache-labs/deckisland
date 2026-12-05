@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using AgentSpeed.Core;
 using AgentSpeed.Core.Monitoring;
+using AgentSpeed.Core.Perf;
 using DeckIsland.Core;
 using DeckIsland.Core.AgentSpeed;
 
@@ -144,6 +145,11 @@ internal sealed class UsageHistoryWindow : Window
         _page.Children.Add(Cards(all, before, trendStart, start, end));
         _page.Children.Add(Section(Loc.T("每日输出", "Daily output")));
         _page.Children.Add(Chart(bySource, start, end));
+        if (PerfSection(start, end) is { } performance)
+        {
+            _page.Children.Add(Section(Loc.T("性能表现", "Performance")));
+            _page.Children.Add(performance);
+        }
         _page.Children.Add(Section(Loc.T("按天", "By day")));
         _page.Children.Add(Table());
         _page.Children.Add(Footer());
@@ -240,6 +246,47 @@ internal sealed class UsageHistoryWindow : Window
         }
         chart.Set(start, days, _p.Tertiary);
         return chart;
+    }
+
+    // The performance score of every source and model over the range, pooled from the daily records (METRICS 6.11), with the same
+    // source and model's usual score (the 14 days before today) and the daily trend; a day with fewer than 20 responses is a gap.
+    private UIElement? PerfSection(DateTime start, DateTime end)
+    {
+        var kinds = _only?.Select(id => _app.SpeedKind(id)).OfType<SourceKind>().ToHashSet();
+        var records = _app.SpeedHistoryHub.PerfRecords;
+        var rows = PerfHistory.RangeOf(records, start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), end.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
+            .Where(row => row.Pooled.Score is not null && (kinds is null || kinds.Contains(row.Source))).ToList();
+        if (rows.Count == 0) return null;
+        var today = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var stack = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+        foreach (var row in rows)
+        {
+            var id = PortMonitor.SourceId(row.Source);
+            var colour = SpeedSources.Catalog.FirstOrDefault(c => c.Id == id).Colour ?? _p.Secondary;
+            var name = SpeedSources.Catalog.FirstOrDefault(c => c.Id == id).Name ?? id;
+            var line = new Grid { Margin = new Thickness(0, 4, 0, 4) };
+            foreach (var width in new[] { 1.0, 0, 0, 0, 0 })
+                line.ColumnDefinitions.Add(new ColumnDefinition { Width = width > 0 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto, MinWidth = width > 0 ? 0 : 90 });
+            var title = new StackPanel { Orientation = Orientation.Horizontal, Children = { new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = UI.Brush(colour), Margin = new Thickness(0, 0, 8, 0) },
+                Text(name, 12.5, _p.Primary, true), Text("  " + (row.Model.Length == 0 ? Loc.T("未知模型", "unknown model") : row.Model), 12, _p.Secondary) } };
+            var score = Text(row.Pooled.Shown?.ToString("N0", CultureInfo.InvariantCulture) ?? "–", 13, _p.Primary, true);
+            if (row.Pooled.N < 10) score.TextDecorations = [new TextDecoration { Location = TextDecorationLocation.Underline, Pen = new Pen(UI.Brush(_p.Tertiary), 1) { DashStyle = DashStyles.Dot } }];
+            var usual = PerfHistory.BaselineOf(records, row.Source, row.Model, today) is { } baseline && row.Pooled.Score is { } now
+                ? (PerfFormula.Round(100 * (now / baseline - 1)) is var pc && pc > 0 ? "+" : pc < 0 ? "−" : "±") + Math.Abs(PerfFormula.Round(100 * (now / baseline - 1))) + "% " + Loc.T("较平常", "vs usual") : "";
+            var count = Text(row.Pooled.N.ToString("N0", CultureInfo.InvariantCulture) + " " + Loc.T("次请求", "responses"), 11.5, _p.Secondary);
+            var spark = new UsageHistorySpark { Width = 110, Height = 22, VerticalAlignment = VerticalAlignment.Center };
+            spark.Set(row.Trend.Where(t => t.Score is not null).Select(t => t.Score!.Value), colour);
+            foreach (var (cell, column) in new (FrameworkElement, int)[] { (title, 0), (score, 1), (count, 2), (Text(usual, 11.5, _p.Secondary), 3), (spark, 4) })
+            {
+                cell.Margin = new Thickness(column == 0 ? 0 : 12, 0, 0, 0); cell.HorizontalAlignment = column == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+                Grid.SetColumn(cell, column); line.Children.Add(cell);
+            }
+            stack.Children.Add(line);
+        }
+        var note = Text(Loc.T("1000 是参考水平，没有上限；参考值按开发者自己的日志校准，并非行业标准。", "1000 is the reference level, with no upper limit; the reference values were calibrated on the developer's own logs, not an industry standard."), 11, _p.Tertiary);
+        note.TextWrapping = TextWrapping.Wrap; note.Margin = new Thickness(0, 6, 0, 0);
+        stack.Children.Add(note);
+        return stack;
     }
 
     private UIElement Table()
