@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="AgentSpeed.Port.Tests" />
+    <InternalsVisibleTo Include="AgentSpeed.Presentation.Port" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />
