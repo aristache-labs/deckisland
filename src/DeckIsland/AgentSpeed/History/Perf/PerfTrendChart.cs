@@ -86,7 +86,19 @@ internal sealed class PerfTrendChart : FrameworkElement
             Focusable = false,
         };
         Unloaded += (_, _) => _tip.IsOpen = false;
+        // DeckIsland: the card is its own window; without this the pointer lands on it, the chart sees MouseLeave, closes it, and it flickers.
+        _tip.Opened += (_, _) =>
+        {
+            if (PresentationSource.FromVisual(card) is System.Windows.Interop.HwndSource popup)
+            {
+                SetWindowLong(popup.Handle, GwlExStyle, GetWindowLong(popup.Handle, GwlExStyle) | WsExTransparent | WsExNoActivate);
+            }
+        };
     }
+
+    private const int GwlExStyle = -20, WsExTransparent = 0x20, WsExNoActivate = 0x08000000;
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr window, int index);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr window, int index, int value);
 
     public FontFamily FontFamily
     {

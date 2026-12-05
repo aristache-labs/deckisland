@@ -23,7 +23,7 @@ public partial class App
         try
         {
             var path = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland", "agent-speed-history.sqlite");
-            _speedTraffic = TrafficMonitor.CreateForWindows(SpeedTrafficHub, path);
+            _speedTraffic = TrafficMonitor.CreateForWindows(SpeedTrafficHub, path, TrafficLog);
             _speedTraffic.Start(true);
             _speedTraffic.SetDetailDemand(true);
         }
@@ -31,6 +31,17 @@ public partial class App
         {
             _speedTraffic = null;
         }
+    }
+
+    // Why the helper could not be used is written here, so "Helper unavailable" can be traced.
+    private static void TrafficLog(string line)
+    {
+        try
+        {
+            System.IO.File.AppendAllText(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland", "traffic-helper.log"),
+                DateTime.Now.ToString("HH:mm:ss ") + line + Environment.NewLine);
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { }
     }
 
     // The agents the measuring attributes processes to (METRICS 10.6), refreshed with the history's peak timer.

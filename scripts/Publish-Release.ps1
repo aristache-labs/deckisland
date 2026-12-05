@@ -24,13 +24,15 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Sensor service publish failed.' }
     $sensors = Copy-Item -LiteralPath (Join-Path $sensorsPath 'DeckIsland.Sensors.exe') -Destination $outputPath -PassThru
     $sensorsSha256 = (Get-FileHash -LiteralPath $sensors.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    # The traffic helper (agent-speed's NativeAOT service) is embedded in DeckIsland and installed only on the user's click.
+    $trafficHelper = & (Join-Path $PSScriptRoot 'Build-TrafficHelper.ps1') | Select-Object -Last 1
     # brim-notify and brim.exe (DeckIsland's command line) share the application's self-contained runtime: published first into
     # the same folder, so the application's own publish lays its runtime over them.
     dotnet publish src/DeckIsland.Notify/DeckIsland.Notify.csproj -c Release -r win-x64 --self-contained true -p:Version=$Version -o $publishPath
     if ($LASTEXITCODE -ne 0) { throw 'brim-notify publish failed.' }
     dotnet publish src/DeckIsland.Cli/DeckIsland.Cli.csproj -c Release -r win-x64 --self-contained true -p:Version=$Version -o $publishPath
     if ($LASTEXITCODE -ne 0) { throw 'brim publish failed.' }
-    dotnet publish src/DeckIsland/DeckIsland.csproj -c Release -r win-x64 --self-contained true -p:Version=$Version -p:PublishSingleFile=false -p:SensorsSha256=$sensorsSha256 -o $publishPath
+    dotnet publish src/DeckIsland/DeckIsland.csproj -c Release -r win-x64 --self-contained true -p:Version=$Version -p:PublishSingleFile=false -p:SensorsSha256=$sensorsSha256 -p:TrafficHelperExe=$trafficHelper -o $publishPath
     if ($LASTEXITCODE -ne 0) { throw 'Application publish failed.' }
 
     foreach ($required in @(

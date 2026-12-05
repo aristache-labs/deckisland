@@ -96,6 +96,9 @@
 
   <!-- The release build publishes the traffic helper (NativeAOT, win-x64) first and passes the file here; it is embedded and installed only
        on the user's click (Native.TrafficHelperSetup). A build without it has no helper to install. -->
+  <PropertyGroup Condition="'$(TrafficHelperExe)' == ''">
+    <TrafficHelperExe>$(MSBuildThisFileDirectory)../../artifacts/traffic-helper/DeckIslandTrafficHelper.exe</TrafficHelperExe>
+  </PropertyGroup>
   <ItemGroup Condition="'$(TrafficHelperExe)' != '' And Exists('$(TrafficHelperExe)')">
     <EmbeddedResource Include="$(TrafficHelperExe)" LogicalName="DeckIsland.TrafficHelper.exe" />
   </ItemGroup>
