@@ -294,7 +294,7 @@ public partial class MainWindow
             var provider = id == SpeedSources.Codex ? ProviderId.Codex : ProviderId.Claude;
             var snapshot = Snapshots.FirstOrDefault(p => p.Id == provider);
             var quotas = demo ? SpeedDemoQuotas(id) : snapshot?.Quotas ?? [];
-            var tips = new List<string>();
+            var tips = new List<FrameworkElement>();
             for (var i = 0; i < Math.Min(2, quotas.Count); i++)
             {
                 block.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -304,7 +304,11 @@ public partial class MainWindow
             if (tips.Count > 0)
             {
                 block.Background = Brushes.Transparent;
-                block.ToolTip = SpeedTip(block, string.Join(Environment.NewLine + Environment.NewLine, tips));
+                // The window under the pointer: the first for its lines and the title, the second for the lower line.
+                var tip = SpeedTip(block, tips[0]);
+                tip.Background = Brushes.Transparent; tip.BorderThickness = new Thickness(0); tip.Padding = new Thickness(0); tip.HasDropShadow = false;
+                block.ToolTipOpening += (_, _) => tip.Content = tips[tips.Count > 1 && System.Windows.Input.Mouse.GetPosition(block).Y > block.ActualHeight * 0.66 ? 1 : 0];
+                block.ToolTip = tip;
             }
             _speedPageSources.Children.Add(block);
         }
@@ -348,7 +352,7 @@ public partial class MainWindow
 
     // A quota window as agent-speed's dashboard shows it, in one tight line: 5h / 7d, a short bar, the used share, what the window
     // cost so far at API prices with what it would come to in full (≈), and when it resets.
-    private IEnumerable<FrameworkElement> QuotaCells(Quota quota, int index, string colour, ProviderId provider, ProviderSnapshot? snapshot, bool demo, List<string> tips)
+    private IEnumerable<FrameworkElement> QuotaCells(Quota quota, int index, string colour, ProviderId provider, ProviderSnapshot? snapshot, bool demo, List<FrameworkElement> tips)
     {
         var used = Math.Clamp(quota.UsedPercent, 0, 100);
         var minutes = quota.Minutes ?? (index == 0 ? 300 : 10080);
@@ -363,7 +367,7 @@ public partial class MainWindow
         name.Margin = new Thickness(15, 0, 0, 0); // under the source's name, past its dot
         var share = SpeedText(Math.Round(used) + "%", 10.5, Look.Primary, FontWeights.SemiBold); share.MinWidth = 28; share.TextAlignment = TextAlignment.Right;
         // The price beside the share: this window's cost so far, and ≈ what it comes to when the share is used up.
-        var price = SpeedText("", 10.5, Look.Secondary); price.Margin = new Thickness(6, 0, 0, 0);
+        var price = SpeedText("", 10.5, Look.Secondary); price.Margin = new Thickness(6, 0, 0, 0); price.TextWrapping = TextWrapping.NoWrap; price.TextTrimming = TextTrimming.None;
         var from = quota.ResetAt is { } resetAt ? resetAt - TimeSpan.FromMinutes(minutes) : DateTimeOffset.Now - TimeSpan.FromMinutes(minutes);
         var usd = demo ? used * (index == 0 ? 0.025 : 0.7) : SpeedWindowCost(provider, snapshot, from);
         if (usd > 0)
@@ -374,30 +378,55 @@ public partial class MainWindow
         }
         var reset = SpeedText(quota.ResetAt is { } at ? ResetText(at) : "", 10.5, Look.Secondary); reset.TextAlignment = TextAlignment.Right; reset.Margin = new Thickness(6, 0, 0, 0);
         foreach (var cell in new FrameworkElement[] { name, bar, share, price, reset }) cell.Margin = new Thickness(cell.Margin.Left, 3, cell.Margin.Right, 0);
-        tips.Add(label + Environment.NewLine + QuotaTip(quota, minutes, used, usd, snapshot, demo));
+        tips.Add(QuotaTip(quota, minutes, used, usd, snapshot, demo));
         return [At(name, 0, 0), At(bar, 0, 1), At(share, 0, 2), At(price, 0, 3), At(reset, 0, 4)];
     }
 
-    // What a quota window's tooltip says: when it resets, how far through it is, and what its used share cost at API prices.
-    private string QuotaTip(Quota quota, int minutes, double used, double usd, ProviderSnapshot? snapshot, bool demo)
+    // A money figure as agent-speed's quota tooltip writes it: in the display currency, with the dollars after it when they differ.
+    private string QuotaMoney(double usd)
     {
-        var lines = new List<string>();
+        var shown = SpeedMoneyText(usd);
+        return Shared.ConverterBaseCurrency == "USD" ? shown : shown + " ($" + usd.ToString("0.00", CultureInfo.InvariantCulture) + ")";
+    }
+
+    // A quota window's tooltip: when it resets and how far through it is, then what its used share cost at API prices here and what the
+    // whole window would come to. The range is the cap the vendor's whole percent allows.
+    private FrameworkElement QuotaTip(Quota quota, int minutes, double used, double usd, ProviderSnapshot? snapshot, bool demo)
+    {
+        var stack = new StackPanel { MaxWidth = 340 };
+        TextBlock Line(string text, bool small = false)
+        {
+            var block = SpeedText(text, small ? 11.5 : 13, small ? Look.Secondary : Look.Primary);
+            block.TextWrapping = TextWrapping.Wrap; block.TextTrimming = TextTrimming.None; block.Margin = new Thickness(0, small ? 0 : 1, 0, 1);
+            return block;
+        }
         if (quota.ResetAt is { } at && at > DateTimeOffset.Now)
         {
             var left = at - DateTimeOffset.Now;
-            lines.Add(Loc.T("重置于 ", "resets in ") + (left.TotalHours >= 1 ? $"{(int)left.TotalHours} h " : "") + $"{left.Minutes + (left.Seconds > 0 ? 1 : 0)} min");
-            lines.Add(Loc.T($"窗口已过去 {Math.Round(100 * (1 - left.TotalMinutes / minutes))}%", $"{Math.Clamp(Math.Round(100 * (1 - left.TotalMinutes / minutes)), 0, 100)}% of the window has passed"));
+            var minutesLeft = (int)Math.Ceiling(left.TotalMinutes);
+            stack.Children.Add(Line(Loc.T("重置于 ", "resets in ") + (minutesLeft >= 60 ? $"{minutesLeft / 60} h " : "") + $"{minutesLeft % 60} min"));
+            if (!demo && snapshot?.QuotaTime is { } updated) stack.Children.Add(Line(Loc.T("更新于 ", "Updated ") + updated.LocalDateTime.ToString("t", CultureInfo.CurrentUICulture)));
+            stack.Children.Add(Line(Loc.T($"窗口已过去 {Math.Clamp(Math.Round(100 * (1 - left.TotalMinutes / minutes)), 0, 100)}%", $"{Math.Clamp(Math.Round(100 * (1 - left.TotalMinutes / minutes)), 0, 100)}% of the window has passed")));
         }
-        if (!demo && snapshot?.QuotaTime is { } updated) lines.Insert(Math.Min(1, lines.Count), Loc.T("更新于 ", "Updated ") + updated.LocalDateTime.ToString("t", CultureInfo.CurrentUICulture));
         if (usd > 0)
         {
-            lines.Add("");
-            lines.Add(Loc.T($"在这台电脑上已用 {SpeedMoneyText(usd)}", $"{SpeedMoneyText(usd)} used on this computer"));
-            if (used >= 1) lines.Add(Loc.T($"上限约 {SpeedMoneyText(usd * 100 / used)}", $"Cap about {SpeedMoneyText(usd * 100 / used)}"));
-            lines.Add("");
-            lines.Add(Loc.T("按 API 等价美元，由厂商给出的百分比和这里测得的用量估算；不是厂商公布的数字。", "Estimated in API-equivalent dollars from the vendor's percent and the usage measured here; not a number the vendor publishes."));
+            if (stack.Children.Count > 0) stack.Children.Add(new Border { Height = 1, Background = UI.Brush(Look.Hairline), Margin = new Thickness(0, 8, 0, 8) });
+            stack.Children.Add(Line(Loc.T($"在这台电脑上已用 {QuotaMoney(usd)}", $"{QuotaMoney(usd)} used on this computer")));
+            if (used >= 1)
+            {
+                var cap = usd * 100 / used;
+                stack.Children.Add(Line(Loc.T($"上限约 {QuotaMoney(cap)}（范围 {SpeedMoneyText(usd * 100 / (used + 0.5))}–{SpeedMoneyText(usd * 100 / Math.Max(0.5, used - 0.5))}）",
+                    $"Cap about {QuotaMoney(cap)} (range {SpeedMoneyText(usd * 100 / (used + 0.5))}–{SpeedMoneyText(usd * 100 / Math.Max(0.5, used - 0.5))})")));
+            }
+            var note = Line(Loc.T("按 API 等价美元，由厂商给出的百分比和这里测得的用量估算；不是厂商公布的数字。", "Estimated in API-equivalent US dollars from the vendor's percent and the usage measured here; not a number the vendor publishes."), true);
+            note.Margin = new Thickness(0, 8, 0, 0); note.Foreground = UI.Brush(Look.Tertiary);
+            stack.Children.Add(note);
         }
-        return string.Join(Environment.NewLine, lines);
+        return new Border
+        {
+            Child = stack, Padding = new Thickness(14, 10, 14, 10), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
+            Background = UI.Brush(PanelTheme.Hex("popup")), BorderBrush = UI.Brush(PanelTheme.Hex("popupBorder"))
+        };
     }
 
     // The columns every source shares: the window's name, its bar, the share, the price, a gap, and the resets and rates at the right.
@@ -405,7 +434,7 @@ public partial class MainWindow
     {
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(37) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(112) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -689,7 +718,8 @@ internal sealed class SpeedNoHeight : Decorator
 {
     protected override Size MeasureOverride(Size available)
     {
-        Child?.Measure(new Size(available.Width, 0));
+        // Measured with all the height it wants, so its title keeps its own; only what it reports back is none.
+        Child?.Measure(new Size(available.Width, double.PositiveInfinity));
         return new Size(Child?.DesiredSize.Width ?? 0, 0);
     }
 
