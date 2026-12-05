@@ -112,7 +112,7 @@ public sealed partial class SettingsWindow
         var colour = SpeedSources.Catalog.FirstOrDefault(c => c.Id == id).Colour ?? TextSecondary;
         var toggle = Toggle(on, name, value => { Change(s => { s.SpeedDisabled.Remove(id); if (!value) s.SpeedDisabled.Add(id); }); ShowPage(AgentSpeedSourcesPage); });
         var dot = new System.Windows.Shapes.Ellipse { Width = 10, Height = 10, Fill = UI.Brush(colour),
-            Margin = new Thickness(4, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
+            Margin = new Thickness(7, 0, 19, 0), VerticalAlignment = VerticalAlignment.Center };
         var line = TextLine(status, 12, TextTertiary); line.Margin = new Thickness(0, 3, 0, 0);
         var row = new DockPanel();
         DockPanel.SetDock(toggle, Dock.Right); row.Children.Add(toggle);
@@ -138,10 +138,8 @@ public sealed partial class SettingsWindow
 
     private Image QuotaIcon()
     {
-        var icon = AgentSpeedSettingsIcon("M 2,4.5 H 14 M 2,8 H 14 M 2,11.5 H 9", TextSecondary);
-        icon.Width = icon.Height = 18;
+        var icon = AgentSpeedSettingsIcon("M 2,4.5 H 14 M 2,8 H 14 M 2,11.5 H 9");
         icon.Margin = new Thickness(0, 0, 12, 0);
-        icon.VerticalAlignment = VerticalAlignment.Top;
         return icon;
     }
 
@@ -215,12 +213,11 @@ public sealed partial class SettingsWindow
             var shown = (folder.StartsWith(home, StringComparison.OrdinalIgnoreCase) ? "~" + folder[home.Length..] : folder).Replace('/', '\\');
             var icon = AgentSpeedSettingsIcon("M 1.5,4 H 6 L 7.5,5.5 H 14.5 V 13 H 1.5 Z",
                 exists ? "#F6C453" : "#9A8040", filled: true);
-            icon.Width = icon.Height = 22;
-            icon.Margin = new Thickness(0, 0, 8, 0);
+            icon.Margin = new Thickness(0, 0, 12, 0);
             var path = new StackPanel { Orientation = Orientation.Horizontal, Children = { TextLine(shown, 13, exists ? TextPrimary : TextSecondary, FontWeights.Normal) } };
             if (defaults.Contains(folder, StringComparer.OrdinalIgnoreCase))
                 path.Children.Add(new Border { Background = UI.Brush(_palette.Inset), CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 1, 8, 2), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Child = TextLine(Loc.T("默认", "Default"), 11, TextSecondary) });
-            var column = new StackPanel { Children = { path } };
+            var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { path } };
             if (!exists) { var warning = TextLine("⚠  " + Loc.T("找不到文件夹", "Folder not found"), 12, "#E5B93C"); warning.Margin = new Thickness(0, 3, 0, 0); column.Children.Add(warning); }
             var open = GlyphButton("M 1.5,4 H 6 L 7.5,5.5 H 14.5 V 13 H 1.5 Z", 16, 16, Loc.T("在资源管理器中打开", "Show in Explorer"), () => { if (Directory.Exists(folder)) Process.Start("explorer.exe", folder); });
             var remove = GlyphButton("M 8,1.5 A 6.5,6.5 0 1 0 8.01,1.5 M 4.5,8 H 11.5", 16, 16, Loc.T("移除", "Remove"), () => Save([.. folders.Where(f => f != folder)]));
@@ -232,12 +229,12 @@ public sealed partial class SettingsWindow
             DockPanel.SetDock(icon, Dock.Left); row.Children.Add(icon); row.Children.Add(column);
             rows.Add(row);
         }
-        var add = ActionButton(Loc.T("添加文件夹…", "Add Folder…"), () =>
+        var add = AgentSpeedButton(Loc.T("添加文件夹…", "Add Folder…"), () =>
         {
             var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Loc.T("选择要读取的文件夹", "Choose a folder to read") };
             if (dialog.ShowDialog(this) == true && !folders.Contains(dialog.FolderName, StringComparer.OrdinalIgnoreCase)) Save([.. folders, dialog.FolderName]);
         });
-        var reset = ActionButton(Loc.T("重置", "Reset"), () => { Change(s => s.SpeedFolders.Remove(format)); ShowPage(AgentSpeedSourcesPage); });
+        var reset = AgentSpeedButton(Loc.T("重置", "Reset"), () => { Change(s => s.SpeedFolders.Remove(format)); ShowPage(AgentSpeedSourcesPage); });
         reset.IsEnabled = S.SpeedFolders.ContainsKey(format); reset.Margin = new Thickness(8, 0, 0, 0);
         rows.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { add, reset } });
         return rows;
@@ -257,9 +254,7 @@ public sealed partial class SettingsWindow
         });
         clear.Margin = new Thickness(8, 0, 0, 0);
         var icon = AgentSpeedSettingsIcon("M 8,1.5 A 6.5,6.5 0 1 1 1.5,8 M 1.5,3 V 8 H 6.5 M 8,4.5 V 8 L 10.5,9.5");
-        icon.Width = icon.Height = 22;
-        icon.Margin = new Thickness(0, 0, 8, 0);
-        icon.VerticalAlignment = VerticalAlignment.Top;
+        icon.Margin = new Thickness(0, 0, 12, 0);
         var row = new DockPanel();
         DockPanel.SetDock(icon, Dock.Left); row.Children.Add(icon);
         row.Children.Add(new StackPanel { Children = { title, note, new StackPanel { Orientation = Orientation.Horizontal, Children = { open, clear } } } });
