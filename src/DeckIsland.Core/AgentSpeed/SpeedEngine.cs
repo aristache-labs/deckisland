@@ -75,7 +75,10 @@ public sealed record SpeedSnapshot(double Live, double EstimatedShare, double Co
             (SpeedSources.ClaudeCode, 0.30, "nova", "claude-opus-5-5", SpeedPhase.Generating),
             (SpeedSources.ClaudeCode, 0.15, "nova", "claude-sonnet-5-5", SpeedPhase.Generating),
             (SpeedSources.ClaudeCode, 0.08, "nova", "claude-haiku-5-5", SpeedPhase.Generating),
-            (SpeedSources.ClaudeDesktop, 0.10, "deckisland", "claude-opus-5-5", seconds > 9 ? SpeedPhase.Tools : SpeedPhase.Generating)
+            (SpeedSources.ClaudeDesktop, 0.10, "deckisland", "claude-opus-5-5", seconds > 9 ? SpeedPhase.Tools : SpeedPhase.Generating),
+            ("antigravity", 0, "halo", "gemini-3.1-pro", SpeedPhase.Tools),
+            ("dsh", 0, "quasar", "deepseek-flash", SpeedPhase.Tools),
+            ("omp", 0, "meridian", "claude-opus-5-5", SpeedPhase.Tools)
         ];
         var agents = shares.Select((x, i) => new SpeedAgent("demo" + i, x.Source, x.Project, x.Model, x.Phase, 0, null, 0) { Effort = i == 0 ? "xhigh" : i == 1 ? "high" : i == 2 ? "medium" : i == 3 ? "low" : "medium", ParentKey = i is 2 or 3 ? "demo1" : null }).ToList();
         // Made-up measures per agent, so the rows and the score card have something to show.
