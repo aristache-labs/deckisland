@@ -110,6 +110,14 @@ internal static class UsageHistoryWindow
             {
                 if (saved || hub.State.Kind is not (HistoryStateKind.Ready or HistoryStateKind.Failed)) return;
                 saved = true;
+                // A name ending in -hover.png shows the chart's hover card first, through the chart's own keys (the real pointer is not moved).
+                if (png.EndsWith("-hover.png", StringComparison.OrdinalIgnoreCase) && PresentationSource.FromVisual(window.Chart) is { } source)
+                {
+                    System.Windows.Input.Keyboard.Focus(window.Chart);
+                    foreach (var key in new[] { System.Windows.Input.Key.End, System.Windows.Input.Key.Left, System.Windows.Input.Key.Left })
+                        window.Chart.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, source, 0, key)
+                            { RoutedEvent = System.Windows.Input.Keyboard.KeyDownEvent });
+                }
                 var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
                 timer.Tick += (_, _) =>
                 {
