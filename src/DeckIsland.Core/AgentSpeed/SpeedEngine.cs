@@ -39,6 +39,9 @@ public sealed record SpeedAgent(string Key, string Source, string Project, strin
 {
     // The reasoning effort the agent last logged ("medium", "high", "xhigh"...); null when it logs none.
     public string? Effort { get; init; }
+    // The effort comes from a config file only, not from what the agent logged; and the speed it runs at.
+    public bool EffortConfigured { get; init; }
+    public string? Speed { get; init; }
     // The key of the agent that started this sub-agent; null for an agent of its own.
     public string? ParentKey { get; init; }
 }
@@ -89,7 +92,7 @@ public sealed record SpeedSnapshot(double Live, double EstimatedShare, double Co
             (SpeedSources.Gemini, 0, "quasar", "gemini-3.1-flash", SpeedPhase.Tools),
             (SpeedSources.Kimi, 0, "meridian", "kimi-k2.5", SpeedPhase.Tools)
         ];
-        var agents = shares.Select((x, i) => new SpeedAgent("demo" + i, x.Source, x.Project, x.Model, x.Phase, 0, null, 0) { Effort = i == 0 ? "xhigh" : i == 1 ? "high" : i == 2 ? "medium" : i == 3 ? "low" : "medium", ParentKey = i is 2 or 3 ? "demo1" : null }).ToList();
+        var agents = shares.Select((x, i) => new SpeedAgent("demo" + i, x.Source, x.Project, x.Model, x.Phase, 0, null, 0) { Speed = i == 0 ? "fast" : null, Effort = i == 0 ? "ultra" : i == 1 ? "high" : i == 2 ? "medium" : i == 3 ? "low" : "medium", ParentKey = i is 2 or 3 ? "demo1" : null }).ToList();
         // Made-up measures per agent, so the rows and the score card have something to show.
         var perf = agents.Select((a, i) =>
         {

@@ -32,6 +32,9 @@ internal sealed class UsageHistoryWindow : Window
     private List<HistoryDay> _shown = [];
     private string _code = "all";
     private (DateTime Start, DateTime End) _span;
+    // The store's days of the chosen sources and range, for the effort and speed section; the kind shown is remembered while the app lives.
+    private List<DailyUsage> _rangeUsage = [];
+    private static ExecutionModeKind _modeKind = ExecutionModeKind.Effort;
 
     private static readonly (HistoryRange Range, string Zh, string En)[] Ranges =
     [
@@ -128,6 +131,8 @@ internal sealed class UsageHistoryWindow : Window
             .Where(d => d.Date >= from && d.Date <= end)
             .Select(d => _subscriptions || !s.Subscription ? d : d with { Cost = 0m }).OrderBy(d => d.Date).ToList());
         _code = _only is { Count: 1 } ? _only.First() : "all";
+        _rangeUsage = [.. days.Where(d => (_only is null || _only.Contains(PortMonitor.SourceId(d.Source))) && sources.Any(x => x.Id == PortMonitor.SourceId(d.Source))
+            && DateTime.ParseExact(d.Day, "yyyy-MM-dd", CultureInfo.InvariantCulture) is var date && date >= start && date <= end)];
         var all = UsageHistory.Merge(bySource.Values.SelectMany(rows => rows), _code);
         _shown = all.Where(d => d.Date >= start && d.Date <= end).ToList();
         var before = all.Where(d => d.Date >= previous.Start && d.Date <= previous.End).ToList();
@@ -145,6 +150,7 @@ internal sealed class UsageHistoryWindow : Window
         _page.Children.Add(Cards(all, before, trendStart, start, end));
         _page.Children.Add(Section(Loc.T("每日输出", "Daily output")));
         _page.Children.Add(Chart(bySource, start, end));
+        _page.Children.Add(ModesSection());
         if (PerfSection(start, end) is { } performance)
         {
             _page.Children.Add(Section(Loc.T("性能表现", "Performance")));
@@ -246,6 +252,91 @@ internal sealed class UsageHistoryWindow : Window
         }
         chart.Set(start, days, _p.Tertiary);
         return chart;
+    }
+
+    // Effort or speed over the range and sources, summing models, providers and evidence, in the order of EXECUTION-MODES with the unrecorded
+    // bucket last, so the rows add up to the range's totals.
+    private UIElement ModesSection()
+    {
+        var stack = new StackPanel();
+        var head = new DockPanel { Margin = new Thickness(0, 18, 0, 8) };
+        var export = Chip(Loc.T("导出模式 CSV…", "Export modes CSV…"), false, ExportModesCsv);
+        DockPanel.SetDock(export, Dock.Right); head.Children.Add(export);
+        var switcher = new StackPanel { Orientation = Orientation.Horizontal };
+        var title = Text(Loc.T("推理强度与速度", "Effort and speed"), 14, _p.Primary, true);
+        title.Margin = new Thickness(0, 0, 14, 0);
+        switcher.Children.Add(title);
+        switcher.Children.Add(Chip(Loc.T("推理强度", "Effort"), _modeKind == ExecutionModeKind.Effort, () => { _modeKind = ExecutionModeKind.Effort; Render(); }));
+        switcher.Children.Add(Chip(Loc.T("速度", "Speed"), _modeKind == ExecutionModeKind.Speed, () => { _modeKind = ExecutionModeKind.Speed; Render(); }));
+        head.Children.Add(switcher);
+        stack.Children.Add(head);
+
+        var groups = _rangeUsage.SelectMany(d => d.Modes).Where(m => m.Kind == _modeKind).GroupBy(m => m.Mode)
+            .Select(g => (Mode: g.Key, Requests: g.Sum(m => m.Requests), Output: g.Sum(m => m.Output), Measured: g.Sum(m => m.MeasuredOutput), Ms: g.Sum(m => m.MeasuredMs)))
+            .OrderBy(g => g.Mode == "unknown").ThenBy(g => g.Mode, EffortAndSpeed.Order(_modeKind)).ToList();
+        var total = Math.Max(1, groups.Sum(g => g.Output));
+        foreach (var g in groups)
+        {
+            var unknown = g.Mode == "unknown";
+            var line = new Grid { Margin = new Thickness(0, 4, 0, 4) };
+            foreach (var width in new[] { 26.0, 120, 0, 90, 90, 100 })
+                line.ColumnDefinitions.Add(new ColumnDefinition { Width = width == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(width) });
+            var bar = new Grid { Height = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 12, 0) };
+            var share = Math.Clamp((double)g.Output / total, 0.001, 1);
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(share, GridUnitType.Star) });
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(0.001, 1 - share), GridUnitType.Star) });
+            var track = new Border { Background = UI.Brush(_p.Inset), CornerRadius = new CornerRadius(3) };
+            Grid.SetColumnSpan(track, 2);
+            bar.Children.Add(track);
+            var fill = unknown ? _p.Divider : _modeKind == ExecutionModeKind.Speed && EffortAndSpeed.Bolts(g.Mode) > 0 ? "#FBBF24" : g.Mode == "max" ? "#F97316" : EffortAndSpeed.IsTopRung(g.Mode) ? "#EC4899" : _p.Accent;
+            bar.Children.Add(new Border { Background = UI.Brush(fill), CornerRadius = new CornerRadius(3) });
+            var label = Text(unknown ? Loc.T("未记录", "Unrecorded") : g.Mode, 12.5, unknown ? _p.Tertiary : _p.Primary, !unknown);
+            var speed = g.Ms > 0 ? Math.Round(g.Measured / (g.Ms / 1000.0)).ToString("0", CultureInfo.InvariantCulture) + " tok/s" : "—";
+            var cells = new (FrameworkElement Cell, int Column)[]
+            {
+                (ModeGlyph(g.Mode, unknown), 0), (label, 1), (bar, 2),
+                (Text(g.Requests.ToString("N0", CultureInfo.InvariantCulture) + " " + Loc.T("次", "req"), 11.5, _p.Secondary), 3),
+                (Text(UsageHistory.Compact(g.Output), 11.5, _p.Secondary), 4), (Text(speed, 11.5, _p.Secondary), 5)
+            };
+            foreach (var (cell, column) in cells)
+            {
+                if (column >= 3) cell.HorizontalAlignment = HorizontalAlignment.Right;
+                Grid.SetColumn(cell, column); line.Children.Add(cell);
+            }
+            stack.Children.Add(line);
+        }
+        if (groups.All(g => g.Mode == "unknown"))
+            stack.Children.Add(Text(_modeKind == ExecutionModeKind.Effort ? Loc.T("这个范围内没有记录到推理强度。", "No reasoning effort was recorded in this range.") : Loc.T("这个范围内没有记录到速度档位。", "No speed tier was recorded in this range."), 11.5, _p.Tertiary));
+        return stack;
+    }
+
+    // The effort's meter, the speed's bolts (a hollow ring for standard), or a quiet dot for what was not recorded.
+    private FrameworkElement ModeGlyph(string mode, bool unknown)
+    {
+        if (unknown) return new System.Windows.Shapes.Ellipse { Width = 6, Height = 6, Fill = UI.Brush(_p.Tertiary), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(2, 0, 0, 0) };
+        if (_modeKind == ExecutionModeKind.Speed)
+        {
+            var bolts = EffortAndSpeed.Bolts(mode);
+            if (bolts == 0) return new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Stroke = UI.Brush(_p.Secondary), StrokeThickness = 1, HorizontalAlignment = HorizontalAlignment.Left };
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            for (var i = 0; i < bolts; i++)
+                row.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse("M 6,0.5 L 1.5,7 H 5 L 4,11.5 L 8.5,5 H 5 Z"), Fill = UI.Brush("#FBBF24"), Width = 7, Height = 11, Stretch = Stretch.Uniform, Margin = new Thickness(0, 0, 2, 0) });
+            return row;
+        }
+        var level = EffortAndSpeed.Level(mode);
+        var bars = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        for (var i = 0; i < 5; i++)
+            bars.Children.Add(new Border { Width = 2.5, Height = 4 + i * 1.8, Margin = new Thickness(0, 0, 1.5, 0), VerticalAlignment = VerticalAlignment.Bottom, CornerRadius = new CornerRadius(1), Background = UI.Brush(level is { } l && i < l ? _p.Primary : _p.Border) });
+        return bars;
+    }
+
+    private void ExportModesCsv()
+    {
+        var (start, end) = _span;
+        var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "CSV|*.csv", DefaultExt = ".csv", FileName = $"deckisland-modes-{_code}-{start:yyyy-MM-dd}-{end:yyyy-MM-dd}.csv" };
+        if (dialog.ShowDialog(this) != true) return;
+        try { File.WriteAllText(dialog.FileName, UsageHistory.ModesCsv(_rangeUsage.SelectMany(d => d.Modes.Select(m => (d.Day, PortMonitor.SourceId(d.Source), m)))), new UTF8Encoding(true)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageBox.Show(this, ex.Message, Title, MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
     // The performance score of every source and model over the range, pooled from the daily records (METRICS 6.11), with the same

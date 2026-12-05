@@ -32,7 +32,7 @@ public sealed class SpeedFeed : IDisposable
     private void OnAgent(PortAgent a)
     {
         var phase = a.Phase switch { "Generating" => SpeedPhase.Generating, "Tools" => SpeedPhase.Tools, _ => SpeedPhase.Idle };
-        _engine.SetAgent(new SpeedAgent(a.Id, a.Source, a.Project ?? "", a.Model ?? "", phase, 0, a.InFlightStartMs, a.LastLineMs ?? 0) { Effort = a.Effort });
+        _engine.SetAgent(new SpeedAgent(a.Id, a.Source, a.Project ?? "", a.Model ?? "", phase, 0, a.InFlightStartMs, a.LastLineMs ?? 0) { Effort = a.Effort, EffortConfigured = a.EffortConfigured, Speed = a.Speed });
         if (!_actions.TryGetValue(a.Id, out var actions)) { _actions[a.Id] = actions = new SpeedActions(); _engine.SetActions(a.Id, actions); }
         actions.Replace(a.Actions.Select((x, i) => new SpeedAction(a.Id + "#" + (x.AtMs + i), x.AtMs, x.ResultMs, x.Failed)));
     }

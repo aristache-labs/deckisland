@@ -82,6 +82,17 @@ public static class UsageHistory
         return text.ToString();
     }
 
+    // The mode rows the Effort and speed section shows, one per day, source, model, kind and mode (EXECUTION-MODES, Local aggregates and history):
+    // locale-independent like Csv, with the same formula guard.
+    public static string ModesCsv(IEnumerable<(string Day, string Source, global::AgentSpeed.Core.ExecutionModeUsage Row)> rows)
+    {
+        var text = new StringBuilder("date,source,model,kind,mode,evidence,provider,requests,output_tokens,measured_output_tokens,measured_ms,avg_speed_tok_s\r\n");
+        foreach (var (day, source, r) in rows)
+            text.Append(string.Join(',', Field(day), Field(source), Field(r.Model), Field(r.Kind.ToString().ToLowerInvariant()), Field(r.Mode), Field(r.Evidence), Field(r.Provider ?? ""),
+                r.Requests, r.Output, r.MeasuredOutput, r.MeasuredMs, r.AverageSpeed is { } a ? a.ToString("0.0", Invariant) : "")).Append("\r\n");
+        return text.ToString();
+    }
+
     private static string Field(string value)
     {
         if (value.Length > 0 && value[0] is '=' or '+' or '-' or '@' or '\t' or '\r') value = "'" + value;

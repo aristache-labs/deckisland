@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using DockSide = System.Windows.Controls.Dock;
 using DeckIsland.Core;
+using AgentSpeed.Core;
 using DeckIsland.Core.AgentSpeed;
 
 namespace DeckIsland;
@@ -16,12 +17,6 @@ public partial class MainWindow
 {
     private const string SharedState = "speedState", SharedEffort = "speedEffort", SharedPerf = "speedPerf", SharedRate = "speedRate";
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
-
-    // Meter level 0-5 of an effort word (EXECUTION-MODES); null for a word without a level.
-    private static int? EffortLevel(string effort) => effort switch
-    {
-        "off" => 0, "minimal" or "low" => 1, "medium" => 2, "high" => 3, "xhigh" => 4, "max" or "ultra" or "ultracode" => 5, _ => null
-    };
 
     // Below 10,000 in full with grouping; from there three significant digits with k or M.
     private static string PerfText(int v)
@@ -113,7 +108,7 @@ public partial class MainWindow
         else row.Children.Add(At(names, 0, 0));
         var middle = MiddleColumns();
         middle.Children.Add(At(SpeedPhaseIcon(agent, colour), 0, 0));
-        middle.Children.Add(At(EffortCapsule(agent.Effort), 0, 1));
+        middle.Children.Add(At(EffortCapsule(agent), 0, 1));
         middle.Children.Add(At(PerfNumber(perf), 0, 2));
         row.Children.Add(At(middle, 0, 1));
         // A working agent that is not writing tokens right now (waiting on a tool or the model) shows an hourglass; one that has finished or stopped, a dash.
@@ -155,21 +150,29 @@ public partial class MainWindow
     }
 
     // The effort's meter (five rising bars, lit up to its level) and its word, in a pill; nothing when the agent logs no effort.
-    private FrameworkElement EffortCapsule(string? effort)
+    // The effort's meter (five rising bars, lit up to its level) and its word, in a pill; ultra and ultracode light the top rung in a gradient,
+    // a value only a config file holds is drawn paler and dotted, and a fast speed adds its bolts. Nothing when the agent has no effort.
+    private FrameworkElement EffortCapsule(SpeedAgent agent)
     {
-        if (effort is null) return new Border { Width = 0 };
-        var level = EffortLevel(effort);
+        if (agent.Effort is not { } effort) return new Border { Width = 0 };
+        var level = AgentSpeed.Core.EffortAndSpeed.Level(effort);
+        var top = AgentSpeed.Core.EffortAndSpeed.IsTopRung(effort);
         var bars = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
         for (var i = 0; i < 5; i++)
-            bars.Children.Add(new Border
-            {
-                Width = 2.5, Height = 4 + i * 1.8, Margin = new Thickness(0, 0, 1.5, 0), VerticalAlignment = VerticalAlignment.Bottom, CornerRadius = new CornerRadius(1),
-                Background = UI.Brush(level is { } l && i < l ? Look.Primary : Look.Outline)
-            });
+        {
+            var lit = level is { } l && i < l;
+            Brush fill = lit && top && i == 4 ? new LinearGradientBrush(Color.FromRgb(0xFB, 0xBF, 0x24), Color.FromRgb(0xEC, 0x48, 0x99), 90) : UI.Brush(lit ? Look.Primary : Look.Outline);
+            bars.Children.Add(new Border { Width = 2.5, Height = 4 + i * 1.8, Margin = new Thickness(0, 0, 1.5, 0), VerticalAlignment = VerticalAlignment.Bottom, CornerRadius = new CornerRadius(1), Background = fill });
+        }
+        var word = SpeedText(effort, 11, agent.EffortConfigured ? Look.Secondary : Look.Primary, FontWeights.SemiBold);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { bars, word } };
+        // A fast service tier or accelerator: one bolt, two for the fastest.
+        for (var i = 0; i < (agent.Speed is { } speed ? AgentSpeed.Core.EffortAndSpeed.Bolts(speed) : 0); i++)
+            row.Children.Add(new Path { Data = Geometry.Parse("M 6,0.5 L 1.5,7 H 5 L 4,11.5 L 8.5,5 H 5 Z"), Fill = UI.Brush("#FBBF24"), Width = 7, Height = 11, Stretch = Stretch.Uniform, Margin = new Thickness(i == 0 ? 6 : 2, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         var pill = new Border
         {
             Background = UI.Brush(Look.Fill), CornerRadius = new CornerRadius(10), Padding = new Thickness(7, 2, 9, 2), Margin = new Thickness(4, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center,
-            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { bars, SpeedText(effort, 11, Look.Primary, FontWeights.SemiBold) } }
+            Child = row, ToolTip = Loc.T("推理强度：", "Reasoning effort: ") + effort + (agent.EffortConfigured ? Loc.T("（来自配置文件）", " (from a config file)") : "")
         };
         return pill;
     }

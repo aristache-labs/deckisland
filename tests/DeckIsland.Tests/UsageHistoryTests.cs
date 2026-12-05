@@ -26,6 +26,9 @@ internal static class UsageHistoryTests
         var csv = UsageHistory.Csv([rows[1] with { Source = "=cmd,x", Models = ["a\"b", "c"] }]);
         check("CSV has a header, CRLF ends and ISO dates", csv.StartsWith("date,source,requests") && csv.EndsWith("\r\n") && csv.Contains("2026-12-05,"));
         check("CSV guards formulas and quotes fields", csv.Contains("\"'=cmd,x\"") && csv.Contains("\"a\"\"b; c\""));
+        var mode = new global::AgentSpeed.Core.ExecutionModeUsage("=m", global::AgentSpeed.Core.SourceKind.Codex, global::AgentSpeed.Core.ExecutionModeKind.Effort, "high", "recorded", null, 3, 500, 400, 8000);
+        var modesCsv = UsageHistory.ModesCsv([("2026-12-05", "codex", mode)]);
+        check("The mode CSV has its header, a row with its speed and guards formulas", modesCsv.StartsWith("date,source,model,kind,mode,evidence,provider,requests") && modesCsv.Contains("2026-12-05,codex,'=m,effort,high,recorded,,3,500,400,8000,50.0\r\n"));
         check("Compact figures truncate", UsageHistory.Compact(999) == "999" && UsageHistory.Compact(1290) == "1.2k" && UsageHistory.Compact(12_900) == "12k" && UsageHistory.Compact(3_400_000) == "3.4M");
     }
 }

@@ -19,7 +19,12 @@ public sealed record PortResponse(string Key, string Source, string AgentId, str
 public sealed record PortAction(long AtMs, long? ResultMs, bool? Failed);
 
 public sealed record PortAgent(string Id, string Source, string? Project, string? Model, bool IsSubagent, string Phase, long? InFlightStartMs,
-    long? LastLineMs, string? Effort, IReadOnlyList<PortAction> Actions);
+    long? LastLineMs, string? Effort, IReadOnlyList<PortAction> Actions)
+{
+    // The effort is a value only a config file holds (EXECUTION-MODES, Current values), and the speed the agent runs at ("fast", "standard"...).
+    public bool EffortConfigured { get; init; }
+    public string? Speed { get; init; }
+}
 
 public sealed class PortMonitor : IDisposable
 {
@@ -32,6 +37,7 @@ public sealed class PortMonitor : IDisposable
     private readonly Dictionary<string, Tracked> _files = new(StringComparer.OrdinalIgnoreCase);
     private readonly AntigravityConnections _connections = new();
     private readonly Collector _collector = new();
+    private readonly ConfiguredValues _configured = new();
     private readonly Timer _timer;
     private readonly CancellationTokenSource _stop = new();
     private OpenCodeSourceSet? _openCode;
@@ -45,8 +51,9 @@ public sealed class PortMonitor : IDisposable
     public event Action<PortAgent>? Agent;
     public event Action<string>? AgentRemoved;
 
-    private sealed class Tracked(PortFamily family, TranscriptTailer tailer, TranscriptParser parser)
+    private sealed class Tracked(PortFamily family, TranscriptTailer tailer, TranscriptParser parser, string root)
     {
+        public string Root { get; } = root;
         public PortFamily Family { get; } = family;
         public TranscriptTailer Tailer { get; } = tailer;
         public TranscriptParser Parser { get; } = parser;
@@ -159,6 +166,7 @@ public sealed class PortMonitor : IDisposable
                 if (!Wants(tracked.Family, _enabled) || !_roots(tracked.Family).Any(r => path.StartsWith(r, StringComparison.OrdinalIgnoreCase))) gone.Add(path);
         foreach (var path in gone) Forget(path);
 
+        if (_configured.Refresh()) foreach (var tracked in _files.Values.ToList()) PushAgent(tracked);
         DiscoverOpenCode(todayStartMs);
         foreach (var family in Enum.GetValues<PortFamily>())
         {
@@ -170,7 +178,7 @@ public sealed class PortMonitor : IDisposable
                 foreach (var file in TranscriptDiscovery.Enumerate(scan, Naming(family), _stop.Token))
                 {
                     lock (_files) if (_files.ContainsKey(file.Path)) continue;
-                    var tracked = new Tracked(family, Tailer(family, file.Path), Parser(family, file.Path)) { Modified = file.LastWriteUtc };
+                    var tracked = new Tracked(family, Tailer(family, file.Path), Parser(family, file.Path), root) { Modified = file.LastWriteUtc };
                     lock (_files) _files[file.Path] = tracked;
                     var modifiedMs = new DateTimeOffset(DateTime.SpecifyKind(file.LastWriteUtc, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
                     if (modifiedMs < todayStartMs - BacklogWindowMs) StartAtEnd(tracked, file);
@@ -269,10 +277,14 @@ public sealed class PortMonitor : IDisposable
     {
         var parser = tracked.Parser;
         if (parser.LastLineMs is null || !_enabled(SourceId(parser.Source))) return;
-        var effort = ExecutionModes.Current(ExecutionModeKind.Effort, parser.Modes, parser.SessionModes, ExecutionModes.Empty);
+        // What a config file sets (Codex's config.toml, Gemini's settings, Antigravity's config) is the effort of last resort.
+        var configured = _configured.Of(parser.Source, tracked.Root, parser.AgentId, parser.Model);
+        var effort = ExecutionModes.Current(ExecutionModeKind.Effort, parser.Modes, parser.SessionModes, configured);
+        var speed = ExecutionModes.Current(ExecutionModeKind.Speed, parser.Modes, parser.SessionModes, configured);
         Agent?.Invoke(new PortAgent(parser.AgentId, SourceId(parser.Source), parser.Project, parser.Model, parser.IsSubagent, parser.Phase.ToString(),
             parser.InFlightStartMs, parser.LastLineMs, effort.IsKnown ? effort.Mode : null,
-            [.. parser.WorkActions.Select(a => new PortAction(a.AtMs, a.ResultMs, a.Failed))]));
+            [.. parser.WorkActions.Select(a => new PortAction(a.AtMs, a.ResultMs, a.Failed))])
+        { EffortConfigured = effort.IsKnown && effort.IsConfigured, Speed = speed.IsKnown ? speed.Mode : null });
     }
 
     private static PortResponse ToPort(ParsedResponse r) => new(r.Key, SourceId(r.Source), r.AgentId, r.Model, r.StartMs, r.EndMs, r.Tokens.Input, r.Tokens.CachedInput,
