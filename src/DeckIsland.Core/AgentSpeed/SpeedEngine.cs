@@ -27,6 +27,10 @@ public sealed record SpeedResponse(string Key, string Source, string AgentKey, s
     // When the response's first content was written (null when the log does not say), and its reasoning tokens (already inside Output).
     public long? FirstMs { get; init; }
     public long Reasoning { get; init; }
+    // The requests the response stands for (an agent may batch several) and its price in integer micro-USD from the day's price
+    // table; null when no price is known. A response without one is priced by the engine's fallback, if it has one.
+    public long Requests { get; init; } = 1;
+    public long? CostMicroUsd { get; init; }
     public bool HasInterval => StartMs is { } s && EndMs >= s && EndMs - s <= MaxIntervalMs;
     public long EffectiveStartMs => Math.Min(StartMs ?? EndMs, EndMs - MinDurationMs);
     public long DurationMs => EndMs - EffectiveStartMs;
@@ -162,6 +166,9 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
     private readonly Dictionary<string, SpeedAgent> _agents = [];
     // Whether a source is read at all (Settings > Data sources); what a turned-off source already counted stays until the day ends.
     public Func<string, bool> Enabled { get; set; } = _ => true;
+    // Whether a source's cost counts (Settings > Agent speed > Cost: a subscription is left out unless counted); one rule for the
+    // totals, the live cost rate and the orbs. A left-out source counts as free, not as unpriced.
+    public Func<string, bool> CountsCost { get; set; } = _ => true;
     private long _peakDay;
     private (double Value, long At)? _measuredPeak;
     // Today's peak per caller (each orb and the page count their own sources), and when it was set.
@@ -210,7 +217,7 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
         {
             bool Wanted(string s) => source is null || source(s);
             double Tokens(SpeedResponse r) => r.Output;
-            double Cost(SpeedResponse r) => priceUsd?.Invoke(r) is { } usd ? (double)usd : 0;
+            double Cost(SpeedResponse r) => CostUsd(r) ?? 0;
             var segments = Segments(nowMs, Tokens, Wanted);
             var (measured, estimated) = Sum(segments, nowMs - WindowMs, nowMs);
             var live = (measured + estimated) / (WindowMs / 1000.0);
@@ -296,7 +303,11 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
     }
 
     private static SpeedTotals Totals(IEnumerable<SpeedResponse> responses) =>
-        responses.Aggregate(SpeedTotals.Empty, (t, r) => new SpeedTotals(t.Requests + 1, t.Input + r.Input, t.Output + r.Output));
+        responses.Aggregate(SpeedTotals.Empty, (t, r) => new SpeedTotals(t.Requests + r.Requests, t.Input + r.Input, t.Output + r.Output));
+
+    // The response's cost in USD: 0 for a source whose cost is left out, the priced micro-USD, else the fallback; null when unknown.
+    private double? CostUsd(SpeedResponse r) =>
+        !CountsCost(r.Source) ? 0 : r.CostMicroUsd is { } micro ? micro / 1_000_000.0 : priceUsd?.Invoke(r) is { } usd ? (double)usd : null;
 
     // The share of the window's in-flight estimate whose model has a price; below 0.995 the orb shows a "≥" prefix.
     private double KnownShare(long nowMs, Func<string, bool> wanted)
@@ -305,7 +316,7 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
         if (recent.Count == 0) return 1;
         var total = recent.Sum(r => (double)r.Output);
         if (total <= 0) return 1;
-        return recent.Where(r => priceUsd?.Invoke(r) is not null).Sum(r => (double)r.Output) / total;
+        return recent.Where(r => CostUsd(r) is not null).Sum(r => (double)r.Output) / total;
     }
 
     // value per millisecond over [from, to]: measured, or estimated from a reference speed.

@@ -60,7 +60,15 @@ internal sealed class UsageHistoryWindow : Window
     private enum Metric { Output, Cost, Traffic }
     private Metric _metric;
     private (SourceKind Source, string Model)? _perfModel;
+    // The day table's order (newest first by default), the chart's inspected day, and the table rows by date for the chart to reach.
+    private HistoryColumn _sortColumn = HistoryColumn.Date;
     private bool _ascending;
+    private DateTime? _selectedDay;
+    private readonly Dictionary<DateTime, Border> _rowsByDate = [];
+    private readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+    private readonly Style _headingStyle;
+    // Room between the Agents figures and the model names.
+    private static readonly Thickness ModelsGap = new(24, 0, 4, 0);
     private Dictionary<(DateTime Day, string Source), TrafficBytes> _traffic = [];
     private List<HistoryDay> _shown = [];
     private string _code = "all";
@@ -105,6 +113,7 @@ internal sealed class UsageHistoryWindow : Window
         Resources["SettingsInputBorder"] = UI.Brush(_rule);
         Style = (Style)FindResource(typeof(Window));
         _buttonStyle = MakeButtonStyle();
+        _headingStyle = MakeButtonStyle(focusRing: false);
         Title = Loc.T("使用历史", "Usage History"); Width = 920; Height = 680; MinWidth = 720; MinHeight = 540;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         FontFamily = new FontFamily("Segoe UI"); Background = UI.Brush(_surface); Foreground = UI.Brush(_p.Primary);
@@ -120,7 +129,8 @@ internal sealed class UsageHistoryWindow : Window
         DockPanel.SetDock(_footer, Dock.Bottom);
         root.Children.Add(_header);
         root.Children.Add(_footer);
-        root.Children.Add(new ScrollViewer { Content = _page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        _scroll.Content = _page;
+        root.Children.Add(_scroll);
         Content = root;
         _tick.Tick += (_, _) =>
         {
@@ -142,7 +152,9 @@ internal sealed class UsageHistoryWindow : Window
         return UI.Centered(text, size, colour ?? _p.Primary, bold ? FontWeights.SemiBold : null, FontFamily);
     }
 
-    private Style MakeButtonStyle()
+    // focusRing: the accent outline while focused; without it only the system's keyboard focus rectangle shows, so a clicked
+    // heading does not look pressed.
+    private Style MakeButtonStyle(bool focusRing = true)
     {
         var chrome = new FrameworkElementFactory(typeof(Border), "Chrome");
         chrome.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
@@ -159,7 +171,7 @@ internal sealed class UsageHistoryWindow : Window
         var focus = new Trigger { Property = IsKeyboardFocusedProperty, Value = true };
         focus.Setters.Add(new Setter(Border.BorderBrushProperty, UI.Brush(_p.Accent), "Chrome"));
         focus.Setters.Add(new Setter(Border.BorderThicknessProperty, new Thickness(1), "Chrome"));
-        template.Triggers.Add(focus);
+        if (focusRing) template.Triggers.Add(focus);
         return new Style(typeof(Button)) { Setters = { new Setter(Control.TemplateProperty, template) } };
     }
 
@@ -210,7 +222,8 @@ internal sealed class UsageHistoryWindow : Window
         if (selected is { Count: 0 }) selected = null;
         var chosen = sources.Where(s => selected is null || selected.Contains(s.Id)).ToList();
         var chosenIds = chosen.Select(s => s.Id).ToHashSet();
-        _subscriptions = (_subscriptionsChip ?? _app.Settings.SpeedCountSubscriptions) || chosen.Count == 1;
+        // Only an explicit single-source view shows its API-equivalent cost; All Sources follows the setting even with one source.
+        _subscriptions = (_subscriptionsChip ?? _app.Settings.SpeedCountSubscriptions) || selected is { Count: 1 };
 
         var hub = _app.SpeedHistoryHub;
         var days = hub.Days.Where(d => chosenIds.Contains(PortMonitor.SourceId(d.Source))).ToArray();
@@ -234,7 +247,12 @@ internal sealed class UsageHistoryWindow : Window
         _code = selected is { Count: 1 } ? selected.First() : "all";
         _rangeUsage = [.. days.Where(d => IsoDay(d.Day) is var date && date >= start && date <= end)];
         var all = UsageHistory.Merge(bySource.Values.SelectMany(rows => rows), _code);
-        _shown = all.Where(d => d.Date >= start && d.Date <= end).ToList();
+        // The stored peak is of all sources together: a view of fewer sources has none of its own to show.
+        var partial = selected is not null && chosen.Count < sources.Count;
+        var trafficByDay = _traffic.GroupBy(p => p.Key.Day).ToDictionary(g => g.Key, g => (g.Sum(p => p.Value.Rx), g.Sum(p => p.Value.Tx)));
+        _shown = UsageHistory.WithTraffic(all.Where(d => d.Date >= start && d.Date <= end)
+            .Select(d => partial ? d with { Peak = null, PeakAtMs = null } : d), trafficByDay, _code);
+        if (_selectedDay is { } chosenDay && (chosenDay < start || chosenDay > end)) _selectedDay = null;
         var before = all.Where(d => d.Date >= previous.Start && d.Date <= previous.End).ToList();
 
         _subscriptionOnly = !_subscriptions && _shown.Count > 0 && chosen.Where(source =>
@@ -254,6 +272,12 @@ internal sealed class UsageHistoryWindow : Window
                 controls.FirstOrDefault(c => System.Windows.Automation.AutomationProperties.GetName(c) == focusName)?.Focus();
         }
         _footer.Content = Footer();
+        // A background refresh rebuilds the page: the focused control is found again by its accessible name.
+        var pageFocus = Keyboard.FocusedElement is UIElement inPage && _page.IsAncestorOf(inPage)
+            ? System.Windows.Automation.AutomationProperties.GetName(inPage) : null;
+        if (!string.IsNullOrEmpty(pageFocus))
+            Dispatcher.InvokeAsync(() => FindNamed(_page, pageFocus)?.Focus(), DispatcherPriority.Loaded);
+        _rowsByDate.Clear();
         _page.Children.Clear();
         if (_shown.Count == 0 && _traffic.Count == 0)
         {
@@ -277,6 +301,17 @@ internal sealed class UsageHistoryWindow : Window
 
         _quietRefresh = now;
         hub.Refresh();
+    }
+
+    private static UIElement? FindNamed(DependencyObject root, string name)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is UIElement { Focusable: true } element && System.Windows.Automation.AutomationProperties.GetName(element) == name) return element;
+            if (FindNamed(child, name) is { } found) return found;
+        }
+        return null;
     }
 
     private static DateTime IsoDay(string value) => DateTime.ParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -620,7 +655,6 @@ internal sealed class UsageHistoryWindow : Window
     };
 
     private static string Network(TrafficBytes bytes) => "↓ " + Bytes(bytes.Rx) + " · ↑ " + Bytes(bytes.Tx);
-    private TrafficBytes NetworkFor(DateTime day) => SumTraffic(_traffic.Where(p => p.Key.Day == day).Select(p => p.Value));
     private static TrafficBytes SumTraffic(IEnumerable<TrafficBytes> values) => values.Aggregate(default(TrafficBytes),
         (total, bytes) => new TrafficBytes(total.Rx + bytes.Rx, total.Tx + bytes.Tx));
 
@@ -740,8 +774,15 @@ internal sealed class UsageHistoryWindow : Window
                 ? "\n● " + x.Source.Name + "  " + MetricValue(parts[i].Item2) : "")) + (speed is null ? "" : "\n" + SpeedLabel(speed));
             return new UsageHistoryPoint(parts, speed, tip);
         }).ToArray();
-        var chart = new UsageHistoryChart(start, points, MetricValue, _p.Secondary, _rule, _p.Primary) { Height = 254 };
+        var chart = new UsageHistoryChart(start, points, MetricValue, _p.Secondary, _rule, _p.Primary)
+        {
+            Height = 254, Focusable = true, FocusVisualStyle = null,
+            Selected = _selectedDay is { } day ? (day - start).Days : -1
+        };
+        chart.SelectionChanged += index => _selectedDay = start.AddDays(index);
+        chart.Activated += index => ShowRow(start.AddDays(index));
         Automation(chart, labels[(int)_metric]);
+        System.Windows.Automation.AutomationProperties.SetHelpText(chart, Loc.T("用左右方向键查看每天，按 Enter 跳到表格行", "Left and Right inspect each day; Enter goes to its table row"));
         stack.Children.Add(chart);
         return stack;
     }
@@ -903,11 +944,17 @@ internal sealed class UsageHistoryWindow : Window
         Automation(chart, Loc.T("每日性能趋势", "Daily performance trend"));
         stack.Children.Add(chart);
 
-        double[] widths = [0, 65, 60, 58, 65, 58, 64, 56, 64, 58, 48];
-        var heads = new[] { Loc.T("模型", "Model"), "⌄ Perf", Loc.T("平常", "Usual"), Loc.T("计时", "Timed"), Loc.T("输出", "Output"),
+        double[] widths = [0, 104, 60, 58, 65, 58, 64, 56, 64, 58, 48];
+        var heads = new[] { Loc.T("模型", "Model"), "", Loc.T("平常", "Usual"), Loc.T("计时", "Timed"), Loc.T("输出", "Output"),
             Loc.T("延迟", "Latency"), Loc.T("思考", "Thinking"), Loc.T("节奏", "Pace"), Loc.T("工具耗时", "Tool time"), Loc.T("工具成功", "Tool OK"), Loc.T("缓存", "Cache") };
-        var table = new StackPanel { MinWidth = 720 };
-        table.Children.Add(Row(widths, heads, 26, header: true));
+        var table = new StackPanel { MinWidth = 760 };
+        var headRow = Row(widths, heads, 26, header: true);
+        // The score column's heading sits over the figures, left of the meters, with its chevron (the rows are sorted by score).
+        var perfHead = SortHeading(Loc.T("性能", "Perf"), true, false, true, () => { });
+        perfHead.IsHitTestVisible = false; perfHead.Focusable = false;
+        perfHead.Margin = new Thickness(0, 0, PerfMeterWidth + 6, 0);
+        Put(headRow, perfHead, 1);
+        table.Children.Add(headRow);
         table.Children.Add(new Border { Background = UI.Brush(_rule), Height = 1, Margin = new Thickness(0, 0, 0, 3) });
         foreach (var row in rows)
         {
@@ -920,6 +967,9 @@ internal sealed class UsageHistoryWindow : Window
                 row.Pooled.N.ToString("N0"), Measure(PerfComponentId.T, v => v.ToString("0") + " tok/s"), Measure(PerfComponentId.L, Duration),
                 Measure(PerfComponentId.R, v => v.ToString("0.#") + " tok/s"), Measure(PerfComponentId.N, v => v.ToString("0.0") + "/min"),
                 Measure(PerfComponentId.U, Duration), Measure(PerfComponentId.S, v => v.ToString("0%")), Measure(PerfComponentId.H, v => v.ToString("0%"))], 30);
+            if (line.Children.OfType<TextBlock>().FirstOrDefault(c => Grid.GetColumn(c) == 1) is { } scoreCell)
+                scoreCell.Margin = new Thickness(0, 0, PerfMeterWidth + 10, 0);
+            if (row.Pooled.Shown is { } shown) Put(line, PerfMeter(shown), 1);
             var name = new DockPanel();
             var dot = Dot(source.Colour ?? _p.Secondary, 7);
             DockPanel.SetDock(dot, Dock.Left);
@@ -947,33 +997,111 @@ internal sealed class UsageHistoryWindow : Window
         return stack;
     }
 
-    private static ScrollViewer HorizontalTable(FrameworkElement table) =>
-        new() { Content = table, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
+    private const double PerfMeterWidth = 36;
+
+    // The score's meter as agent-speed's PerfMeterBar draws it: 36 × 4 on a log scale from 250 to 4000, so the reference 1000
+    // marked by the tick falls in the middle.
+    private FrameworkElement PerfMeter(double score)
+    {
+        var fill = Math.Clamp(Math.Log2(Math.Max(1, score) / 250) / 4, 0, 1);
+        var meter = new Grid { Width = PerfMeterWidth, Height = 8, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 4, 0), IsHitTestVisible = false };
+        meter.Children.Add(new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = UI.Brush(_p.Dark ? "#3A3A3A" : "#E2E2E2") });
+        meter.Children.Add(new Border { Height = 4, Width = Math.Max(4, fill * PerfMeterWidth), CornerRadius = new CornerRadius(2),
+            HorizontalAlignment = HorizontalAlignment.Left, Background = UI.Brush(_p.Dark ? "#9AA5E6" : "#5B6BC9") });
+        meter.Children.Add(new Border { Width = 1, Background = UI.Brush(_p.Secondary), Opacity = 0.6, HorizontalAlignment = HorizontalAlignment.Center });
+        return meter;
+    }
+
+    // The chart chose a day: its table row scrolls into view and flashes for 1.2 s, as agent-speed's DailyTable does; a day
+    // without a row stays chosen on the chart only.
+    private void ShowRow(DateTime day)
+    {
+        _selectedDay = day;
+        if (!_rowsByDate.TryGetValue(day, out var row)) return;
+        row.BringIntoView(new Rect(0, -row.ActualHeight * 3, Math.Max(1, row.ActualWidth), row.ActualHeight * 7));
+        var rest = row.Background is SolidColorBrush { Color: var c } && c.A > 0 ? c : Colors.Transparent;
+        var accent = ((SolidColorBrush)UI.Brush(_p.Accent)).Color;
+        var flash = new SolidColorBrush(Color.FromArgb(0x55, accent.R, accent.G, accent.B));
+        row.Background = flash;
+        flash.BeginAnimation(SolidColorBrush.ColorProperty, new System.Windows.Media.Animation.ColorAnimation(
+            rest.A > 0 ? rest : Color.FromArgb(0, accent.R, accent.G, accent.B), TimeSpan.FromSeconds(1.2))
+        { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseIn } });
+    }
+
+    // A table that scrolls sideways: the wheel still scrolls the page under it (Shift+wheel scrolls the table).
+    private ScrollViewer HorizontalTable(FrameworkElement table)
+    {
+        var viewer = new ScrollViewer { Content = table, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        viewer.PreviewMouseWheel += (_, e) =>
+        {
+            e.Handled = true;
+            if (Keyboard.Modifiers == ModifierKeys.Shift) { viewer.ScrollToHorizontalOffset(viewer.HorizontalOffset - e.Delta); return; }
+            _scroll.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent, Source = _scroll });
+        };
+        return viewer;
+    }
+
+    // A sortable heading as agent-speed draws it: plain text, the chevron beside it only on the sorted column, centred on the
+    // text: after it for a left-aligned column, before it for a right-aligned one.
+    private Button SortHeading(string heading, bool active, bool ascending, bool right, Action click)
+    {
+        var text = Text(heading, 11, active ? _p.Primary : _p.Secondary, bold: active);
+        var arrow = new TextBlock
+        {
+            Text = ascending ? "\uE70E" : "\uE70D", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 8,
+            Foreground = UI.Brush(_p.Primary), VerticalAlignment = VerticalAlignment.Center,
+            Margin = right ? new Thickness(0, 1, 4, 0) : new Thickness(4, 1, 0, 0), Visibility = active ? Visibility.Visible : Visibility.Collapsed
+        };
+        var content = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        if (right) { content.Children.Add(arrow); content.Children.Add(text); } else { content.Children.Add(text); content.Children.Add(arrow); }
+        var button = new Button
+        {
+            Style = _headingStyle, Content = content, Background = Brushes.Transparent, Padding = new Thickness(2, 3, 2, 3), Cursor = Cursors.Hand,
+            HorizontalAlignment = right ? HorizontalAlignment.Right : HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center
+        };
+        button.Click += (_, _) => click();
+        // Named apart from the chart's metric tabs, so focus kept through a refresh never lands on them.
+        Automation(button, Loc.T("排序：", "Sort by ") + heading);
+        System.Windows.Automation.AutomationProperties.SetHelpText(button, active
+            ? Loc.T(ascending ? "升序排列" : "降序排列", ascending ? "Sorted ascending" : "Sorted descending") : "");
+        return button;
+    }
 
     private UIElement Table()
     {
         var table = new StackPanel { MinWidth = 1000 };
-        double[] widths = [106, 68, 72, 118, 95, 138, 82, 88, 72, 64, 0];
+        double[] widths = [106, 76, 72, 122, 95, 138, 82, 88, 72, 64, 0];
         var headings = new[] { Loc.T("日期", "Date"), Loc.T("请求", "Requests"), Loc.T("输出", "Output"), Loc.T("输入（含缓存）", "Input (incl. cache)"),
             Loc.T("费用", "Cost"), Loc.T("网络", "Network"), Loc.T("缓存命中", "Cache hit"), Loc.T("平均速度", "Avg speed"), Loc.T("峰值", "Peak"), Loc.T("智能体", "Agents"), Loc.T("主要模型", "Top models") };
-        var header = Row(widths, headings, 33, header: true);
-        header.Children.RemoveAt(0);
-        if (header.Children[^1] is TextBlock modelHeading) modelHeading.TextAlignment = TextAlignment.Left;
-        var sort = Chip(headings[0] + (_ascending ? " ⌃" : " ⌄"), false, () => { _ascending = !_ascending; Render(); });
-        sort.HorizontalAlignment = HorizontalAlignment.Left;
-        Put(header, sort, 0);
+        var header = Row(widths, [.. headings.Select((h, i) => i == headings.Length - 1 ? h : "")], 33, header: true);
+        if (header.Children[^1] is TextBlock modelHeading) { modelHeading.TextAlignment = TextAlignment.Left; modelHeading.Margin = ModelsGap; }
+        // Every column but the models sorts by its value: a new column starts descending, the same one again flips the direction.
+        foreach (var column in Enum.GetValues<HistoryColumn>())
+        {
+            Put(header, SortHeading(headings[(int)column], _sortColumn == column, _ascending, column != HistoryColumn.Date, () =>
+            {
+                _ascending = _sortColumn == column && !_ascending;
+                _sortColumn = column;
+                Render();
+            }), (int)column);
+        }
         table.Children.Add(new Border { Child = header, Padding = new Thickness(6, 0, 6, 0), BorderBrush = UI.Brush(_rule), BorderThickness = new Thickness(0, 0, 0, 1) });
-        var rows = _ascending ? _shown.OrderBy(d => d.Date) : _shown.OrderByDescending(d => d.Date);
-        foreach (var day in rows)
+        foreach (var day in UsageHistory.Sort(_shown, _sortColumn, _ascending))
         {
             var label = day.Date == DateTime.Today ? Loc.T("今天", "Today") : day.Date == DateTime.Today.AddDays(-1) ? Loc.T("昨天", "Yesterday") : day.Date.ToString("MMM d, ddd");
             var models = string.Join(", ", day.Models.Take(2)) + (day.Models.Count > 2 ? $" +{day.Models.Count - 2}" : "");
             var line = Row(widths, [label, day.Requests.ToString("N0"), Count(day.Output), Count(day.Input), day.Cost == 0 && _subscriptionOnly ? Subscription : Money(day.Cost),
-                _traffic.Keys.Any(key => key.Day == day.Date) ? Network(NetworkFor(day.Date)) : "—",
+                day.DownloadBytes is { } rx ? Network(new TrafficBytes(rx, day.UploadBytes ?? 0)) : "—",
                 day.CacheHitPercent is { } p ? p.ToString("0") + "%" : "—", SpeedLabel(day.AverageSpeed), SpeedLabel(day.Peak), day.Agents.ToString("N0"), models], 32);
-            if (line.Children[^1] is TextBlock model && Grid.GetColumn(model) == 10) model.TextAlignment = TextAlignment.Left;
+            if (line.Children[^1] is TextBlock model && Grid.GetColumn(model) == 10) { model.TextAlignment = TextAlignment.Left; model.Margin = ModelsGap; }
+            if (day.PeakAtMs is { } peakAt && line.Children.OfType<TextBlock>().FirstOrDefault(c => Grid.GetColumn(c) == (int)HistoryColumn.Peak) is { } peakCell)
+                peakCell.ToolTip = Loc.T("峰值时间 ", "Peak at ") + DateTimeOffset.FromUnixTimeMilliseconds(peakAt).LocalDateTime.ToString("t");
             var background = table.Children.Count % 2 == 0 ? UI.Brush(_p.Dark ? "#323232" : "#F4F4F4") : Brushes.Transparent;
-            table.Children.Add(new Border { Child = line, Padding = new Thickness(6, 0, 6, 0), Background = background, CornerRadius = new CornerRadius(4) });
+            var border = new Border { Child = line, Padding = new Thickness(6, 0, 6, 0), Background = background, CornerRadius = new CornerRadius(4) };
+            Automation(border, Iso(day.Date));
+            _rowsByDate[day.Date] = border;
+            table.Children.Add(border);
         }
         return HorizontalTable(table);
     }

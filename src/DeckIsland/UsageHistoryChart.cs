@@ -13,18 +13,32 @@ internal sealed class UsageHistoryChart(DateTime start, UsageHistoryPoint[] days
     string axis, string rule, string line, bool performance = false, double? baseline = null) : FrameworkElement
 {
     private int _hover = -1;
+    private int _selected = -1;
+    private readonly ToolTip _keyTip = new() { Placement = System.Windows.Controls.Primitives.PlacementMode.Relative };
     private double Left => performance ? 30 : 39;
     private double Right => performance ? 4 : 30;
     private double Slot => Math.Max(0, ActualWidth - Left - Right) / Math.Max(1, days.Length);
 
+    // The inspected day (Left and Right move it, a click sets it), and a day chosen with a click or Enter.
+    internal event Action<int>? SelectionChanged;
+    internal event Action<int>? Activated;
+
+    internal int Selected
+    {
+        get => _selected;
+        set { _selected = value >= 0 && value < days.Length ? value : -1; InvalidateVisual(); }
+    }
+
+    private int IndexAt(double x) => Slot > 0 && x >= Left && x < ActualWidth - Right ? Math.Min(days.Length - 1, (int)((x - Left) / Slot)) : -1;
+
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        var x = e.GetPosition(this).X;
-        var index = Slot > 0 && x >= Left && x < ActualWidth - Right ? (int)((x - Left) / Slot) : -1;
+        var index = IndexAt(e.GetPosition(this).X);
         if (index == _hover) return;
         _hover = index;
-        ToolTip = index >= 0 && index < days.Length ? days[index].Tip : null;
+        // The tip follows the hovered day at once, as agent-speed's does; WPF's own tooltip would wait and keep the first day's text.
+        if (index >= 0) ShowTip(index); else _keyTip.IsOpen = false;
         InvalidateVisual();
     }
 
@@ -32,8 +46,72 @@ internal sealed class UsageHistoryChart(DateTime start, UsageHistoryPoint[] days
     {
         base.OnMouseLeave(e);
         _hover = -1;
-        ToolTip = null;
+        if (!IsKeyboardFocused) _keyTip.IsOpen = false;
         InvalidateVisual();
+    }
+
+    // The day's figures beside its bar, kept inside the chart's width.
+    private void ShowTip(int index)
+    {
+        _keyTip.PlacementTarget = this;
+        _keyTip.Content = days[index].Tip;
+        _keyTip.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var width = _keyTip.DesiredSize.Width;
+        var right = Left + (index + 1) * Slot + 6;
+        // A tip that would leave the chart on the right goes to the bar's left instead.
+        _keyTip.HorizontalOffset = right + width <= ActualWidth ? right : Math.Max(0, Left + index * Slot - width - 6);
+        _keyTip.VerticalOffset = 12;
+        _keyTip.IsOpen = true;
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonUp(e);
+        if (performance || IndexAt(e.GetPosition(this).X) is not (>= 0 and var index)) return;
+        Focus();
+        Select(index, showTip: false);
+        Activated?.Invoke(index);
+        e.Handled = true;
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (performance || days.Length == 0) return;
+        var from = _selected >= 0 ? _selected : days.Length;
+        switch (e.Key)
+        {
+            case Key.Left: Select(Math.Max(0, from - 1), showTip: true); break;
+            case Key.Right: Select(_selected >= 0 ? Math.Min(days.Length - 1, _selected + 1) : days.Length - 1, showTip: true); break;
+            case Key.Home: Select(0, showTip: true); break;
+            case Key.End: Select(days.Length - 1, showTip: true); break;
+            case Key.Enter or Key.Space when _selected >= 0: Activated?.Invoke(_selected); break;
+            default: return;
+        }
+        e.Handled = true;
+    }
+
+    protected override void OnGotKeyboardFocus(KeyboardFocusChangedEventArgs e)
+    {
+        base.OnGotKeyboardFocus(e);
+        InvalidateVisual();
+    }
+
+    protected override void OnLostKeyboardFocus(KeyboardFocusChangedEventArgs e)
+    {
+        base.OnLostKeyboardFocus(e);
+        _keyTip.IsOpen = false;
+        InvalidateVisual();
+    }
+
+    // Keyboard inspection shows the day's figures beside its bar and tells a screen reader the same.
+    private void Select(int index, bool showTip)
+    {
+        Selected = index;
+        System.Windows.Automation.AutomationProperties.SetHelpText(this, days[index].Tip);
+        SelectionChanged?.Invoke(index);
+        _keyTip.IsOpen = false;
+        if (showTip) ShowTip(index);
     }
 
     protected override void OnRender(DrawingContext dc)
@@ -56,8 +134,12 @@ internal sealed class UsageHistoryChart(DateTime start, UsageHistoryPoint[] days
         double LineY(double value) => performance ? Y(value) : bottom - (bottom - top) * value / lineMax;
         double X(int index) => Left + (index + .5) * Slot;
 
-        if (_hover >= 0 && _hover < days.Length)
+        if (_selected >= 0 && _selected < days.Length)
+            dc.DrawRectangle(UI.Brush("#22888888"), IsKeyboardFocused ? new Pen(lineBrush, 1) : null, new Rect(Left + _selected * Slot, top, Slot, bottom - top));
+        if (_hover >= 0 && _hover < days.Length && _hover != _selected)
             dc.DrawRectangle(UI.Brush("#11888888"), null, new Rect(Left + _hover * Slot, top, Slot, bottom - top));
+        if (IsKeyboardFocused && _selected < 0)
+            dc.DrawRectangle(null, new Pen(lineBrush, 1) { DashStyle = DashStyles.Dot }, new Rect(Left, top, right - Left, bottom - top));
         foreach (var tick in ticks)
         {
             var y = Y(tick);
@@ -73,7 +155,11 @@ internal sealed class UsageHistoryChart(DateTime start, UsageHistoryPoint[] days
             dc.DrawLine(new Pen(lineBrush, .7) { DashStyle = DashStyles.Dash }, new Point(Left, y), new Point(right, y));
         }
 
-        var labelStep = Math.Max(1, (int)Math.Ceiling(54 / Slot));
+        // Day labels as agent-speed's HistoryChartMath.Marks thins them: every 1, 2, 7 or 14 days counted back from the last, so
+        // neighbours stay ~33 px apart; "Nov 21" when a day is 44 px wide, else the day of the month.
+        var labelStep = new[] { 1, 2, 7, 14 }.FirstOrDefault(step => step * Slot >= 33, 0);
+        var wide = Slot >= 44;
+        var lastLabelRight = double.NegativeInfinity;
         var monthLabelEnd = double.NegativeInfinity;
         for (var i = 0; i < days.Length; i++)
         {
@@ -91,8 +177,9 @@ internal sealed class UsageHistoryChart(DateTime start, UsageHistoryPoint[] days
             }
 
             var today = date == DateTime.Today;
-            if (i == days.Length - 1 || (i % labelStep == 0 && i < days.Length - labelStep))
-                Label(dc, date.ToString("MMM d"), x, bottom + 4, .5, today ? lineBrush : axisBrush);
+            if (labelStep > 0 && (days.Length - 1 - i) % labelStep == 0)
+                lastLabelRight = DayLabel(dc, wide ? date.ToString("MMM d") : date.Day.ToString(CultureInfo.CurrentCulture), x, bottom + 4,
+                    today ? lineBrush : axisBrush, today, lastLabelRight);
             if (performance) continue;
             var parts = days[i].Parts.Where(p => p.Value > 0).ToArray();
             var width = Math.Min(28, Math.Max(.2, Slot * .72));
@@ -192,6 +279,18 @@ internal sealed class UsageHistoryChart(DateTime start, UsageHistoryPoint[] days
         var interval = value / 3;
         var unit = Math.Pow(10, Math.Floor(Math.Log10(interval)));
         return new[] { 1, 2, 2.5, 5, 10 }.First(step => step * unit >= interval) * unit * 3;
+    }
+
+    // A day label centred under its bar, skipped when it would touch the one before; returns the right edge drawn so far.
+    private double DayLabel(DrawingContext dc, string text, double x, double y, Brush brush, bool bold, double lastRight)
+    {
+        var label = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+            new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, bold ? FontWeights.SemiBold : FontWeights.Normal, FontStretches.Normal),
+            10.5, brush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        var left = Math.Clamp(x - label.Width / 2, 0, Math.Max(0, ActualWidth - label.Width));
+        if (left < lastRight + 4) return lastRight;
+        dc.DrawText(label, new Point(left, y));
+        return left + label.Width;
     }
 
     private void Label(DrawingContext dc, string text, double x, double y, double align, Brush brush, double size = 10.5)
