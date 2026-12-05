@@ -140,5 +140,7 @@ public partial class App
         return ((decimal)usd, "$");
     }
 
+    internal static string SpeedAmount(string amount, string symbol) => symbol == "lei" ? amount + " lei" : symbol + amount;
+
     internal static string SpeedSymbol(string code) => code switch { "EUR" => "€", "USD" => "$", "GBP" => "£", "JPY" or "CNY" => "¥", "RON" => "lei", _ => code };
 }

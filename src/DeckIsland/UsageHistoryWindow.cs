@@ -606,7 +606,7 @@ internal sealed class UsageHistoryWindow : Window
     private string Money(decimal cost)
     {
         var (amount, symbol) = _app.SpeedMoney((double)cost, _app.Settings.ConverterBaseCurrency);
-        return symbol + amount.ToString("N2", CultureInfo.CurrentCulture);
+        return App.SpeedAmount(amount.ToString("N2", CultureInfo.CurrentCulture), symbol);
     }
 
     // Requests of the range whose model has no known price: their cost is not in the figures, so the total is "at least" what it shows.

@@ -477,6 +477,27 @@
       </ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
+  <Style x:Key="SettingsCostToggle" TargetType="CheckBox">
+    <Setter Property="FocusVisualStyle" Value="{StaticResource SettingsSwitchFocus}"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+      <Border x:Name="Track" Width="44" Height="22" CornerRadius="11" Background="Transparent"
+              BorderBrush="{DynamicResource SettingsTextSecondary}" BorderThickness="1">
+        <Ellipse x:Name="Knob" Width="13" Height="13" Fill="{DynamicResource SettingsTextPrimary}"
+                 HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0"/>
+      </Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsChecked" Value="True">
+          <Setter TargetName="Track" Property="Background" Value="#9AC8DA"/>
+          <Setter TargetName="Track" Property="BorderBrush" Value="#9AC8DA"/>
+          <Setter TargetName="Knob" Property="Fill" Value="#101518"/>
+          <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+        </Trigger>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Track" Property="Opacity" Value="0.85"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.35"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
   <Style x:Key="SettingsSegment" TargetType="RadioButton">
     <Setter Property="FocusVisualStyle" Value="{StaticResource SettingsFocus}"/>
     <Setter Property="Foreground" Value="{DynamicResource SettingsTextSecondary}"/><Setter Property="FontSize" Value="12"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Padding" Value="8,5"/>

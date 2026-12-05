@@ -15,10 +15,12 @@ public sealed partial class SettingsWindow
     private void AgentSpeedCostSettings()
     {
         _app.EnsureSpeedHistory();
-        var codes = _app.Rates.Codes is { Count: > 0 } known ? known : CommonCurrencies;
+        var codes = (_app.Rates.Codes is { Count: > 0 } known ? known : CommonCurrencies)
+            .Append("RON").Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
         var baseCode = S.ConverterBaseCurrency;
-        var currency = ProfileCombo(Loc.T("货币", "Currency"), [.. codes.Select(code => _app.Rates.NameOf(code) is var name && name != code ? $"{code} · {name}" : code)],
-            Math.Max(0, codes.ToList().IndexOf(baseCode)), index =>
+        var currency = ProfileCombo(Loc.T("货币", "Currency"), [.. codes.Select(code => code == "RON" ? Loc.T("RON · 罗马尼亚列伊", "RON · Romanian leu (lei)")
+            : _app.Rates.NameOf(code) is var name && name != code ? $"{code} · {name}" : code)],
+            Math.Max(0, codes.IndexOf(baseCode)), index =>
             {
                 Change(s => s.ConverterBaseCurrency = codes[index]);
                 ShowPage(AgentSpeedCostPage);
@@ -30,7 +32,7 @@ public sealed partial class SettingsWindow
 
         var rate = baseCode == "USD" ? 1m : _app.Rates.Convert(1m, "USD", baseCode);
         var rateText = rate is { } amount
-            ? "$1 = " + amount.ToString("0.####", CultureInfo.CurrentCulture) + " " + baseCode
+            ? "$1 = " + App.SpeedAmount(amount.ToString("0.####", CultureInfo.CurrentCulture), App.SpeedSymbol(baseCode))
                 + (_app.Rates.DateFor("USD", baseCode) is { } date ? " · " + date.ToString("d") : "")
             : Loc.T("暂无汇率", "Exchange rate unavailable");
         var refresh = ActionButton(Loc.T("刷新汇率", "Refresh Rates"), () => _ = RefreshCostRates(baseCode, true));
@@ -42,9 +44,11 @@ public sealed partial class SettingsWindow
         credit.Margin = new Thickness(53, -8, 0, 10);
         Target.Children.Add(rateCard);
 
-        var units = SegmentBorder(DockChoices("AgentSpeedCostUnit", [("tok/s", SpeedUnit.Tokens),
-            (Loc.T("费用", "Cost") + " (" + SpeedMoneyUnit() + ")", SpeedUnit.Cost)], S.SpeedUnit,
-            unit => Change(s => s.SpeedUnit = unit)));
+        var choices = DockChoices("AgentSpeedCostUnit", [("tok/s", SpeedUnit.Tokens),
+            (Loc.T("费用", "Cost") + " (" + App.SpeedSymbol(baseCode) + "/s)", SpeedUnit.Cost)], S.SpeedUnit,
+            unit => Change(s => s.SpeedUnit = unit));
+        choices.Width = 180;
+        var units = SegmentBorder(choices);
         Target.Children.Add(CostCard(CostRow("M 2,11 A 6,6 0 1 1 14,11 M 8,11 L 12,5 M 4,8 L 5,9 M 8,4 V 6",
             Loc.T("实时数值", "Live Value"), Loc.T("用于仪表盘。每个圆环有自己的单位。",
                 "Used by the dashboard. Each orb has its own unit."), units), 24));
@@ -56,7 +60,7 @@ public sealed partial class SettingsWindow
         {
             if (subscriptions.Children.Count > 0)
                 subscriptions.Children.Add(new Border { Height = 1, Background = UI.Brush(Divider) });
-            var toggle = Toggle(S.SpeedSubscriptions.Contains(source.Id), source.Name, value => Change(s =>
+            var toggle = CostToggle(S.SpeedSubscriptions.Contains(source.Id), source.Name, value => Change(s =>
             {
                 s.SpeedSubscriptions.Remove(source.Id);
                 if (value) s.SpeedSubscriptions.Add(source.Id);
@@ -70,7 +74,7 @@ public sealed partial class SettingsWindow
         Target.Children.Add(CostCard(subscriptions));
         Target.Children.Add(CostCard(CostRow(CostRefreshGlyph, Loc.T("按 API 等价费用计入订阅", "Count Subscriptions at API-Equivalent Cost"),
             Loc.T("打开后，仪表盘和用量历史的费用包含订阅来源。", "Include subscription sources in dashboard and Usage History costs."),
-            Toggle(S.SpeedCountSubscriptions, Loc.T("计入订阅费用", "Count subscription costs"), value => Change(s => s.SpeedCountSubscriptions = value))), 24));
+            CostToggle(S.SpeedCountSubscriptions, Loc.T("计入订阅费用", "Count subscription costs"), value => Change(s => s.SpeedCountSubscriptions = value))), 24));
 
         CostHeading(Loc.T("价格表", "Price Table"));
         var table = _app.SpeedPriceTable;
@@ -81,6 +85,8 @@ public sealed partial class SettingsWindow
         var status = sync?.Error ?? (checkedAt is null ? Loc.T("尚未检查更新", "Update check pending")
             : Loc.T("上次检查 ", "Last checked ") + checkedAt);
         var check = ActionButton(Loc.T("立即检查", "Check Now"), () => _ = CheckCostPriceTable());
+        check.Style = (Style)FindResource("SettingsOutlineButton");
+        check.Background = UI.Brush(_palette.Dark ? "#373737" : _palette.Input);
         check.MinWidth = 120;
         var priceRow = CostRow("M 4,2 H 10 L 13,5 V 14 H 4 Z M 10,2 V 5 H 13", version, status, check);
         var provenance = sync?.IsDownloaded == true ? Loc.T("已下载", "Downloaded") : Loc.T("内置", "Built-in");
@@ -92,7 +98,7 @@ public sealed partial class SettingsWindow
         Target.Children.Add(CostCard(new StackPanel { Children = { priceRow, links } }));
         Target.Children.Add(CostCard(CostRow(CostRefreshGlyph, Loc.T("每日更新价格", "Update Prices Daily"),
             Loc.T("从 GitHub 下载 Agent Speed 的公开价格表。", "Downloads the public price table from the Agent Speed project on GitHub."),
-            Toggle(S.SpeedSyncPrices, Loc.T("每日更新价格", "Update Prices Daily"), value => Change(s => s.SpeedSyncPrices = value)))));
+            CostToggle(S.SpeedSyncPrices, Loc.T("每日更新价格", "Update Prices Daily"), value => Change(s => s.SpeedSyncPrices = value)))));
 
         var unpriced = _app.SpeedHistoryHub.Days.Where(d => d.Day == DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
             .SelectMany(d => d.Unpriced.Facts).Select(f => f.Fact.Model).Distinct().Take(8).ToArray();
@@ -115,6 +121,13 @@ public sealed partial class SettingsWindow
     {
         await _app.CheckSpeedPricesAsync(force: true);
         if (_page == AgentSpeedCostPage && IsLoaded) ShowPage(AgentSpeedCostPage);
+    }
+
+    private CheckBox CostToggle(bool value, string name, Action<bool> changed)
+    {
+        var control = Toggle(value, name, changed);
+        control.Style = (Style)FindResource("SettingsCostToggle");
+        return control;
     }
 
     private Border CostCard(FrameworkElement content, double gap = 6) => new()

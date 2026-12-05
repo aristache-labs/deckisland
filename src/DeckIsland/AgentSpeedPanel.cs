@@ -272,7 +272,7 @@ public partial class MainWindow
     private string SpeedMoneyText(double usd)
     {
         var (money, symbol) = _app.SpeedMoney(usd, Shared.ConverterBaseCurrency);
-        return symbol + money.ToString("0.00", CultureInfo.InvariantCulture);
+        return App.SpeedAmount(money.ToString("0.00", CultureInfo.InvariantCulture), symbol);
     }
 
     private Ellipse SpeedDot(string colour, double size = 7) => new() { Width = size, Height = size, Fill = UI.Brush(colour), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -368,12 +368,12 @@ public partial class MainWindow
         if (estimate is { CapMicroUsd: { } cap })
         {
             var (spent, symbol) = _app.SpeedMoney(usd, Shared.ConverterBaseCurrency);
-            price.Text = symbol + spent.ToString("0.00", CultureInfo.InvariantCulture) + " / ≈" + _app.SpeedMoney(cap / 1e6, Shared.ConverterBaseCurrency).Amount.ToString("0.00", CultureInfo.InvariantCulture);
+            price.Text = App.SpeedAmount(spent.ToString("0.00", CultureInfo.InvariantCulture), symbol) + " / ≈" + _app.SpeedMoney(cap / 1e6, Shared.ConverterBaseCurrency).Amount.ToString("0.00", CultureInfo.InvariantCulture);
         }
         else if (usd > 0)
         {
             var (spent, symbol) = _app.SpeedMoney(usd, Shared.ConverterBaseCurrency);
-            price.Text = symbol + spent.ToString("0.00", CultureInfo.InvariantCulture);
+            price.Text = App.SpeedAmount(spent.ToString("0.00", CultureInfo.InvariantCulture), symbol);
             if (used >= 1) price.Text += " / ≈" + _app.SpeedMoney(usd * 100 / used, Shared.ConverterBaseCurrency).Amount.ToString("0.00", CultureInfo.InvariantCulture);
         }
         var reset = SpeedText(quota.ResetAt is { } at ? ResetText(at) : "", 10.5, Look.Secondary); reset.TextAlignment = TextAlignment.Right; reset.Margin = new Thickness(6, 0, 0, 0);
@@ -546,7 +546,7 @@ public partial class MainWindow
         return button;
     }
 
-    private static string SpeedSymbol(decimal amount, string code) => App.SpeedSymbol(code) + amount.ToString("0.0000", CultureInfo.InvariantCulture);
+    private static string SpeedSymbol(decimal amount, string code) => App.SpeedAmount(amount.ToString("0.0000", CultureInfo.InvariantCulture), App.SpeedSymbol(code));
 
     private Border SpeedPill(string label, string value, string note, FrameworkElement? info)
     {
