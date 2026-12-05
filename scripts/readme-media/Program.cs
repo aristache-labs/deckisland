@@ -10,6 +10,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using DeckIsland;
 using DeckIsland.Core;
+using DeckIsland.Core.AgentSpeed;
 using DeckIsland.Core.Agenda;
 using DeckIsland.Native;
 
@@ -100,6 +101,8 @@ internal sealed class Renderer(App app, string output, string language, string[]
         Loc.Use(language); _english = Loc.IsEnglish;
         var folder = Path.Combine(Path.GetTempPath(), "DeckIsland.ReadmeMedia." + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
+        WeatherFiles.UseRoot(folder);
+        Type.GetType("DeckIsland.WeatherData, DeckIsland")!.GetProperty("Offline", Program.Any)!.SetValue(null, true);
         var offline = new HttpClient(new Offline());
         _settings = BuildSettings();
         Program.SetProperty(app, "Settings", _settings);
@@ -512,7 +515,7 @@ internal sealed class Renderer(App app, string output, string language, string[]
         phrase.Manual = true; phrase.Categories.Add(ShelfData.Favorites);
         data.Clips.AddRange(
         [
-            Clip(ClipKind.Text, Loc.T("周三上午十点评审 1.3.0 的更新说明", "Review the 1.3.0 release notes on Wednesday at 10"), 1, "notepad", work.Id),
+            Clip(ClipKind.Text, Loc.T("周三上午十点评审更新说明", "Review the release notes on Wednesday at 10"), 1, "notepad", work.Id),
             Clip(ClipKind.Link, "https://github.com/aristache-labs/deckisland/releases", 4, "chrome"),
             Clip(ClipKind.Code, "var total = entries.Sum(entry => entry.Tokens);\nvar average = total / 7;\nreturn average;", 6, "Code", code.Id),
             picture,
@@ -530,9 +533,9 @@ internal sealed class Renderer(App app, string output, string language, string[]
         const long KB = 1024, MB = 1024 * 1024;
         (string Name, long Size, Guid? Category)[] invented =
         [
-            (Loc.T("发布说明 1.3.0.docx", "Release notes 1.3.0.docx"), 86 * KB, send.Id),
+            (Loc.T("发布说明.docx", "Release notes.docx"), 86 * KB, send.Id),
             (Loc.T("界面截图.png", "Screenshot.png"), (long)(1.4 * MB), send.Id),
-            ("DeckIsland-1.3.0-Portable-x64.zip", 58 * MB, setup.Id),
+            ("DeckIsland-Portable-x64.zip", 58 * MB, setup.Id),
             (Loc.T("季度数据.xlsx", "Quarterly figures.xlsx"), 312 * KB, null),
             (Loc.T("演示录屏.mp4", "Demo recording.mp4"), 24 * MB, null),
             (Loc.T("会议纪要.txt", "Meeting notes.txt"), 4 * KB, null)
@@ -632,11 +635,38 @@ internal sealed class Renderer(App app, string output, string language, string[]
         SelectPage(DeckPage.Calendar);
         await Save("planner", scale);
         Program.SetProperty(app, "Exiting", true);
+        _settings.WeatherEnabled = _settings.WeatherPage = true;
+        _deck.ApplySettings();
+        SelectPage(DeckPage.Weather);
+        var weather = new WeatherSnapshot
+        {
+            Name = "Bucharest · Romania", Today = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            FetchedAt = _now, UtcOffsetMinutes = (int)_now.Offset.TotalMinutes,
+            Current = new() { Temperature = 16, FeelsLike = 15, Code = 2, IsDay = true, Humidity = 58, WindKmh = 12 },
+            Hours = [.. Enumerable.Range(0, 24).Select(i => new HourPoint
+            {
+                Time = day.AddHours(_now.Hour + i).ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture),
+                Temperature = 16 - i % 9, Code = i < 6 ? 2 : 3, RainProb = i % 4 * 10
+            })],
+            Days = [.. Enumerable.Range(-1, 8).Select(i => new DayPoint
+            {
+                Date = day.AddDays(i).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                HighC = 17 + i % 3, LowC = 7 + i % 4, Code = i % 3 == 2 ? 61 : 2
+            })]
+        };
+        Program.Call(Program.Field(_deck, "_weatherView")!, "Present",
+            [typeof(WeatherSnapshot), typeof(bool), typeof(bool), typeof(string)], weather, false, false, null);
+        await Save("weather", scale);
+        _settings.WeatherEnabled = false;
+        await ScratchpadStill(scale);
         DeckPages.SetSize(_settings, DeckPage.AgentSpeed, 840, 380);
         _deck.ApplySettings();
         SelectPage(DeckPage.AgentSpeed);
         Program.Call(_deck, "StartSpeedDemo", []);
-        Program.SetField(_deck, "_speedDemoStart", Environment.TickCount64 - 9_000);
+        var now = Environment.TickCount64;
+        Program.SetField(_deck, "_speedDemoStart", now - 9_000);
+        var tiers = (SpeedTierTracker)Program.Field(_deck, "_speedPageTiers")!;
+        tiers.Update(SpeedDemo.Value(9, _settings.SpeedRedline), _settings.SpeedRedline, now - 1_000);
         Program.Call(_deck, "RefreshSpeedPage", []);
         await Save("agent-speed", scale);
         SelectPage(DeckPage.Usage);
@@ -656,11 +686,7 @@ internal sealed class Renderer(App app, string output, string language, string[]
         const double scale = 2;
         _settings.Animations = false;
         _deck.SetExpanded(true, true);
-        Scratchpad.SetDraft(_settings, ScratchLanguage.TypeScript,
-            "// Sum the even squares\nconst total: number = [1, 2, 3, 4]\n  .filter(n => n % 2 === 0)\n  .reduce((sum, n) => sum + n * n, 0);\nconsole.log(`total: ${total}`);");
-        _settings.ScratchpadLanguage = ScratchLanguage.TypeScript;
-        SelectPage(DeckPage.Scratchpad);
-        await Save("tools-scratchpad", scale);
+        await ScratchpadStill(scale);
         _settings.ScratchpadLanguage = ScratchLanguage.Python;
         Program.SetField(_deck, "_scratchAppearance", default((int, string)));
         SelectPage(DeckPage.Usage); SelectPage(DeckPage.Scratchpad);
@@ -682,6 +708,15 @@ internal sealed class Renderer(App app, string output, string language, string[]
         _deck.SetExpanded(false, true);
         _settings.Animations = true;
         await SettingsPage("tools-settings-widgets-tabs", 22, height: 3200);
+    }
+
+    private async Task ScratchpadStill(double scale)
+    {
+        Scratchpad.SetDraft(_settings, ScratchLanguage.TypeScript,
+            "// Sum the even squares\nconst total: number = [1, 2, 3, 4]\n  .filter(n => n % 2 === 0)\n  .reduce((sum, n) => sum + n * n, 0);\nconsole.log(`total: ${total}`);");
+        _settings.ScratchpadLanguage = ScratchLanguage.TypeScript;
+        SelectPage(DeckPage.Scratchpad);
+        await Save("tools-scratchpad", scale);
     }
 
     private async Task Stills()
@@ -760,7 +795,7 @@ internal sealed class Renderer(App app, string output, string language, string[]
         await Settle();
     }
 
-    // Compact → usage page → music page → system monitor page → clipboard and file transfer → devices → compact, with the configured
+    // Compact → usage → music → system monitor → clipboard → devices → Agent Speed → compact, with the configured
     // animations. The panel's own animations run slower while they are captured; frame times are recorded on the normal time scale.
     private async Task Hero()
     {
@@ -821,6 +856,17 @@ internal sealed class Renderer(App app, string output, string language, string[]
         await Record(.5, slow, scale);
         _marks["devicesPanel"] = Bounds();
         await Record(2.0, 1, scale, fps: 4);
+
+        _marks["speedButton"] = Point(_deck.FindName("AgentSpeedPageButton"));
+        _marks["speedSwitch"] = _clock;
+        DeckPages.SetSize(_settings, DeckPage.AgentSpeed, 840, 380);
+        SelectPage(DeckPage.AgentSpeed);
+        Program.Call(_deck, "StartSpeedDemo", []);
+        Program.SetField(_deck, "_speedDemoStart", Environment.TickCount64 - 6_000);
+        Program.Call(_deck, "RefreshSpeedPage", []);
+        await Record(.5, slow, scale);
+        _marks["speedPanel"] = Bounds();
+        await Record(3.0, 1, scale);
 
         _marks["collapse"] = _clock;
         _deck.SetExpanded(false);
@@ -907,8 +953,8 @@ internal sealed class Renderer(App app, string output, string language, string[]
         // set to begin an hour before now and to last twelve hours.
         var dawn = TimeSpan.FromHours((DateTime.Now.Hour + 23) % 24);
         _settings.ThemeDaylight = PanelThemes.FormatDaylight(dawn, TimeSpan.FromHours((dawn.Hours + 12) % 24));
-        var theme = Type.GetType("DeckIsland.PanelTheme, DeckIsland")!;
-        theme.GetField("_loaded", Program.Any)!.SetValue(null, true);
+        var theme = Type.GetType("DeckIsland.PanelTheme, DeckIsland.UI")!;
+        theme.GetProperty("Loaded", Program.Any)!.SetValue(null, true);
         theme.GetProperty("UserThemes", Program.Any)!.SetValue(null, PanelThemes.LoadFolder(folder));
         var use = theme.GetMethod("Use", Program.Any)!;
         _settings.Width = 620; _settings.Height = 200;

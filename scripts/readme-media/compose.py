@@ -1,6 +1,6 @@
 """Places the rendered panel images on an invented desktop for the README.
 
-Usage: python compose.py <render folder> <output folder>
+Usage: python compose.py <render folder> <output folder> (requires Pillow and FFmpeg)
 
 The render folder is what ReadmeMedia.exe wrote: transparent captures of the panel and hero/frames.json with the
 frames of the animation. Nothing here comes from a real screen: the wallpaper, the window behind the panel and the
@@ -9,7 +9,9 @@ pointer are drawn below.
 
 import json
 import math
+import subprocess
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
@@ -119,7 +121,7 @@ def hero(render, out):
     marks, frames = data["marks"], data["frames"]
     scale = marks["scale"]
     stage_w, stage_h = marks["stage"]["width"], marks["stage"]["height"]
-    canvas_w, canvas_h = 1000, 300
+    canvas_w, canvas_h = 1000, 430
     ox = (canvas_w - stage_w) / 2
     W, H = round(canvas_w * scale), round(canvas_h * scale)
     background = wallpaper(W, H)
@@ -133,6 +135,7 @@ def hero(render, out):
     button, monitor_button = marks["musicButton"], marks["monitorButton"]
     shelf_button, devices_button = marks["shelfButton"], marks["devicesButton"]
     music, monitor, shelf, devices = marks["musicPanel"], marks["monitorPanel"], marks["shelfPanel"], marks["devicesPanel"]
+    speed_switch, speed_button, speed = marks["speedSwitch"], marks["speedButton"], marks["speedPanel"]
     start = (660, 262)
 
     def visit(at, target, panel, across, down):
@@ -144,6 +147,7 @@ def hero(render, out):
     to_monitor, on_monitor = visit(monitor_switch, monitor_button, monitor, .3, 150)
     to_shelf, on_shelf = visit(shelf_switch, shelf_button, shelf, .4, 150)
     to_devices, on_devices = visit(devices_switch, devices_button, devices, .62, devices["height"] - 22)
+    to_speed, on_speed = visit(speed_switch, speed_button, speed, .67, speed["height"] - 24)
     keys = [
         (0.0, *start),
         (expand - .15, stage_w / 2 + 4, 17),
@@ -156,36 +160,45 @@ def hero(render, out):
         *to_shelf,
         (devices_switch - .9, *on_shelf),
         *to_devices,
-        (collapse - .6, *on_devices),
-        (collapse, devices["x"] + devices["width"] * .6, devices["height"] + 34),
+        (speed_switch - .9, *on_devices),
+        *to_speed,
+        (collapse - .6, *on_speed),
+        (collapse, speed["x"] + speed["width"] * .6, speed["height"] + 34),
         (end, *start),
     ]
     times = [f["time"] for f in frames]
-    images = {}
+    @lru_cache(maxsize=4)
+    def frame_image(i):
+        with Image.open(render / "hero" / frames[i]["file"]) as image:
+            return image.convert("RGBA")
 
     def frame_at(t):
-        i = min(range(len(times)), key=lambda k: abs(times[k] - t))
-        if i not in images:
-            images[i] = Image.open(render / "hero" / frames[i]["file"]).convert("RGBA")
-        return images[i]
+        return frame_image(min(range(len(times)), key=lambda k: abs(times[k] - t)))
 
-    # Shown where animation is not supported: the open usage page, without the pointer.
-    still_frame = background.copy()
-    still_frame.alpha_composite(frame_at((expand + switch) / 2), (round(ox * scale), 0))
-    still_frame = rounded(still_frame, round(12 * scale))
-    output = []
-    for n in range(int(end * FPS)):
-        t = n / FPS
-        canvas = background.copy()
-        canvas.alpha_composite(frame_at(t), (round(ox * scale), 0))
-        x, y = path_at(keys, t)
-        pressed = any(s - .08 <= t <= s + .06 for s in (switch, monitor_switch, shelf_switch, devices_switch))
-        sprite, spot = (arrow_pressed, hot_pressed) if pressed else (arrow, hot)
-        canvas.alpha_composite(sprite, (round((ox + x) * scale) - spot[0], round(y * scale) - spot[1]))
-        output.append(rounded(canvas, round(12 * scale)))
-    duration = round(1000 / FPS)
-    still_frame.save(out / "hero.png", save_all=True, append_images=output, default_image=True, duration=duration, loop=0, optimize=True)
-    return len(output)
+    # The poster shows Agent Speed without the pointer.
+    poster = background.copy()
+    poster.alpha_composite(frame_at(collapse - .8), (round(ox * scale), 0))
+    rounded(poster, round(12 * scale)).save(out / "hero.png", optimize=True)
+    count = int(end * FPS)
+    with subprocess.Popen([
+        "ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo",
+        "-pixel_format", "rgb24", "-video_size", f"{W}x{H}", "-framerate", str(FPS),
+        "-i", "-", "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-c:v", "libx264",
+        "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out / "deckisland-demo.mp4")
+    ], stdin=subprocess.PIPE) as video:
+        for n in range(count):
+            t = n / FPS
+            canvas = background.copy()
+            canvas.alpha_composite(frame_at(t), (round(ox * scale), 0))
+            x, y = path_at(keys, t)
+            pressed = any(s - .08 <= t <= s + .06 for s in (switch, monitor_switch, shelf_switch, devices_switch, speed_switch))
+            sprite, spot = (arrow_pressed, hot_pressed) if pressed else (arrow, hot)
+            canvas.alpha_composite(sprite, (round((ox + x) * scale) - spot[0], round(y * scale) - spot[1]))
+            video.stdin.write(canvas.convert("RGB").tobytes())
+        video.stdin.close()
+        if video.wait():
+            raise RuntimeError("FFmpeg could not encode the walkthrough")
+    return count
 
 
 def still(render, out, name, margin=(48, 0, 48, 48), scale=2, radius=12):
@@ -247,10 +260,10 @@ def window_shot(render, out, name, scale=1.5, margin=40, radius=8):
 def main():
     render, out = Path(sys.argv[1]), Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
-    for name in ["usage", "details", "music", "monitor", "devices", "clipboard"]:
+    for name in ["usage", "details", "music", "monitor", "devices", "clipboard", "agent-speed", "planner", "weather", "tools-scratchpad"]:
         if (render / f"{name}.png").exists():
             still(render, out, name)
-    for name in ["compact-notch", "compact-notch-lyrics", "compact-capsule", "compact-line", "compact-alert", "compact-monitor", "compact-devices"]:
+    for name in ["compact-notch", "compact-notch-lyrics", "compact-capsule", "compact-line", "compact-alert", "compact-monitor", "compact-devices", "compact-agent-speed"]:
         if (render / f"{name}.png").exists():
             still(render, out, name, margin=(36, 0, 36, 30), radius=10)
     if (render / "clocks.json").exists():
