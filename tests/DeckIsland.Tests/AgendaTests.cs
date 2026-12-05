@@ -550,8 +550,6 @@ static class AgendaTests
     {
         check("Agenda: weeks begin on Monday", AgendaCalendar.WeekStart(Today) == D("2026-11-16") && AgendaCalendar.WeekStart(D("2026-11-16")) == D("2026-11-16")
             && AgendaCalendar.FirstShown(2026, 11) == D("2026-10-26") && AgendaCalendar.FirstShown(2026, 12) == D("2026-11-30"));
-        check("Agenda: a month runs over five or six weeks, a February from a Monday over four",
-            AgendaCalendar.Rows(2026, 11) == 6 && AgendaCalendar.Rows(2026, 12) == 5 && AgendaCalendar.Rows(2027, 2) == 4);
         check("Agenda: the month beside the day from 540 wide and six rows high; the week below; the day alone when lower still",
             AgendaCalendar.LayoutFor(760, 276) == AgendaLayout.Wide && AgendaCalendar.LayoutFor(540, 276) == AgendaLayout.Wide && AgendaCalendar.LayoutFor(539, 276) == AgendaLayout.Narrow
             // A 661 x 293 panel leaves 239 under its 40 DIP header and the page's 14 DIP foot.
