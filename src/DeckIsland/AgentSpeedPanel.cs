@@ -232,6 +232,14 @@ public partial class MainWindow
             : cost ? (s.CostKnownShare < 0.995 && rate > 0 ? "≥" : "") + SpeedFormat.Money(rate) : SpeedFormat.Tokens(s.Live);
         _speedPageOrb.Unit = ""; _speedPageOrb.Title = "";
         _speedPageUnit!.Text = cost ? symbol + "/s" : "tok/s";
+        // From boost the unit glows in the heat colour, as the value does; from overdrive it is brighter.
+        var heat = SpeedHeat.Heat(s.Live, redline);
+        if (Settings.SpeedIntensity != SpeedIntensity.Off && Settings.Animations && tier >= SpeedTier.Boost)
+        {
+            _speedPageUnit.Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = SpeedOrb.HeatColor(heat), BlurRadius = 6 + 6 * SpeedHeat.Overdrive(s.Live, redline), ShadowDepth = 0, Opacity = 0.55 + 0.4 * heat };
+            _speedPageUnit.Foreground = UI.Brush(SpeedHeat.Overdrive(s.Live, redline) > 0 ? "#FFFFFF" : Look.Primary);
+        }
+        else { _speedPageUnit.Effect = null; _speedPageUnit.Foreground = UI.Brush(Look.Secondary); }
         _speedPageOrb.Set(s.Live, redline, tier);
         _speedPageOrb.InvalidateVisual();
         _speedPageCounts!.Text = Loc.T($"{s.Generating} 个生成中 · {s.InTools} 个在用工具", $"{s.Generating} generating · {s.InTools} in tools");

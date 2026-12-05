@@ -30,7 +30,8 @@ internal sealed partial class SpeedOrb : FrameworkElement
     private long _last;
     private double _time;
     private double _waveAge = Never, _waveStrength, _waveHeat, _peakAge = Never, _flashAge = Never;
-    private double _breath, _comet, _flow;
+    private double _breath, _comet, _flow, _jitterAge;
+    private Vector _jitter;
     private readonly List<Particle> _particles = [];
     private readonly List<Bolt> _bolts = [];
     private Point _c;
@@ -120,6 +121,14 @@ internal sealed partial class SpeedOrb : FrameworkElement
         }
         if (Standard) _flow += dt * (0.35 + 1.9 * _h + 1.6 * _o);
         _waveAge += dt; _peakAge += dt; _flashAge += dt;
+        // The readout trembles at the redline: a new offset at most 30 times a second (not with effects below Standard).
+        _jitterAge += dt;
+        if (_jitterAge >= 1 / 30.0)
+        {
+            _jitterAge = 0;
+            var amount = Standard && _tier == SpeedTier.Redline ? 0.9 + 1.2 * _o : 0;
+            _jitter = new Vector(Rand(-1, 1) * amount * 0.5, Rand(-1, 1) * amount * 0.5);
+        }
         switch (OrbStyle)
         {
             case SpeedStyle.Led: StepLed(dt); break;
@@ -273,7 +282,7 @@ internal sealed partial class SpeedOrb : FrameworkElement
         if (word) { value.MaxTextWidth = Math.Ceiling(value.Width) + 1; value.TextAlignment = TextAlignment.Center; }
         if (Unit.Length == 0 && Title.Length == 0)
         {
-            dc.DrawText(value, new Point(_c.X - value.Width / 2, _c.Y - value.Height / 2));
+            ValueEffects(dc, value, new Point(_c.X - value.Width / 2, _c.Y - value.Height / 2), word);
             return;
         }
         var unit = new FormattedText(Unit.Length > 0 ? Unit : Title, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, face, Math.Max(6, 0.072 * S), Fill(Alpha(Colors.White, 0.55)), dpi);
@@ -289,6 +298,42 @@ internal sealed partial class SpeedOrb : FrameworkElement
         dc.DrawText(value, new Point(_c.X - value.Width / 2, top));
         dc.DrawText(unit, new Point(_c.X - unit.Width / 2, top + value.Height));
         if (title is not null) dc.DrawText(title, new Point(_c.X - title.Width / 2, top + value.Height + unit.Height + 0.01 * S));
+    }
+
+    // The value as DESIGN 2 layer 6 draws it: a black backing while it runs so it reads over the effects, a heat-coloured glow from
+    // boost (a second, wider one from overdrive), a forward lean from overdrive, a tremble at the redline and, there, a chromatic split.
+    // Glows are the text's outline drawn wide and faint, as WPF has no blurred text.
+    private void ValueEffects(DrawingContext dc, FormattedText value, Point at, bool word)
+    {
+        if (word || !Soft || _h <= 0.003) { dc.DrawText(value, at); return; }
+        var centre = new Point(at.X + value.Width / 2, at.Y + value.Height / 2);
+        var lean = Standard && _o > 0 ? -6 * _h : 0;
+        dc.PushTransform(new TranslateTransform(_jitter.X, _jitter.Y));
+        if (lean != 0) dc.PushTransform(new SkewTransform(lean, 0, centre.X, centre.Y));
+        var outline = value.BuildGeometry(at);
+        var glow = HeatColor(_h);
+        // The backing: black, a little lower, under the glow.
+        dc.DrawGeometry(null, new Pen(Fill(Alpha(Colors.Black, 0.45)), 0.03 * S) { LineJoin = PenLineJoin.Round }, outline);
+        if (_h >= 0.32)
+        {
+            var wide = 1 + 0.8 * _o;
+            dc.DrawGeometry(null, new Pen(Fill(Alpha(glow, 0.14)), 0.07 * S * wide) { LineJoin = PenLineJoin.Round }, outline);
+            dc.DrawGeometry(null, new Pen(Fill(Alpha(glow, 0.28)), 0.035 * S * wide) { LineJoin = PenLineJoin.Round }, outline);
+            if (_o > 0) dc.DrawGeometry(null, new Pen(Fill(Alpha(glow, 0.45 * _o)), 0.17 * S) { LineJoin = PenLineJoin.Round }, outline);
+        }
+        if (Standard && _tier == SpeedTier.Redline)
+        {
+            var split = (0.6 + 1.6 * _o) * S / 300;
+            dc.PushTransform(new TranslateTransform(-split, 0));
+            dc.DrawGeometry(Fill(Alpha(Rgb(0xFF3C8C), 0.55)), null, outline);
+            dc.Pop();
+            dc.PushTransform(new TranslateTransform(split, 0));
+            dc.DrawGeometry(Fill(Alpha(Rgb(0x3CD2FF), 0.55)), null, outline);
+            dc.Pop();
+        }
+        dc.DrawText(value, at);
+        if (lean != 0) dc.Pop();
+        dc.Pop();
     }
 
     // ---- palette and drawing helpers ----
