@@ -41,7 +41,7 @@ public sealed partial class SettingsWindow
         var credit = Link(Loc.T("汇率来源", "Rates by CursBNR"), "https://www.cursbnr.ro/");
         credit.HorizontalAlignment = HorizontalAlignment.Left;
         var rateCard = CostCard(new StackPanel { Children = { rates, credit } }, 24);
-        credit.Margin = new Thickness(53, -8, 0, 10);
+        credit.Margin = new Thickness(44, -8, 0, 12);
         Target.Children.Add(rateCard);
 
         var choices = DockChoices("AgentSpeedCostUnit", [("tok/s", SpeedUnit.Tokens),
@@ -59,15 +59,15 @@ public sealed partial class SettingsWindow
         foreach (var source in SpeedSources.Catalog)
         {
             if (subscriptions.Children.Count > 0)
-                subscriptions.Children.Add(new Border { Height = 1, Background = UI.Brush(Divider) });
+                subscriptions.Children.Add(new Border { Height = 1, Background = UI.Brush(_palette.RowDivider) });
             var toggle = CostToggle(S.SpeedSubscriptions.Contains(source.Id), source.Name, value => Change(s =>
             {
                 s.SpeedSubscriptions.Remove(source.Id);
                 if (value) s.SpeedSubscriptions.Add(source.Id);
             }));
             var row = CostRow(null, Loc.T(source.Id == SpeedSources.ClaudeDesktop ? "Claude 桌面版" : source.Name, source.Name), "", toggle);
-            var marker = new System.Windows.Shapes.Ellipse { Width = 9, Height = 9, Fill = UI.Brush(source.Colour),
-                Margin = new Thickness(19, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+            var marker = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = UI.Brush(source.Colour),
+                VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
             row.Children.Add(marker);
             subscriptions.Children.Add(row);
         }
@@ -85,12 +85,9 @@ public sealed partial class SettingsWindow
         var status = sync?.Error ?? (checkedAt is null ? Loc.T("尚未检查更新", "Update check pending")
             : Loc.T("上次检查 ", "Last checked ") + checkedAt);
         var check = ActionButton(Loc.T("立即检查", "Check Now"), () => _ = CheckCostPriceTable());
-        check.Style = (Style)FindResource("SettingsOutlineButton");
-        check.Background = UI.Brush(_palette.Dark ? "#373737" : _palette.Input);
-        check.MinWidth = 120;
         var priceRow = CostRow("M 4,2 H 10 L 13,5 V 14 H 4 Z M 10,2 V 5 H 13", version, status, check);
         var provenance = sync?.IsDownloaded == true ? Loc.T("已下载", "Downloaded") : Loc.T("内置", "Built-in");
-        var links = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(53, -5, 0, 8), Children =
+        var links = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(44, -8, 0, 12), Children =
         {
             Link(Loc.T("查看价格和来源 ↗", "View Prices and Sources ↗"), PriceCatalogSync.SourcePage),
             TextLine("    ·    " + provenance, 12, TextSecondary)
@@ -123,43 +120,46 @@ public sealed partial class SettingsWindow
         if (_page == AgentSpeedCostPage && IsLoaded) ShowPage(AgentSpeedCostPage);
     }
 
-    private CheckBox CostToggle(bool value, string name, Action<bool> changed)
-    {
-        var control = Toggle(value, name, changed);
-        control.Style = (Style)FindResource("SettingsCostToggle");
-        return control;
-    }
+    // The look of the Data sources page: its cards, rows, toggles and text sizes.
+    private CheckBox CostToggle(bool value, string name, Action<bool> changed) => Toggle(value, name, changed);
 
-    private Border CostCard(FrameworkElement content, double gap = 6) => new()
+    private Border CostCard(FrameworkElement content, double gap = 8)
     {
-        Background = UI.Brush(_palette.Dark ? "#292929" : _palette.Card), CornerRadius = new CornerRadius(5),
-        Margin = new Thickness(0, 0, 0, gap), Child = content
-    };
+        var card = RowsCard([content]);
+        card.Margin = new Thickness(0, 0, 0, gap);
+        return card;
+    }
 
     private void CostHeading(string title, string? help = null)
     {
-        var heading = TextLine(title, 15, TextPrimary, FontWeights.SemiBold);
+        var heading = TextLine(title, 13, TextPrimary, FontWeights.SemiBold);
+        heading.Margin = new Thickness(0, 12, 0, help is null ? 8 : 0);
         Target.Children.Add(heading);
-        if (help is null) { heading.Margin = new Thickness(0, 0, 0, 9); return; }
-        var detail = TextLine(help, 13, TextSecondary);
+        if (help is null) return;
+        var detail = TextLine(help, 12, TextTertiary);
         detail.TextWrapping = TextWrapping.Wrap;
-        detail.Margin = new Thickness(0, 4, 0, 10);
+        detail.Margin = new Thickness(0, 3, 0, 8);
         Target.Children.Add(detail);
     }
 
     private Grid CostRow(string? glyph, string title, string help, FrameworkElement? control = null)
     {
-        var row = new Grid { MinHeight = 58 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(53) });
+        var row = new Grid { Margin = new Thickness(20, 12, 20, 12) };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        if (glyph is not null) row.Children.Add(Stroke(glyph, 23, 23, TextPrimary));
-        var heading = TextLine(title, 15, TextPrimary);
+        if (glyph is not null)
+        {
+            var icon = Stroke(glyph, 14, 14, TextSecondary);
+            icon.StrokeThickness = 1.3; icon.VerticalAlignment = VerticalAlignment.Top; icon.HorizontalAlignment = HorizontalAlignment.Left; icon.Margin = new Thickness(0, 2, 0, 0);
+            row.Children.Add(icon);
+        }
+        var heading = TextLine(title, 13, TextPrimary, FontWeights.SemiBold);
         heading.TextWrapping = TextWrapping.Wrap;
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 12, 14, 12), Children = { heading } };
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { heading } };
         if (help.Length > 0)
         {
-            var detail = TextLine(help, 13, TextSecondary);
+            var detail = TextLine(help, 12, TextTertiary);
             detail.TextWrapping = TextWrapping.Wrap;
             detail.Margin = new Thickness(0, 3, 0, 0);
             text.Children.Add(detail);
@@ -168,7 +168,7 @@ public sealed partial class SettingsWindow
         row.Children.Add(text);
         if (control is not null)
         {
-            control.Margin = new Thickness(0, 0, 17, 0);
+            control.Margin = new Thickness(16, 0, 0, 0);
             control.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(control, 2);
             row.Children.Add(control);
