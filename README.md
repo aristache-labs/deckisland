@@ -12,7 +12,7 @@
 
 <br />
 
-<img src="docs/en-US/images/hero.png" width="100%" alt="DeckIsland's expanded Agent Speed page showing a live speed orb, a throughput chart and agent activity">
+<img src="docs/en-US/images/hero.png" width="100%" alt="DeckIsland's expanded Widgets page with weather, AI quotas, clocks and the calendar">
 
 [Watch the DeckIsland walkthrough (MP4)](docs/en-US/images/deckisland-demo.mp4) &middot; [View the animated GIF](docs/en-US/images/deckisland-demo.gif)
 

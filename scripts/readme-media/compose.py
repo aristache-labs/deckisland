@@ -9,6 +9,7 @@ pointer are drawn below.
 
 import json
 import math
+import shutil
 import subprocess
 import sys
 from functools import lru_cache
@@ -175,10 +176,6 @@ def hero(render, out):
     def frame_at(t):
         return frame_image(min(range(len(times)), key=lambda k: abs(times[k] - t)))
 
-    # The poster shows Agent Speed without the pointer.
-    poster = background.copy()
-    poster.alpha_composite(frame_at(collapse - .8), (round(ox * scale), 0))
-    rounded(poster, round(12 * scale)).save(out / "hero.png", optimize=True)
     count = int(end * FPS)
     with subprocess.Popen([
         "ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo",
@@ -260,6 +257,9 @@ def window_shot(render, out, name, scale=1.5, margin=40, radius=8):
 def main():
     render, out = Path(sys.argv[1]), Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
+    if (render / "widgets.png").exists():
+        still(render, out, "widgets")
+        shutil.move(out / "widgets.png", out / "hero.png")
     for name in ["usage", "details", "music", "monitor", "devices", "clipboard", "agent-speed", "planner", "weather", "tools-scratchpad"]:
         if (render / f"{name}.png").exists():
             still(render, out, name)
@@ -272,10 +272,8 @@ def main():
         clock_grid(render, out, "themes", margin=(24, 0, 24, 30), listing="themes.json")
     if (render / "settings.png").exists():
         window_shot(render, out, "settings")
-    icon = Image.open(Path(__file__).resolve().parents[2] / "src" / "DeckIsland" / "Assets" / "DeckIsland.ico")
-    icon.size = max(icon.info["sizes"])
-    icon.convert("RGBA").resize((128, 128), Image.LANCZOS).save(out.parents[1] / "icon.png", optimize=True)
-    print("hero frames:", hero(render, out))
+    if (render / "hero" / "frames.json").exists():
+        print("walkthrough frames:", hero(render, out))
 
 
 if __name__ == "__main__":

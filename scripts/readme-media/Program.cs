@@ -329,6 +329,7 @@ internal sealed class Renderer(App app, string output, string language, string[]
                 _settings.ScreenTimeApps = new Dictionary<string, int> { ["Codex"] = 4 * 60 + 10, ["Chrome"] = 95, ["Explorer"] = 40 };
                 await SettingsPage("note-screen-settings", 22, height: 4300);
             }
+            if (Wants("widgets-hero")) await WidgetsStill();
             if (scenes.Contains("todo"))
             {
                 _settings.WidgetSlots = [WidgetKind.Todo, WidgetKind.Clock, WidgetKind.Today, WidgetKind.Empty];
@@ -613,6 +614,31 @@ internal sealed class Renderer(App app, string output, string language, string[]
     }
 
     // ---------- Scenes ----------
+
+    private async Task WidgetsStill()
+    {
+        Program.SetProperty(app, "Exiting", true);
+        _settings.Animations = false;
+        _settings.WidgetsPage = _settings.WeatherEnabled = _settings.ColourfulWeatherCard = true;
+        _settings.WidgetSlots = [WidgetKind.Weather, WidgetKind.Quotas, WidgetKind.Clock, WidgetKind.Today];
+        _settings.Apps = [.. _settings.Apps.Take(2)];
+        DeckPages.SetSize(_settings, DeckPage.Widgets, 780, 360);
+        _deck.ApplySettings();
+        _deck.SetExpanded(true, true);
+        SelectPage(DeckPage.Widgets);
+        await Settle();
+        var place = new WeatherPoint(Loc.T("布加勒斯特", "Bucharest"), 44.43, 26.10);
+        var today = DateOnly.FromDateTime(_now.DateTime);
+        Program.SetProperty(app, "CurrentWeather", new WeatherReading(place, 16, 2, _now.Hour is >= 8 and < 17, [new(today, 2, 18, 8)])
+        {
+            Hours = [.. Enumerable.Range(0, 6).Select(i => _now.DateTime.AddHours(i)).Select((hour, i) =>
+                new WeatherHour(hour, 16 - i, 2, hour.Hour is >= 8 and < 17, 10))],
+            FeelsLike = 15
+        });
+        Program.Call(_deck, "RenderWidgets", []);
+        await Save("widgets", 2);
+        _deck.SetExpanded(false, true);
+    }
 
     private async Task Current()
     {

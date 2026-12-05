@@ -18,7 +18,7 @@ Windows 原生应用，使用 C# 与 WPF 开发，注重性能与流畅度。
 
 <p><a href="#功能">功能</a> · <a href="#安装">安装</a> · <a href="#快速开始">快速开始</a> · <a href="#隐私">隐私</a> · <a href="#常见问题">常见问题</a> · <a href="#交流">交流</a> · <a href="#参与开发">参与开发</a> · <a href="README.md">English</a></p>
 
-<img src="docs/zh-CN/images/hero.png" width="100%" alt="DeckIsland 展开的 Agent Speed 页面，显示实时速度圆球、趋势图与智能体活动">
+<img src="docs/zh-CN/images/hero.png" width="100%" alt="DeckIsland 展开的小组件页面，显示天气、AI 额度、时钟和日历">
 
 [观看 DeckIsland 演示（MP4）](docs/zh-CN/images/deckisland-demo.mp4)
 
