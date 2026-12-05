@@ -7,3 +7,10 @@ internal static class RemoteHost
 }
 
 internal sealed record RemoteHistoryLimits;
+
+/// <summary>The range of times a value read from another program's files may take (2000–2100).</summary>
+internal static class RemoteFields
+{
+    public const long EarliestMs = 946_684_800_000;
+    public const long LatestMs = 4_133_980_799_999;
+}

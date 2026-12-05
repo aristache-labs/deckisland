@@ -6,6 +6,8 @@ using AgentSpeed.Core.Antigravity;
 using AgentSpeed.Core.IO;
 using AgentSpeed.Core.OpenCode;
 using AgentSpeed.Core.Parsing;
+using AgentSpeed.Core.Pricing;
+using AgentSpeed.Core.Quota.Estimate;
 using AgentSpeed.Core.Work;
 
 namespace AgentSpeed.Core.Monitoring;
@@ -38,6 +40,11 @@ public sealed class PortMonitor : IDisposable
     private readonly AntigravityConnections _connections = new();
     private readonly Collector _collector = new();
     private readonly ConfiguredValues _configured = new();
+    private readonly PriceBook? _pricing;
+    private readonly QuotaEstimator? _estimator;
+
+    // What the Codex rollouts say about the account's rate limits (QUOTAS 3); read by the quota monitor.
+    public Quota.CodexQuotaCollector CodexQuota { get; } = new();
     private readonly Timer _timer;
     private readonly CancellationTokenSource _stop = new();
     private OpenCodeSourceSet? _openCode;
@@ -62,8 +69,12 @@ public sealed class PortMonitor : IDisposable
     }
 
     // roots: the folders to read for a family; enabled: whether a source id (see SourceId) is read at all.
-    public PortMonitor(Func<PortFamily, IReadOnlyList<string>> roots, Func<string, bool> enabled)
+    // pricing and estimator: the price table the spend of the quota estimate is priced from (METRICS 9.7) and the estimate itself (QUOTAS 10).
+    public PortMonitor(Func<PortFamily, IReadOnlyList<string>> roots, Func<string, bool> enabled, PriceBook? pricing = null, QuotaEstimator? estimator = null)
     {
+        _pricing = pricing;
+        _estimator = estimator;
+        if (estimator is not null) CodexQuota.LineRead = estimator.CodexLine;
         _roots = roots;
         _enabled = enabled;
         _timer = new Timer(_ => Poll(), null, TimeSpan.Zero, TimeSpan.FromSeconds(1));
@@ -113,7 +124,7 @@ public sealed class PortMonitor : IDisposable
 
     private TranscriptParser Parser(PortFamily family, string path) => family switch
     {
-        PortFamily.Codex => new CodexParser(path, _deduper),
+        PortFamily.Codex => new CodexParser(path, _deduper) { Quota = CodexQuota },
         PortFamily.Gemini => new Gemini.GeminiParser(path, _deduper),
         PortFamily.Antigravity => new AntigravityParser(path, _deduper),
         PortFamily.Kimi => new Kimi.KimiParser(path, _deduper),
@@ -233,7 +244,7 @@ public sealed class PortMonitor : IDisposable
             Agent?.Invoke(new PortAgent(state.Id, SourceId(SourceKind.OpenCode), state.Project, state.Model, state.IsSubagent, state.Phase.ToString(),
                 state.InFlightStartMs, state.LastLineMs, effort.IsKnown ? effort.Mode : null, []));
         }
-        foreach (var (response, isCompletion) in update.Responses) Response?.Invoke(ToPort(response), isCompletion, seeded);
+        foreach (var (response, isCompletion) in update.Responses) { Response?.Invoke(ToPort(response), isCompletion, seeded); SpentOf(response); }
     }
 
     private static void StartAtEnd(Tracked tracked, DiscoveredFile file)
@@ -270,7 +281,11 @@ public sealed class PortMonitor : IDisposable
 
         PushAgent(tracked);
         foreach (var response in _collector.Items)
-            if (_enabled(PortMonitor.SourceId(response.Item1.Source))) Response?.Invoke(ToPort(response.Item1), response.Item2, seeded);
+        {
+            if (!_enabled(PortMonitor.SourceId(response.Item1.Source))) continue;
+            Response?.Invoke(ToPort(response.Item1), response.Item2, seeded);
+            SpentOf(response.Item1);
+        }
     }
 
     private void PushAgent(Tracked tracked)
@@ -285,6 +300,14 @@ public sealed class PortMonitor : IDisposable
             parser.InFlightStartMs, parser.LastLineMs, effort.IsKnown ? effort.Mode : null,
             [.. parser.WorkActions.Select(a => new PortAction(a.AtMs, a.ResultMs, a.Failed))])
         { EffortConfigured = effort.IsKnown && effort.IsConfigured, Speed = speed.IsKnown ? speed.Mode : null });
+    }
+
+    // A response the estimate counts as spent, priced from its day's table; the estimate itself drops what the history already holds.
+    private void SpentOf(ParsedResponse response)
+    {
+        if (_estimator is null) return;
+        var day = DateTimeOffset.FromUnixTimeMilliseconds(response.EndMs).ToLocalTime().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        _estimator.Spent(_pricing is null ? response : response with { CostMicroUsd = _pricing.Cost(response, day) });
     }
 
     private static PortResponse ToPort(ParsedResponse r) => new(r.Key, SourceId(r.Source), r.AgentId, r.Model, r.StartMs, r.EndMs, r.Tokens.Input, r.Tokens.CachedInput,

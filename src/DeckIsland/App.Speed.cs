@@ -13,12 +13,24 @@ public partial class App
     private SpeedFeed? _speedWatcher;
 
     internal SpeedEngine Speed => _speed ??= new SpeedEngine(SpeedPrice) { Enabled = id => !Settings.SpeedDisabled.Contains(id) };
+    private global::AgentSpeed.Core.Quota.QuotaMonitor? _speedQuota;
+
+    // The quota windows of a source as agent-speed reads them from this computer's files (QUOTAS 3-5); null when it has none.
+    internal global::AgentSpeed.Core.Quota.QuotaSnapshot? SpeedQuotaOf(string sourceId) =>
+        SpeedKind(sourceId) is { } kind ? _speedQuota?.Snapshot(kind) : null;
+
+    // What the estimate says of one window of a source (QUOTAS 10.6); null until it has something to say.
+    internal global::AgentSpeed.Core.Quota.Estimate.QuotaWindowEstimate? SpeedEstimateOf(string sourceId, global::AgentSpeed.Core.Quota.QuotaWindow window) =>
+        SpeedKind(sourceId) is { } kind ? _speedQuota?.EstimateOf(kind, window) : null;
+
     internal int SpeedFound(AgentSpeed.Core.Monitoring.PortFamily family) => _speedWatcher?.Found(family) ?? 0;
     internal int SpeedFilesWatched => _speedWatcher?.FilesWatched ?? 0;
 
     internal bool WantsSpeed => ShownSettings.Any(settings => settings.ShowsAgentSpeed(CompactStyle.Notch) || settings.ShowsAgentSpeed(CompactStyle.Capsule));
 
-    internal void EnsureSpeedWatcher() { EnsureSpeedHistory(); _speedWatcher ??= new SpeedFeed(Speed, family => Settings.SpeedFolders.TryGetValue(family, out var folders) ? folders : null); }
+    internal void EnsureSpeedWatcher() { EnsureSpeedHistory(); _speedWatcher ??= new SpeedFeed(Speed, family => Settings.SpeedFolders.TryGetValue(family, out var folders) ? folders : null, _speedPrices, _speedEstimator);
+        _speedQuota ??= new global::AgentSpeed.Core.Quota.QuotaMonitor(() => _speedWatcher!.CodexQuota.Snapshot, id => !Settings.SpeedDisabled.Contains(id), _speedEstimator);
+    }
 
     // ---- the daily history (agent-speed's history store, METRICS 8) ----
 
@@ -40,11 +52,20 @@ public partial class App
         SpeedSources.Catalog.Where(c => !Settings.SpeedDisabled.Contains(c.Id)).Select(c => SpeedKind(c.Id)).OfType<SourceKind>().ToHashSet(),
         family => Settings.SpeedFolders.TryGetValue(SpeedFeed.Key(family), out var folders) ? folders : PortMonitor.DefaultRoots(family));
 
+    // The price table the history, the live spend of the quota estimate and the day bindings share (METRICS 9.7), and the estimate (QUOTAS 10).
+    private global::AgentSpeed.Core.Pricing.PriceBook? _speedPrices;
+    private global::AgentSpeed.Core.Quota.Estimate.QuotaEstimator? _speedEstimator;
+
     internal void EnsureSpeedHistory()
     {
         if (_speedHistory is not null) return;
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland");
+        _speedPrices ??= new global::AgentSpeed.Core.Pricing.PriceBook();
+        try { _speedEstimator ??= new global::AgentSpeed.Core.Quota.Estimate.QuotaEstimator(folder, _speedPrices, global::AgentSpeed.Core.Quota.QuotaSignIn.Files()); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _speedEstimator = null; }
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland", "agent-speed-history.sqlite");
-        _speedHistory = new HistoryService(SpeedHistoryHub, SpeedHistoryConfiguration(), path);
+        _speedHistory = new HistoryService(SpeedHistoryHub, SpeedHistoryConfiguration(), path, _speedPrices);
+        if (_speedEstimator is { } estimator) _speedHistory.EstimateUpdated = estimator.HistoryUpdated;
         SpeedHistoryHub.RefreshHandler = () => _speedHistory?.Refresh();
         _speedHistory.Start();
         // Today's peak is kept with the day: only a day watched live has one.
@@ -58,7 +79,7 @@ public partial class App
 
     internal void PreviewSpeed() { foreach (var deck in Decks) deck.StartSpeedDemo(); }
 
-    private void StopSpeed() { _speedWatcher?.Dispose(); _speedWatcher = null; _peakTimer?.Stop(); _speedHistory?.Dispose(); _speedHistory = null; }
+    private void StopSpeed() { _speedWatcher?.Dispose(); _speedWatcher = null; _peakTimer?.Stop(); _speedQuota?.Dispose(); _speedQuota = null; _speedEstimator?.Flush(); _speedEstimator = null; _speedHistory?.Dispose(); _speedHistory = null; }
 
     // The record's cost in USD, or null for a model without a price. A SpeedResponse counts every input token together; the
     // price table wants the categories apart.

@@ -11,16 +11,19 @@ public sealed class SpeedFeed : IDisposable
 
     // custom: the folders chosen in settings for a family (its lower-case name: codex, claude, gemini, antigravity, kimi, grokbuild),
     // or null for its default folders; asked again at every scan.
-    public SpeedFeed(SpeedEngine engine, Func<string, IReadOnlyList<string>?> custom)
+    public SpeedFeed(SpeedEngine engine, Func<string, IReadOnlyList<string>?> custom, global::AgentSpeed.Core.Pricing.PriceBook? pricing = null, global::AgentSpeed.Core.Quota.Estimate.QuotaEstimator? estimator = null)
     {
         _engine = engine;
-        _monitor = new PortMonitor(family => custom(Key(family)) ?? PortMonitor.DefaultRoots(family), engine.Enabled);
+        _monitor = new PortMonitor(family => custom(Key(family)) ?? PortMonitor.DefaultRoots(family), engine.Enabled, pricing, estimator);
         _monitor.Response += OnResponse;
         _monitor.Agent += OnAgent;
         _monitor.AgentRemoved += OnRemoved;
     }
 
     public static string Key(PortFamily family) => family.ToString().ToLowerInvariant();
+
+    // What the Codex rollouts say about the account's rate limits; the quota monitor reads it.
+    public global::AgentSpeed.Core.Quota.CodexQuotaCollector CodexQuota => _monitor.CodexQuota;
 
     public int Found(PortFamily family) => _monitor.Found(family);
     public int FilesWatched => Enum.GetValues<PortFamily>().Sum(_monitor.Found);

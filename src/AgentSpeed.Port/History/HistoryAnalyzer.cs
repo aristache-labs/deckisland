@@ -97,6 +97,7 @@ internal sealed partial class HistoryAnalyzer
         _store = store;
         _options = options ?? new HistoryOptions();
         Pricing = pricing ?? new PriceBook();
+        LoadEstimates();
         _entries = store.LoadFiles(PathComparer);
         _peaks = store.Peaks();
         var repaired = Pricing.Restore(store.PriceBindings(), store.PriceTables());
@@ -264,6 +265,7 @@ internal sealed partial class HistoryAnalyzer
 
             if (!cancelled)
             {
+                _lastCompleteStartMs = startedMs;
                 _store.SetMeta(ZoneMeta, zoneId);
                 _store.SetMeta(PriceVersionMeta, priceVersion);
                 foreach (var database in plan.OpenCode)
@@ -333,7 +335,7 @@ internal sealed partial class HistoryAnalyzer
                 if (previous is not null && !zoneChanged && previous.Version == _options.Version
                     && string.Equals(previous.Family, familyName, StringComparison.Ordinal)
                     && previous.Size == file.Length && previous.Modified == modified
-                    && !(repricing && previous.HasUnpriced))
+                    && !(repricing && previous.HasUnpriced) && !EstimateMissing(family, file.Path, ToMs(file.LastWriteUtc), nowMs))
                 {
                     continue;
                 }
@@ -408,6 +410,7 @@ internal sealed partial class HistoryAnalyzer
 
             state = state with { FilesDone = state.FilesDone + 1, BytesDone = state.BytesDone + file.Size };
             var sink = new LatestResponses(merge: file.Family == RootFamily.Claude, prepared.Parser.Completions);
+            CollectEstimateLines(prepared.Parser);
             var applied = false;
             if (prepared is { Error: null, Batch: { } batch })
             {
@@ -451,6 +454,7 @@ internal sealed partial class HistoryAnalyzer
                 PerfRecords = PerfRecordsOf(prepared.Parser.Completions, sink.Items, prepared.Parser.AgentId, prepared.Parser.Source, labeler),
             };
             _entries[file.Path] = entry;
+            NoteEstimate(entry, file.Family, sink.Items.Values, prepared.Parser.Source, labeler, nowMs, prepared.Parser);
             pending.Add((entry, owned));
             FileAnalyzed?.Invoke(file.Path, sink.Items.Values);
             analyzed++;

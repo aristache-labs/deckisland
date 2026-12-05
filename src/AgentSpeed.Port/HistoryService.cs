@@ -34,6 +34,9 @@ public sealed class HistoryService : IDisposable
 
     public PriceBook Pricing { get; }
 
+    // The quota estimate's share of the history after each complete run (QUOTAS 10.3), on the history thread.
+    public Action<AgentSpeed.Core.Quota.Estimate.EstimateHistory>? EstimateUpdated { get; set; }
+
     public void Start()
     {
         lock (_gate)
@@ -119,6 +122,7 @@ public sealed class HistoryService : IDisposable
         });
         if (report.Cancelled) return;
         analyzer.RecordPeaks(LivePeaks());
+        if (analyzer.EstimateHistory is { } share) EstimateUpdated?.Invoke(share);
         _hub.Publish(HistoryState.Ready(DateTimeOffset.Now), analyzer.Days(enabled, LivePeaks()), analyzer.PerfRecords().Where(r => enabled.Contains(r.Source)).ToList());
     }
 
