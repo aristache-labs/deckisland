@@ -47,3 +47,5 @@ TokenEconomizer/
 
 # docs/*/agents.md is documentation, not the AGENTS.md instructions file
 !docs/*/agents.md
+
+node_modules/

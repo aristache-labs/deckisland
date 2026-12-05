@@ -1,12 +1,14 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+(-(alpha|beta)\.\d+)?$')][string]$Version,
+    [ValidatePattern('^\d+\.\d+\.\d+(-(alpha|beta)\.\d+)?$')][string]$Version = ((Get-Content -Raw -Encoding utf8 -LiteralPath (Join-Path (Split-Path $PSScriptRoot -Parent) 'package.json') | ConvertFrom-Json).version),
     [string]$ReleaseNotes
 )
 # Replaces the notes of a published release without rebuilding it: the GitHub release text, the notes in update.json
 # that the app shows, and the update.json line of SHA256SUMS.txt. The installer and its checksum stay as published.
 # Requires the GitHub CLI (gh), signed in with permission to edit releases of this repository.
 $ErrorActionPreference = 'Stop'
+# A default from package.json is not checked by ValidatePattern.
+if ($Version -notmatch '^\d+\.\d+\.\d+(-(alpha|beta)\.\d+)?$') { throw "Version '$Version' is not x.y.z (or x.y.z-alpha.n / -beta.n)." }
 $projectRoot = Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'ReleaseNotes.ps1')
 Push-Location $projectRoot

@@ -305,13 +305,17 @@ No setup is needed: DeckIsland reads Windows' notification database. If Windows 
 | `dotnet run --project tests/DeckIsland.Tests/DeckIsland.Tests.csproj -c Release` | Core logic tests (settings, geometry, parsing, protocols)             |
 | `dotnet run --project tests/DeckIsland.WindowsTests/DeckIsland.WindowsTests.csproj -c Release` | Windows UI tests (real controls, settings pages)        |
 | `dotnet run --project tests/DeckIsland.MediaTests/DeckIsland.MediaTests.csproj -c Release` | Native media tests (player bridges)                         |
-| `scripts/Publish-Release.ps1 -Version x.y.z`                                     | Build the installer and the portable zip, and the update manifest     |
-| `scripts/Update-ReleaseNotes.ps1 -Version x.y.z`                                 | Replace a published release's notes without rebuilding it             |
+| `npx changeset`                                                                  | Add a changeset: one user-facing change, English and `zh-CN:` text    |
+| `scripts/Prepare-Release.ps1`                                                    | Turn the changesets into `releases/<next version>.md`, bump the version |
+| `scripts/Publish-Release.ps1 [-Version x.y.z]`                                   | Build the installer and the portable zip, and the update manifest     |
+| `scripts/Update-ReleaseNotes.ps1 [-Version x.y.z]`                               | Replace a published release's notes without rebuilding it             |
 | `scripts/Test-AppUpdate.ps1`                                                     | Install, fail an update, update, and uninstall a real test copy       |
 | `scripts/Test-PortableUpdate.ps1`                                                | Update a portable copy with a file held open, then normally           |
 | `scripts/Test-MigrationVersions.ps1 -TargetBranch dev`                           | Check that a settings migration step is labelled with its version     |
 
 > Release notes live in `releases/<version>.md`, one block per language with `<!-- lang: en-US -->` markers. The app shows the reader's language; the GitHub release shows the whole file.
+>
+> Releasing: add a changeset for each user-facing change (`npx changeset`; minor goes under New, patch under Improvements; every one needs a `zh-CN:` line), then `scripts/Prepare-Release.ps1` writes `releases/<next>.md` and bumps `package.json`, the version `Publish-Release.ps1` and `Update-ReleaseNotes.ps1` default to. Review the notes before publishing.
 
 ---
 
