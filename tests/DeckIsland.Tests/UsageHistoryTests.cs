@@ -1,9 +1,12 @@
+using AgentSpeed.Core;
+using AgentSpeed.Core.Traffic;
 using DeckIsland.Core;
 
 internal static class UsageHistoryTests
 {
     internal static void Run(Action<string, bool> check)
     {
+        PortedView(check);
         var today = new DateTime(2026, 12, 5);
         check("Today and yesterday are single days", UsageHistory.Resolve(HistoryRange.Today, today, null) == (today, today)
             && UsageHistory.Resolve(HistoryRange.Yesterday, today, null).Start == today.AddDays(-1));
@@ -48,5 +51,23 @@ internal static class UsageHistoryTests
         check("Missing values stay last ascending and descending", UsageHistory.Sort(table, HistoryColumn.Peak, true).Last().Peak is null
             && UsageHistory.Sort(table, HistoryColumn.Peak, false).Last().Peak is null && UsageHistory.Sort(table, HistoryColumn.Peak, false)[0].Peak == 70);
         check("Compact figures truncate", UsageHistory.Compact(999) == "999" && UsageHistory.Compact(1290) == "1.2k" && UsageHistory.Compact(12_900) == "12k" && UsageHistory.Compact(3_400_000) == "3.4M");
+    }
+
+    // The Usage History window is agent-speed's view; these are DeckIsland's additions to its ported logic.
+    private static void PortedView(Action<string, bool> check)
+    {
+        DailyUsage Day(string day, global::AgentSpeed.Core.SourceKind source, double? peak, long? at) =>
+            new(day, source, new TokenTotals(Requests: 1, Output: 10), 0, 0, 0, 1, peak, []) { PeakAtMs = at };
+        var days = AgentSpeed.Presentation.History.HistoryAggregator.Daily(
+            [Day("2026-12-05", global::AgentSpeed.Core.SourceKind.Codex, 120, 1000), Day("2026-12-05", global::AgentSpeed.Core.SourceKind.ClaudeCode, 300, 2000)], null);
+        check("A day keeps the time of its highest peak", days is [{ Peak: 300, PeakAtMs: 2000 }]);
+        var withTraffic = days[0] with
+        {
+            Traffic = new AgentSpeed.Presentation.History.DayTraffic(new TrafficBytes(100, 10), new TrafficBytes(5, 1),
+                new Dictionary<global::AgentSpeed.Core.SourceKind, TrafficBytes>(), null, 1000, false, IncludeTools: true)
+        };
+        var lines = AgentSpeed.Presentation.History.HistoryCsv.Build([withTraffic], null, traffic: true).Split("\r\n");
+        check("The history CSV ends its traffic columns with the shown download and upload bytes",
+            lines[0].EndsWith(",network_download_bytes,network_upload_bytes") && lines[1].EndsWith(",105,11"));
     }
 }

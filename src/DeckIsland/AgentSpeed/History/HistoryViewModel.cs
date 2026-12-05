@@ -687,7 +687,7 @@ internal sealed partial class HistoryViewModel : ObservableObject, IDisposable
 
     /// <summary>A stored peak is the day's overall peak, so a single source or host never shows it (METRICS 8, DESIGN 13).</summary>
     private IReadOnlyList<DaySummary> WithoutSourcePeaks(IReadOnlyList<DaySummary> days) =>
-        _source is null && _hosts.ShowsPeak ? days : days.Select(d => d.Peak is null ? d : d with { Peak = null }).ToArray();
+        _source is null && _hosts.ShowsPeak ? days : days.Select(d => d.Peak is null ? d : d with { Peak = null, PeakAtMs = null }).ToArray();
 
     private void UpdateSources(IReadOnlyList<DailyUsage> usage)
     {

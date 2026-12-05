@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\DeckIsland.Core\DeckIsland.Core.csproj" />
+    <ProjectReference Include="..\..\src\AgentSpeed.Presentation.Port\AgentSpeed.Presentation.Port.csproj" />
     <Content Include="Fixtures\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

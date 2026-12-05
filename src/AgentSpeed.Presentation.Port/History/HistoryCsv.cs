@@ -19,8 +19,10 @@ public static class HistoryCsv
     ];
 
     /// <summary>Traffic bytes (DESIGN 10): own and tools per source row, empty before measuring began.</summary>
+    // DeckIsland: network_download_bytes and network_upload_bytes follow, the bytes the window shows (tools per the setting), as
+    // DeckIsland's earlier export wrote them.
     public static IReadOnlyList<string> TrafficColumns { get; } =
-        ["traffic_rx_bytes", "traffic_tx_bytes", "traffic_rx_tools_bytes", "traffic_tx_tools_bytes"];
+        ["traffic_rx_bytes", "traffic_tx_bytes", "traffic_rx_tools_bytes", "traffic_tx_tools_bytes", "network_download_bytes", "network_upload_bytes"];
 
     /// <summary>The <c>source</c> of the row that carries this computer's traffic of a date.</summary>
     public const string MachineSource = "machine";
@@ -121,6 +123,8 @@ public static class HistoryCsv
                 Field(builder, day is null ? string.Empty : Integer(day.Own.Tx));
                 Field(builder, day is null ? string.Empty : Integer(day.Tools.Rx));
                 Field(builder, day is null ? string.Empty : Integer(day.Tools.Tx));
+                Field(builder, day is null ? string.Empty : Integer(day.Shown.Rx));
+                Field(builder, day is null ? string.Empty : Integer(day.Shown.Tx));
             }
 
             if (host is not null)

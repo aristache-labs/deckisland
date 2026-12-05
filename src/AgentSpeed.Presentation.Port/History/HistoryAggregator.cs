@@ -182,6 +182,7 @@ public static class HistoryAggregator
         long requests = 0, input = 0, cached = 0, cacheWrite = 0, output = 0, reasoning = 0, measuredOutput = 0, measuredMs = 0, unfinalized = 0;
         var agents = 0;
         double? peak = null;
+        long? peakAtMs = null;
         var models = new Dictionary<string, ModelUsage>(StringComparer.Ordinal);
         var sources = new Dictionary<SourceKind, SourceOutput>();
         var dayCost = HistoryCost.None;
@@ -238,6 +239,7 @@ public static class HistoryAggregator
             if (record.Peak is { } p && double.IsFinite(p) && p > 0 && (peak is null || p > peak))
             {
                 peak = p;
+                peakAtMs = record.PeakAtMs;
             }
 
             foreach (var model in record.Models ?? [])
@@ -274,6 +276,7 @@ public static class HistoryAggregator
             PriceVersion = totalCost is null ? null : priceVersion,
             ModelCosts = modelCosts,
             Modes = ExecutionModeUsage.Combine(records.SelectMany(r => r.Modes)),
+            PeakAtMs = peak is null ? null : peakAtMs,
         };
     }
 }

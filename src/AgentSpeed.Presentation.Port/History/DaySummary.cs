@@ -31,6 +31,9 @@ public sealed record DaySummary(
 {
     public IReadOnlyList<ExecutionModeUsage> Modes { get; init; } = [];
 
+    /// <summary>DeckIsland: when <c>Peak</c> was set (Unix ms); null for days stored before peak times were kept.</summary>
+    public long? PeakAtMs { get; init; }
+
     /// <summary>The day's cost over the counted sources (DESIGN 9: subscriptions left out unless included).</summary>
     public HistoryCost Cost { get; init; }
 

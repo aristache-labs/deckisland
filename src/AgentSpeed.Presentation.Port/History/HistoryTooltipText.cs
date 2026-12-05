@@ -56,7 +56,9 @@ public static class HistoryTooltipText
         rows.Add(new TooltipRow(loc["history.table.speed"], HistoryText.Speed(day.AverageSpeed, loc)));
         if (day.Peak is { } peak)
         {
-            rows.Add(new TooltipRow(loc["history.table.peak"], HistoryText.Speed(peak, loc)));
+            // DeckIsland: the peak's local time of day where it was kept.
+            var at = day.PeakAtMs is { } ms ? " · " + DateTimeOffset.FromUnixTimeMilliseconds(ms).ToLocalTime().ToString("t", loc.Culture) : string.Empty;
+            rows.Add(new TooltipRow(loc["history.table.peak"], HistoryText.Speed(peak, loc) + at));
         }
 
         if (!cost)

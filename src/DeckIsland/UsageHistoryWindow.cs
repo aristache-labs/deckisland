@@ -44,27 +44,104 @@ internal static class UsageHistoryWindow
 
     private static void Create(App app)
     {
-        var dark = SettingsPalette.IsDark(app.Settings.Theme);
+        var (window, model) = Build(app.SpeedHistoryHub, app.SpeedTrafficHub, SettingsPalette.IsDark(app.Settings.Theme), CostSettings(app), Rates(app),
+            () => app.Settings.SpeedTrafficIncludeTools, () => Set(app.AvailableSpeedSources()), () => app.SpeedPriceTable, reduceMotion: null);
+        // Settings > Agent speed > Cost and the converter's rates can change while the window is open; the app raises no event for them.
+        var follow = new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (_, _) => FollowCost(app, model.Money.Display), window.Dispatcher);
+        window.Closed += (_, _) =>
+        {
+            follow.Stop();
+            if (ReferenceEquals(_window, window)) (_window, _model) = (null, null);
+        };
+        (_window, _model) = (window, model);
+    }
+
+    // reduceMotion: null follows Windows' animation setting.
+    private static (HistoryWindow Window, HistoryViewModel Model) Build(HistoryHub hub, AgentSpeed.Core.Traffic.TrafficHub traffic, bool dark,
+        CostSettings costSettings, RatesInUse rates, Func<bool> includeTools, Func<SourceSet> enabled, Func<AgentSpeed.Core.Pricing.PriceTable> prices,
+        bool? reduceMotion)
+    {
         var loc = new Localizer(Localizer.LoadEmbeddedTable(), Loc.IsEnglish ? LanguageCodes.En : LanguageCodes.ZhHans);
         LocalizationSource.Instance.Attach(loc);
-        var cost = new CostDisplay(loc, rates: Rates(app)) { Settings = CostSettings(app) };
-        var model = new HistoryViewModel(app.SpeedHistoryHub, loc, cost, Dispatcher.CurrentDispatcher, include => _includeSubscriptions = include,
-            app.SpeedTrafficHub, () => app.Settings.SpeedTrafficIncludeTools, () => Set(app.AvailableSpeedSources()), () => app.SpeedPriceTable,
-            ApplicationVersion.Current);
+        var cost = new CostDisplay(loc, rates: rates) { Settings = costSettings };
+        var model = new HistoryViewModel(hub, loc, cost, Dispatcher.CurrentDispatcher, include => _includeSubscriptions = include, traffic, includeTools,
+            enabled, prices, ApplicationVersion.Current);
         model.RememberModeKind(_modeKind, kind => _modeKind = kind);
         model.RememberPerfSort(_perfSort, sort => _perfSort = sort);
-        var appearance = new CapsuleAppearance(dark, SystemParameters.HighContrast, !SystemParameters.ClientAreaAnimation, Shimmer: true);
+        var appearance = new CapsuleAppearance(dark, SystemParameters.HighContrast, reduceMotion ?? !SystemParameters.ClientAreaAnimation, Shimmer: true);
         var window = new HistoryWindow(model, appearance, w => Theme(w, new SettingsPalette(dark), loc.LanguageCode))
         {
             Language = AppFonts.XmlLanguageFor(loc.LanguageCode), WindowStartupLocation = WindowStartupLocation.CenterScreen,
         };
         window.SourceInitialized += (_, _) => Native.SettingsChrome.SetTheme(window, dark);
-        window.Closed += (_, _) =>
+        window.Closed += (_, _) => model.Dispose();
+        return (window, model);
+    }
+
+    // Developer option, after agent-speed's --preview-history: the window alone, over generated days or over a copy of a history store
+    // (the copy is analysed and written to, the original is never opened). Arguments: [dark|light] [en|zh] [width] [height] [store copy]
+    // [out.png]; with a PNG path the window is saved there once the history is ready, and the program exits.
+    internal static void Preview(string[] args)
+    {
+        string? Arg(int i) => i < args.Length && args[i] != "-" ? args[i] : null;
+        var application = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        Loc.Use(Arg(1) == "zh" ? Loc.Chinese : Loc.English);
+        var hub = new HistoryHub(SynchronizationContext.Current);
+        HistoryService? service = null;
+        if (Arg(4) is { } store)
         {
-            model.Dispose();
-            if (ReferenceEquals(_window, window)) (_window, _model) = (null, null);
-        };
-        (_window, _model) = (window, model);
+            service = new HistoryService(hub, new MonitorConfiguration(Enum.GetValues<SourceKind>().ToHashSet(), PortMonitor.DefaultRoots), store,
+                new AgentSpeed.Core.Pricing.PriceBook());
+            hub.RefreshHandler = service.Refresh;
+            service.Start();
+        }
+        else hub.Publish(HistoryState.Ready(DateTimeOffset.Now), PreviewHistory.Days());
+        var png = Arg(5);
+        var (window, _) = Build(hub, new AgentSpeed.Core.Traffic.TrafficHub(), Arg(0) != "light", new CostSettings(), new RatesInUse(null, AgentSpeed.Core.Money.CurrencyTable.Bundled.FallbackRates),
+            () => true, () => SourceSet.Everything, () => AgentSpeed.Core.Pricing.PriceBook.Bundled, reduceMotion: png is not null);
+        if (double.TryParse(Arg(2), out var width)) window.Width = width;
+        if (double.TryParse(Arg(3), out var height)) window.Height = height;
+        window.Closed += (_, _) => service?.Dispose();
+        if (png is not null)
+        {
+            var saved = false;
+            void Save()
+            {
+                if (saved || hub.State.Kind is not (HistoryStateKind.Ready or HistoryStateKind.Failed)) return;
+                saved = true;
+                var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+                timer.Tick += (_, _) =>
+                {
+                    timer.Stop();
+                    // A name ending in -page.png saves the whole scrolled page instead of the window.
+                    var content = png.EndsWith("-page.png", StringComparison.OrdinalIgnoreCase) ? (FrameworkElement)window.PageScroller.Content : (FrameworkElement)window.Content;
+                    var scale = VisualTreeHelper.GetDpi(window).DpiScaleX;
+                    var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)(content.ActualWidth * scale), (int)(content.ActualHeight * scale),
+                        96 * scale, 96 * scale, PixelFormats.Pbgra32);
+                    var page = new DrawingVisual();
+                    using (var dc = page.RenderOpen()) dc.DrawRectangle(window.Background, null, new Rect(0, 0, content.ActualWidth, content.ActualHeight));
+                    bitmap.Render(page);
+                    bitmap.Render(content);
+                    var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder { Frames = { System.Windows.Media.Imaging.BitmapFrame.Create(bitmap) } };
+                    using (var file = System.IO.File.Create(png)) encoder.Save(file);
+                    window.Close();
+                };
+                timer.Start();
+            }
+            hub.Changed += (_, _) => window.Dispatcher.BeginInvoke(Save);
+            window.ContentRendered += (_, _) => Save();
+        }
+        application.Run(window);
+    }
+
+    // The cost settings and rates as they are now; unchanged ones are left alone, so the window recomputes only on a real change.
+    private static void FollowCost(App app, CostDisplay cost)
+    {
+        var settings = CostSettings(app) with { HistoryIncludeSubscriptions = cost.Settings.HistoryIncludeSubscriptions };
+        if (settings != cost.Settings) cost.Settings = settings;
+        var rates = Rates(app);
+        if (rates.DateMs != cost.Rates.DateMs || rates.Rate(settings.Currency) != cost.Rates.Rate(settings.Currency)) cost.Rates = rates;
     }
 
     private static SourceKind? KindOf(string id) => Enum.GetValues<SourceKind>().Cast<SourceKind?>().FirstOrDefault(k => PortMonitor.SourceId(k!.Value) == id);
@@ -94,10 +171,11 @@ internal static class UsageHistoryWindow
     // palette; the Fluent templates give the drop-downs, check box, calendar and menus agent-speed's shape.
     private static void Theme(Window window, SettingsPalette p, string language)
     {
-#pragma warning disable WPF0001 // Per-window Fluent theme: experimental in this WPF.
-        window.ThemeMode = p.Dark ? ThemeMode.Dark : ThemeMode.Light;
-#pragma warning restore WPF0001
         var resources = window.Resources;
+        resources.MergedDictionaries.Insert(0, new ResourceDictionary
+        {
+            Source = new Uri($"pack://application:,,,/PresentationFramework.Fluent;component/Themes/Fluent.{(p.Dark ? "Dark" : "Light")}.xaml")
+        });
         void Brush(string key, string colour, double opacity = 1)
         {
             var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colour)) { Opacity = opacity };
