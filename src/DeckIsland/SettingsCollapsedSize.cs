@@ -70,8 +70,11 @@ public sealed partial class SettingsWindow
                 var width = SizeRow(across ? Loc.T("高度", "Height") : Loc.T("宽度", "Width"), S.NotchWidth, CollapsedLimits.NotchWidthMin, CollapsedLimits.NotchWidthMax, 1, v => ChangeCollapsed(s => { s.NotchWidth = v; s.NotchAutoWidth = false; }));
                 var height = across
                     ? SizeRow(Loc.T("宽度", "Width"), S.NotchSideWidth, CollapsedLimits.SideWidthMin, CollapsedLimits.SideWidthMax, 1, v => ChangeCollapsed(s => s.NotchSideWidth = v),
-                        help: Loc.T("贴靠左侧或右侧时的宽度，不改变内容大小。内容更宽时，宽度至少能容纳内容。", "The width at the left or right edge; the content keeps its size. It never gets narrower than the content."))
+                        help: Loc.T("贴靠左侧或右侧时的宽度，与内容大小无关。内容更宽时，宽度至少能容纳内容。", "The width at the left or right edge, apart from the content's size. It never gets narrower than the content."))
                     : SizeRow(Loc.T("高度", "Height"), S.NotchHeight, CollapsedLimits.NotchHeightMin, CollapsedLimits.NotchHeightMax, 1, v => ChangeCollapsed(s => s.NotchHeight = v));
+                // On a side edge the height setting sizes the content (and with it the whole bar); the width above is the bar's own.
+                var content = across ? SizeRow(Loc.T("内容大小", "Content size"), S.NotchHeight, CollapsedLimits.NotchHeightMin, CollapsedLimits.NotchHeightMax, 1, v => ChangeCollapsed(s => s.NotchHeight = v),
+                    help: Loc.T("内容的大小，整个条随之变大或变小。", "The size of the content; the whole bar grows or shrinks with it.")).Row : null;
                 var offset = SizeRow(across ? Loc.T("垂直偏移", "Vertical offset") : Loc.T("水平偏移", "Horizontal offset"), S.NotchOffsetX, 0, 0, 1, v => ChangeCollapsed(s => s.NotchOffsetX = v), centered: true, vertical: across);
                 _refreshCollapsedRanges = () =>
                 {
@@ -81,7 +84,7 @@ public sealed partial class SettingsWindow
                     SetAutoWidth(auto, width, style);
                     SetCollapsedRange(offset, -Whole(limits.OffsetMax), Whole(limits.OffsetMax), S.NotchOffsetX);
                 };
-                Group(Rows(edge, AnchorRow(style), auto, PartSpacingRow(style), width.Row, height.Row, offset.Row));
+                Group(Rows(edge, AnchorRow(style), auto, PartSpacingRow(style), width.Row, height.Row, content, offset.Row));
                 _builtDock = (style, S.NotchEdge, S.NotchAnchor);
                 break;
             }
@@ -93,8 +96,11 @@ public sealed partial class SettingsWindow
                 var width = SizeRow(across ? Loc.T("高度", "Height") : Loc.T("宽度", "Width"), S.CapsuleWidth, CollapsedLimits.CapsuleWidthMin, CollapsedLimits.CapsuleWidthMax, 1, v => ChangeCollapsed(s => { s.CapsuleWidth = v; s.CapsuleAutoWidth = false; }));
                 var height = across
                     ? SizeRow(Loc.T("宽度", "Width"), S.CapsuleSideWidth, CollapsedLimits.SideWidthMin, CollapsedLimits.SideWidthMax, 1, v => ChangeCollapsed(s => s.CapsuleSideWidth = v),
-                        help: Loc.T("贴靠左侧或右侧时的宽度，不改变内容大小。内容更宽时，宽度至少能容纳内容。", "The width at the left or right edge; the content keeps its size. It never gets narrower than the content."))
+                        help: Loc.T("贴靠左侧或右侧时的宽度，与内容大小无关。内容更宽时，宽度至少能容纳内容。", "The width at the left or right edge, apart from the content's size. It never gets narrower than the content."))
                     : SizeRow(Loc.T("高度", "Height"), S.CapsuleHeight, CollapsedLimits.CapsuleHeightMin, CollapsedLimits.CapsuleHeightMax, 1, v => ChangeCollapsed(s => s.CapsuleHeight = v));
+                // On a side edge the height setting sizes the content (and with it the whole bar); the width above is the bar's own.
+                var content = across ? SizeRow(Loc.T("内容大小", "Content size"), S.CapsuleHeight, CollapsedLimits.CapsuleHeightMin, CollapsedLimits.CapsuleHeightMax, 1, v => ChangeCollapsed(s => s.CapsuleHeight = v),
+                    help: Loc.T("内容的大小，整个条随之变大或变小。", "The size of the content; the whole bar grows or shrinks with it.")).Row : null;
                 var top = SizeRow(across || S.CapsuleEdge == ScreenEdge.Bottom ? Loc.T("离边距离", "Distance from edge") : Loc.T("垂直偏移", "Vertical offset"), S.CapsuleTop, CollapsedLimits.CapsuleTopMin, Math.Max(CollapsedLimits.CapsuleTopMin, S.CapsuleTop), 1, v => ChangeCollapsed(s => s.CapsuleTop = v),
                     help: Loc.T("胶囊距屏幕顶部的距离。不超过 10 DIP 时，展开后的面板将会吸附在屏幕顶端。", "Distance between the capsule and the top of the screen. At 10 DIP or less, the expanded panel snaps to the top of the screen."));
                 var offset = SizeRow(across ? Loc.T("垂直偏移", "Vertical offset") : Loc.T("水平偏移", "Horizontal offset"), S.CapsuleOffsetX, 0, 0, 1, v => ChangeCollapsed(s => s.CapsuleOffsetX = v), centered: true, vertical: across);
@@ -108,7 +114,7 @@ public sealed partial class SettingsWindow
                     SetCollapsedRange(top, CollapsedLimits.CapsuleTopMin, Whole(limits.TopMax), S.CapsuleTop);
                     SetCollapsedRange(offset, -Whole(limits.OffsetMax), Whole(limits.OffsetMax), S.CapsuleOffsetX);
                 };
-                Group(Rows(edge, auto, PartSpacingRow(style), width.Row, height.Row, top.Row, offset.Row));
+                Group(Rows(edge, auto, PartSpacingRow(style), width.Row, height.Row, content, top.Row, offset.Row));
                 _builtDock = null;
                 break;
             }

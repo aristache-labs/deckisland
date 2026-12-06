@@ -34,7 +34,7 @@ public static class CollapsedLimits
     // free on either side of it at scale 1. The notch is as deep as the column needs, and never less than its height setting.
     public const double ColumnPad = 8;
     // The width of a notch or capsule on a side edge (DeckSettings.NotchSideWidth, CapsuleSideWidth). It is independent of the
-    // content, which keeps its designed size there; the bar never gets narrower than its column needs.
+    // content, whose size the height setting keeps setting there ("Content size"); the bar never gets narrower than its column needs.
     public const double SideWidthDefault = 56, SideWidthMin = 40, SideWidthMax = 240;
     // A panel that floats below a lowered capsule (see CollapsedGeometry.Panel) is this much taller than its page: the space
     // is added above the header, so the switch sits 10 DIPs below the top edge instead of 4 and the header's icons 12, close
@@ -100,8 +100,8 @@ public static class CollapsedGeometry
             {
                 double height = Math.Min(Value(settings.CapsuleHeight, CollapsedLimits.CapsuleHeightMin, CollapsedLimits.CapsuleHeightMax, CollapsedLimits.CapsuleHeightDefault) * s, area.Height);
                 double content = height;
-                // On a side edge the content keeps its designed size; the width is its own setting (SideWidth).
-                double scale = column is null ? height / CollapsedLimits.BaseHeight : s;
+                // The height sets the content's size; on a side edge the width is its own setting (SideWidth).
+                double scale = height / CollapsedLimits.BaseHeight;
                 // On a side edge the column's ends keep the padding its sides have: the capsule's own inset left an empty head at each end.
                 double inset = (column is null ? CollapsedLimits.CapsuleInset : CollapsedLimits.ColumnPad) * scale;
                 double Fit(double c) => column is null ? SurfaceWidth(style, height, c, s) : c > 0 ? Math.Min(CollapsedLimits.CapsuleWidthMax, c + 2 * inset) : 0;
@@ -129,14 +129,12 @@ public static class CollapsedGeometry
             {
                 double height = Math.Min(Value(settings.NotchHeight, CollapsedLimits.NotchHeightMin, CollapsedLimits.NotchHeightMax, CollapsedLimits.NotchHeightDefault) * s, screen.Height);
                 double saved = Value(settings.NotchWidth, CollapsedLimits.NotchWidthMin, CollapsedLimits.NotchWidthMax, CollapsedLimits.NotchWidthDefault) * s;
-                // On a side edge the ends follow the content's designed size, as the content does.
-                double ends = column is null ? height : CollapsedLimits.BaseHeight * s;
-                double fit = Math.Max(CollapsedLimits.NotchWidthMin * s, SurfaceWidth(CompactStyle.Notch, ends, wanted, s, corners));
+                double fit = Math.Max(CollapsedLimits.NotchWidthMin * s, SurfaceWidth(CompactStyle.Notch, height, wanted, s, corners));
                 // Rounder corners take more of each end (the shoulders and the bottom radius), so the width grows by what they take,
                 // fitted to the content or not.
                 double extra = 2 * Math.Max(0, NotchCurves(height, s, corners) - (CollapsedLimits.NotchShoulder + CollapsedLimits.NotchCorner) * s);
-                double width = Math.Min(Math.Max(auto ? fit : saved + extra, SurfaceWidth(CompactStyle.Notch, ends, required, s, corners)), screen.Width);
-                double scale = column is null ? height / CollapsedLimits.BaseHeight : s, inset = CollapsedLimits.NotchInset * scale;
+                double width = Math.Min(Math.Max(auto ? fit : saved + extra, SurfaceWidth(CompactStyle.Notch, height, required, s, corners)), screen.Width);
+                double scale = height / CollapsedLimits.BaseHeight, inset = CollapsedLimits.NotchInset * scale;
                 double depth = column is { } across ? Math.Min(screen.Height, Math.Max(SideWidth(settings.NotchSideWidth) * s, Finite(across) + 2 * CollapsedLimits.ColumnPad * scale)) : height;
                 var surface = new DipRect(Place(screen.Width, width, settings.NotchOffsetX), 0, width, depth);
                 return new(CompactStyle.Notch, surface, scale, inset, Math.Max(0, width - 2 * inset), CollapsedLimits.NotchCorner * s, 0, CollapsedLimits.NotchShoulder * s);
