@@ -17,3 +17,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }} # Only required for Organizations, not personal accounts.
+          # examples of how to use optional configs:
+          GITLEAKS_CONFIG: "configs/simple-config.toml"
+          GITLEAKS_NOTIFY_USER_LIST: "@aristache-labs"
