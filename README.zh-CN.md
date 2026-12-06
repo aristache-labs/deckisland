@@ -18,9 +18,9 @@ Windows 原生应用，使用 C# 与 WPF 开发，注重性能与流畅度。
 
 <p><a href="#功能">功能</a> · <a href="#安装">安装</a> · <a href="#快速开始">快速开始</a> · <a href="#隐私">隐私</a> · <a href="#常见问题">常见问题</a> · <a href="#交流">交流</a> · <a href="#参与开发">参与开发</a> · <a href="README.md">English</a></p>
 
-<img src="docs/zh-CN/images/hero.png" width="100%" alt="DeckIsland 展开的小组件页：带逐小时预报的天气、带事件圆点的本周日历、日出日落与月相，以及今天、本周、本月与今年的进度">
+<img src="docs/zh-CN/images/deckisland-demo.gif" width="100%" alt="DeckIsland 动态演示：收起形态上的 Agent Speed 效果与提示，随后是小组件页、Agent Speed 面板、下雪的天气、系统监控和音乐">
 
-[观看 DeckIsland 演示（MP4）](docs/zh-CN/images/deckisland-demo.mp4)
+[观看完整演示（MP4）](docs/zh-CN/images/deckisland-demo.mp4)
 
 <sub>预览使用当前界面和示例数据。</sub>
 
@@ -42,35 +42,33 @@ Windows 原生应用，使用 C# 与 WPF 开发，注重性能与流畅度。
 
 ### 收起形态
 
-DeckIsland 平时位于屏幕顶部中央，提供刘海（默认）、胶囊和指示条三种样式。
+DeckIsland 平时位于屏幕顶部中央，提供刘海（默认）、胶囊和指示条三种样式；刘海和胶囊都有完整与简约两种显示方式。
 
 <table>
-  <tr>
-    <td align="center"><img src="docs/zh-CN/images/compact-notch.png" width="232" alt="刘海"><br>刘海（默认）</td>
-    <td align="center"><img src="docs/zh-CN/images/compact-capsule.png" width="222" alt="胶囊"><br>胶囊</td>
-    <td align="center"><img src="docs/zh-CN/images/compact-line.png" width="128" alt="指示条"><br>指示条</td>
-  </tr>
+  <tr><td align="center"><img src="docs/zh-CN/images/compact-notch.png" width="100%" alt="刘海：两个 Agent Speed 速度球、配额环、CPU 与内存、天气和时间"><br>刘海（默认）</td></tr>
+  <tr><td align="center"><img src="docs/zh-CN/images/compact-capsule.png" width="100%" alt="胶囊，显示与刘海相同的内容"><br>胶囊</td></tr>
+  <tr><td align="center"><img src="docs/zh-CN/images/compact-line.png" width="40%" alt="指示条：一条细线"><br>指示条</td></tr>
+  <tr><td align="center"><img src="docs/zh-CN/images/compact-notch-minimal.png" width="40%" alt="简约刘海：时间与天气"><br>刘海 · 简约</td></tr>
+  <tr><td align="center"><img src="docs/zh-CN/images/compact-capsule-minimal.png" width="40%" alt="简约胶囊：时间与天气"><br>胶囊 · 简约</td></tr>
 </table>
 
 - 刘海与胶囊通过配额环显示各工具的配额使用率。配额环可以选择单环（默认）或多环：多环时每个工具最多显示三个同心环，每个环显示哪一项额度可以自行选择；配额环和展开面板的进度条可以显示已用额度或剩余额度；环内可以显示工具显示名称的首字母（默认关闭）。还支持音乐预览，可显示封面、律动条、歌名或当前歌词。
 
-  <img src="docs/zh-CN/images/compact-notch-lyrics.png" width="383" alt="刘海中显示歌词">
+  <img src="docs/zh-CN/images/compact-notch-lyrics.png" width="100%" alt="刘海中显示歌曲封面、律动条和当前歌词">
 
 - 刘海与胶囊可以显示时间，与配额环或音乐一起显示时位于右侧，单独显示时居中；可以自定义配色。
 
-  <img src="docs/zh-CN/images/compact-clock.png" width="513" alt="刘海中的时间：简约、数码管、衬线样式位于配额环右侧，单独显示时居中">
+  <img src="docs/zh-CN/images/compact-clock.png" width="100%" alt="刘海中的时间样式：简约、数码管与衬线，各用一种预设配色">
 
 - 某个工具的配额使用率升到预警（70%）或告警（90%）时，收起形态会显示提醒 5 秒；可在设置中关闭。
 
-  <img src="docs/zh-CN/images/compact-alert.png" width="388" alt="配额提醒：Claude 5 小时已用 91%">
+  <img src="docs/zh-CN/images/compact-alert.png" width="60%" alt="配额提醒：Codex 5 小时剩余 9%，2 小时 12 分后重置">
 
 - 刘海与胶囊可以显示系统读数，与配额环、音乐并排显示。
 
-  <img src="docs/zh-CN/images/compact-monitor.png" width="498" alt="刘海中的系统读数：配额环旁显示核心柱、CPU、内存、GPU 与网速">
-
 - 刘海与胶囊可以显示无线设备的电量，以及文件中转中的文件数量。
 
-  <img src="docs/zh-CN/images/compact-devices.png" width="483" alt="刘海中的设备电量与文件中转：配额环旁显示文件数量，以及鼠标、键盘、耳机、手柄的电量环">
+  <img src="docs/zh-CN/images/compact-devices.png" width="100%" alt="刘海中显示文件中转数量，以及鼠标、键盘、耳机和手柄的电量环">
 
 - 刘海、胶囊和指示条的尺寸与位置可在设置中调整；刘海和指示条可以贴靠屏幕的顶部、底部、左侧或右侧，三种样式都可以放在任务栏内。
 
@@ -172,9 +170,14 @@ DeckIsland 平时位于屏幕顶部中央，提供刘海（默认）、胶囊和
 
 ### 面板主题
 
-<img src="docs/zh-CN/images/themes.png" width="100%" alt="同一个 AI 用量页在深色、浅色、海岛假日 2、像素方块、赛博朋克：边缘行者主题，以及一个自定义主题示例下的样子">
+<img src="docs/zh-CN/images/themes.png" width="100%" alt="小组件页在全部 20 个内置面板主题下的样子">
 
-- 内置深色、浅色、One Dark Pro、GitHub Dark、GitHub Light、Dracula、Night Owl、海岛假日、像素方块、赛博朋克：边缘行者等主题；海岛假日主题按本地时间在白天和夜间外观之间切换。
+<img src="docs/zh-CN/images/liquid-glass-open.png" width="100%" alt="玻璃清透度 45% 的液态玻璃：展开的小组件页透出背后的画面">
+
+<img src="docs/zh-CN/images/liquid-glass-collapsed.png" width="100%" alt="玻璃清透度 45% 的液态玻璃：收起形态透出背后的画面">
+
+- 内置 20 个主题（另有“跟随系统”，随 Windows 在深色与浅色之间切换）：深色、浅色、液态玻璃、One Dark Pro、GitHub Dark、GitHub Light、Dracula Official、Night Owl、Catppuccin Mocha、Catppuccin Latte、Nord、Rosé Pine、Rosé Pine Dawn、Gruvbox Dark、Solarized Light、Everforest、海岛假日、海岛假日 2、像素方块和赛博朋克：边缘行者。海岛假日主题按本地时间在白天和夜间外观之间切换。
+- **液态玻璃**让收起形态和面板像磨砂玻璃一样透出背后的画面，随 Windows 切换深浅；**玻璃清透度**决定透出多少（上图为 45%）。
 - 可以在设置的“面板主题”页修改背景、前景、强调色等颜色，并保存为自定义主题；也可以按[主题制作指南](docs/zh-CN/themes.md)编写主题文件。
 - 界面字体可以换用系统中已安装的字体，面板的背景透明度也可以调整（设置 › 常规 › 外观与语言）。
 

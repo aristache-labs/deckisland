@@ -943,9 +943,10 @@ internal sealed partial class Renderer(App app, string output, string language, 
             // Alone means no quota rings and no music, so the clock is centred.
             _settings.ClockStyle = style; _settings.ClockColor = color; _settings.NotchSummary = !alone; Refresh();
             await Settle();
-            if (Program.Field(_deck, "_compactClock") is { } clock) Program.SetProperty(clock, "Time", time);
-            // The system readings the row shows: the first reading builds the row (AdmitStrip), the second brings the figures.
+            // The system readings the row shows: the first reading builds the row (AdmitStrip), the second brings the figures; before
+            // the clock's time is set, so its own tick cannot put the real time back.
             FeedMonitor(); await Settle(); FeedMonitor();
+            if (Program.Field(_deck, "_compactClock") is { } clock) Program.SetProperty(clock, "Time", time);
             await Settle();
             var name = $"clock-{i}";
             Write(Capture(scale), Path.Combine(output, name + ".png"));

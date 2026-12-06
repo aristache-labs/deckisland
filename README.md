@@ -12,9 +12,9 @@
 
 <br />
 
-<img src="docs/en-US/images/hero.png" width="100%" alt="DeckIsland's expanded Widgets page: weather with an hourly forecast, the week calendar with event dots, sunrise, sunset and moon phase, and day, week, month and year progress">
+<img src="docs/en-US/images/deckisland-demo.gif" width="100%" alt="DeckIsland in motion: Agent Speed effects and readouts on the collapsed island, then the Widgets page, the Agent Speed dashboard, snowy weather, the system monitor and music">
 
-[Watch the DeckIsland walkthrough (MP4)](docs/en-US/images/deckisland-demo.mp4) &middot; [View the animated GIF](docs/en-US/images/deckisland-demo.gif)
+[Watch the full walkthrough (MP4)](docs/en-US/images/deckisland-demo.mp4)
 
 <sub>Previews use DeckIsland's current interface with sample data.</sub>
 
@@ -110,33 +110,31 @@ DeckIsland continues [BrimDeck](https://github.com/MoFeng2223/BrimDeck) by MoFen
 
 ### Collapsed styles
 
-DeckIsland sits at the top center of the screen and comes in three styles: Notch (default), Capsule and Indicator.
+DeckIsland sits at the top center of the screen and comes in three styles: Notch (default), Capsule and Indicator. Notch and Capsule can each be Full or Minimal.
 
 <table>
-  <tr>
-    <td align="center"><img src="docs/en-US/images/compact-notch.png" width="232" alt="Notch"><br>Notch (default)</td>
-    <td align="center"><img src="docs/en-US/images/compact-capsule.png" width="222" alt="Capsule"><br>Capsule</td>
-    <td align="center"><img src="docs/en-US/images/compact-line.png" width="128" alt="Indicator"><br>Indicator</td>
-  </tr>
+  <tr><td align="center"><img src="docs/en-US/images/compact-notch.png" width="100%" alt="Notch: two Agent Speed orbs, quota rings, CPU and memory, the weather and the clock"><br>Notch (default)</td></tr>
+  <tr><td align="center"><img src="docs/en-US/images/compact-capsule.png" width="100%" alt="Capsule with the same parts as the notch"><br>Capsule</td></tr>
+  <tr><td align="center"><img src="docs/en-US/images/compact-line.png" width="40%" alt="Indicator: a thin bar"><br>Indicator</td></tr>
+  <tr><td align="center"><img src="docs/en-US/images/compact-notch-minimal.png" width="40%" alt="Minimal notch: the clock and the weather"><br>Notch, Minimal</td></tr>
+  <tr><td align="center"><img src="docs/en-US/images/compact-capsule-minimal.png" width="40%" alt="Minimal capsule: the clock and the weather"><br>Capsule, Minimal</td></tr>
 </table>
 
 - Notch and Capsule show each tool's quota usage as rings. Choose one ring per tool (the default), or nested rings: up to three concentric rings per tool, each showing the quota you choose. The rings and the panel's bars can show what is used or what is left, and the first letter of the tool's display name can be shown inside its ring (off by default). They also preview the music that is playing with its cover, an equalizer, and the title or the current lyric line.
 
-  <img src="docs/en-US/images/compact-notch-lyrics.png" width="383" alt="Notch showing a lyric line">
+  <img src="docs/en-US/images/compact-notch-lyrics.png" width="100%" alt="Notch with the song's cover, an equalizer and the current lyric line">
 
 - The notch and capsule can show the time and date. The time sits on the right when shown with the quota rings or music, and is centered when shown alone; its colors can be customized. On a side edge it stands as hours over minutes, with AM or PM under them on a 12-hour clock.
 
-  <img src="docs/en-US/images/compact-clock.png" width="513" alt="Clock in the notch: Simple, Seven segment and Serif styles beside the quota rings, and the clock shown alone, centered">
+  <img src="docs/en-US/images/compact-clock.png" width="100%" alt="Clock styles in the notch: Simple, Seven segment and Serif, each in a preset color">
 
 - When a tool's quota usage rises to the warning (70%) or critical (90%) level, the collapsed view shows a notice for 5 seconds. You can turn this off in settings.
 
-  <img src="docs/en-US/images/compact-alert.png" width="390" alt="Quota notice: Claude 5-hour 91% used">
+  <img src="docs/en-US/images/compact-alert.png" width="60%" alt="Quota notice: Codex 5-hour 9% left, resets in 2 h 12 min">
 
 - Notch and Capsule can show system readings, device batteries, the weather, a running focus session and the number of files in the file transfer next to the quota rings and the music.
 
-  <img src="docs/en-US/images/compact-monitor.png" width="498" alt="System readings in the notch: core columns, CPU, memory, GPU and network speed beside the quota rings">
-
-  <img src="docs/en-US/images/compact-devices.png" width="483" alt="Device batteries and the file transfer in the notch: the file count beside the quota rings, then battery rings for a mouse, a keyboard, headsets and a controller">
+  <img src="docs/en-US/images/compact-devices.png" width="100%" alt="Notch with the file transfer's count and battery rings for a mouse, a keyboard, headphones and a controller beside the quota rings and readings">
 
 - **Full** shows everything you chose; **Minimal** shows one or two items (for example the clock and the date) and gives way to a focus session, a transfer or music while they run.
 - The size and position of the Notch, Capsule and Indicator can be adjusted in settings. The Notch, Capsule and Indicator can hang from the top, bottom, left or right edge of the screen, and all three styles can sit inside the taskbar. A **Corners** slider makes every corner of the island, the open panel and the cards square or fully round.
@@ -243,9 +241,14 @@ For how to use it and its settings, see [Clipboard and file transfer](docs/en-US
 
 ### Panel themes
 
-<img src="docs/en-US/images/themes.png" width="100%" alt="The same AI usage page in the Dark, Light, Island Holiday 2, Pixel Blocks and Cyberpunk: Edgerunners themes, and in an example custom theme">
+<img src="docs/en-US/images/themes.png" width="100%" alt="The Widgets page in each of the 20 built-in panel themes">
 
-- Built-in themes include Dark, Light, One Dark Pro, GitHub Dark, GitHub Light, Dracula, Night Owl, Island Holiday, Pixel Blocks and Cyberpunk: Edgerunners; the Island Holiday themes change between a day and a night look by the local time.
+<img src="docs/en-US/images/liquid-glass-open.png" width="100%" alt="Liquid Glass at 45% glass clarity: the open Widgets page with the backdrop showing through">
+
+<img src="docs/en-US/images/liquid-glass-collapsed.png" width="100%" alt="Liquid Glass at 45% glass clarity: the collapsed island with the backdrop showing through">
+
+- 20 built-in themes, plus System, which follows Windows between Dark and Light: Dark, Light, Liquid Glass, One Dark Pro, GitHub Dark, GitHub Light, Dracula Official, Night Owl, Catppuccin Mocha, Catppuccin Latte, Nord, Rosé Pine, Rosé Pine Dawn, Gruvbox Dark, Solarized Light, Everforest, Island Holiday, Island Holiday 2, Pixel Blocks and Cyberpunk: Edgerunners. The Island Holiday themes change between a day and a night look by the local time.
+- **Liquid Glass** shows what is behind the island and the panel through frosted glass, light or dark with Windows. **Glass clarity** sets how much shows through (45% above).
 - On the Panel theme page in settings, you can change the background, foreground, accent and other colors and save them as a custom theme, or write a theme file by following the [theme guide](docs/en-US/themes.md).
 - The interface font can be any font installed on the PC, and the panel's background transparency can be adjusted (Settings › General › Appearance and language). Time can follow Windows or be forced to 12 or 24 hours.
 

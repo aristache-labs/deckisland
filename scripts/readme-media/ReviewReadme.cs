@@ -55,8 +55,8 @@ internal sealed partial class Renderer
 
         await ThemeSet(folder, scale);
         await QuotaAlert(scale);
-        // The speed preview lasts 20 s: begun again a few seconds in, it runs through the four clock samples.
-        SpeedPreview(6);
+        // The speed preview lasts 20 s: begun again as the other dock pictures have it, it runs through the four clock samples.
+        StartSpeed(); await Task.Delay(1500);
         await ClockStyles();
     }
 
