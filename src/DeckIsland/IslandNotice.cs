@@ -30,7 +30,8 @@ namespace DeckIsland;
 // While it shows, the island underneath is hidden (MainWindow.SetIslandCovered) and drawn here in the same outline and material.
 // Like the panel, it is laid out as if the island hung from the top of the screen and drawn through the frame of the edge it
 // hangs from (EdgeFrame, MainWindow.Edge.cs), so it lies over the island on every edge. The words are set the right way round
-// again (Upright): on the bottom edge they read as usual, on a side edge along it, from top to bottom.
+// again (Upright): on the bottom edge they read as usual. On a side edge the column is too narrow for words: the notice shows as
+// a level capsule of its own beside the island's top end and leaves the island as it is (Banner).
 // A level-1 notice whose sender asks for a collapsed part's place (Notice.Slot) leaves the island as it is and draws over that
 // part alone, in the island's material, with the words inside it. It never takes focus.
 //
@@ -78,6 +79,10 @@ internal sealed partial class IslandNotice : Window
     private EdgeFrame _frame;
     // In a part's place: the part's area in the stage, within _island; null while the notice takes the whole island.
     private Rect? _part;
+    // On a side edge the notice shows as a level capsule of its own beside the island's top end (Banner); the island stays.
+    private bool _aside;
+    private bool Aside => _deck.Frame.Across && _deck.Collapsed.Style != CompactStyle.Line;
+    private const double BannerWidth = 340;
     // The backlight's color of the shown item (NoticeStyle.Color for levels 2 and 3), white otherwise.
     private Color _light = GlowColor;
     private bool _leaving, _arrivedUnderPointer, _held;
@@ -180,7 +185,7 @@ internal sealed partial class IslandNotice : Window
         // Another notice in place: the words that show leave first. A new one: the island's own words leave first, unless the notice
         // only takes a part's place, which it covers.
         if (continuing) _content.BeginAnimation(OpacityProperty, Fade(0, Soft.Enabled ? FadeOut : 0, () => { if (generation == _generation && _item is not null) Begin(true, generation); }));
-        else if (part) Begin(false, generation);
+        else if (part || Aside) Begin(false, generation);
         else _deck.FadeIslandContent(() => { if (generation == _generation && _item is not null) Begin(false, generation); });
     }
 
@@ -212,7 +217,7 @@ internal sealed partial class IslandNotice : Window
             NoticeNative.BringToTop(new WindowInteropHelper(this).Handle);
             // The two windows reach the screen on frames of their own: the island underneath is hidden only once this window has
             // drawn the same island over it, so no frame shows neither. In a part's place the island stays.
-            if (_part is null) AfterFrames(HandFrames, () => { if (generation == _generation && _item is not null && _part is null) _deck.SetIslandCovered(true); });
+            if (_part is null && !_aside) AfterFrames(HandFrames, () => { if (generation == _generation && _item is not null && _part is null && !_aside) _deck.SetIslandCovered(true); });
         }
         _arrivedUnderPointer = (_part ?? _island).Contains(CursorInStage());
         NameHit();
@@ -281,9 +286,12 @@ internal sealed partial class IslandNotice : Window
         if (!IsVisible) return;
         if (_item is null) { Finish(reveal: true); return; }
         StopMotion();
+        bool aside = _aside;
         Layout();
         Dress();
         BuildContent();
+        // Moved between a side edge (a capsule beside the island) and another edge (over it) while showing.
+        if (_part is null && aside != _aside) _deck.SetIslandCovered(!_aside);
     }
 
     // The notices hotkey with a notice on the island: the panel opens on the notices page and takes the keyboard.
@@ -399,6 +407,8 @@ internal sealed partial class IslandNotice : Window
     {
         _shape = _deck.Collapsed;
         _frame = _deck.Frame;
+        _aside = Aside;
+        if (_aside) (_shape, _frame) = Banner(_shape, _frame);
         var surface = _shape.Surface;
         double scale = (WindowsHost.MonitorScreen(_deck.HotkeyMonitor) ?? WindowsHost.PrimaryScreen()).Scale;
         var island = OnPixels(new Rect(surface.X, surface.Y, Math.Max(1, surface.Width), Math.Max(1, surface.Height)));
@@ -406,7 +416,7 @@ internal sealed partial class IslandNotice : Window
         double side = Form == IslandForm.Line ? 40 : 28, below = Form == IslandForm.Line ? 32 : 26;
         var stage = new Rect(island.X - side * _k, island.Y - 26 * _k, island.Width + 2 * side * _k, island.Height + (26 + below) * _k);
         stage = Outward(stage, scale);
-        var monitor = _deck.MonitorBoundsDip;
+        var monitor = _aside ? _frame.Monitor : _deck.MonitorBoundsDip;
         stage.Intersect(new Rect(0, 0, Math.Max(1, monitor.Width), Math.Max(1, monitor.Height)));
         if (stage.IsEmpty) stage = island;
         _stageRect = stage;
@@ -433,6 +443,23 @@ internal sealed partial class IslandNotice : Window
         _content.Clip = clip;
         _still = null; _rest = null; _sampled = null; _edgeBrushes = null; _rimBrush = null; _gradient = null;
         Redraw();
+    }
+
+    // On a side edge the words would run down the narrow column: the notice shows as a capsule of its own, level, just above the
+    // island's top end (below its bottom end when the screen has no room above), reaching into the screen from the edge.
+    private static (CollapsedShape Shape, EdgeFrame Frame) Banner(CollapsedShape column, EdgeFrame side)
+    {
+        var level = EdgeFrame.For(ScreenEdge.Top, side.ScreenWidth, side.ScreenHeight, default, overTaskbar: true);
+        var island = side.ToScreen(column.Surface);
+        double s = CompactMusicLayout.SafeScale(column.Scale), height = Math.Round(IslandLiquid.DesignHeight * s), gap = Math.Round(6 * s);
+        double width = Math.Max(height, Math.Min(Math.Round(BannerWidth * s), side.ScreenWidth - 2 * gap));
+        double x = Math.Clamp(side.Edge == ScreenEdge.Left ? island.X : island.Right - width, 0, Math.Max(0, side.ScreenWidth - width));
+        double y = island.Y - gap - height;
+        if (y < gap) y = island.Bottom + gap;
+        y = Math.Clamp(y, 0, Math.Max(0, side.ScreenHeight - height));
+        double inset = Math.Round(16 * s);
+        var surface = new DipRect(x, y, width, height);
+        return (new CollapsedShape(CompactStyle.Capsule, surface, column.Scale, inset, Math.Max(0, width - 2 * inset), height / 2, height / 2, 0), level);
     }
 
     // The island on the device pixels the island underneath is drawn on. Its edges in DIPs fall between pixels at a display scale

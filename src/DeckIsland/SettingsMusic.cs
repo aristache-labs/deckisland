@@ -104,11 +104,12 @@ public sealed partial class SettingsWindow
         // The rows are in the order the collapsed row shows the parts, left to right; only the cover keeps its place at the left.
         var rows = new StackPanel();
         _partOptions.Clear();
-        // Focus has no switch: it shows in the collapsed row whenever a session runs.
+        // Focus has no switch: it shows in the collapsed row whenever a session runs. Nor has the date, which only Minimal shows: listed,
+        // it fell through to the system monitor's name and showed as a second "System monitor" row.
         var contributions = _app.Modules.Registry.List<DeckIsland.IModuleCompactPart>();
         foreach (var part in S.CompactOrder(style, contributions.Select(entry => entry.Id)))
         {
-            if (part is CompactPart.Focus) continue;
+            if (part is CompactPart.Focus or CompactPart.Date) continue;
             if (part is CompactPart builtIn)
                 rows.Children.Add(builtIn == CompactPart.Clock ? ClockRow(style, rows) : PartRow(style, builtIn, rows));
             else if (part is string id)
@@ -338,8 +339,9 @@ public sealed partial class SettingsWindow
                 help: Loc.T("切歌时，歌名和歌手短暂显示在岛上。指示条形态不显示文字。", "On a track change the title and artist briefly show on the island. The indicator shows no words.")),
             .. (S.MusicTrackNotice ? new[] { MusicChoice(Loc.T("切歌提示位置", "Track change shows in"), S.MusicTrackNoticeInPart,
                 new[] { (false, Loc.T("整个岛", "Whole island")), (true, Loc.T("音乐区域", "Music area")) }, v => Change(s => s.MusicTrackNoticeInPart = v),
-                help: Loc.T("整个岛：歌名、歌手和封面像通知一样占满整个岛。音乐区域：在中间文字的位置代替歌词显示几秒。",
-                    "Whole island: the title, artist and cover take the whole island, as a notice does. Music area: they show for a few seconds in place of the middle text.")) } : []),
+                enabled: S.CompactEdge(S.Style) is not (ScreenEdge.Left or ScreenEdge.Right),
+                help: Loc.T("整个岛：歌名、歌手和封面像通知一样占满整个岛。音乐区域：在中间文字的位置代替歌词显示几秒。仅在岛位于屏幕顶部或底部时可选；位于左侧或右侧时，切歌提示总是显示在岛的上方。",
+                    "Whole island: the title, artist and cover take the whole island, as a notice does. Music area: they show for a few seconds in place of the middle text. Only on the top or bottom edge; on the left or right edge the track change always shows above the island.")) } : []),
             Toggle(Loc.T("显示封面", "Show cover"), S.MusicCompactCover, v => Change(s => s.MusicCompactCover = v))]);
         SectionTitle(Loc.T("展开时", "When expanded"), description: Loc.T("展开后的音乐页面。", "The open music page."));
         var lyricColor = Row(Loc.T("当前歌词颜色", "Current lyric color"), ColorSwatches("MusicLyricColor", Loc.T("当前歌词颜色 ", "Current lyric color "),

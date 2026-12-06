@@ -296,8 +296,8 @@ internal static class CompactReadingTests
                 .SequenceEqual([WidgetKind.Focus, WidgetKind.Empty, WidgetKind.Empty, WidgetKind.Quotas])
             && WidgetLayout.Normalize(null).Length == 4 && Profiles.IsProfileKey(nameof(DeckSettings.WidgetSlots)));
         check("Minimal: activities replace resting parts in priority order and old settings use Full",
-            WidgetLayout.MinimalParts(true, true, true, CompactPart.Clock, CompactPart.Weather).SequenceEqual([CompactPart.Focus, CompactPart.Transfer])
-            && WidgetLayout.MinimalParts(false, false, false, CompactPart.Clock, CompactPart.Weather).SequenceEqual([CompactPart.Clock, CompactPart.Weather])
+            WidgetLayout.MinimalParts(true, true, CompactPart.Clock, CompactPart.Weather).SequenceEqual([CompactPart.Focus, CompactPart.Transfer])
+            && WidgetLayout.MinimalParts(false, false, CompactPart.Clock, CompactPart.Weather).SequenceEqual([CompactPart.Clock, CompactPart.Weather])
             && !Read("{}").Minimal(CompactStyle.Notch) && !Read("{}").Minimal(CompactStyle.Capsule));
         check("Quota agents: a native executable and a custom app name match only running processes",
             QuotaAgentProcesses.IsRunning(new AppEntry { QuotaSource = ProviderId.Codex }, name => name == "codex-x86_64-pc-windows-msvc.exe")

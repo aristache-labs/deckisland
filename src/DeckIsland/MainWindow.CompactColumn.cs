@@ -36,22 +36,12 @@ public partial class MainWindow
         var minimal = MinimalParts();
         bool Show(CompactPart part) => _app.Recording is null && (minimal is null || minimal.Contains(part));
         bool media = !FocusCompactOnly && Show(CompactPart.Music) && Settings.ShowsMusic(EffectiveStyle) && _mediaTrack is { State: not MediaState.Stopped };
-        bool cover = media && !PausedHides(PausedMusicHide.Cover), hideText = PausedHides(PausedMusicHide.Text);
+        bool cover = media && !PausedHides(PausedMusicHide.Cover);
         bool equalizer = Show(CompactPart.Equalizer) && CompactEqualizerShown;
-        bool notice = media && !hideText && _trackNoticeUntil > DateTimeOffset.UtcNow;
-        string text = "";
-        if (media && !hideText)
-        {
-            if (notice || Settings.MusicText == CompactMusicText.Title) text = _mediaTrack!.Caption;
-            else if (Settings.MusicText == CompactMusicText.Lyrics)
-            {
-                _compactLyric = CurrentLyrics(_mediaTrack!).Current;
-                text = CompactLyricText(_mediaTrack!, _compactLyric);
-            }
-        }
-        var liveApps = !FocusCompactOnly && Show(CompactPart.Rings) && Settings.ShowsSummary(EffectiveStyle) ? RunningQuotaApps() : [];
-        _visibleQuotaAgentIds = liveApps.Select(entry => entry.InstanceId).ToArray();
-        var apps = notice ? [] : liveApps;
+        // No title or lyric here: a line of the column holds two letters of it. A track change shows level beside the island instead
+        // (IslandNotice.Banner, through the coordinator).
+        var apps = !FocusCompactOnly && Show(CompactPart.Rings) && Settings.ShowsSummary(EffectiveStyle) ? RunningQuotaApps() : [];
+        _visibleQuotaAgentIds = apps.Select(entry => entry.InstanceId).ToArray();
         var clock = Show(CompactPart.Clock) && Settings.ShowsClock(EffectiveStyle) ? new ClockFace(Settings.ClockStyle, Settings.Uses24HourClock, Settings.ClockSeconds, ClockFace.Palette(Settings, CoverColor, Look), DateTime.Now, CompactClockScale(scale), Look, vertical: true) : null;
         var transfer = TransferBadge(scale, Show(CompactPart.Transfer));
         var devices = Show(CompactPart.Devices) ? CompactDevices(scale) : null;
@@ -62,7 +52,7 @@ public partial class MainWindow
         var notices = Show(CompactPart.Notices) ? CompactAttention(scale, 0) : null;
         // The date (Minimal only) takes the focus slot: a running session leaves Minimal showing only the session.
         var focus = CaptureBadge(scale) ?? CompactDate(scale);
-        var layout = CompactMusicLayout.Calculate(10000, scale, media, apps.Count, text.Length > 0, FixedFace(CompactMusicLayout.Gap(scale), clock?.ReservedWidth ?? 0, transfer?.Width ?? 0, devices?.PreferredWidth ?? 0), 0, equalizer, Settings.EqualizerBars, ring: QuotaRing.Diameter(Settings.QuotaRingStyle));
+        var layout = CompactMusicLayout.Calculate(10000, scale, media, apps.Count, false, FixedFace(CompactMusicLayout.Gap(scale), clock?.ReservedWidth ?? 0, transfer?.Width ?? 0, devices?.PreferredWidth ?? 0), 0, equalizer, Settings.EqualizerBars, ring: QuotaRing.Diameter(Settings.QuotaRingStyle));
         // One strip per reading, each alone on its line and centred in it. The drives show no glyph here: each drive has a line with its
         // letter and its figures, stacked or side by side as chosen in the settings, so any number of drives stand one below the other.
         var strips = new List<MonitorStrip>();
@@ -87,6 +77,8 @@ public partial class MainWindow
         }
         _stripLayout = _stripAdmission.Layout;
         bool animate = Animates;
+        // Between the lines, the spacing chosen for the style (Spacing between widgets), as the row has between its parts.
+        double lineGap = CompactMusicLayout.PartGap(scale, Settings.CompactPartSpacing(EffectiveStyle));
         double gap = CompactMusicLayout.Gap(scale), ringGap = CompactMusicLayout.Whole(CompactColumn.RingGap * scale);
         // The devices one below the other, with the gap the readings' lines keep.
         devices?.Stack(gap);
@@ -118,8 +110,6 @@ public partial class MainWindow
                     Add(module.View, module.Height); break;
                 case CompactPart.Rings when apps.Count > 0:
                     Add(ColumnRings(apps, layout, ringGap, column, out double ringsHeight), ringsHeight); break;
-                case CompactPart.Music when text.Length > 0:
-                    Add(_compactMarquee = CompactTitle(text, column, layout), layout.TextHeight); break;
                 case CompactPart.Monitor:
                     foreach (var strip in strips)
                     {
@@ -173,22 +163,22 @@ public partial class MainWindow
         _compactStrip = strips.FirstOrDefault();
 
         // The column's width and length for the shape (CollapsedGeometry.Resolve): the widest fixed part, the readings up to the cap,
-        // and every line with the gaps; the surface never shortens below its tallest line. Like the row, the track notice is left out.
-        var stack = CompactColumn.Stack([.. lines.Select(line => line.Height)], gap);
+        // and every line with the gaps; the surface never shortens below its tallest line.
+        var stack = CompactColumn.Stack([.. lines.Select(line => line.Height)], lineGap);
         double wantedLength = stack.Length;
         if (weatherLine >= 0 && stack.Length > room)
         {
             // The weather gives way only when that is what makes the rest fit; otherwise everything stays and scrolls through.
             var without = lines.Where((_, index) => index != weatherLine).Select(line => line.Height).ToArray();
-            if (CompactColumn.Stack(without, gap).Length <= room)
+            if (CompactColumn.Stack(without, lineGap).Length <= room)
             {
                 lines.RemoveAt(weatherLine);
-                stack = CompactColumn.Stack([.. lines.Select(line => line.Height)], gap);
+                stack = CompactColumn.Stack([.. lines.Select(line => line.Height)], lineGap);
             }
         }
         double wantedColumn = CompactColumn.Width(scale, [moduleColumn, layout.CoverSize * (cover ? 1 : 0), equalizer ? layout.EqualizerSize : 0, clock?.ReservedWidth ?? 0, transfer?.Width ?? 0, devices?.PreferredWidth ?? 0, weather?.Width ?? 0, focus?.Width ?? 0, apps.Count > 0 ? layout.RingSize : 0],
             strips.Select(strip => strip.PreferredWidth));
-        double wanted = notice ? (double.IsNaN(_compactWanted) ? stack.Length : _compactWanted) : DevicePixels.Up(wantedLength, dpi);
+        double wanted = DevicePixels.Up(wantedLength, dpi);
         double required = lines.Count == 0 ? 0 : Math.Ceiling(lines.Max(line => line.Height));
         if (double.IsNaN(_compactWanted) || Math.Abs(wanted - _compactWanted) > .5 || Math.Abs(required - _compactRequired) > .5 || double.IsNaN(_compactColumn) || Math.Abs(wantedColumn - _compactColumn) > .5)
         { _compactWanted = wanted; _compactRequired = required; _compactColumn = wantedColumn; Dispatcher.BeginInvoke(DispatcherPriority.Background, FitCompactToContent); }
@@ -196,7 +186,7 @@ public partial class MainWindow
         var panel = new StackPanel { Width = column };
         for (int i = 0; i < lines.Count; i++)
         {
-            if (i > 0) lines[i].Element.Margin = new Thickness(0, gap, 0, 0);
+            if (i > 0) lines[i].Element.Margin = new Thickness(0, lineGap, 0, 0);
             panel.Children.Add(lines[i].Element);
         }
         var (_, travel) = CompactColumn.Place(stack.Length, room);

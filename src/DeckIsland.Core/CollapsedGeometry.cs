@@ -97,12 +97,15 @@ public static class CollapsedGeometry
             {
                 double height = Math.Min(Value(settings.CapsuleHeight, CollapsedLimits.CapsuleHeightMin, CollapsedLimits.CapsuleHeightMax, CollapsedLimits.CapsuleHeightDefault) * s, area.Height);
                 double content = height;
+                double scale = height / CollapsedLimits.BaseHeight;
+                // On a side edge the column's ends keep the padding its sides have: the capsule's own inset left an empty head at each end.
+                double inset = (column is null ? CollapsedLimits.CapsuleInset : CollapsedLimits.ColumnPad) * scale;
+                double Fit(double c) => column is null ? SurfaceWidth(style, height, c, s) : c > 0 ? Math.Min(CollapsedLimits.CapsuleWidthMax, c + 2 * inset) : 0;
                 double saved = Value(settings.CapsuleWidth, CollapsedLimits.CapsuleWidthMin, CollapsedLimits.CapsuleWidthMax, CollapsedLimits.CapsuleWidthDefault) * s;
-                double fit = Math.Max(CollapsedLimits.CapsuleWidthMin * s, SurfaceWidth(style, height, wanted, s));
-                double width = Math.Min(Math.Max(auto ? fit : saved, SurfaceWidth(style, height, required, s)), area.Width);
+                double fit = Math.Max(CollapsedLimits.CapsuleWidthMin * s, Fit(wanted));
+                double width = Math.Min(Math.Max(auto ? fit : saved, Fit(required)), area.Width);
                 var (topMin, topMax) = TopRange(height, screen.Height - area.Y, double.PositiveInfinity);
                 double top = Math.Clamp(Value(settings.CapsuleTop, CollapsedLimits.CapsuleTopMin, CollapsedLimits.CapsuleTopMax, CollapsedLimits.CapsuleTopDefault), topMin, topMax);
-                double scale = height / CollapsedLimits.BaseHeight, inset = CollapsedLimits.CapsuleInset * scale;
                 // On a side edge the capsule stands as a column: deeper than its height, as the notch's is.
                 double depth = column is { } across ? Math.Min(area.Height, Math.Max(height, Finite(across) + 2 * CollapsedLimits.ColumnPad * scale)) : height;
                 var surface = new DipRect(area.X + Place(area.Width, width, settings.CapsuleOffsetX), area.Y + top, width, depth);

@@ -357,7 +357,8 @@ public partial class MainWindow
         if (_trackNotice.Observe(_mediaTrack, now))
         {
             // The music part shows it in its words (with Middle text None too); otherwise the whole island does, through the coordinator.
-            if (Settings.MusicTrackNoticeInPart) _trackNoticeUntil = now.AddSeconds(4);
+            // On a side edge the column has no line for words: the whole-island notice shows level beside it (IslandNotice.Banner).
+            if (Settings.MusicTrackNoticeInPart && !CompactColumnMode) _trackNoticeUntil = now.AddSeconds(4);
             else if (_mediaTrack is { Title.Length: > 0 }) _app.Notices.TryTrack(this, TimeSpan.FromSeconds(4));
         }
         if (lyricsChanged) UpdateLyrics();

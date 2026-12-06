@@ -79,7 +79,7 @@ public sealed partial class SettingsWindow
                     SetAutoWidth(auto, width, style);
                     SetCollapsedRange(offset, -Whole(limits.OffsetMax), Whole(limits.OffsetMax), S.NotchOffsetX);
                 };
-                Group(Rows(edge, AnchorRow(style), auto, across ? null : PartSpacingRow(style), width.Row, height.Row, offset.Row));
+                Group(Rows(edge, AnchorRow(style), auto, PartSpacingRow(style), width.Row, height.Row, offset.Row));
                 _builtDock = (style, S.NotchEdge, S.NotchAnchor);
                 break;
             }
@@ -89,7 +89,8 @@ public sealed partial class SettingsWindow
                 var edge = EdgeRow(style);
                 var auto = AutoWidthRow(style);
                 var width = SizeRow(across ? Loc.T("长度", "Length") : Loc.T("宽度", "Width"), S.CapsuleWidth, CollapsedLimits.CapsuleWidthMin, CollapsedLimits.CapsuleWidthMax, 1, v => ChangeCollapsed(s => { s.CapsuleWidth = v; s.CapsuleAutoWidth = false; }));
-                var height = SizeRow(Loc.T("高度", "Height"), S.CapsuleHeight, CollapsedLimits.CapsuleHeightMin, CollapsedLimits.CapsuleHeightMax, 1, v => ChangeCollapsed(s => s.CapsuleHeight = v));
+                var height = SizeRow(across ? Loc.T("内容大小", "Content size") : Loc.T("高度", "Height"), S.CapsuleHeight, CollapsedLimits.CapsuleHeightMin, CollapsedLimits.CapsuleHeightMax, 1, v => ChangeCollapsed(s => s.CapsuleHeight = v),
+                    help: across ? Loc.T("贴靠左侧或右侧时，此项决定内容的大小；胶囊的宽度随内容自动调整。与刘海的“内容大小”相同时，两者的数值一样大。", "At the left or right edge this sets the size of the content; the capsule's width follows the content. Set it to the notch's Content size for values of the same size.") : null);
                 var top = SizeRow(across || S.CapsuleEdge == ScreenEdge.Bottom ? Loc.T("离边距离", "Distance from edge") : Loc.T("垂直偏移", "Vertical offset"), S.CapsuleTop, CollapsedLimits.CapsuleTopMin, Math.Max(CollapsedLimits.CapsuleTopMin, S.CapsuleTop), 1, v => ChangeCollapsed(s => s.CapsuleTop = v),
                     help: Loc.T("胶囊距屏幕顶部的距离。不超过 10 DIP 时，展开后的面板将会吸附在屏幕顶端。", "Distance between the capsule and the top of the screen. At 10 DIP or less, the expanded panel snaps to the top of the screen."));
                 var offset = SizeRow(across ? Loc.T("垂直偏移", "Vertical offset") : Loc.T("水平偏移", "Horizontal offset"), S.CapsuleOffsetX, 0, 0, 1, v => ChangeCollapsed(s => s.CapsuleOffsetX = v), centered: true, vertical: across);
@@ -103,7 +104,7 @@ public sealed partial class SettingsWindow
                     SetCollapsedRange(top, CollapsedLimits.CapsuleTopMin, Whole(limits.TopMax), S.CapsuleTop);
                     SetCollapsedRange(offset, -Whole(limits.OffsetMax), Whole(limits.OffsetMax), S.CapsuleOffsetX);
                 };
-                Group(Rows(edge, auto, across ? null : PartSpacingRow(style), width.Row, height.Row, top.Row, offset.Row));
+                Group(Rows(edge, auto, PartSpacingRow(style), width.Row, height.Row, top.Row, offset.Row));
                 _builtDock = null;
                 break;
             }

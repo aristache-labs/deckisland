@@ -16,9 +16,10 @@ public static class WidgetLayout
         return result;
     }
 
-    public static CompactPart[] MinimalParts(bool focus, bool transfer, bool music, CompactPart? first, CompactPart? second)
+    // Music playing does not replace the chosen parts: Minimal shows only them (Music can be one of them).
+    public static CompactPart[] MinimalParts(bool focus, bool transfer, CompactPart? first, CompactPart? second)
     {
-        CompactPart[] active = [.. new[] { (CompactPart.Focus, focus), (CompactPart.Transfer, transfer), (CompactPart.Music, music) }
+        CompactPart[] active = [.. new[] { (CompactPart.Focus, focus), (CompactPart.Transfer, transfer) }
             .Where(item => item.Item2).Select(item => item.Item1).Take(2)];
         return active.Length > 0 ? active : [.. new[] { first, second }.OfType<CompactPart>().Where(part => Enum.IsDefined(part) && part != CompactPart.Focus).Distinct()];
     }

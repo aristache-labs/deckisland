@@ -399,7 +399,6 @@ public partial class MainWindow
         bool capsule = style == CompactStyle.Capsule;
         return WidgetLayout.MinimalParts(false,
             !FocusCompactOnly && Settings.ShowsTransfer(style) && (_draggingOut || _dropping) && ShelfData.Files.Count > 0,
-            !FocusCompactOnly && Settings.ShowsMusic(style) && _mediaTrack is { State: DeckIsland.Core.MediaState.Playing },
             capsule ? Settings.CapsuleMinimalFirst : Settings.NotchMinimalFirst,
             capsule ? Settings.CapsuleMinimalSecond : Settings.NotchMinimalSecond);
     }
