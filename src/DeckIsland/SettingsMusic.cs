@@ -340,8 +340,8 @@ public sealed partial class SettingsWindow
             .. (S.MusicTrackNotice ? new[] { MusicChoice(Loc.T("切歌提示位置", "Track change shows in"), S.MusicTrackNoticeInPart,
                 new[] { (false, Loc.T("整个岛", "Whole island")), (true, Loc.T("音乐区域", "Music area")) }, v => Change(s => s.MusicTrackNoticeInPart = v),
                 enabled: S.CompactEdge(S.Style) is not (ScreenEdge.Left or ScreenEdge.Right),
-                help: Loc.T("整个岛：歌名、歌手和封面像通知一样占满整个岛。音乐区域：在中间文字的位置代替歌词显示几秒。仅在岛位于屏幕顶部或底部时可选；位于左侧或右侧时，切歌提示总是显示在岛的上方。",
-                    "Whole island: the title, artist and cover take the whole island, as a notice does. Music area: they show for a few seconds in place of the middle text. Only on the top or bottom edge; on the left or right edge the track change always shows above the island.")) } : []),
+                help: Loc.T("整个岛：歌名、歌手和封面像通知一样占满整个岛。音乐区域：在中间文字的位置代替歌词显示几秒。仅在岛位于屏幕顶部或底部时可选；位于左侧或右侧时，切歌提示总是显示在屏幕顶部中央。",
+                    "Whole island: the title, artist and cover take the whole island, as a notice does. Music area: they show for a few seconds in place of the middle text. Only on the top or bottom edge; on the left or right edge the track change always shows at the top of the screen.")) } : []),
             Toggle(Loc.T("显示封面", "Show cover"), S.MusicCompactCover, v => Change(s => s.MusicCompactCover = v))]);
         SectionTitle(Loc.T("展开时", "When expanded"), description: Loc.T("展开后的音乐页面。", "The open music page."));
         var lyricColor = Row(Loc.T("当前歌词颜色", "Current lyric color"), ColorSwatches("MusicLyricColor", Loc.T("当前歌词颜色 ", "Current lyric color "),

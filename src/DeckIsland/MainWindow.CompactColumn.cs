@@ -38,7 +38,7 @@ public partial class MainWindow
         bool media = !FocusCompactOnly && Show(CompactPart.Music) && Settings.ShowsMusic(EffectiveStyle) && _mediaTrack is { State: not MediaState.Stopped };
         bool cover = media && !PausedHides(PausedMusicHide.Cover);
         bool equalizer = Show(CompactPart.Equalizer) && CompactEqualizerShown;
-        // No title or lyric here: a line of the column holds two letters of it. A track change shows level beside the island instead
+        // No title or lyric here: a line of the column holds two letters of it. A track change shows at the top centre of the screen instead
         // (IslandNotice.Banner, through the coordinator).
         var apps = !FocusCompactOnly && Show(CompactPart.Rings) && Settings.ShowsSummary(EffectiveStyle) ? RunningQuotaApps() : [];
         _visibleQuotaAgentIds = apps.Select(entry => entry.InstanceId).ToArray();

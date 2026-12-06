@@ -68,8 +68,8 @@ public sealed partial class SettingsWindow
                 var edge = EdgeRow(style);
                 var auto = AutoWidthRow(style);
                 var width = SizeRow(across ? Loc.T("长度", "Length") : Loc.T("宽度", "Width"), S.NotchWidth, CollapsedLimits.NotchWidthMin, CollapsedLimits.NotchWidthMax, 1, v => ChangeCollapsed(s => { s.NotchWidth = v; s.NotchAutoWidth = false; }));
-                var height = SizeRow(across ? Loc.T("内容大小", "Content size") : Loc.T("高度", "Height"), S.NotchHeight, CollapsedLimits.NotchHeightMin, CollapsedLimits.NotchHeightMax, 1, v => ChangeCollapsed(s => s.NotchHeight = v),
-                    help: across ? Loc.T("贴靠左侧或右侧时，此项决定内容的大小；刘海的宽度随内容自动调整。", "At the left or right edge this sets the size of the content; the notch's width follows the content.") : null);
+                var height = SizeRow(Loc.T("高度", "Height"), S.NotchHeight, CollapsedLimits.NotchHeightMin, CollapsedLimits.NotchHeightMax, 1, v => ChangeCollapsed(s => s.NotchHeight = v),
+                    help: across ? Loc.T("贴靠左侧或右侧时，高度决定内容的大小；刘海的宽度随内容自动调整。", "At the left or right edge the height sets the size of the content; the notch's width follows the content.") : null);
                 var offset = SizeRow(across ? Loc.T("垂直偏移", "Vertical offset") : Loc.T("水平偏移", "Horizontal offset"), S.NotchOffsetX, 0, 0, 1, v => ChangeCollapsed(s => s.NotchOffsetX = v), centered: true, vertical: across);
                 _refreshCollapsedRanges = () =>
                 {
@@ -89,8 +89,8 @@ public sealed partial class SettingsWindow
                 var edge = EdgeRow(style);
                 var auto = AutoWidthRow(style);
                 var width = SizeRow(across ? Loc.T("长度", "Length") : Loc.T("宽度", "Width"), S.CapsuleWidth, CollapsedLimits.CapsuleWidthMin, CollapsedLimits.CapsuleWidthMax, 1, v => ChangeCollapsed(s => { s.CapsuleWidth = v; s.CapsuleAutoWidth = false; }));
-                var height = SizeRow(across ? Loc.T("内容大小", "Content size") : Loc.T("高度", "Height"), S.CapsuleHeight, CollapsedLimits.CapsuleHeightMin, CollapsedLimits.CapsuleHeightMax, 1, v => ChangeCollapsed(s => s.CapsuleHeight = v),
-                    help: across ? Loc.T("贴靠左侧或右侧时，此项决定内容的大小；胶囊的宽度随内容自动调整。与刘海的“内容大小”相同时，两者的数值一样大。", "At the left or right edge this sets the size of the content; the capsule's width follows the content. Set it to the notch's Content size for values of the same size.") : null);
+                var height = SizeRow(Loc.T("高度", "Height"), S.CapsuleHeight, CollapsedLimits.CapsuleHeightMin, CollapsedLimits.CapsuleHeightMax, 1, v => ChangeCollapsed(s => s.CapsuleHeight = v),
+                    help: across ? Loc.T("贴靠左侧或右侧时，高度决定内容的大小；胶囊的宽度随内容自动调整。与刘海的高度相同时，两者的数值一样大。", "At the left or right edge the height sets the size of the content; the capsule's width follows the content. Set it to the notch's height for values of the same size.") : null);
                 var top = SizeRow(across || S.CapsuleEdge == ScreenEdge.Bottom ? Loc.T("离边距离", "Distance from edge") : Loc.T("垂直偏移", "Vertical offset"), S.CapsuleTop, CollapsedLimits.CapsuleTopMin, Math.Max(CollapsedLimits.CapsuleTopMin, S.CapsuleTop), 1, v => ChangeCollapsed(s => s.CapsuleTop = v),
                     help: Loc.T("胶囊距屏幕顶部的距离。不超过 10 DIP 时，展开后的面板将会吸附在屏幕顶端。", "Distance between the capsule and the top of the screen. At 10 DIP or less, the expanded panel snaps to the top of the screen."));
                 var offset = SizeRow(across ? Loc.T("垂直偏移", "Vertical offset") : Loc.T("水平偏移", "Horizontal offset"), S.CapsuleOffsetX, 0, 0, 1, v => ChangeCollapsed(s => s.CapsuleOffsetX = v), centered: true, vertical: across);

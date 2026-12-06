@@ -31,7 +31,7 @@ namespace DeckIsland;
 // Like the panel, it is laid out as if the island hung from the top of the screen and drawn through the frame of the edge it
 // hangs from (EdgeFrame, MainWindow.Edge.cs), so it lies over the island on every edge. The words are set the right way round
 // again (Upright): on the bottom edge they read as usual. On a side edge the column is too narrow for words: the notice shows as
-// a level capsule of its own beside the island's top end and leaves the island as it is (Banner).
+// a level capsule of its own at the top centre of the screen and leaves the island as it is (Banner).
 // A level-1 notice whose sender asks for a collapsed part's place (Notice.Slot) leaves the island as it is and draws over that
 // part alone, in the island's material, with the words inside it. It never takes focus.
 //
@@ -79,7 +79,7 @@ internal sealed partial class IslandNotice : Window
     private EdgeFrame _frame;
     // In a part's place: the part's area in the stage, within _island; null while the notice takes the whole island.
     private Rect? _part;
-    // On a side edge the notice shows as a level capsule of its own beside the island's top end (Banner); the island stays.
+    // On a side edge the notice shows as a level capsule of its own at the top centre of the screen (Banner); the island stays.
     private bool _aside;
     private bool Aside => _deck.Frame.Across && _deck.Collapsed.Style != CompactStyle.Line;
     private const double BannerWidth = 340;
@@ -290,7 +290,7 @@ internal sealed partial class IslandNotice : Window
         Layout();
         Dress();
         BuildContent();
-        // Moved between a side edge (a capsule beside the island) and another edge (over it) while showing.
+        // Moved between a side edge (a capsule at the top of the screen) and another edge (over it) while showing.
         if (_part is null && aside != _aside) _deck.SetIslandCovered(!_aside);
     }
 
@@ -445,18 +445,15 @@ internal sealed partial class IslandNotice : Window
         Redraw();
     }
 
-    // On a side edge the words would run down the narrow column: the notice shows as a capsule of its own, level, just above the
-    // island's top end (below its bottom end when the screen has no room above), reaching into the screen from the edge.
+    // On a side edge the words would run down the narrow column: the notice shows as a level capsule of its own at the top centre
+    // of the screen.
     private static (CollapsedShape Shape, EdgeFrame Frame) Banner(CollapsedShape column, EdgeFrame side)
     {
         var level = EdgeFrame.For(ScreenEdge.Top, side.ScreenWidth, side.ScreenHeight, default, overTaskbar: true);
-        var island = side.ToScreen(column.Surface);
-        double s = CompactMusicLayout.SafeScale(column.Scale), height = Math.Round(IslandLiquid.DesignHeight * s), gap = Math.Round(6 * s);
+                double s = CompactMusicLayout.SafeScale(column.Scale), height = Math.Round(IslandLiquid.DesignHeight * s), gap = Math.Round(6 * s);
         double width = Math.Max(height, Math.Min(Math.Round(BannerWidth * s), side.ScreenWidth - 2 * gap));
-        double x = Math.Clamp(side.Edge == ScreenEdge.Left ? island.X : island.Right - width, 0, Math.Max(0, side.ScreenWidth - width));
-        double y = island.Y - gap - height;
-        if (y < gap) y = island.Bottom + gap;
-        y = Math.Clamp(y, 0, Math.Max(0, side.ScreenHeight - height));
+        // Centred at the top of the screen, where a top island would show it.
+        double x = Math.Max(0, (side.ScreenWidth - width) / 2), y = gap;
         double inset = Math.Round(16 * s);
         var surface = new DipRect(x, y, width, height);
         return (new CollapsedShape(CompactStyle.Capsule, surface, column.Scale, inset, Math.Max(0, width - 2 * inset), height / 2, height / 2, 0), level);
