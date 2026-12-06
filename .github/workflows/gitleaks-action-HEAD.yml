@@ -24,4 +24,4 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE}}
-          GITLEAKS_CONFIG: "./github/configs/simple-config.toml"
+          GITLEAKS_CONFIG: ".github/configs/gitleaks.toml"
