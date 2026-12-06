@@ -60,6 +60,8 @@ internal sealed partial class Renderer
     {
         const double scale = 2;
         LiveLook();
+        // The look of the references (screenshots 5 and 8), whatever theme the running DeckIsland happens to show when this starts.
+        _settings.PanelTheme = "github-dark";
         Program.SetProperty(app, "Exiting", true);
         _settings.Animations = false;
         var theme = Type.GetType("DeckIsland.PanelTheme, DeckIsland.UI")!;
@@ -270,7 +272,15 @@ internal sealed partial class Renderer
     private void ReplaceCaptures()
     {
         var content = (DependencyObject)_deck.FindName("CaptureContent")!;
-        var cards = Descendants<System.Windows.Controls.Primitives.UniformGrid>(content).First();
+        // The page shows "No captures yet." in place of its grid when the real Screenshots folder has nothing to list; the grid is
+        // then made here as the page makes it (CapturePanel.RenderCapture: the Grid layout's columns of 140 DIPs).
+        var cards = Descendants<System.Windows.Controls.Primitives.UniformGrid>(content).FirstOrDefault();
+        if (cards is null)
+        {
+            var list = Descendants<System.Windows.Controls.ScrollViewer>(content).Last();
+            cards = new System.Windows.Controls.Primitives.UniformGrid { Columns = Math.Max(2, (int)(Math.Max(200, list.ActualWidth - 12) / 140)), VerticalAlignment = VerticalAlignment.Top };
+            list.Content = cards;
+        }
         cards.Children.Clear();
         foreach (var file in _captures) cards.Children.Add((UIElement)Program.Call(_deck, "CaptureCard", [typeof(FileInfo), typeof(CaptureLayout)], file, _settings.CaptureLayout)!);
     }
