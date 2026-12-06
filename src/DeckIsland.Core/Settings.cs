@@ -433,6 +433,9 @@ public sealed class DeckSettings
     public ScreenEdge CompactEdge(CompactStyle style) => style == CompactStyle.Line ? LineEdge : style == CompactStyle.Notch ? NotchEdge : CapsuleEdge;
     public double CapsuleWidth { get; set; } = CollapsedLimits.CapsuleWidthDefault;
     public int CapsulePartSpacing { get; set; } = CompactMusicLayout.DefaultPartSpacing;
+    // The width of the notch and the capsule on a left or right edge (CollapsedLimits.SideWidth*), apart from the content's size.
+    public double NotchSideWidth { get; set; } = CollapsedLimits.SideWidthDefault;
+    public double CapsuleSideWidth { get; set; } = CollapsedLimits.SideWidthDefault;
     public double CapsuleHeight { get; set; } = CollapsedLimits.CapsuleHeightDefault;
     public double CapsuleOffsetX { get; set; } = CollapsedLimits.OffsetDefault;
     // Distance from the top of the work area. Saved up to 4000; each monitor stops the capsule at the bottom of its work area.

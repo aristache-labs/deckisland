@@ -39,17 +39,17 @@ internal static class EdgeFrameTests
             EdgeFrame.For(ScreenEdge.Bottom, 1920, 1080, new DipRect(double.NaN, 0, 0, 0)).Line == 1080
             && EdgeFrame.For((ScreenEdge)9, 1920, 1080, work).Edge == ScreenEdge.Top);
 
-        // The side notch: its depth fits the column, its scale stays its height's.
-        var settings = new DeckSettings { NotchWidth = 300, NotchHeight = 32 };
+        // The side notch: its width is its own setting, never narrower than the column with its pads; the content keeps its designed size.
+        var settings = new DeckSettings { NotchWidth = 300, NotchHeight = 48 };
         var frameMonitor = left.Monitor; var frameWork = left.FromScreen(work);
         var side = CollapsedGeometry.Resolve(settings, CompactStyle.Notch, frameMonitor, frameWork, column: 44);
         var thin = CollapsedGeometry.Resolve(settings, CompactStyle.Notch, frameMonitor, frameWork, column: 10);
         var flat = CollapsedGeometry.Resolve(settings, CompactStyle.Notch, frameMonitor, frameWork);
-        check("A side notch is as deep as its column with 8 DIP either side, never less than its height, at its height's scale",
+        check("A side notch is as deep as its column with 8 DIP either side, never less than its own width, at the designed scale",
             side.Surface.Height == 60 && side.Scale == 1 && side.Surface.Width == 300 && side.Surface.Y == 0
-            && thin.Surface.Height == 32 && flat.Surface.Height == 32);
-        var big = CollapsedGeometry.Resolve(new DeckSettings { NotchWidth = 300, NotchHeight = 48 }, CompactStyle.Notch, frameMonitor, frameWork, column: 66);
-        check("At a larger height the pads grow with the scale", big.Scale == 1.5 && big.Surface.Height == 66 + 24);
+            && thin.Surface.Height == CollapsedLimits.SideWidthDefault && flat.Surface.Height == 48 && flat.Scale == 1.5);
+        var wide = CollapsedGeometry.Resolve(new DeckSettings { NotchWidth = 300, NotchHeight = 48, NotchSideWidth = 120 }, CompactStyle.Notch, frameMonitor, frameWork, column: 66);
+        check("A side notch's width setting changes the width alone", wide.Scale == 1 && wide.Surface.Height == 120);
         check("A column wider than the monitor's depth stops at it",
             CollapsedGeometry.Resolve(settings, CompactStyle.Notch, new DipRect(0, 0, 1080, 50), new DipRect(0, 0, 1080, 50), column: 400).Surface.Height == 50);
 
