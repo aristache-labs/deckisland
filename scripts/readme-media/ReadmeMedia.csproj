@@ -13,7 +13,5 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\DeckIsland\DeckIsland.csproj" />
-    <!-- The Timers page of the review scene: the module is registered in-process, as a built-in one (Review.cs). -->
-    <ProjectReference Include="..\..\mods\timers\DeckIsland.Timers.csproj" />
   </ItemGroup>
 </Project>

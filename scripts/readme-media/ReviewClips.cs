@@ -121,55 +121,109 @@ internal sealed partial class Renderer
         await Roll(clip, hold);
     }
 
-    // The short portfolio loop: the collapsed dock expands into Widgets, moves through a few pages and folds back.
+    // The caption alone, for the parts of a chapter (each readout of the HUD chapter).
+    private static void Caption(Clip clip, string text) => clip.Chapter = text;
+
+    // Preview Effects, as Settings > AI usage > Agent Speed > Effects starts it (App.PreviewSpeed): the 20 s sweep through every tier,
+    // with the orbs' pulses and the peak burst at 12 s; begun `into` seconds in.
+    private void SpeedPreview(double into = 0)
+    {
+        Program.Call(_deck, "StartSpeedDemo", []);
+        Program.SetField(_deck, "_speedDemoStart", Environment.TickCount64 - (long)(into * 1000));
+    }
+
+    // The system monitor gets a new reading every second, so its gauges ease and the process list moves.
+    private void FeedEverySecond()
+    {
+        int fed = 0;
+        _onFrame = time => { int tick = (int)Math.Floor(time); if (tick > fed) { fed = tick; Program.Call(_deck, "MonitorUpdated", [typeof(MonitorSnapshot)], MonitorSample(tick % 60)); } };
+    }
+
+    private async Task Huds(Clip clip, IEnumerable<HudSample> huds, double hold, bool captions = true)
+    {
+        foreach (var hud in huds)
+        {
+            if (captions) Caption(clip, T("提示 · ", "HUD · ") + T(hud.Zh, hud.En));
+            foreach (var step in hud.Steps)
+            {
+                ShowHud(step);
+                if (hud.Steps.Length > 1) await Roll(clip, step == hud.Steps[^1] ? .2 : hud.Steps.Length > 2 ? .12 : 1.2);
+            }
+            await Roll(clip, hold);
+        }
+        EndHud();
+        await Roll(clip, .6, 3);
+    }
+
+    // Music on the collapsed dock: the playing part with its equalizer, as it shows while a song plays.
+    private void DockMusic(bool on)
+    {
+        _settings.NotchMusic = _settings.NotchEqualizer = on;
+        Refresh();
+    }
+
+    // The portfolio loop: Agent Speed's effects on the dock and two readouts, then Widgets, the Agent Speed dashboard, the snowing
+    // weather, the monitor and the music, and back.
     private async Task LoopClip()
     {
         const int slow = 3;
         _settings.Animations = true; _settings.AnimationDuration = 450 * slow;
         _deck.SetExpanded(false, true); SelectPage(DeckPage.Widgets);
         await ReadyCollapsed();
+        FeedEverySecond();
+        SpeedPreview(5);
         var clip = StartClip("loop");
-        await Roll(clip, 1.2);
+        await Roll(clip, 7.5);
+        await Huds(clip, HudSamples().Where(hud => hud.Name is "volume" or "charging"), 1.2, captions: false);
         _deck.SetExpanded(true); SetReading(); Program.Call(_deck, "RenderWidgets", []);
         await Roll(clip, .6, slow);
-        await Roll(clip, 2.2);
-        await Switch(clip, DeckPage.Usage, "", 1.8);
-        await Switch(clip, DeckPage.AgentSpeed, "", 2.2, StartSpeed);
-        await Switch(clip, DeckPage.Weather, "", 1.8, () => { PresentWeather(); WeatherPane("Hours"); });
-        await Switch(clip, DeckPage.Monitor, "", 1.8, FeedMonitor);
+        await Roll(clip, 2);
+        await Switch(clip, DeckPage.AgentSpeed, "", 5.5, () => SpeedPreview(7));
+        await Switch(clip, DeckPage.Weather, "", 3, () => { PresentWeather(snowing: true); WeatherPane("Hours"); });
+        await Switch(clip, DeckPage.Monitor, "", 3);
+        await Switch(clip, DeckPage.Music, "", 3);
+        SelectPage(DeckPage.Widgets);
         _deck.SetExpanded(false);
         await Roll(clip, .6, slow);
         await Roll(clip, 1.2);
+        _onFrame = null;
         EndClip(clip);
     }
 
-    // The walkthrough: every page of the toolbar in turn, with a few of each page's own controls used on the way.
+    // The walkthrough: Agent Speed's effects and every readout on the dock, then every page of the toolbar in turn, with the
+    // animated ones given time to move.
     private async Task WalkthroughClip()
     {
         const int slow = 3;
         _settings.Animations = true; _settings.AnimationDuration = 450 * slow;
         _deck.SetExpanded(false, true); SelectPage(DeckPage.Widgets);
         await ReadyCollapsed();
+        FeedEverySecond();
+        SpeedPreview();
         var clip = StartClip("walkthrough");
-        // The monitor page gets a new reading every second while it shows, so it eases and the process list moves.
-        int fed = 0;
-        _onFrame = time => { int tick = (int)Math.Floor(time); if (tick > fed) { fed = tick; Program.Call(_deck, "MonitorUpdated", [typeof(MonitorSnapshot)], MonitorSample(tick % 60)); } };
 
-        Chapter(clip, T("收起的灵动岛", "Collapsed dock"));
-        await Roll(clip, 2.5);
+        Chapter(clip, T("收起的灵动岛 · Agent Speed 效果", "Collapsed dock · Agent Speed effects"));
+        await Roll(clip, 14);
+        Chapter(clip, T("提示", "HUDs"));
+        await Huds(clip, HudSamples(), 1.5);
         Chapter(clip, T("小组件", "Widgets"));
         _deck.SetExpanded(true); SetReading(); Program.Call(_deck, "RenderWidgets", []);
         await Roll(clip, .6, slow);
         await Roll(clip, 3);
         await Switch(clip, DeckPage.Usage, T("AI 用量与额度", "AI usage and quotas"), 3.2, () => SetSyncRing(.4));
-        await Switch(clip, DeckPage.AgentSpeed, T("Agent Speed", "Agent Speed"), 3.5, StartSpeed);
-        await Switch(clip, DeckPage.Music, T("音乐与歌词", "Music and lyrics"), 3);
-        await Switch(clip, DeckPage.Monitor, T("系统监视器", "System monitor"), 3.5);
+        await Switch(clip, DeckPage.AgentSpeed, T("Agent Speed · 效果预览", "Agent Speed · Preview effects"), 19.5, () => SpeedPreview());
+        await Switch(clip, DeckPage.Music, T("音乐与歌词", "Music and lyrics"), 7);
+        Chapter(clip, T("灵动岛上的音乐", "Music on the dock"));
+        _deck.SetExpanded(false); DockMusic(true); SpeedPreview(9);
+        await Roll(clip, .6, slow); await Roll(clip, 5);
+        _deck.SetExpanded(true);
+        await Switch(clip, DeckPage.Monitor, T("系统监视器", "System monitor"), 7, () => DockMusic(false));
         await Switch(clip, DeckPage.Clipboard, T("剪贴板与文件中转", "Clipboard and file transfer"), 3);
         await Switch(clip, DeckPage.Devices, T("设备电量", "Device batteries"), 2.5);
-        await Switch(clip, DeckPage.Weather, T("天气 · 逐小时", "Weather · Hourly"), 2.2, () => { PresentWeather(); WeatherPane("Hours"); });
+        await Switch(clip, DeckPage.Weather, T("天气 · 逐小时", "Weather · Hourly"), 2.5, () => { PresentWeather(); WeatherPane("Hours"); });
         Chapter(clip, T("天气 · 多日", "Weather · Daily")); WeatherPane("Days"); await Roll(clip, .5, slow); await Roll(clip, 1.8);
         Chapter(clip, T("天气 · 详情", "Weather · Details")); WeatherPane("Details"); await Roll(clip, .5, slow); await Roll(clip, 1.8);
+        Chapter(clip, T("天气 · 下雪", "Weather · Snowing")); PresentWeather(snowing: true); WeatherPane("Hours"); await Roll(clip, .5, slow); await Roll(clip, 5);
         await Switch(clip, DeckPage.Notifications, T("通知", "Notices"), 3);
         var agenda = Program.GetProperty(app, "Agenda")!;
         void Reveal(AgendaView view) => agenda.GetType().GetMethod("Reveal", Program.Any)!.Invoke(agenda, [DateOnly.FromDateTime(DateTime.Today), view, null, _deck]);
@@ -186,6 +240,7 @@ internal sealed partial class Renderer
         Chapter(clip, T("保险库 · 双重验证", "Vault · 2FA")); Program.SetField(_deck, "_vaultCodes", true); Program.Call(_deck, "BuildVault", []);
         await Roll(clip, .5, slow); await Roll(clip, 2);
         Chapter(clip, T("收起", "Collapse"));
+        SpeedPreview(9);
         SelectPage(DeckPage.Widgets);
         _deck.SetExpanded(false);
         await Roll(clip, .6, slow);

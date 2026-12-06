@@ -117,16 +117,17 @@ internal sealed partial class Renderer
         _settings.NotchMusic = _settings.NotchEqualizer = _settings.NotchTransfer = _settings.NotchDevices = false;
         await ReadyCollapsed();
         await Save(Path.Combine("pages", "collapsed"), scale);
+        // Each readout the collapsed dock can show (ReviewHuds.cs), at its last step.
+        foreach (var hud in HudSamples())
+        {
+            foreach (var step in hud.Steps) ShowHud(step);
+            await Save(Path.Combine("pages", "hud-" + hud.Name), scale);
+        }
+        EndHud();
 
         if (!scenes.Contains("no-clips")) { await LoopClip(); await WalkthroughClip(); }
         _settings.Animations = false;
 
-        // Last, as its toolbar button is not in the running DeckIsland's toolbar (the installed module is not approved there).
-        Program.SetProperty(app, "Exiting", false);
-        await LoadTimers();
-        Program.SetProperty(app, "Exiting", true);
-        _deck.SetExpanded(true, true);
-        await Page(DeckPage.Modules, "timers");
         if (_vaultFolder is not null) Directory.Delete(_vaultFolder, true);
         Console.WriteLine("review done");
     }
@@ -239,20 +240,6 @@ internal sealed partial class Renderer
 
     private string? _vaultFolder;
 
-    // The Timers page belongs to a separately loaded module, which the renderer never discovers: the repository's own build of it is
-    // registered as a built-in module, with its data in the folder of this run.
-    private async Task LoadTimers()
-    {
-        var reader = Type.GetType("DeckIsland.Modules.ModuleManifestReader, DeckIsland.Modules")!;
-        var manifestFile = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "mods", "timers", "module.json");
-        var manifest = (DeckIsland.Modules.ModuleManifest)reader.GetMethod("Read", Program.Any)!.Invoke(null, [Path.GetFullPath(manifestFile)])!;
-        var host = (DeckIsland.Modules.ModuleHost)Program.GetProperty(app, "Modules")!;
-        await host.ReconcileAsync([new DeckIsland.Modules.ModuleDefinition(manifest, "review", true, () => new DeckIsland.Timers.TimerModule(), BuiltIn: true)]);
-        _settings.LastModulePage = DeckIsland.Timers.TimerModule.PageId;
-        Program.Call(app, "InitializeModulePages", []);
-        Program.Call(app, "QueueModuleStateRefresh", []);
-        await Settle();
-    }
     private readonly List<FileInfo> _captures = [];
 
     // Pictures of a few of the pages just drawn, as files of this run with invented times: the Capture page lists these in place of
@@ -326,7 +313,8 @@ internal sealed partial class Renderer
 
     private void FeedMonitor() => Program.Call(_deck, "MonitorUpdated", [typeof(MonitorSnapshot)], MonitorSample());
 
-    private void PresentWeather()
+    // snowing: the current hour snowing, for the sky's falling snow in the clips.
+    private void PresentWeather(bool snowing = false)
     {
         var day = DateTime.Today;
         string Day(int offset) => day.AddDays(offset).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -334,14 +322,14 @@ internal sealed partial class Renderer
         var weather = new WeatherSnapshot
         {
             Name = Loc.T("布加勒斯特", "Bucharest"), Today = Day(0), FetchedAt = _now, UtcOffsetMinutes = (int)_now.Offset.TotalMinutes,
-            Current = new() { Temperature = -1, FeelsLike = -4, Code = 2, IsDay = true, Humidity = 81, WindKmh = 6, WindDirDeg = 90,
+            Current = new() { Temperature = -1, FeelsLike = -4, Code = snowing ? 73 : 2, IsDay = true, Humidity = 81, WindKmh = 6, WindDirDeg = 90,
                 PressureHpa = 1021, VisibilityKm = 14, DewPointC = -4, Uv = 0, CloudPercent = 45 },
             Air = new() { Aqi = 42, AqiGlobal = 42, Pm25 = 11, Pm10 = 19, Standard = "us_aqi" },
             Summary = Loc.T("今晚起有雪，夜间最低 -3°C。", "Snow from this evening. Down to -3°C tonight."),
             Hours = [.. Enumerable.Range(0, 30).Select(i => new HourPoint
             {
                 Time = day.AddHours(_now.Hour - 1 + i).ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture),
-                Temperature = i < 3 ? -1 : -2 - i % 3 / 2.0, Code = i < 3 ? 2 : i < 12 ? 71 : 3, RainProb = i < 3 ? 0 : i < 12 ? 10 + i * 2 % 15 : 5,
+                Temperature = i < 3 ? -1 : -2 - i % 3 / 2.0, Code = i < 3 ? (snowing ? 73 : 2) : i < 12 ? 71 : 3, RainProb = i < 3 ? 0 : i < 12 ? 10 + i * 2 % 15 : 5,
                 Humidity = 80 + i % 6, WindKmh = 6 + i % 4
             })],
             Days = [.. Enumerable.Range(-1, 8).Select(i => new DayPoint
