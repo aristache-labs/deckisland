@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          ref: master
+          ref: main
       - uses: ./ # Runs the action that's in the root directory of the repo checked out above. i.e. This action itself.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
