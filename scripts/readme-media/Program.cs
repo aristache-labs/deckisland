@@ -79,7 +79,7 @@ internal sealed class NoDesktop : IDesktopSources
 
 internal sealed record Frame(BitmapSource Image, double Time);
 
-internal sealed class Renderer(App app, string output, string language, string[] scenes)
+internal sealed partial class Renderer(App app, string output, string language, string[] scenes)
 {
     private bool Wants(string scene) => scenes.Length == 0 || scenes.Contains(scene);
     private MainWindow _deck = null!;
@@ -330,6 +330,8 @@ internal sealed class Renderer(App app, string output, string language, string[]
                 await SettingsPage("note-screen-settings", 22, height: 4300);
             }
             if (Wants("widgets-hero")) await WidgetsStill();
+            // Every page in the look of the running DeckIsland, with invented data; for the staged media review (Review.cs).
+            if (scenes.Contains("review")) await Review();
             if (scenes.Contains("todo"))
             {
                 _settings.WidgetSlots = [WidgetKind.Todo, WidgetKind.Clock, WidgetKind.Today, WidgetKind.Empty];
