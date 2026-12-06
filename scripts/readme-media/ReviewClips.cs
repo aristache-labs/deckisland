@@ -1,0 +1,196 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using DeckIsland;
+using DeckIsland.Core;
+using DeckIsland.Core.Agenda;
+
+namespace ReadmeMedia;
+
+// The review scene's clips: the panel as it moves, written straight to FFmpeg at a steady 30 frames a second on a 16:9 canvas, the
+// dock at its top edge as on a screen, with the chapter's name at the bottom. Frames are taken as fast as the panel can be drawn;
+// each is repeated until the next one, so the clip keeps real time.
+internal sealed partial class Renderer
+{
+    private const int ClipWidth = 1920, ClipHeight = 1080, ClipFps = 30;
+    private const double ClipScale = 2;
+
+    private sealed class Clip(Process ffmpeg, string path)
+    {
+        public Process Ffmpeg { get; } = ffmpeg;
+        public string Path { get; } = path;
+        public long Written;
+        public double Clock;
+        public string Chapter = "";
+        public readonly List<object> Chapters = [];
+    }
+
+    private Clip StartClip(string name)
+    {
+        var path = Path.Combine(output, name + ".mp4");
+        var start = new ProcessStartInfo("ffmpeg")
+        {
+            RedirectStandardInput = true, UseShellExecute = false, CreateNoWindow = true,
+            ArgumentList = { "-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", $"{ClipWidth}x{ClipHeight}",
+                "-r", ClipFps.ToString(CultureInfo.InvariantCulture), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "14", "-pix_fmt", "yuv420p",
+                "-movflags", "+faststart", path }
+        };
+        return new Clip(Process.Start(start)!, path);
+    }
+
+    private void EndClip(Clip clip)
+    {
+        clip.Ffmpeg.StandardInput.Close();
+        clip.Ffmpeg.WaitForExit();
+        if (clip.Ffmpeg.ExitCode != 0) throw new InvalidOperationException("FFmpeg failed on " + clip.Path);
+        File.WriteAllText(Path.ChangeExtension(clip.Path, ".json"), JsonSerializer.Serialize(new { seconds = Math.Round(clip.Clock, 2), chapters = clip.Chapters },
+            new JsonSerializerOptions { WriteIndented = true }));
+        Console.WriteLine(Path.GetFileName(clip.Path) + $" {clip.Clock:0.0} s");
+    }
+
+    private void Chapter(Clip clip, string name)
+    {
+        clip.Chapter = name;
+        clip.Chapters.Add(new { time = Math.Round(clip.Clock, 2), name });
+    }
+
+    // Records for the given length of normal time; slow is how much slower the panel's animations run meanwhile (see Hero).
+    private async Task Roll(Clip clip, double seconds, int slow = 1)
+    {
+        var watch = Stopwatch.StartNew();
+        double start = clip.Clock;
+        while (true)
+        {
+            double time = Math.Min(seconds, watch.Elapsed.TotalSeconds / slow);
+            Equalizer(start + time);
+            _onFrame?.Invoke(start + time);
+            var frame = ClipFrame(clip.Chapter);
+            // This frame stands for every slot of the 30 fps grid up to the time it was taken.
+            long due = (long)Math.Floor((start + time) * ClipFps) + 1;
+            for (; clip.Written < due; clip.Written++) clip.Ffmpeg.StandardInput.BaseStream.Write(frame);
+            if (time >= seconds) break;
+            await Task.Delay(1);
+        }
+        clip.Clock = start + seconds;
+    }
+
+    private Brush? _wallpaper;
+
+    // A dark, quiet backdrop for the clips, and the panel's middle 960 x 540 DIP at its top.
+    private byte[] ClipFrame(string chapter)
+    {
+        _stage.UpdateLayout();
+        var stage = Capture(ClipScale);
+        int width = (int)(ClipWidth), x = Math.Max(0, (stage.PixelWidth - width) / 2);
+        var middle = new CroppedBitmap(stage, new Int32Rect(x, 0, Math.Min(width, stage.PixelWidth - x), Math.Min(ClipHeight, stage.PixelHeight)));
+        _wallpaper ??= new RadialGradientBrush(Color.FromRgb(0x2B, 0x33, 0x45), Color.FromRgb(0x0E, 0x11, 0x18)) { Center = new Point(.5, .2), GradientOrigin = new Point(.5, .2), RadiusX = .9, RadiusY = 1.1 };
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle(_wallpaper, null, new Rect(0, 0, ClipWidth, ClipHeight));
+            dc.DrawImage(middle, new Rect((ClipWidth - middle.PixelWidth) / 2.0, 0, middle.PixelWidth, middle.PixelHeight));
+            if (chapter.Length > 0)
+            {
+                var text = new FormattedText(chapter, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface(new FontFamily("Segoe UI Variable Display, Segoe UI, Microsoft YaHei UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal),
+                    34, Brushes.White, 1);
+                var pill = new Rect(64, ClipHeight - 64 - text.Height - 24, text.Width + 48, text.Height + 24);
+                dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(0xB8, 0x10, 0x14, 0x1C)), new Pen(new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)), 1), pill, pill.Height / 2, pill.Height / 2);
+                dc.DrawText(text, new Point(pill.X + 24, pill.Y + 12));
+            }
+        }
+        var bitmap = new RenderTargetBitmap(ClipWidth, ClipHeight, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        var pixels = new byte[ClipWidth * ClipHeight * 4];
+        bitmap.CopyPixels(pixels, ClipWidth * 4, 0);
+        return pixels;
+    }
+
+    private string T(string zh, string en) => Loc.T(zh, en);
+
+    // Expand into a page, with the toolbar's own slide; slow as the hero clip is.
+    private async Task Switch(Clip clip, DeckPage page, string chapter, double hold, Action? prepare = null, int slow = 3)
+    {
+        Chapter(clip, chapter);
+        SelectPage(page);
+        prepare?.Invoke();
+        await Roll(clip, .5, slow);
+        await Roll(clip, hold);
+    }
+
+    // The short portfolio loop: the collapsed dock expands into Widgets, moves through a few pages and folds back.
+    private async Task LoopClip()
+    {
+        const int slow = 3;
+        _settings.Animations = true; _settings.AnimationDuration = 450 * slow;
+        _deck.SetExpanded(false, true); SelectPage(DeckPage.Widgets);
+        await ReadyCollapsed();
+        var clip = StartClip("loop");
+        await Roll(clip, 1.2);
+        _deck.SetExpanded(true); SetReading(); Program.Call(_deck, "RenderWidgets", []);
+        await Roll(clip, .6, slow);
+        await Roll(clip, 2.2);
+        await Switch(clip, DeckPage.Usage, "", 1.8);
+        await Switch(clip, DeckPage.AgentSpeed, "", 2.2, StartSpeed);
+        await Switch(clip, DeckPage.Weather, "", 1.8, () => { PresentWeather(); WeatherPane("Hours"); });
+        await Switch(clip, DeckPage.Monitor, "", 1.8, FeedMonitor);
+        _deck.SetExpanded(false);
+        await Roll(clip, .6, slow);
+        await Roll(clip, 1.2);
+        EndClip(clip);
+    }
+
+    // The walkthrough: every page of the toolbar in turn, with a few of each page's own controls used on the way.
+    private async Task WalkthroughClip()
+    {
+        const int slow = 3;
+        _settings.Animations = true; _settings.AnimationDuration = 450 * slow;
+        _deck.SetExpanded(false, true); SelectPage(DeckPage.Widgets);
+        await ReadyCollapsed();
+        var clip = StartClip("walkthrough");
+        // The monitor page gets a new reading every second while it shows, so it eases and the process list moves.
+        int fed = 0;
+        _onFrame = time => { int tick = (int)Math.Floor(time); if (tick > fed) { fed = tick; Program.Call(_deck, "MonitorUpdated", [typeof(MonitorSnapshot)], MonitorSample(tick % 60)); } };
+
+        Chapter(clip, T("收起的灵动岛", "Collapsed dock"));
+        await Roll(clip, 2.5);
+        Chapter(clip, T("小组件", "Widgets"));
+        _deck.SetExpanded(true); SetReading(); Program.Call(_deck, "RenderWidgets", []);
+        await Roll(clip, .6, slow);
+        await Roll(clip, 3);
+        await Switch(clip, DeckPage.Usage, T("AI 用量与额度", "AI usage and quotas"), 3.2, () => SetSyncRing(.4));
+        await Switch(clip, DeckPage.AgentSpeed, T("Agent Speed", "Agent Speed"), 3.5, StartSpeed);
+        await Switch(clip, DeckPage.Music, T("音乐与歌词", "Music and lyrics"), 3);
+        await Switch(clip, DeckPage.Monitor, T("系统监视器", "System monitor"), 3.5);
+        await Switch(clip, DeckPage.Clipboard, T("剪贴板与文件中转", "Clipboard and file transfer"), 3);
+        await Switch(clip, DeckPage.Devices, T("设备电量", "Device batteries"), 2.5);
+        await Switch(clip, DeckPage.Weather, T("天气 · 逐小时", "Weather · Hourly"), 2.2, () => { PresentWeather(); WeatherPane("Hours"); });
+        Chapter(clip, T("天气 · 多日", "Weather · Daily")); WeatherPane("Days"); await Roll(clip, .5, slow); await Roll(clip, 1.8);
+        Chapter(clip, T("天气 · 详情", "Weather · Details")); WeatherPane("Details"); await Roll(clip, .5, slow); await Roll(clip, 1.8);
+        await Switch(clip, DeckPage.Notifications, T("通知", "Notices"), 3);
+        var agenda = Program.GetProperty(app, "Agenda")!;
+        void Reveal(AgendaView view) => agenda.GetType().GetMethod("Reveal", Program.Any)!.Invoke(agenda, [DateOnly.FromDateTime(DateTime.Today), view, null, _deck]);
+        await Switch(clip, DeckPage.Calendar, T("日程 · 事件", "Calendar · Events"), 2.2, () => Reveal(AgendaView.Events));
+        Chapter(clip, T("日程 · 待办", "Calendar · To-dos")); Reveal(AgendaView.Todos); await Roll(clip, .5, slow); await Roll(clip, 1.8);
+        Chapter(clip, T("日程 · 便签", "Calendar · Note")); Reveal(AgendaView.Note); await Roll(clip, .5, slow); await Roll(clip, 1.5);
+        await Switch(clip, DeckPage.Calls, T("通话检查", "Calls"), 2.5);
+        await Switch(clip, DeckPage.ScreenTime, T("屏幕使用时间", "Screen time"), 2.5);
+        await Switch(clip, DeckPage.Scratchpad, T("草稿本", "Scratchpad"), 2.5);
+        await Switch(clip, DeckPage.Converter, T("换算器", "Converter"), 2.5);
+        await Switch(clip, DeckPage.Colour, T("取色器", "Color picker"), 2.5);
+        // Capture is left to its still: its gallery reads the real Screenshots folder whenever it is drawn again.
+        await Switch(clip, DeckPage.Vault, T("保险库 · 密码", "Vault · Passwords"), 2.2, () => { Program.SetField(_deck, "_vaultCodes", false); Program.Call(_deck, "BuildVault", []); });
+        Chapter(clip, T("保险库 · 双重验证", "Vault · 2FA")); Program.SetField(_deck, "_vaultCodes", true); Program.Call(_deck, "BuildVault", []);
+        await Roll(clip, .5, slow); await Roll(clip, 2);
+        Chapter(clip, T("收起", "Collapse"));
+        SelectPage(DeckPage.Widgets);
+        _deck.SetExpanded(false);
+        await Roll(clip, .6, slow);
+        await Roll(clip, 1.5);
+        _onFrame = null;
+        EndClip(clip);
+    }
+}
