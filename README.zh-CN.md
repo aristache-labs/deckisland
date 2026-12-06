@@ -18,7 +18,7 @@ Windows 原生应用，使用 C# 与 WPF 开发，注重性能与流畅度。
 
 <p><a href="#功能">功能</a> · <a href="#安装">安装</a> · <a href="#快速开始">快速开始</a> · <a href="#隐私">隐私</a> · <a href="#常见问题">常见问题</a> · <a href="#交流">交流</a> · <a href="#参与开发">参与开发</a> · <a href="README.md">English</a></p>
 
-<img src="docs/zh-CN/images/hero.png" width="100%" alt="DeckIsland 展开的小组件页面，显示天气、AI 额度、时钟和日历">
+<img src="docs/zh-CN/images/hero.png" width="100%" alt="DeckIsland 展开的小组件页：带逐小时预报的天气、带事件圆点的本周日历、日出日落与月相，以及今天、本周、本月与今年的进度">
 
 [观看 DeckIsland 演示（MP4）](docs/zh-CN/images/deckisland-demo.mp4)
 
@@ -89,9 +89,9 @@ DeckIsland 平时位于屏幕顶部中央，提供刘海（默认）、胶囊和
 
 ### AI 用量
 
-<img src="docs/zh-CN/images/usage.png" width="100%" alt="AI 用量页：Claude、Codex、Cursor、Antigravity 四列配额">
+<img src="docs/zh-CN/images/usage.png" width="100%" alt="AI 用量页：Codex、Claude 与 Cursor 的额度、重置时间、用量预测，以及今天和本周的 Token 与费用">
 
-<img src="docs/zh-CN/images/details.png" width="100%" alt="模型明细页：按应用和模型列出 Token 用量与费用">
+<img src="docs/zh-CN/images/details.png" width="100%" alt="用量历史窗口：按来源统计的 30 天输出 Token、费用、请求数与平均速度">
 
 - 按工具分列展示套餐、配额使用率与重置倒计时，最多同时显示 7 个工具。
 - 每列底部汇总今日和最近 7 天的 Token 用量与费用估算。
@@ -103,7 +103,7 @@ DeckIsland 平时位于屏幕顶部中央，提供刘海（默认）、胶囊和
 
 <img src="docs/zh-CN/images/agent-speed.png" width="100%" alt="Agent Speed 面板显示实时 Token 速度、当日统计、来源额度和运行中的智能体">
 
-<img src="docs/zh-CN/images/compact-agent-speed.png" width="260" alt="收起的刘海显示配额环与 Agent Speed 圆球">
+<img src="docs/zh-CN/images/compact-agent-speed.png" width="100%" alt="收起的灵动岛：两个 Agent Speed 速度球、三个额度圆环、CPU 与内存、天气和彩色时钟">
 
 - 实时查看输出速度（Token/秒）、智能体状态以及当天的请求数、用量和费用。可在收起的刘海或胶囊中添加速度圆球。
 - 用量历史支持按日期、来源和模型筛选，提供趋势图、模型性能、每日统计和 CSV 导出。
@@ -139,7 +139,7 @@ DeckIsland 平时位于屏幕顶部中央，提供刘海（默认）、胶囊和
 
 ### 设备电量
 
-<img src="docs/zh-CN/images/devices.png" width="100%" alt="设备电量页：鼠标、键盘、耳机、AirPods 和手柄各有一个电量环，下方是电量、名称与状态">
+<img src="docs/zh-CN/images/devices.png" width="100%" alt="设备电量页：鼠标、键盘、耳机、耳塞和手柄各有一个电量环，下方是电量、名称与状态">
 
 - 显示已连接的无线鼠标、键盘、耳机、手柄和触控笔的电量；AirPods 分别显示左右耳与充电盒。
 - 电量偏低和电量低时分别用预警色和告警色显示，充电时显示闪电标记；两个阈值可以调整。

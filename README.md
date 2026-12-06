@@ -12,7 +12,7 @@
 
 <br />
 
-<img src="docs/en-US/images/hero.png" width="100%" alt="DeckIsland's expanded Widgets page with weather, AI quotas, clocks and the calendar">
+<img src="docs/en-US/images/hero.png" width="100%" alt="DeckIsland's expanded Widgets page: weather with an hourly forecast, the week calendar with event dots, sunrise, sunset and moon phase, and day, week, month and year progress">
 
 [Watch the DeckIsland walkthrough (MP4)](docs/en-US/images/deckisland-demo.mp4) &middot; [View the animated GIF](docs/en-US/images/deckisland-demo.gif)
 
@@ -160,9 +160,9 @@ Windows notifications show as a card (the app's icon, the title and the message)
 
 ### AI usage
 
-<img src="docs/en-US/images/usage.png" width="100%" alt="AI usage page: quotas of Claude, Codex, Cursor and Antigravity in four columns">
+<img src="docs/en-US/images/usage.png" width="100%" alt="AI usage page: Codex, Claude and Cursor quotas with reset times, pace forecasts, and today's and this week's tokens and cost">
 
-<img src="docs/en-US/images/details.png" width="100%" alt="Model details page: tokens and cost by app and model">
+<img src="docs/en-US/images/details.png" width="100%" alt="Usage history window: 30 days of output tokens by source, with cost, requests and average speed">
 
 - One column per tool shows the plan, quota usage and reset countdowns, for up to 7 tools at once.
 - The bottom of each column totals tokens and estimated cost for today and the last 7 days.
@@ -174,7 +174,7 @@ You can choose the quota providers and set the quota and usage source of each co
 
 <img src="docs/en-US/images/agent-speed.png" width="100%" alt="Agent Speed dashboard with live tokens per second, daily totals, source quotas and running agents">
 
-<img src="docs/en-US/images/compact-agent-speed.png" width="260" alt="Collapsed notch with quota rings and an Agent Speed orb">
+<img src="docs/en-US/images/compact-agent-speed.png" width="100%" alt="Collapsed dock with two Agent Speed orbs, three quota rings, CPU and memory, the weather and a colored clock">
 
 - See live output in tokens per second, agent states and today's request, token and cost totals. Add a speed orb to the collapsed notch or capsule.
 - Open Usage History for date, source and model filters, charts, model performance, a sortable daily table and CSV export.
@@ -210,7 +210,7 @@ The page is adapted from [ftop](https://github.com/Nongfsq/ftop) by Nongfsq (MIT
 
 ### Device batteries
 
-<img src="docs/en-US/images/devices.png" width="100%" alt="Device batteries page: a battery ring each for a mouse, a keyboard, a headset, AirPods and a controller, with the charge, name and state under it">
+<img src="docs/en-US/images/devices.png" width="100%" alt="Device batteries page: a battery ring each for a mouse, a keyboard, a headset, earbuds and a controller, with the charge, name and state under it">
 
 - Shows the battery of the connected wireless mice, keyboards, headsets, controllers and pens; AirPods show each bud and the case.
 - A battery that is getting low takes the warning color and a low one the critical color; a charging one shows a bolt. Both thresholds can be adjusted.
