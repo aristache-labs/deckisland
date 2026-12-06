@@ -33,6 +33,7 @@ public partial class MainWindow
     private readonly Button ScreenTimePageButton = new() { Content = "Screen Time", Width = 60, Height = 24 };
     private readonly Button CalendarPageButton = new() { Content = "Calendar", Width = 60, Height = 24 };
     private readonly Button ModulesPageButton = new() { Content = "Modules", Width = 60, Height = 24 };
+    private readonly Button AgentSpeedPageButton = new() { Content = "Agent speed", Width = 60, Height = 24 };
     private readonly Button CapturePageButton = new() { Content = "Capture", Width = 60, Height = 24 };
     private readonly Button TerminalPageButton = new() { Content = "Terminal", Width = 60, Height = 24 };
     private readonly Button NotificationsPageButton = new() { Content = "Notifications", Width = 60, Height = 24 };
