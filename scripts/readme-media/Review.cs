@@ -128,6 +128,8 @@ internal sealed partial class Renderer
         EndHud();
 
         if (!scenes.Contains("no-clips")) { await LoopClip(); await WalkthroughClip(); }
+        // The README's styles, parts and themes (ReviewReadme.cs), last, as they change the look of the dock.
+        await ReadmeSet(scale);
         _settings.Animations = false;
 
         if (_vaultFolder is not null) Directory.Delete(_vaultFolder, true);
