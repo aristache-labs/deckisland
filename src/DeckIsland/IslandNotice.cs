@@ -405,7 +405,7 @@ internal sealed partial class IslandNotice : Window
         BuildContent();
         _content.BeginAnimation(OpacityProperty, null);
         _buttons.BeginAnimation(OpacityProperty, null);
-        _content.Opacity = 0;
+        _content.Opacity = _reboundUsed && _item?.Level == NoticeLevel.Plain ? 1 : 0;
         _buttons.Opacity = 0;
         if (_reboundUsed)
         {
@@ -975,7 +975,14 @@ internal sealed partial class IslandNotice : Window
         var effect = Played;
         if (!UsesRebound(effect, _part is not null))
             effect = effect switch { NoticeEffect.Rebound => NoticeEffect.Still, NoticeEffect.ReboundGlow => NoticeEffect.Glow, _ => effect };
-        if (!MotionAllowed || effect == NoticeEffect.Still) { Paint(); return; }
+        if (!MotionAllowed || effect == NoticeEffect.Still)
+        {
+            _content.Opacity = 1;
+            _buttons.Opacity = 1;
+            _buttons.IsHitTestVisible = true;
+            Paint();
+            return;
+        }
         _effect = effect;
         var light = Light();
         if (light != _light) { _light = light; Relight(); }
@@ -1065,7 +1072,9 @@ internal sealed partial class IslandNotice : Window
             ? MakeTwoStageWidthAnim(fromW, _pinchedWidth, _targetWidth, NoticeRebound.ContractSeconds, NoticeRebound.ReboundSeconds, spring)
             : null;
 
-        _content.Opacity = 0;
+        // A brief Subtle notice needs to be readable while the island changes width.
+        bool subtle = _item?.Level == NoticeLevel.Plain;
+        _content.Opacity = subtle ? 1 : 0;
         _buttons.Opacity = 0;
         _buttons.IsHitTestVisible = false;
         var contentFade = MakeFadeAnim(0, 1, NoticeRebound.ContentFadeInDuration, NoticeRebound.ContentFadeInStart, CubicOutEase);
@@ -1128,7 +1137,7 @@ internal sealed partial class IslandNotice : Window
 
         _reboundBody.BeginAnimation(WidthProperty, bodyAnim);
         if (shadowAnim is not null) _reboundShadow.BeginAnimation(WidthProperty, shadowAnim);
-        _content.BeginAnimation(OpacityProperty, contentFade);
+        if (!subtle) _content.BeginAnimation(OpacityProperty, contentFade);
         _buttons.BeginAnimation(OpacityProperty, buttonsFade);
     }
 
