@@ -15,11 +15,12 @@ public sealed class RollingStepper : Grid
 {
     public sealed record EditDraft(string Text, int Start, int Length, bool Focused);
     private readonly Border _chrome, _numberArea;
+    private readonly Grid _row;
     private readonly RepeatButton _less, _more;
     private readonly RollingDigitsView _digits = new(24);
     private readonly TextBox _editor;
     private readonly string _label;
-    private bool _editing, _dragging, _coasting, _keyAdjusting;
+    private bool _editing, _dragging, _coasting, _keyAdjusting, _moved, _tall;
     public bool IsAdjusting => _editing || _dragging || _coasting || _keyAdjusting || _less.IsPressed || _more.IsPressed;
     private double _holdSince, _dragY, _dragAt, _dragRemainder, _velocity, _coastAt;
     public int Minimum { get; }
@@ -51,7 +52,7 @@ public sealed class RollingStepper : Grid
         AutomationProperties.SetName(this, label);
         _chrome = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(3), BorderThickness = new Thickness(1), BorderBrush = Brushes.Transparent };
         _chrome.SetResourceReference(Border.BackgroundProperty, "PanelFill"); Children.Add(_chrome);
-        var row = new Grid(); row.ColumnDefinitions.Add(new() { Width = new GridLength(28) }); row.ColumnDefinitions.Add(new()); row.ColumnDefinitions.Add(new() { Width = new GridLength(28) });
+        var row = _row = new Grid(); row.ColumnDefinitions.Add(new() { Width = new GridLength(28) }); row.ColumnDefinitions.Add(new()); row.ColumnDefinitions.Add(new() { Width = new GridLength(28) });
         _chrome.Child = row;
         _less = MakeButton(owner, "−", -1); _more = MakeButton(owner, "+", 1);
         row.Children.Add(_less); SetColumn(_more, 2); row.Children.Add(_more);
@@ -61,6 +62,9 @@ public sealed class RollingStepper : Grid
         _editor = new TextBox { Visibility = Visibility.Collapsed, FontFamily = UI.PanelFont, FontSize = 22, TextAlignment = TextAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center, BorderThickness = new Thickness(0), Padding = new Thickness(0), Background = Brushes.Transparent };
         _editor.SetResourceReference(Control.ForegroundProperty, "PanelPrimary"); AutomationProperties.SetName(_editor, label);
+        _editor.MaxLength = Math.Max(maximum.ToString().Length, minimum.ToString().Length);
+        _editor.PreviewTextInput += (_, e) => e.Handled = !e.Text.All(char.IsDigit);
+        _editor.TextChanged += (_, _) => Clean();
         center.Children.Add(_editor);
         _numberArea = new Border { Background = Brushes.Transparent, CornerRadius = new CornerRadius(8), Child = center, Cursor = Cursors.SizeNS,
             ToolTip = Loc.T("上下拖动调整；双击输入；方向键微调", "Drag vertically, double-click to type, or use arrow keys") };
@@ -101,13 +105,50 @@ public sealed class RollingStepper : Grid
         int next = Math.Clamp(value, Minimum, Maximum); bool changed = next != Value; Value = next;
         _digits.SetResourceReference(RollingDigitsView.ForegroundProperty, "PanelPrimary"); _digits.Text = Value.ToString();
         _less.IsEnabled = Value > Minimum; _more.IsEnabled = Value < Maximum;
+        Resize();
         if (changed && notify) ValueChanged?.Invoke(Value);
+    }
+    // What is typed stays a whole number within range: other characters drop out and a number past the maximum becomes the maximum.
+    private void Clean()
+    {
+        if (!_editing) return;
+        string text = new(_editor.Text.Where(char.IsDigit).ToArray());
+        if (int.TryParse(text, out int number) && number > Maximum) text = Maximum.ToString();
+        if (text != _editor.Text) { _editor.Text = text; _editor.CaretIndex = text.Length; }
+        Resize();
+    }
+    // Tall steppers are as wide as their number: one digit is narrow, three are wide.
+    private void Resize()
+    {
+        if (!_tall) return;
+        int digits = Math.Max(1, _editing ? _editor.Text.Length : Value.ToString().Length);
+        _numberArea.Width = Math.Round(digits * _digits.FontSize * .62 + _digits.FontSize * .9);
     }
     public void Fit(double width, double height)
     {
         Width = width; Height = height;
-        _digits.FontSize = height < 38 ? 16 : 24;
-        _editor.FontSize = height < 38 ? 16 : 22;
+        // Tall steppers (the countdown editor) scale their digits and round buttons with them.
+        _digits.FontSize = height < 38 ? 16 : height < 56 ? 24 : Math.Round(height * .52);
+        _editor.FontSize = height < 38 ? 16 : height < 56 ? 22 : Math.Round(height * .46);
+        bool tall = _tall = height >= 56;
+        double side = tall ? Math.Round(height * .42) : 28;
+        _row.ColumnDefinitions[0].Width = _row.ColumnDefinitions[2].Width = new GridLength(side);
+        _row.ColumnDefinitions[1].Width = tall ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
+        if (tall) Width = double.NaN;
+        foreach (var button in new[] { _less, _more })
+        {
+            // Tall: the buttons are shorter than the number so it leads.
+            button.FontSize = tall ? Math.Round(height * .26) : 18;
+            button.Height = tall ? Math.Round(height * .62) : double.NaN; button.VerticalAlignment = tall ? VerticalAlignment.Center : VerticalAlignment.Stretch;
+        }
+        // Tall steppers give the number a field of its own so it does not float on the card; a click there types a value.
+        if (tall)
+        {
+            _numberArea.SetResourceReference(Border.BackgroundProperty, "PanelFill"); _numberArea.SetResourceReference(Border.BorderBrushProperty, "PanelTrack");
+            _numberArea.BorderThickness = new Thickness(1); _numberArea.Margin = new Thickness(6, 0, 6, 0); _numberArea.Cursor = Cursors.IBeam;
+        }
+        else { _numberArea.Background = Brushes.Transparent; _numberArea.BorderThickness = new Thickness(0); _numberArea.Margin = new Thickness(0); _numberArea.Cursor = Cursors.SizeNS; _numberArea.Width = double.NaN; }
+        Resize();
         _chrome.Padding = new Thickness(height < 38 ? 1 : 3);
         _chrome.CornerRadius = new CornerRadius(height < 38 ? 9 : 12);
     }
@@ -120,16 +161,14 @@ public sealed class RollingStepper : Grid
         _coasting = _dragging = false;
         if (_numberArea.IsMouseCaptured) _numberArea.ReleaseMouseCapture();
         _editing = true; _digits.Visibility = Visibility.Hidden; _editor.Visibility = Visibility.Visible;
-        _editor.Text = Value.ToString(); _editor.Focus(); _editor.SelectAll();
+        _editor.Text = Value.ToString(); _editor.Focus(); _editor.SelectAll(); Resize();
     }
     public bool CommitEdit()
     {
         if (!_editing) return true;
-        if (!int.TryParse(_editor.Text, out int value) || value < Minimum || value > Maximum)
-        {
-            _chrome.BorderThickness = new Thickness(1); _chrome.BorderBrush = UI.Brush("#E78284");
-            _editor.ToolTip = Loc.T($"请输入 {Minimum}–{Maximum} 的整数", $"Enter a whole number from {Minimum} to {Maximum}"); return false;
-        }
+        // Empty keeps the old value; anything else is brought into range rather than refused.
+        if (!int.TryParse(_editor.Text, out int value)) value = Value;
+        value = Math.Clamp(value, Minimum, Maximum);
         _editing = false; _editor.Visibility = Visibility.Collapsed; _digits.Visibility = Visibility.Visible;
         _chrome.BorderBrush = IsKeyboardFocusWithin ? UI.Brush(UI.Accent) : Brushes.Transparent; _editor.ToolTip = null; SetValue(value); return true;
     }
@@ -143,7 +182,7 @@ public sealed class RollingStepper : Grid
         CancelEdit(); Focus(); return true;
     }
     private void CancelEdit()
-    { _editing = false; _editor.Visibility = Visibility.Collapsed; _digits.Visibility = Visibility.Visible; _chrome.BorderBrush = Brushes.Transparent; }
+    { _editing = false; _editor.Visibility = Visibility.Collapsed; _digits.Visibility = Visibility.Visible; _chrome.BorderBrush = Brushes.Transparent; Resize(); }
     private void HandleKey(object sender, KeyEventArgs e)
     {
         if (_editing) return;
@@ -163,14 +202,14 @@ public sealed class RollingStepper : Grid
         if (_editing) return;
         if (e.ClickCount >= 2) { BeginEdit(); e.Handled = true; return; }
         Window.GetWindow(this)?.Activate(); Focus(); _coasting = false; _dragging = true; _dragY = e.GetPosition(this).Y; _dragAt = Eased.Now; _dragRemainder = _velocity = 0;
-        _numberArea.CaptureMouse(); e.Handled = true;
+        _moved = false; _numberArea.CaptureMouse(); e.Handled = true;
     }
     private void Move(object sender, MouseEventArgs e)
     {
         if (!_dragging) return;
         double y = e.GetPosition(this).Y, now = Eased.Now, dy = _dragY - y;
         _velocity = _velocity * .6 + dy / Math.Max(.001, now - _dragAt) * .4;
-        _dragY = y; _dragAt = now; DragSteps(dy); e.Handled = true;
+        _dragY = y; _dragAt = now; if (dy != 0) _moved = true; DragSteps(dy); e.Handled = true;
     }
     private void DragSteps(double pixels)
     {
@@ -183,6 +222,7 @@ public sealed class RollingStepper : Grid
     {
         if (!_dragging) return;
         _dragging = false; _numberArea.ReleaseMouseCapture();
+        if (!_moved && Height >= 56) { BeginEdit(); e.Handled = true; return; }
         double now = Eased.Now;
         _velocity = now - _dragAt > .09 ? 0 : _velocity / 60;
         if (!Soft.Enabled || Math.Abs(_velocity) < 2) return;
