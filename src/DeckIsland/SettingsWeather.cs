@@ -9,7 +9,6 @@ namespace DeckIsland;
 
 // Settings > Weather & Plan > Weather (WeatherSettingsPage), ported from BrimDeck (SettingsWeather.cs): the place (the current
 // location and the saved cities, with the window that adds one), the units and look, the collapsed part and the two alerts.
-// BrimDeck's data source section (QWeather) is left out: DeckIsland uses Open-Meteo only.
 public sealed partial class SettingsWindow
 {
     internal const int WeatherSettingsPage = 19;
@@ -175,18 +174,18 @@ public sealed partial class SettingsWindow
 
         // ---- 提醒 ----
         SectionTitle(Loc.T("提醒", "Alerts"));
-        Group(SwitchRow(Loc.T("气象预警", "Weather warnings"), Note(Loc.T("面板上显示的位置发布新的预警时提醒。", "When a new warning is issued for the place the panel shows.")),
+        Group(SwitchRow(Loc.T("气象预警", "Weather warnings"), Note(Loc.T("罗马尼亚：所选位置发布新的官方 ANM 预警时提醒。", "Romania: notify when ANM issues a new warning for the selected location.")),
                 S.Weather.Warnings, value => { Change(s => s.Weather.Warnings = value); Notify(); }),
-            SwitchRow(Loc.T("降雨提醒", "Rain alerts"), Note(Loc.T("两小时内将要下雨或下雪时提醒一次。", "Once when rain or snow is to start within two hours.")),
+            SwitchRow(Loc.T("降雨提醒", "Rain alerts"), Note(Loc.T("两小时内将要下雨或下雪时提醒一次。罗马尼亚在没有分钟预报时使用逐小时预报。", "Once when rain or snow is expected within two hours. Romania uses hourly forecasts when 15-minute data is unavailable.")),
                 S.Weather.RainAlerts, value => { Change(s => s.Weather.RainAlerts = value); Notify(); }));
 
-        // Where the data comes from, on one quiet line (Open-Meteo is the only source, so there is nothing to choose).
+        // Where the data comes from.
         var sources = new WrapPanel { Margin = new Thickness(0, 4, 0, 18) };
         var from = TextLine(Loc.T("数据来源", "Data from"), 12, TextTertiary);
         from.VerticalAlignment = VerticalAlignment.Center;
         from.Margin = new Thickness(0, 0, 8, 0);
         sources.Children.Add(from);
-        foreach (var (name, url) in new[] { ("Open-Meteo (CC BY 4.0)", Weather.Attribution), ("GeoNames", Weather.LocationAttribution), ("BigDataCloud", Weather.AutomaticLocationAttribution) })
+        foreach (var (name, url) in new[] { ("Open-Meteo (CC BY 4.0)", Weather.Attribution), ("Meteo România (ANM, CC BY 4.0)", WeatherSources.RomanianWarningAttribution), ("GeoNames", Weather.LocationAttribution), ("BigDataCloud", Weather.AutomaticLocationAttribution) })
         {
             var link = Link(name + " ↗", url); link.FontSize = 12; link.Margin = new Thickness(0, 0, 14, 0);
             sources.Children.Add(link);

@@ -80,6 +80,7 @@ public sealed class OpenMeteoSource : IWeatherSource
         try
         {
             using var doc = JsonDocument.Parse(hourly.Result);
+            part.TimeZone ??= Json.Text(doc.RootElement, "timezone");
             if (Json.Get(doc.RootElement, "hourly") is { } h && Json.Get(h, "time") is { } times)
             {
                 int count = times.GetArrayLength();

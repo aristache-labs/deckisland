@@ -13,6 +13,9 @@ public partial class App
     private readonly DispatcherTimer _weatherTimer = new() { Interval = TimeSpan.FromMinutes(30) };
     private (bool Automatic, WeatherCity? City)? _weatherKey;
     private CancellationTokenSource? _weatherRequest;
+    private readonly DispatcherTimer _weatherAlertTimer = new() { Interval = TimeSpan.FromMinutes(5) };
+    private CancellationTokenSource? _weatherAlertRequest;
+    private (City? City, bool Locate, bool Warnings, bool Rain)? _weatherAlertKey;
     private bool _weatherPermissionPending;
     private bool _weatherDenied;
     private (double Latitude, double Longitude, string Label)? _weatherLocality;
@@ -122,31 +125,89 @@ public partial class App
         WeatherNeedsLocation = point is null;
         WeatherLoading = false;
         NotifyWeather();
-        if (point is not null && Settings.NoticesEnabled && Settings.Weather.RainAlerts) await CheckWeatherAlerts(point, token);
     }
 
-    // The rain alert (WeatherNotices) while the weather page is closed: Open-Meteo's 15-minute precipitation for the place the
-    // collapsed part and the widgets show, read with them. Open-Meteo gives no warnings, so only rain is checked here.
-    private async Task CheckWeatherAlerts(WeatherPoint point, CancellationToken token)
+    private void InitializeWeatherAlerts()
     {
-        var city = Settings.WeatherCities.ElementAtOrDefault(Settings.WeatherSelected) ?? new City(point.Name, point.Latitude, point.Longitude);
+        _weatherAlertTimer.Tick += (_, _) => StartWeatherAlerts();
+        UpdateWeatherAlerts();
+    }
+
+    private void UpdateWeatherAlerts()
+    {
+        var city = Settings.WeatherCities.ElementAtOrDefault(Settings.WeatherSelected);
+        bool enabled = !Exiting && Settings.WeatherEnabled && Settings.NoticesEnabled
+            && (city is not null || Settings.Weather.UseLocation) && (Settings.Weather.Warnings || Settings.Weather.RainAlerts);
+        (City?, bool, bool, bool)? key = enabled ? (city, Settings.Weather.UseLocation, Settings.Weather.Warnings, Settings.Weather.RainAlerts) : null;
+        if (_weatherAlertKey == key) return;
+        StopWeatherAlerts();
+        _weatherAlertKey = key;
+        if (key is null) return;
+        _weatherAlertTimer.Start();
+        StartWeatherAlerts();
+    }
+
+    private void StopWeatherAlerts()
+    {
+        _weatherAlertTimer.Stop();
+        _weatherAlertRequest?.Cancel();
+        _weatherAlertRequest = null;
+    }
+
+    private void StartWeatherAlerts()
+    {
+        if (_weatherAlertKey is not { } key || _weatherAlertRequest is not null || Exiting) return;
+        var request = new CancellationTokenSource();
+        _weatherAlertRequest = request;
+        _ = CheckWeatherAlerts(key.City, key.Warnings, key.Rain, request);
+    }
+
+    // Alerts follow the selected place even when no weather page, widget, or collapsed part is showing.
+    private async Task CheckWeatherAlerts(City? city, bool warnings, bool rain, CancellationTokenSource request)
+    {
+        var token = request.Token;
         try
         {
-            var (part, sources) = await WeatherAggregator.FetchPartAsync(city, Settings.Weather, WeatherSettings.AutoSource, [WeatherDomain.Minutely], token);
+            if (city is null)
+            {
+                if (_weatherDenied || await WindowsWeatherPoint(token) is not { } point) return;
+                string? label = _weatherLocality is { } known && known.Latitude == point.Latitude && known.Longitude == point.Longitude ? known.Label : null;
+                if (label is null)
+                {
+                    try { label = await Weather.ResolveDeviceLocation(point, token); }
+                    catch (Exception ex) when (ex is HttpRequestException or JsonException) { }
+                    if (label is not null) _weatherLocality = (point.Latitude, point.Longitude, label);
+                }
+                city = new City(label is null ? Loc.T("当前位置", "Current location") : City.Compose(label.Split(", ")), point.Latitude, point.Longitude);
+            }
+            token.ThrowIfCancellationRequested();
+            var settings = Settings.Weather;
+            bool romania = WeatherSources.Owner(WeatherDomain.Warning, city, settings, WeatherSettings.AutoSource) is not null;
+            var domains = new List<WeatherDomain>(3);
+            if (warnings && romania) domains.Add(WeatherDomain.Warning);
+            if (rain) domains.Add(WeatherDomain.Minutely);
+            if (rain && romania) domains.Add(WeatherDomain.Hourly);
+            var (part, sources) = await WeatherAggregator.FetchPartAsync(city, settings, WeatherSettings.AutoSource, domains, token);
             if (part is null || token.IsCancellationRequested) return;
             WeatherNotices.Check(this, city, new WeatherSnapshot
             {
                 Name = city.Name, TimeZoneId = part.TimeZone ?? "", UtcOffsetMinutes = (int)Math.Round(Geo.UtcOffsetHours(city) * 60),
-                Current = part.Current ?? new(), Minutes = [.. part.Minutes ?? []], MinuteSummary = part.MinuteSummary ?? "", Sources = sources
+                Hours = [.. part.Hours ?? []], Minutes = [.. part.Minutes ?? []], Warnings = [.. part.Warnings ?? []], Sources = sources
             });
         }
         catch (Exception ex) when (ex is not OperationCanceledException) { System.Diagnostics.Debug.WriteLine("[Weather alerts] " + ex.Message); }
         catch (OperationCanceledException) { }
+        finally
+        {
+            if (ReferenceEquals(_weatherAlertRequest, request)) _weatherAlertRequest = null;
+            request.Dispose();
+        }
     }
 
     // The weather settings changed (a city chosen, added or removed): the collapsed part and the widgets read the new place.
     internal void WeatherSettingsChanged()
     {
+        UpdateWeatherAlerts();
         if (_weatherViewers.FirstOrDefault() is { } viewer) PresentWeather(viewer, true);
     }
 

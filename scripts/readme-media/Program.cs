@@ -332,6 +332,7 @@ internal sealed partial class Renderer(App app, string output, string language, 
             if (Wants("widgets-hero")) await WidgetsStill();
             // Every page in the look of the running DeckIsland, with invented data; for the staged media review (Review.cs).
             if (scenes.Contains("review")) await Review();
+            if (scenes.Contains("screen-time")) await ScreenTimeScene();
             if (scenes.Contains("todo"))
             {
                 _settings.WidgetSlots = [WidgetKind.Todo, WidgetKind.Clock, WidgetKind.Today, WidgetKind.Empty];

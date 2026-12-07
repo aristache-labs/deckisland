@@ -1,7 +1,7 @@
 using DeckIsland.Core;
 using DeckIsland.Core.Notices;
 
-// Ported from BrimDeck (BrimDeck-Example), adapted to DeckIsland: Open-Meteo is the only weather source.
+// Ported from BrimDeck (BrimDeck-Example).
 namespace DeckIsland;
 
 // The weather's two alerts, as notices of DeckIsland's own that show once on the island: a new warning for the place the panel shows,
@@ -92,9 +92,13 @@ internal static class WeatherNotices
 
     private static void CheckRain(App app, City city, WeatherSnapshot snapshot)
     {
+        if (!app.Settings.NoticesEnabled || !app.Settings.Weather.RainAlerts) return;
         var now = WeatherClock.Now(snapshot);
+        var outlook = WeatherSummary.Outlook(snapshot, now);
+        if (outlook is null && WeatherSources.Owner(WeatherDomain.Warning, city, app.Settings.Weather, WeatherSettings.AutoSource) is not null)
+            outlook = WeatherSummary.HourlyAlertOutlook(snapshot, now);
         // Minutes that do not reach now say nothing: the record stays as it is.
-        if (WeatherSummary.Outlook(snapshot, now) is not { } rain) return;
+        if (outlook is not { } rain) return;
         string place = city.StorageKey();
         if (!rain.Any)
         {
@@ -102,10 +106,10 @@ internal static class WeatherNotices
             if (rain.Bars.All(bar => !double.IsNaN(bar)) && Alerted.Rain.Remove(place)) SaveRecord();
             return;
         }
-        // Precipitation under way, or alerted already: this spell is known.
-        if (rain.Raining || !Alerted.Rain.Add(place)) { if (Alerted.Rain.Add(place)) SaveRecord(); return; }
+        if (!Alerted.Rain.Add(place)) return;
         SaveRecord();
-        if (!app.Settings.NoticesEnabled || !app.Settings.Weather.RainAlerts) return;
+        // An ongoing spell is recorded without sending an onset notice.
+        if (rain.Raining) return;
         app.Notices.Post(new NoticeInput
         {
             Origin = NoticeOrigin.Internal, AppKey = AppKey, AppName = Loc.T("天气", "Weather"), IconRef = "glyph:cloud",

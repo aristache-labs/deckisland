@@ -234,7 +234,7 @@ For how to use it and its settings, see [Clipboard and file transfer](docs/en-US
 
 <img src="docs/en-US/images/tools-scratchpad.png" width="68%" alt="Code scratchpad with TypeScript syntax highlighting">
 
-- **Weather** has a dedicated forecast page with current conditions, an hourly outlook and daily highs and lows from Open-Meteo. The temperature can also appear on the collapsed island.
+- **Weather** has a dedicated forecast page with current conditions, an hourly outlook and daily highs and lows from Open-Meteo. The temperature can also appear on the collapsed island. In Romania, [Meteo România (ANM)](https://opendata.geo.meteoromania.ro/catalog/ro.anm.warnings/) supplies official weather warnings. Rain alerts use the hourly forecast when regional 15-minute data is unavailable.
 - **Widgets** shows a configurable grid for glanceable information, including weather, system readings, device batteries and AI quotas. Its center bell opens Events and to-dos.
 - **Mini apps** include Scratchpad, a unit and currency converter, Terminal, a color tool and screenshot or video capture. The bundled Timers module provides Pomodoro, Countdown and Stopwatch.
 - **Modules** can add pages, widgets, commands, notifications and collapsed readouts. Manage installed modules, permissions and shortcuts in Settings › Modules.

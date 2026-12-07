@@ -69,6 +69,35 @@ public static class WeatherSummary
     // Whether an hour is wet: its weather is precipitation, or its chance of it is 60 % or more.
     public static bool Wet(HourPoint hour) => WeatherText.Precipitation(hour.Code) || hour.RainProb >= 60;
 
+    // Open-Meteo's hourly total belongs to the hour ending at the reported timestamp.
+    // An unknown hour before a wet one cannot establish when precipitation starts.
+    public static RainOutlook? HourlyAlertOutlook(WeatherSnapshot snapshot, DateTimeOffset now)
+    {
+        var points = snapshot.Hours
+            .Select(hour => (End: WeatherClock.MinuteAt(snapshot, hour.Time), Hour: hour))
+            .Where(point => point.End is not null).ToLookup(point => point.End!.Value);
+        var startOfHour = new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, 0, 0, now.Offset);
+        var bars = new List<double>(3);
+        int? startsIn = null;
+        bool snow = false;
+        for (var start = startOfHour; start < now.AddHours(2); start = start.AddHours(1))
+        {
+            var hour = points[start.AddHours(1)].FirstOrDefault().Hour;
+            if (hour?.PrecipMm is not { } amount || !double.IsFinite(amount) || amount < 0)
+            {
+                bars.Add(double.NaN);
+                continue;
+            }
+            if (amount > 0 && startsIn is null && bars.All(double.IsFinite))
+            {
+                startsIn = (int)Math.Max(0, Math.Ceiling((start - now).TotalMinutes));
+                snow = WeatherText.Snow(hour.Code);
+            }
+            bars.Add(amount);
+        }
+        return bars.Any(double.IsFinite) ? new RainOutlook([.. bars], startsIn, null, snow, 60) : null;
+    }
+
     public static string Sentence(WeatherSnapshot s, DateTimeOffset now, TemperatureUnit unit) => string.Join(Loc.T("", " "), Sentences(s, now, unit));
 
     // The summary's sentences, the most pressing first, each whole: a page short of room shows the first ones only.
@@ -215,5 +244,7 @@ public static class WeatherSummary
 
     // The rain alert's words: "25 分钟后有雨" / "Rain in 25 min".
     public static string RainAlert(RainOutlook rain)
-        => Loc.T($"{rain.StartsIn} 分钟后有{(rain.Snow ? "雪" : "雨")}", $"{(rain.Snow ? "Snow" : "Rain")} in {rain.StartsIn} min");
+        => rain.BarMinutes == 60
+            ? Loc.T($"未来两小时内可能有{(rain.Snow ? "雪" : "雨")}", $"{(rain.Snow ? "Snow" : "Rain")} expected within two hours")
+            : Loc.T($"{rain.StartsIn} 分钟后有{(rain.Snow ? "雪" : "雨")}", $"{(rain.Snow ? "Snow" : "Rain")} in {rain.StartsIn} min");
 }
