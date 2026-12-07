@@ -54,14 +54,7 @@ internal static partial class DockAppWindows
             if (pid == own) continue;
             var exe = AppIdentity.ImagePath((int)pid);
             if (exe.Length == 0) continue;
-            // Store apps run inside ApplicationFrameHost; the app is the process of one of its child windows.
-            string? appId;
-            if (exe.EndsWith(@"\ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase))
-            {
-                if (StoreAppExe(window, pid) is { } real) exe = real;
-                appId = AppIdentity.WindowId(window);
-            }
-            else appId = AppIdentity.PackagedId(pid);
+            (exe, var appId) = WindowApp(window, pid, exe);
             string key = (appId is null ? exe : AppsFolder + appId).ToLowerInvariant();
             found.Add(new DockWindowInfo(window, key, exe, Title(window), IsIconic(window), z, appId));
         }
@@ -78,18 +71,32 @@ internal static partial class DockAppWindows
         return ClassName(window) is not ("Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd");
     }
 
-    private static string? StoreAppExe(nint frame, uint framePid)
+    public static bool IsAppFrame(string exe) => exe.EndsWith(@"\ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase);
+
+    public static (string Exe, string? AppId) WindowApp(nint window, uint pid, string exe)
+    {
+        if (!IsAppFrame(exe)) return (exe, AppIdentity.PackagedId(pid) ?? (exe.Length == 0 ? AppIdentity.WindowId(window) : null));
+        // The frame belongs to Windows. The app owns one of the child windows.
+        var (childExe, childPid) = StoreApp(window, pid);
+        exe = childExe ?? exe;
+        string? id = AppIdentity.WindowId(window);
+        if (id?.Contains('!') == true) return (exe, id);
+        return (exe, childPid == 0 ? null : AppIdentity.PackagedId(childPid));
+    }
+
+    private static (string? Exe, uint Pid) StoreApp(nint frame, uint framePid)
     {
         string? found = null;
+        uint foundPid = 0;
         EnumChildWindows(frame, (child, _) =>
         {
             GetWindowThreadProcessId(child, out var pid);
             if (pid == framePid) return true;
             var exe = AppIdentity.ImagePath((int)pid);
-            if (exe.Length > 0) { found = exe; return false; }
+            if (exe.Length > 0) { found = exe; foundPid = pid; return false; }
             return true;
         }, 0);
-        return found;
+        return (found, foundPid);
     }
 
     private static string Title(nint window) { var text = new StringBuilder(256); GetWindowText(window, text, text.Capacity); return text.ToString(); }
@@ -220,9 +227,11 @@ internal static partial class DockAppWindows
     public static ImageSource? Icon(DockApp app, int size)
     {
         var window = app.Windows.FirstOrDefault();
-        return (window?.AppId is { } id ? Icon(AppsFolder + id, size) : null)
+        return AppIdIcon(window?.AppId, size)
             ?? Icon(app.Launch, size) ?? (window is null ? null : Icon(window.Exe, size));
     }
+
+    public static ImageSource? AppIdIcon(string? id, int size) => string.IsNullOrEmpty(id) ? null : Icon(AppsFolder + id, size);
 
     // The shell's picture for a shortcut, exe, folder or shell item at this pixel size, with its transparency; null when there is
     // none. Cached unless the picture changes (the Recycle Bin's).

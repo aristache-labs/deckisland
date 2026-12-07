@@ -560,12 +560,13 @@ public sealed class DeckSettings
     public string NoteText { get; set; } = "";
     // Today's time in each app (ScreenTime), counted only while the Screen time widget is on the island or the Screen Time page is
     // shown; ScreenTimeDate is its day and ScreenTimeHours its seconds in each hour. The days before are in ScreenTimeHistory (30 of
-    // them), and ScreenTimePaths has each app's executable, for its icon.
+    // them). ScreenTimePaths and ScreenTimeAppIds locate each app's icon.
     public string ScreenTimeDate { get; set; } = "";
     public Dictionary<string, int> ScreenTimeApps { get; set; } = [];
     public List<int> ScreenTimeHours { get; set; } = [];
     public Dictionary<string, ScreenTimeDay> ScreenTimeHistory { get; set; } = [];
     public Dictionary<string, string> ScreenTimePaths { get; set; } = [];
+    public Dictionary<string, string> ScreenTimeAppIds { get; set; } = [];
     // Each day's extras (ScreenTimeExtras): per-app hours, switches, first use, longest stretch and, with ScreenTimeSites, sites.
     public Dictionary<string, ScreenTimeExtra> ScreenTimeDetails { get; set; } = [];
     public bool ScreenTimeSites { get; set; }
@@ -1376,6 +1377,7 @@ public sealed class DeckSettings
         copy.ScreenTimeHistory = (ScreenTimeHistory ?? []).ToDictionary(pair => pair.Key,
             pair => new ScreenTimeDay { Apps = new Dictionary<string, int>(pair.Value?.Apps ?? [], StringComparer.OrdinalIgnoreCase), Hours = [.. pair.Value?.Hours ?? []] });
         copy.ScreenTimePaths = new Dictionary<string, string>(ScreenTimePaths ?? [], StringComparer.OrdinalIgnoreCase);
+        copy.ScreenTimeAppIds = new Dictionary<string, string>(ScreenTimeAppIds ?? [], StringComparer.OrdinalIgnoreCase);
         copy.ScreenTimeDetails = new Dictionary<string, ScreenTimeExtra>(ScreenTimeDetails ?? []);
         copy.CalendarSources = CalendarFeed.Normalize(CalendarSources);
         copy.LocalCalendarEvents = [.. LocalCalendarEvents ?? []];
@@ -1604,6 +1606,8 @@ public sealed class DeckSettings
         if (ScreenTimeDate.Length > 0 && ScreenTimeDate != ScreenTime.DayKey(now)) { ScreenTimeDate = ""; ScreenTimeApps = []; ScreenTimeHours = [.. new int[24]]; }
         var named = ScreenTimeApps.Keys.Concat(ScreenTimeHistory.Values.SelectMany(day => day.Apps.Keys)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         ScreenTimePaths = (ScreenTimePaths ?? []).Where(pair => named.Contains(pair.Key) && !string.IsNullOrWhiteSpace(pair.Value) && pair.Value.Length <= 400)
+            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase);
+        ScreenTimeAppIds = (ScreenTimeAppIds ?? []).Where(pair => named.Contains(pair.Key) && !string.IsNullOrWhiteSpace(pair.Value) && pair.Value.Length <= 400)
             .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase);
         ScreenTimeDetails ??= [];
         ScreenTimeSummaryMinute = Math.Clamp(ScreenTimeSummaryMinute, 0, 24 * 60 - 1);

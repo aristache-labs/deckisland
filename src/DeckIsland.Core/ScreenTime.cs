@@ -63,8 +63,12 @@ public static class ScreenTime
         return minutes < 60 ? $"{minutes}m" : minutes % 60 == 0 ? $"{minutes / 60}h" : $"{minutes / 60}h {minutes % 60}m";
     }
 
-    // An app's name as the widget writes it: the process name with its first letter capitalized.
-    public static string Display(string name) => name.Length == 0 ? name : char.ToUpper(name[0], CultureInfo.InvariantCulture) + name[1..];
+    // The app name used for counts and icons.
+    public static string Display(string name)
+    {
+        name = Clip(name);
+        return name.Length == 0 ? name : char.ToUpper(name[0], CultureInfo.InvariantCulture) + name[1..];
+    }
 
     // Today's hours after another stretch: a new day's hours start from nothing.
     public static List<int> AddHour(string date, IReadOnlyList<int> hours, DateTime now, int seconds)

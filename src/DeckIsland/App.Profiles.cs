@@ -220,18 +220,28 @@ public partial class App
     }
 
     // The app whose window is in front: its process name and executable.
-    private (string Name, string Path) ForegroundApp()
+    private (string Name, string Path) ForegroundApp() => ForegroundApp(out _, out _);
+
+    private (string Name, string Path) ForegroundApp(out nint window, out uint pid)
     {
-        var window = GetForegroundWindow();
+        window = GetForegroundWindow();
+        pid = 0;
         // A panel that took the keyboard for a hotkey is in front (PanelKeyboard): the app the user was in is still the one in front.
-        if (window != IntPtr.Zero && window == WindowsHost.KeyboardPanel) return _foreground;
+        if (window != 0 && window == WindowsHost.KeyboardPanel)
+        {
+            window = _foregroundWindow;
+            pid = _foregroundPid;
+            return _foreground;
+        }
         if (window == IntPtr.Zero) return ("", "");
-        GetWindowThreadProcessId(window, out var pid);
+        GetWindowThreadProcessId(window, out pid);
         if (pid == 0 || pid == Environment.ProcessId) return ("", "");
+        _foregroundWindow = window;
         if (pid == _foregroundPid) return _foreground;
         _foregroundPid = pid; _foreground = AppIdentity.NameAndPath((int)pid);
         return _foreground;
     }
+    private nint _foregroundWindow;
     private uint _foregroundPid;
     private (string Name, string Path) _foreground = ("", "");
     [DllImport("user32")] private static extern IntPtr GetForegroundWindow();

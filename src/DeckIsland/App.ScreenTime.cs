@@ -1,6 +1,9 @@
+using System.IO;
 using System.Runtime.InteropServices;
+using System.Windows.Media;
 using System.Windows.Threading;
 using DeckIsland.Core;
+using DeckIsland.Native;
 
 namespace DeckIsland;
 
@@ -10,6 +13,8 @@ public partial class App
     private readonly DispatcherTimer _screenTimer = new() { Interval = TimeSpan.FromSeconds(ScreenTimeStepSeconds) };
     private DateTime _screenTimeLast = DateTime.Now;
     private int _screenTimeUnsaved;
+    private (nint Window, uint Pid) _screenTimeWindow;
+    private (string Name, string Path, string? AppId) _screenTimeApp;
 
     private void InitializeScreenTime()
     {
@@ -36,9 +41,22 @@ public partial class App
         int seconds = (int)Math.Round(Math.Clamp(gap, 0, ScreenTimeStepSeconds * 3));
         ShowScreenTimeSummary(now);
         if (seconds == 0 || IdleFor() >= ScreenTime.IdleAfter) { _screenRunApp = null; return; }
-        var (name, path) = ForegroundApp();
-        if (name.Length == 0) return;
-        string shown = ScreenTime.Display(name);
+        var (name, path) = ForegroundApp(out var window, out var pid);
+        if (name.Length == 0) { _screenTimeWindow = default; return; }
+        if (_screenTimeWindow != (window, pid))
+        {
+            var (exe, appId) = DockAppWindows.WindowApp(window, pid, path);
+            if (DockAppWindows.IsAppFrame(path))
+            {
+                name = (appId is null ? null : AppIdentity.RegisteredName(appId)) ?? Path.GetFileNameWithoutExtension(exe);
+                if (exe == path) exe = "";
+            }
+            _screenTimeApp = (ScreenTime.Display(name), exe, appId);
+            // Retry a window whose app identity is still unavailable.
+            _screenTimeWindow = exe.Length > 0 || appId is not null ? (window, pid) : default;
+        }
+        var (shown, executable, id) = _screenTimeApp;
+        if (shown.Length == 0) return;
         // A new day: the one before joins the history before today's count starts.
         if (Settings.ScreenTimeDate != ScreenTime.DayKey(now))
             Settings.ScreenTimeHistory = ScreenTime.Archive(Settings.ScreenTimeHistory, Settings.ScreenTimeDate, Settings.ScreenTimeApps, Settings.ScreenTimeHours, now);
@@ -46,6 +64,10 @@ public partial class App
         var (date, apps) = ScreenTime.Add(Settings.ScreenTimeDate, Settings.ScreenTimeApps, now, shown, seconds);
         Settings.ScreenTimeDate = date;
         Settings.ScreenTimeApps = apps;
+        if (executable.Length > 0 && !string.Equals(Settings.ScreenTimePaths.GetValueOrDefault(shown), executable, StringComparison.OrdinalIgnoreCase))
+            Settings.ScreenTimePaths = new(Settings.ScreenTimePaths, StringComparer.OrdinalIgnoreCase) { [shown] = executable };
+        if (id is not null && !string.Equals(Settings.ScreenTimeAppIds.GetValueOrDefault(shown), id, StringComparison.OrdinalIgnoreCase))
+            Settings.ScreenTimeAppIds = new(Settings.ScreenTimeAppIds, StringComparer.OrdinalIgnoreCase) { [shown] = id };
         // The extras: a change of app (not the first look after a break), the unbroken stretch in this app, and the site in front.
         bool switched = _screenRunApp is not null && !string.Equals(_screenRunApp, shown, StringComparison.OrdinalIgnoreCase);
         if (_screenRunApp is null || switched) { _screenRunApp = shown; _screenRun = 0; }
@@ -58,10 +80,18 @@ public partial class App
             _screenTimeShownMinutes = minutes;
             foreach (var deck in Decks) deck.ScreenTimeMinuteChanged();
         }
-        if (path.Length > 0 && !Settings.ScreenTimePaths.ContainsKey(shown)) Settings.ScreenTimePaths = new(Settings.ScreenTimePaths, StringComparer.OrdinalIgnoreCase) { [shown] = path };
         if (++_screenTimeUnsaved < ScreenTimeSaveEvery) return;
         _screenTimeUnsaved = 0;
         QueueSave();
+    }
+
+    internal static ImageSource? ScreenTimeIcon(DeckSettings settings, string app)
+    {
+        if (DockAppWindows.AppIdIcon(settings.ScreenTimeAppIds.GetValueOrDefault(app), 64) is { } registered) return registered;
+        if (!settings.ScreenTimePaths.TryGetValue(app, out var path) || DockAppWindows.IsAppFrame(path)) return null;
+        if (DockAppWindows.Icon(path, 64) is { } icon) return icon;
+        ProcessIcons.Prepare(path);
+        return ProcessIcons.For(path);
     }
 
     // Every day's screen time is deleted, today's and the history's.
@@ -72,6 +102,7 @@ public partial class App
         Settings.ScreenTimeHours = [.. new int[24]];
         Settings.ScreenTimeHistory = [];
         Settings.ScreenTimePaths = [];
+        Settings.ScreenTimeAppIds = [];
         Settings.ScreenTimeDetails = [];
         _screenTimeShownMinutes = -1;
         foreach (var deck in Decks) deck.ScreenTimeMinuteChanged();
