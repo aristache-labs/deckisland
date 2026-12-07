@@ -1,7 +1,7 @@
 {
   "apiVersion": 1,
   "apiMinor": 8,
-  "capabilities": ["ui.pages", "ui.activities", "ui.widgets", "ui.settings", "ui.presentation", "ui.commands", "storage.data"],
+  "capabilities": ["ui.pages", "ui.activities", "ui.compact-parts", "ui.widgets", "ui.settings", "ui.presentation", "ui.commands", "storage.data"],
   "id": "timers",
   "name": "计时器",
   "nameEn": "Timers",

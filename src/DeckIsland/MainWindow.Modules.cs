@@ -33,6 +33,9 @@ public partial class MainWindow
         : new(false, 0, false, UI.Accent);
     private static ActivityState NormalizeActivity(ActivityState state)
     { _ = UI.Brush(state.Accent); return state with { Progress = double.IsFinite(state.Progress) ? Math.Clamp(state.Progress, 0, 1) : 0 }; }
+    // The expanded strip repeats the page of a module that shows its own activity controls.
+    private bool ExpandedStripShown => ModuleActivityPresented && _moduleActivity is { } activity
+        && !(SelectedModulePage() is { } selected && selected.ModuleId == activity.ModuleId && selected.Value.ShowsActivityControls);
     internal bool ModuleActivityPresented => !_preview && Settings.Modules.Enabled && !_app.ModulesSkippedForSession && ActivityState.Active;
     // A passive activity offers only a reading (a compact part in BrimDeck's row, which DeckIsland does not place yet); a running
     // task takes the row.
@@ -81,7 +84,7 @@ public partial class MainWindow
 
     private (ModuleViewHost View, double Width, double Height)? CompactContribution(string id, double scale, double maxWidth, double maxHeight)
     {
-        if (!_compactContributions.TryGetValue(id, out var cached) || cached.View.CompactDimensions() is not { } size) return null;
+        if (!_compactContributions.TryGetValue(id, out var cached) || cached.View.CompactAbsent || cached.View.CompactDimensions() is not { } size) return null;
         static bool Valid(double? value) => value is > 0 && double.IsFinite(value.Value);
         if (!Valid(size.Width) && !Valid(size.Height))
         {
@@ -180,7 +183,7 @@ public partial class MainWindow
         bool shown = IsVisible && WindowState != WindowState.Minimized && !IsSuppressed && !_preview && !_poweringOff;
         bool page = shown && _expanded && CurrentPage == DeckPage.Modules && ContentCanvas.Visibility == Visibility.Visible;
         _modulePage?.SetPresented(page);
-        _moduleExpandedView?.SetPresented(page && ModuleActivityPresented);
+        _moduleExpandedView?.SetPresented(page && ExpandedStripShown);
         foreach (var item in _compactContributions.Values)
             item.View.SetPresented(shown && !_expanded && item.View.IsVisible && !ModuleActivityTakesRow);
         _moduleCompactView?.SetPresented(shown && !_expanded && ModuleActivityTakesRow && _moduleCompactView.Parent is not null);
@@ -266,7 +269,7 @@ public partial class MainWindow
         ModulesContent.Margin = new Thickness(header.Side, 0, header.Side, bottom);
         ModulesContent.Children.Clear();
         var stack = new DockPanel { LastChildFill = true };
-        if (ModuleActivityPresented && _moduleActivity is { } activity)
+        if (ExpandedStripShown && _moduleActivity is { } activity)
         {
             if (_moduleExpandedView is null)
                 _moduleExpandedView = new(_app.Modules, activity.ModuleId, ModuleContext, context => activity.Value.CreateView(context, ActivityViewKind.Expanded),

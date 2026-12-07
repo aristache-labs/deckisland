@@ -1,9 +1,11 @@
 // Ported from BrimDeck (MoFeng2223/BrimDeck), renamed for DeckIsland.
+using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using Loc = DeckIsland.ModuleLocalization;
 using UI = DeckIsland.ModuleUi;
 using Soft = DeckIsland.ModuleMotion;
@@ -11,8 +13,9 @@ using PanelTheme = DeckIsland.ModuleTheme;
 
 namespace DeckIsland.Timers;
 
-// A bounded page, not a scrolling form. The small form keeps every value visible and opens
-// one deliberate editing view; larger forms lay out the same editors directly in cards.
+// A bounded page, not a scrolling form: one card with the dial on the left and, on the right, the phase,
+// the mode's content and round controls. Values open one deliberate editing view instead of a stepper grid;
+// everything else lives in Settings → Modules → Timers.
 internal sealed class TimerPageView : Grid, IModuleView
 {
     private readonly TimerWorkspace _workspace;
@@ -22,23 +25,29 @@ internal sealed class TimerPageView : Grid, IModuleView
     private readonly Grid _surface = new(), _leaving = new() { IsHitTestVisible = false };
     private readonly PageHandover _handover;
     private readonly List<RollingStepper> _inputs = [];
+    private readonly List<Button> _presets = [];
+    private readonly List<LapRow> _lapLabels = [];
     private MiniAppsLayout _layout = MiniAppsLayout.For(480, 266);
     private TimerOptions? _renderedOptions;
     private TimerMode? _viewMode;
     private RollingDigitsView? _time;
-    private TextBlock? _state;
-    private ScaleTransform? _progress;
-    private Grid? _body;
+    private TextBlock? _sub, _info, _phase;
+    private TimerRing? _ring;
     private Grid? _lapRecords;
     private TextBlock? _lapPageLabel;
-    private Button? _lapPrevious, _lapNext, _lapButton;
-    private readonly List<TextBlock> _lapLabels = [];
-    private string _lapKey = "";
-    private string _key = "";
-    private int _lapPage;
+    private Button? _lapPrevious, _lapNext;
+    private ModuleControlButton? _lapButton;
+    private Border? _delta;
+    private TextBlock? _cycleLeft;
+    private readonly List<(Border Fill, ScaleTransform Scale, bool Focus)> _cycle = [];
+    private string _infoText = "", _lapKey = "", _key = "";
+    private int _lapPage, _seenCompletion;
+    private long _finishUntil;
+    private const int FinishMilliseconds = 4000;
     private bool _building, _countdownEdit;
     private FieldSpec? _fieldEdit;
-    private sealed record FieldSpec(string Id, string Label, int Value, int Min, int Max, Action<int> Set);
+    private sealed record FieldSpec(string Id, string Label, int Value, int Min, int Max, Action<int> Set, string Short, string Unit);
+    private sealed record LapRow(TextBlock Number, TextBlock Split, TextBlock Total, TextBlock Mark);
 
     internal TimerPageView(TimerWorkspace workspace, FrameworkElement owner, Action showControls, Action openSettings)
     {
@@ -47,6 +56,7 @@ internal sealed class TimerPageView : Grid, IModuleView
         Children.Add(_surface); Children.Add(_leaving); _handover = new(_leaving);
         SizeChanged += (_, _) => SetViewport(ActualWidth, ActualHeight);
         Unloaded += (_, _) => _handover.Drop();
+        _seenCompletion = workspace.Completion;
         workspace.Changed += Update;
     }
     public bool IsAdjusting => _inputs.Any(input => input.IsAdjusting);
@@ -68,6 +78,7 @@ internal sealed class TimerPageView : Grid, IModuleView
     public FrameworkElement Element => this;
     public void Refresh() => Update();
     public void Dispose() { _workspace.Changed -= Update; _handover.Drop(); foreach (var input in _inputs) input.CancelAdjustment(); Children.Clear(); }
+
     internal void Update()
     {
         if (_building) return;
@@ -78,22 +89,8 @@ internal sealed class TimerPageView : Grid, IModuleView
         var mode = timer.Active ? timer.Mode : options.Mode;
         if (_viewMode != mode || timer.Active) { _fieldEdit = null; _countdownEdit = false; }
         else if (_fieldEdit is not null) _fieldEdit = PomodoroSpecs().FirstOrDefault(spec => spec.Id == _fieldEdit.Id);
-        if (!timer.Active && _fieldEdit is null && !_countdownEdit)
-        {
-            var editing = _inputs.FirstOrDefault(input => input.Draft is not null);
-            if (editing is not null && mode == TimerMode.Pomodoro && !_layout.FullFields)
-                _fieldEdit = PomodoroSpecs().FirstOrDefault(spec => Equals(spec.Id, editing.Tag));
-            else if (editing is not null && mode == TimerMode.Countdown && !_layout.CountdownFields) _countdownEdit = true;
-        }
-        string form = mode switch
-        {
-            TimerMode.Pomodoro when !timer.Active => $"{_layout.FullFields}/{_layout.FieldColumns}",
-            TimerMode.Countdown when !timer.Active => $"{_layout.CountdownFields}/{_layout.DetailHeight >= 90}",
-            TimerMode.Stopwatch when timer.Active => $"{_layout.LapRows}/{_layout.DetailHeight < 70}",
-            _ => $"{_layout.DetailHeight < 50}"
-        };
-        string key = $"{mode}/{timer.Status}/{timer.Phase}/{Loc.Language}/{Soft.Enabled}/" +
-            $"{string.Join(',', options.Modes)}/{_layout.SideBySide}/{(_layout.SideBySide ? _layout.HeroHeight >= 120 ? 120 : 0 : _layout.HeroHeight)}/{_layout.Tabs}/{_layout.Gap}/{form}/{_fieldEdit?.Id}/{_countdownEdit}";
+        string key = $"{mode}/{timer.Status}/{timer.Phase}/{Loc.Language}/{Soft.Enabled}/{PanelTheme.Generation}/" +
+            $"{string.Join(',', options.Modes)}/{_layout}/{_fieldEdit?.Id}/{_countdownEdit}";
         // Semantic brushes update in place; defer language/layout reconstruction while an editor owns input or IME.
         if (key != _key && !_inputs.Any(input => input.IsAdjusting))
         {
@@ -101,31 +98,65 @@ internal sealed class TimerPageView : Grid, IModuleView
             var drafts = _inputs.Select(input => (Label: (string)input.Tag, Draft: input.TakeDraft()))
                 .Where(item => item.Draft is not null).ToDictionary(item => item.Label, item => item.Draft!);
             bool hadContent = _surface.Children.Count > 0;
-            _handover.Hold(_surface); _inputs.Clear(); _time = null; _state = null; _progress = null;
-            _lapRecords = null; _lapPageLabel = null; _lapPrevious = _lapNext = _lapButton = null; _lapLabels.Clear(); _lapKey = "";
+            _handover.Hold(_surface); _inputs.Clear(); _presets.Clear(); _time = null; _sub = _info = _phase = null; _ring = null; _delta = null;
+            _lapRecords = null; _lapPageLabel = null; _lapPrevious = _lapNext = null; _lapButton = null; _lapLabels.Clear(); _lapKey = ""; _cycle.Clear(); _cycleLeft = null;
             Build(mode); _viewMode = mode; _key = key;
             foreach (var input in _inputs)
                 if (drafts.TryGetValue((string)input.Tag, out var draft)) input.RestoreDraft(draft);
             _building = false;
             _handover.Release(_surface, hadContent ? Handover.Morph : Handover.None);
         }
-        ArrangeBody();
+        // A phase or countdown just ended: swell the dial once and name what happens next for a few seconds.
+        if (_workspace.Completion != _seenCompletion)
+        {
+            _seenCompletion = _workspace.Completion; _finishUntil = Environment.TickCount64 + FinishMilliseconds; _ring?.Flash();
+        }
+        string accent = AccentFor(timer);
         if (_time is not null)
         {
             _time.Text = timer.Active ? TimerVisuals.Time(timer) : mode switch
             { TimerMode.Countdown => TimerSession.Format(options.CountdownSeconds, true), TimerMode.Pomodoro => TimerSession.Format(options.FocusMinutes * 60), _ => "0:00" };
-            _time.Foreground = UI.Brush(TimerVisuals.Accent(timer));
+            _time.Foreground = UI.Brush(accent);
         }
-        if (_state is not null)
+        if (_sub is not null) _sub.Text = DialCaption(timer, mode);
+        if (_phase is not null)
         {
-            _state.Text = _workspace.SaveWarning.Length > 0 ? _workspace.SaveWarning : timer.Active
-                ? TimerVisuals.PhaseName(timer) + (timer.Status == TimerStatus.Paused ? Loc.T(" · 已暂停", " · Paused") : "")
-                : TimerVisuals.ModeName(mode);
-            _state.ToolTip = _workspace.SaveWarning.Length > 0 ? _workspace.SaveWarning : _state.Text;
+            _phase.Text = !timer.Active ? mode == TimerMode.Pomodoro ? Loc.T("专注", "Focus") : TimerVisuals.ModeName(mode) : TimerVisuals.PhaseName(timer);
+            _phase.Foreground = UI.Brush(accent);
         }
-        if (_progress is not null)
-            ModuleMotion.Animate(_progress, ScaleTransform.ScaleXProperty, timer.Progress, Soft.Enabled && IsVisible, Soft.Quick);
+        _ring?.Set(timer.Active ? TimerVisuals.RingFraction(timer) : mode == TimerMode.Stopwatch ? 0 : 1, accent, timer.Running, !timer.Active);
+        if (_info is not null)
+        {
+            _info.Text = _workspace.SaveWarning.Length > 0 ? _workspace.SaveWarning : _infoText;
+            _info.ToolTip = _info.Text;
+        }
+        foreach (var preset in _presets)
+        {
+            bool chosen = (int)preset.Tag == options.CountdownSeconds;
+            preset.Background = chosen ? UI.Brush(TimerVisuals.Tint(accent, 0x2E)) : Brushes.Transparent;
+            if (chosen) preset.Foreground = UI.Brush(accent); else preset.SetResourceReference(Control.ForegroundProperty, "PanelPrimary");
+        }
         RefreshLaps();
+        RefreshCycle(timer, accent);
+    }
+
+    private static string AccentFor(TimerSession timer) => timer.Active ? TimerVisuals.Accent(timer) : TimerVisuals.ThemeAccent;
+
+    // The small line under the time inside the dial; updated on every tick.
+    private string DialCaption(TimerSession timer, TimerMode mode)
+    {
+        if (!timer.Active) return Loc.T("准备就绪", "Ready");
+        if (Environment.TickCount64 < _finishUntil)
+            return timer.Status == TimerStatus.Completed ? Loc.T("时间到", "Time's up")
+                : timer.Phase == TimerPhase.Focus ? Loc.T("开始专注", "Focus time") : Loc.T("休息一下", "Break time");
+        if (timer.Status == TimerStatus.Paused) return Loc.T("已暂停", "Paused");
+        if (timer.Status == TimerStatus.Completed) return Loc.T("已完成", "Done");
+        if (mode == TimerMode.Pomodoro) return timer.Status == TimerStatus.Waiting ? Loc.T("休息结束", "Break over") : TimerVisuals.SessionOf(timer);
+        if (mode == TimerMode.Countdown) return Loc.T("共 ", "of ") + TimerSession.Format(timer.DurationSeconds);
+        var laps = timer.Laps;
+        if (!timer.Options.StopwatchLaps || laps.Count == 0) return Loc.T("计时中", "Running");
+        double split = timer.ElapsedSeconds - laps[^1].ElapsedSeconds;
+        return Loc.T($"第 {laps.Count + 1} 段 · ", $"Lap {laps.Count + 1} · ") + TimerSession.Format(split);
     }
 
     private void Build(TimerMode mode)
@@ -133,183 +164,552 @@ internal sealed class TimerPageView : Grid, IModuleView
         var root = new Grid(); root.RowDefinitions.Add(new() { Height = new GridLength(_layout.Tabs) });
         root.RowDefinitions.Add(new() { Height = new GridLength(_layout.Gap) }); root.RowDefinitions.Add(new());
         _surface.Children.Add(root);
-        var navigation = new Grid(); navigation.ColumnDefinitions.Add(new()); navigation.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-        var tabs = new StackPanel { Orientation = Orientation.Horizontal };
-        bool editing = _fieldEdit is not null || _countdownEdit;
-        if (editing)
-        {
-            var back = Action(Loc.T("返回", "Back"), FinishEdit, "‹"); back.Height = _layout.Tabs; tabs.Children.Add(back);
-            var title = Label(_fieldEdit?.Label ?? Loc.T("调整倒计时", "Set countdown"), 12);
-            title.Margin = new Thickness(8, 0, 0, 0); tabs.Children.Add(title);
-        }
-        else
-            foreach (var available in _workspace.Options.Modes)
-            {
-                var button = Action(TimerVisuals.ModeName(available), () =>
-                {
-                    if (_workspace.Timer.Active) return;
-                    _workspace.Options.Mode = available; _lapPage = 0; SavePreferences();
-                });
-                button.Background = available == mode ? UI.Brush(UI.FillSelected) : Brushes.Transparent;
-                button.IsEnabled = !_workspace.Timer.Active || available == mode;
-                button.Height = _layout.Tabs; button.Margin = new Thickness(0, 0, 4, 0); tabs.Children.Add(button);
-            }
-        navigation.Children.Add(tabs);
-        root.Children.Add(navigation);
-        _body = new Grid(); SetRow(_body, 2); root.Children.Add(_body);
+        root.Children.Add(Navigation(mode));
+        var body = new Grid(); SetRow(body, 2); root.Children.Add(body);
         if (!_workspace.Options.Modes.Any())
         {
             var empty = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             empty.Children.Add(Label(Loc.T("选择你需要的小组件", "Choose your widgets"), 14));
             empty.Children.Add(Action(Loc.T("打开小程序设置", "Open mini-app settings"), _openSettings));
-            _body.Children.Add(empty); return;
+            body.Children.Add(empty); return;
         }
-        if (editing) { BuildEditor(); return; }
-        _body.ColumnDefinitions.Add(new()); _body.ColumnDefinitions.Add(new()); _body.ColumnDefinitions.Add(new());
-        _body.RowDefinitions.Add(new()); _body.RowDefinitions.Add(new()); _body.RowDefinitions.Add(new());
-        var hero = Hero(mode); _body.Children.Add(hero);
-        var details = new Grid();
-        if (_workspace.Timer.Active) ActiveDetails(details, mode);
-        else if (mode == TimerMode.Pomodoro) PomodoroFields(details);
-        else if (mode == TimerMode.Countdown) Countdown(details);
-        else StopwatchInfo(details);
-        details.Tag = "timer-details"; _body.Children.Add(details);
-        ArrangeBody();
+        var card = new Border { CornerRadius = new CornerRadius(16), Padding = new Thickness(_layout.Pad) };
+        card.SetResourceReference(Border.BackgroundProperty, "PanelFill"); body.Children.Add(card);
+        if (_fieldEdit is not null || _countdownEdit) { card.Child = Editor(); return; }
+        card.Child = _layout.Slim ? SlimStage(mode) : Stage(mode);
     }
 
-    private void ArrangeBody()
+    private FrameworkElement Navigation(TimerMode mode)
     {
-        if (_body is null || _body.ColumnDefinitions.Count == 0) return;
-        var hero = (FrameworkElement)_body.Children[0]; var details = (FrameworkElement)_body.Children[1];
-        if (_layout.SideBySide)
+        var navigation = new Grid(); navigation.ColumnDefinitions.Add(new()); navigation.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        if (_fieldEdit is not null || _countdownEdit)
         {
-            _body.ColumnDefinitions[0].Width = new GridLength(_layout.HeroWidth);
-            _body.ColumnDefinitions[1].Width = new GridLength(_layout.Gap); _body.ColumnDefinitions[2].Width = new GridLength(1, GridUnitType.Star);
-            _body.RowDefinitions[0].Height = new GridLength(1, GridUnitType.Star);
-            _body.RowDefinitions[1].Height = _body.RowDefinitions[2].Height = new GridLength(0);
-            SetColumn(hero, 0); SetRow(hero, 0); SetColumn(details, 2); SetRow(details, 0);
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var back = Action(Loc.T("返回", "Back"), FinishEdit, "‹"); back.Height = _layout.Tabs; row.Children.Add(back);
+            var title = Label(_fieldEdit?.Label ?? Loc.T("设置倒计时", "Set countdown"), 12, "PanelPrimary");
+            title.Margin = new Thickness(8, 0, 0, 0); row.Children.Add(title);
+            navigation.Children.Add(row); return navigation;
         }
-        else
+        // One segmented control; the selected mode is the raised segment.
+        var tabs = new StackPanel { Orientation = Orientation.Horizontal };
+        foreach (var available in _workspace.Options.Modes)
         {
-            _body.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
-            _body.ColumnDefinitions[1].Width = _body.ColumnDefinitions[2].Width = new GridLength(0);
-            _body.RowDefinitions[0].Height = new GridLength(_layout.HeroHeight);
-            _body.RowDefinitions[1].Height = new GridLength(_layout.Gap); _body.RowDefinitions[2].Height = new GridLength(1, GridUnitType.Star);
-            SetColumn(hero, 0); SetRow(hero, 0); SetColumn(details, 0); SetRow(details, 2);
+            var button = Action(TimerVisuals.ModeName(available), () =>
+            {
+                if (_workspace.Timer.Active) return;
+                _workspace.Options.Mode = available; _lapPage = 0; SavePreferences();
+            });
+            button.Background = available == mode ? UI.Brush(UI.FillSelected) : Brushes.Transparent;
+            button.SetResourceReference(Control.ForegroundProperty, available == mode ? "PanelPrimary" : "PanelSecondary");
+            button.IsEnabled = !_workspace.Timer.Active || available == mode;
+            button.Height = _layout.Tabs - 4; tabs.Children.Add(button);
         }
+        var segment = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(2), HorizontalAlignment = HorizontalAlignment.Left, Child = tabs };
+        segment.SetResourceReference(Border.BackgroundProperty, "PanelFill"); navigation.Children.Add(segment);
+        return navigation;
     }
 
-    private Border Hero(TimerMode mode)
+    // Wide enough for a dial: the dial on the left, header / content / controls on the right.
+    private FrameworkElement Stage(TimerMode mode)
     {
         var timer = _workspace.Timer;
+        var stage = new Grid();
+        stage.ColumnDefinitions.Add(new() { Width = new GridLength(_layout.Ring) }); stage.ColumnDefinitions.Add(new() { Width = new GridLength(20) });
+        stage.ColumnDefinitions.Add(new());
+        var center = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+        _time = new RollingDigitsView(_layout.TimeSize) { HorizontalAlignment = HorizontalAlignment.Center };
+        _sub = Label("", _layout.Ring >= 150 ? 12 : 11); _sub.MaxWidth = _layout.Ring * .7; _sub.Margin = new Thickness(0, 2, 0, 0);
+        _sub.HorizontalAlignment = HorizontalAlignment.Center; _sub.TextAlignment = TextAlignment.Center;
+        if (_layout.Ring >= 150)
+        {
+            // The phase the dial is counting, above the time; the session or detail stays below it.
+            _phase = Label("", 13, "PanelPrimary"); _phase.FontWeight = FontWeights.SemiBold; _phase.HorizontalAlignment = HorizontalAlignment.Center;
+            _phase.Margin = new Thickness(0, 0, 0, 2); center.Children.Add(_phase);
+        }
+        center.Children.Add(_time); center.Children.Add(_sub);
+        _ring = new TimerRing(_layout.Ring, Math.Clamp(_layout.Ring * .045, 4, 8), center) { VerticalAlignment = VerticalAlignment.Center };
+        stage.Children.Add(_ring);
+        var column = new Grid(); SetColumn(column, 2); stage.Children.Add(column);
+        column.RowDefinitions.Add(new() { Height = new GridLength(MiniAppsLayout.Header) });
+        column.RowDefinitions.Add(new() { Height = new GridLength(MiniAppsLayout.RowGap) });
+        column.RowDefinitions.Add(new());
+        column.RowDefinitions.Add(new() { Height = new GridLength(MiniAppsLayout.RowGap) });
+        column.RowDefinitions.Add(new() { Height = new GridLength(_layout.Controls) });
+        column.Children.Add(Header(mode));
+        var content = Content(mode); SetRow(content, 2); column.Children.Add(content);
+        var controls = Controls(mode, _layout.Controls); SetRow(controls, 4); column.Children.Add(controls);
+        return stage;
+    }
+
+    // Too short for a dial: mini dial, time, phase and controls share a row; one line of content below.
+    private FrameworkElement SlimStage(TimerMode mode)
+    {
+        var stage = new Grid();
+        stage.RowDefinitions.Add(new() { Height = new GridLength(MiniAppsLayout.SlimRow) });
+        stage.RowDefinitions.Add(new() { Height = new GridLength(_layout.Gap) }); stage.RowDefinitions.Add(new());
         var row = new Grid();
-        bool vertical = _layout.SideBySide && _layout.HeroHeight >= 120;
-        row.ColumnDefinitions.Add(new()); row.ColumnDefinitions.Add(new() { Width = vertical ? new GridLength(0) : GridLength.Auto });
-        if (vertical) { row.RowDefinitions.Add(new()); row.RowDefinitions.Add(new() { Height = GridLength.Auto }); }
-        var timeGroup = new StackPanel { VerticalAlignment = VerticalAlignment.Center,
-            Orientation = _layout.Slim ? Orientation.Horizontal : Orientation.Vertical };
-        _state = Label("", _layout.Slim ? 11 : 12); _state.TextTrimming = TextTrimming.CharacterEllipsis;
-        _time = new RollingDigitsView(_layout.Slim ? 22 : vertical ? 38 : _layout.SideBySide ? 24 : 32) { HorizontalAlignment = HorizontalAlignment.Left };
-        if (_layout.Slim)
-        { timeGroup.Children.Add(_time); _state.Margin = new Thickness(8, 0, 0, 0); timeGroup.Children.Add(_state); }
-        else { timeGroup.Children.Add(_state); timeGroup.Children.Add(_time); }
-        row.Children.Add(timeGroup);
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Right };
-        void Add(string label, Action action, string glyph)
+        foreach (var width in new[] { GridLength.Auto, GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto })
+            row.ColumnDefinitions.Add(new() { Width = width });
+        _ring = new TimerRing(22, 3) { VerticalAlignment = VerticalAlignment.Center }; row.Children.Add(_ring);
+        _time = new RollingDigitsView(_layout.TimeSize) { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 10, 0) };
+        SetColumn(_time, 1); row.Children.Add(_time);
+        var chip = PhaseChip(mode, 10); SetColumn(chip, 2); row.Children.Add(chip);
+        var controls = Controls(mode, MiniAppsLayout.SlimRow); SetColumn(controls, 4); row.Children.Add(controls);
+        stage.Children.Add(row);
+        // With no room for a second line, the row sits in the middle of the card rather than at its top.
+        if (_layout.Content < 22) { stage.RowDefinitions[2].Height = new GridLength(0); stage.RowDefinitions[1].Height = new GridLength(0); stage.VerticalAlignment = VerticalAlignment.Center; }
+        else
         {
-            var button = Action(label, action, _layout.Slim || _layout.SideBySide && !vertical ? glyph : null);
-            button.Margin = new Thickness(3, 0, 0, 0); actions.Children.Add(button);
+            var content = Content(mode); SetRow(content, 2); stage.Children.Add(content);
         }
-        if (timer.Active)
+        return stage;
+    }
+
+    private Border PhaseChip(TimerMode mode, double size = 11)
+    {
+        var timer = _workspace.Timer;
+        string text = !timer.Active ? mode == TimerMode.Pomodoro ? Loc.T("专注", "Focus") : TimerVisuals.ModeName(mode)
+            : TimerVisuals.PhaseName(timer) + (timer.Status == TimerStatus.Completed ? " ✓" : "");
+        return TimerVisuals.Chip(text, AccentFor(timer), timer.Running, size);
+    }
+
+    private FrameworkElement Header(TimerMode mode)
+    {
+        var timer = _workspace.Timer; var o = timer.Active ? timer.Options : _workspace.Options;
+        var header = new Grid(); header.ColumnDefinitions.Add(new() { Width = GridLength.Auto }); header.ColumnDefinitions.Add(new());
+        var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        // With a roomy dial the phase is written inside it, so the header keeps only the session dots.
+        if (_layout.Ring < 150) left.Children.Add(PhaseChip(mode));
+        if (mode == TimerMode.Pomodoro) { var dots = SessionDots(o); if (_layout.Ring >= 150) dots.Margin = new Thickness(0); left.Children.Add(dots); }
+        header.Children.Add(left);
+        if (mode == TimerMode.Stopwatch && timer.Active)
         {
-            if (timer.Status != TimerStatus.Completed)
-                Add(timer.Running ? Loc.T("暂停", "Pause") : timer.Status == TimerStatus.Waiting ? Loc.T("下一轮", "Next focus") : Loc.T("继续", "Resume"),
-                    () => { if (timer.Running) timer.Pause(); else timer.Resume(); }, timer.Running ? "Ⅱ" : "▷");
-            Add(Loc.T("控制条", "Controls"), _showControls, "↗");
-            Add(Loc.T("结束", "End"), timer.Stop, "■");
+            // The latest lap against the one before it, as in a timing tower; RefreshLaps fills it.
+            _delta = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 2, 8, 2), HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed, Child = new TextBlock { FontFamily = UI.PanelFont, FontSize = 11, FontWeight = FontWeights.SemiBold } };
+            SetColumn(_delta, 1); header.Children.Add(_delta); return header;
         }
-        else Add(Loc.T("开始", "Start"), Start, "▷");
-        if (vertical) { SetRow(actions, 1); actions.Margin = new Thickness(0, 8, 0, 0); }
-        else SetColumn(actions, 1);
-        row.Children.Add(actions);
-        // Keep a full-width progress rail in its own fixed row; digit/phase changes cannot move it.
-        var content = new Grid(); content.Children.Add(row);
-        if (timer.Active && mode != TimerMode.Stopwatch)
+        // A running countdown already lists its end time in the facts below.
+        // A running countdown lists its end time in the facts; an idle cycle plan states its own length.
+        _infoText = mode == TimerMode.Countdown && timer.Active || mode == TimerMode.Pomodoro && !timer.Active && CycleShown ? "" : Info(mode, o);
+        _info = Label(_infoText, 11); _info.HorizontalAlignment = HorizontalAlignment.Right; _info.Margin = new Thickness(12, 0, 0, 0);
+        SetColumn(_info, 1); header.Children.Add(_info);
+        return header;
+    }
+
+    private string Info(TimerMode mode, TimerOptions o)
+    {
+        var timer = _workspace.Timer; string min = Loc.T("分", "min");
+        if (mode == TimerMode.Pomodoro)
         {
-            content.RowDefinitions.Add(new()); content.RowDefinitions.Add(new() { Height = new GridLength(2) });
-            var track = new Border { CornerRadius = new CornerRadius(1) }; track.SetResourceReference(Border.BackgroundProperty, "PanelFillSelected");
-            _progress = new ScaleTransform(timer.Progress, 1);
-            track.Child = new Border { Background = UI.Brush(TimerVisuals.Accent(timer)), CornerRadius = new CornerRadius(1), RenderTransform = _progress };
-            SetRow(track, 1); content.Children.Add(track);
+            if (!timer.Active)
+            {
+                int cycle = o.Rounds * o.FocusMinutes + Math.Max(0, o.Rounds - 1) * o.ShortBreakMinutes + o.LongBreakMinutes;
+                return Loc.T("完整一轮 ", "Full cycle ") + (cycle >= 60 ? $"{cycle / 60} {Loc.T("小时", "h")} {cycle % 60:00} {min}" : $"{cycle} {min}");
+            }
+            bool focusing = timer.Phase == TimerPhase.Focus && timer.Status != TimerStatus.Waiting;
+            bool longNext = focusing && (TimerVisuals.CycleDone(timer) + 1) % o.Rounds == 0;
+            string next = !focusing ? $"{Loc.T("专注", "Focus")} · {o.FocusMinutes} {min}"
+                : longNext ? $"{Loc.T("长休息", "Long break")} · {o.LongBreakMinutes} {min}" : $"{Loc.T("短休息", "Short break")} · {o.ShortBreakMinutes} {min}";
+            return Loc.T("接下来 · ", "Up next · ") + next;
         }
-        return Card(content, _layout.Slim ? 2 : 6);
+        if (mode == TimerMode.Countdown)
+            return !timer.Active ? Loc.T("选择时长后开始", "Pick a duration, then start")
+                : timer.Status == TimerStatus.Completed ? Loc.T("计时完成", "Time's up") : timer.Running ? Loc.T("结束于 ", "Ends at ") + EndsAt(timer) : Loc.T("已暂停", "Paused");
+        return o.StopwatchLaps ? Loc.T($"分段已开启 · 最多 {o.StopwatchLapLimit} 段", $"Laps on · up to {o.StopwatchLapLimit}") : Loc.T("分段记录已关闭", "Lap recording off");
+    }
+
+    private static string EndsAt(TimerSession timer) => timer.Running
+        ? DateTime.Now.AddSeconds(timer.RemainingSeconds).ToString("t", CultureInfo.CurrentCulture) : "—";
+
+    private FrameworkElement SessionDots(TimerOptions o)
+    {
+        var timer = _workspace.Timer; string accent = AccentFor(timer);
+        int done = timer.Active ? TimerVisuals.CycleDone(timer) : 0;
+        bool current = timer.Active && timer.Phase == TimerPhase.Focus && timer.Status != TimerStatus.Waiting;
+        var dots = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+        for (int at = 0; at < o.Rounds; at++)
+        {
+            var dot = new Ellipse { Width = 8, Height = 8, Margin = new Thickness(0, 0, 5, 0), Tag = "session-dot" };
+            if (at < done) dot.Fill = UI.Brush(accent);
+            else if (at == done && current) { dot.Fill = UI.Brush(TimerVisuals.Tint(accent)); dot.Stroke = UI.Brush(accent); dot.StrokeThickness = 1.5; }
+            else dot.SetResourceReference(Shape.FillProperty, "PanelTrack");
+            dots.Children.Add(dot);
+        }
+        AutomationProperties.SetName(dots, Loc.T($"本轮已完成 {done}/{o.Rounds}", $"{done} of {o.Rounds} sessions done this cycle"));
+        return dots;
+    }
+
+    private FrameworkElement Controls(TimerMode mode, double size)
+    {
+        var timer = _workspace.Timer; string accent = AccentFor(timer);
+        double small = _layout.Slim ? size : Math.Round(size * .76);
+        var row = new Grid(); row.ColumnDefinitions.Add(new()); row.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        void Add(FrameworkElement button) { button.Margin = new Thickness(buttons.Children.Count == 0 ? 0 : 8, 0, 0, 0); buttons.Children.Add(button); }
+        if (!timer.Active)
+            Add(TimerVisuals.RoundButton(_owner, TimerVisuals.PlayGlyph, Loc.T("开始", "Start"), Start, size, accent));
+        else
+        {
+            if (timer.Status == TimerStatus.Completed)
+                Add(TimerVisuals.RoundButton(_owner, TimerVisuals.ResetGlyph, Loc.T("重新开始", "Restart"), () => { timer.Stop(); Start(); }, size, accent));
+            else
+            {
+                var (glyph, label) = timer.Running ? (TimerVisuals.PauseGlyph, Loc.T("暂停", "Pause"))
+                    : timer.Status == TimerStatus.Waiting ? (TimerVisuals.PlayGlyph, Loc.T("下一轮", "Next focus")) : (TimerVisuals.PlayGlyph, Loc.T("继续", "Resume"));
+                Add(TimerVisuals.RoundButton(_owner, glyph, label, () => { if (timer.Running) timer.Pause(); else timer.Resume(); }, size, accent));
+            }
+            if (mode == TimerMode.Stopwatch)
+            {
+                if (timer.Options.StopwatchLaps)
+                {
+                    _lapButton = TimerVisuals.RoundButton(_owner, TimerVisuals.LapGlyph, Loc.T("计次", "Lap"), () => { _lapPage = 0; timer.Lap(); }, small, accent);
+                    _lapButton.IsEnabled = timer.CanLap; Add(_lapButton);
+                }
+                if (!_layout.Slim) Add(TimerVisuals.RoundButton(_owner, TimerVisuals.ResetGlyph, Loc.T("重置", "Reset"), () => { _lapPage = 0; timer.ResetStopwatch(); }, small));
+            }
+            Add(TimerVisuals.RoundButton(_owner, TimerVisuals.StopGlyph, Loc.T("结束", "End"), timer.Stop, small));
+        }
+        row.Children.Add(buttons);
+        if (mode == TimerMode.Pomodoro && timer.Active && !_layout.Slim)
+        {
+            // Skip sits apart from play/pause on the right, so it is not pressed by accident.
+            string next = timer.Phase == TimerPhase.Focus && timer.Status != TimerStatus.Waiting ? Loc.T("跳到休息", "Skip to break") : Loc.T("跳到专注", "Skip to focus");
+            var skip = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var words = Label(next, 11); words.Margin = new Thickness(0, 0, 8, 0); skip.Children.Add(words);
+            skip.Children.Add(TimerVisuals.RoundButton(_owner, TimerVisuals.NextGlyph, next, timer.Skip, small));
+            SetColumn(skip, 1); row.Children.Add(skip);
+        }
+        if (mode == TimerMode.Stopwatch && timer.Active && !_layout.Slim)
+        {
+            var pager = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var previous = _lapPrevious = Action(Loc.T("较新记录", "Newer laps"), () => { _lapPage--; Update(); }, "‹");
+            var next = _lapNext = Action(Loc.T("较早记录", "Older laps"), () => { _lapPage++; Update(); }, "›");
+            foreach (var button in new[] { previous, next }) { button.Height = 26; button.Width = 26; button.Padding = new Thickness(0); }
+            _lapPageLabel = Label("1/1", 10); _lapPageLabel.Margin = new Thickness(4, 0, 4, 0);
+            pager.Children.Add(previous); pager.Children.Add(_lapPageLabel); pager.Children.Add(next);
+            SetColumn(pager, 1); row.Children.Add(pager);
+        }
+        return row;
+    }
+
+    private FrameworkElement Content(TimerMode mode)
+    {
+        var timer = _workspace.Timer; var o = timer.Active ? timer.Options : _workspace.Options; string min = Loc.T("分", "min");
+        if (_layout.Slim && (mode != TimerMode.Stopwatch || !timer.Active))
+        {
+            // One line: the same choices as the wide card, as compact links.
+            if (!timer.Active && mode == TimerMode.Pomodoro) return ChipRow(PomodoroSpecs().Select(spec => ($"{spec.Short} {spec.Value}", spec.Label, (Action)(() => { _fieldEdit = spec; Update(); }))));
+            if (!timer.Active && mode == TimerMode.Countdown) return CountdownChoices(true);
+            var line = Label(Info(mode, o), 11); line.HorizontalAlignment = HorizontalAlignment.Left; return line;
+        }
+        if (!timer.Active) return mode switch
+        {
+            TimerMode.Pomodoro => WithCycle(ValueChips(PomodoroSpecs().Select(spec => (spec.Short, $"{spec.Value} {spec.Unit}", spec.Label, (Action)(() => { _fieldEdit = spec; Update(); })))), o),
+            TimerMode.Countdown => CountdownChoices(false),
+            _ => ValueChips([(Loc.T("分段记录", "Laps"), o.StopwatchLaps ? Loc.T("开启", "On") : Loc.T("关闭", "Off"), Loc.T("在设置中修改", "Change in Settings"), _openSettings),
+                (Loc.T("记录上限", "Lap limit"), o.StopwatchLapLimit.ToString(), Loc.T("在设置中修改", "Change in Settings"), _openSettings),
+                (Loc.T("精度", "Precision"), o.StopwatchHundredths ? "0.01 s" : "1 s", Loc.T("在设置中修改", "Change in Settings"), _openSettings)])
+        };
+        if (mode == TimerMode.Pomodoro && CycleShown) return WithCycle(Facts((Loc.T("已完成", "Completed"), timer.CompletedFocus.ToString()), (Loc.T("本阶段结束", "Phase ends"), EndsAt(timer)),
+                (Loc.T("休息", "Breaks"), $"{o.ShortBreakMinutes} / {o.LongBreakMinutes} {min}")), o);
+        return mode switch
+        {
+            TimerMode.Pomodoro => Facts((Loc.T("已完成", "Completed"), timer.CompletedFocus.ToString()), (Loc.T("本阶段结束", "Phase ends"), EndsAt(timer)),
+                (Loc.T("休息", "Breaks"), $"{o.ShortBreakMinutes} / {o.LongBreakMinutes} {min}")),
+            TimerMode.Countdown => Facts((Loc.T("总时长", "Duration"), TimerSession.Format(o.CountdownSeconds)), (Loc.T("结束于", "Ends at"), EndsAt(timer)),
+                (Loc.T("状态", "Status"), timer.Status == TimerStatus.Completed ? Loc.T("已完成", "Done") : timer.Running ? Loc.T("进行中", "Running") : Loc.T("已暂停", "Paused"))),
+            _ => LapTable()
+        };
+    }
+
+    // Tall cards show the whole cycle as a bar of phases sized by their minutes; short ones skip it.
+    private bool CycleShown => !_layout.Slim && _layout.Content >= 96;
+    private FrameworkElement WithCycle(FrameworkElement top, TimerOptions o)
+    {
+        if (!CycleShown) return top;
+        var grid = new Grid(); grid.RowDefinitions.Add(new() { Height = GridLength.Auto }); grid.RowDefinitions.Add(new());
+        top.VerticalAlignment = VerticalAlignment.Top; grid.Children.Add(top);
+        // The plan sits in the middle of the room left, so the column reads as evenly spaced bands.
+        var plan = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; SetRow(plan, 1); grid.Children.Add(plan);
+        var caption = new Grid(); caption.ColumnDefinitions.Add(new()); caption.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        var name = Label(_workspace.Timer.Active ? Loc.T("本轮进度", "Cycle progress") : Loc.T("本轮计划", "Cycle plan"), 10, "PanelTertiary"); name.HorizontalAlignment = HorizontalAlignment.Left;
+        _cycleLeft = Label("", 11); _cycleLeft.HorizontalAlignment = HorizontalAlignment.Right; SetColumn(_cycleLeft, 1);
+        caption.Children.Add(name); caption.Children.Add(_cycleLeft); plan.Children.Add(caption);
+        var bar = new Grid { Height = 8, Margin = new Thickness(-1.5, 6, -1.5, 0) };
+        foreach (var (phase, minutes) in CycleSegments(o))
+        {
+            bar.ColumnDefinitions.Add(new() { Width = new GridLength(Math.Max(1, minutes), GridUnitType.Star) });
+            var cell = new Grid { Margin = new Thickness(1.5, 0, 1.5, 0) }; SetColumn(cell, bar.ColumnDefinitions.Count - 1);
+            var track = new Border { CornerRadius = new CornerRadius(4) }; track.SetResourceReference(Border.BackgroundProperty, "PanelTrack");
+            var scale = new ScaleTransform(0, 1);
+            var fill = new Border { CornerRadius = new CornerRadius(4), RenderTransform = scale, RenderTransformOrigin = new Point(0, .5) };
+            cell.Children.Add(track); cell.Children.Add(fill); bar.Children.Add(cell);
+            _cycle.Add((fill, scale, phase == TimerPhase.Focus));
+        }
+        plan.Children.Add(bar);
+        var legend = Label(Loc.T($"{o.Rounds} 轮专注 · 中间短休息 · 最后长休息", $"{o.Rounds} focus sessions · short breaks between · long break to finish"), 10, "PanelTertiary");
+        legend.HorizontalAlignment = HorizontalAlignment.Left; legend.Margin = new Thickness(0, 6, 0, 0); plan.Children.Add(legend);
+        return grid;
+    }
+    private static List<(TimerPhase Phase, int Minutes)> CycleSegments(TimerOptions o) => Enumerable.Range(0, Math.Max(1, o.Rounds))
+        .SelectMany(at => new[] { (TimerPhase.Focus, o.FocusMinutes), at < o.Rounds - 1 ? (TimerPhase.ShortBreak, o.ShortBreakMinutes) : (TimerPhase.LongBreak, o.LongBreakMinutes) }).ToList();
+    // Per tick: finished phases full, the current one filled to its progress, later ones empty.
+    private void RefreshCycle(TimerSession timer, string accent)
+    {
+        if (_cycle.Count == 0) return;
+        var o = timer.Active ? timer.Options : _workspace.Options; var segments = CycleSegments(o); string min = Loc.T("分", "min");
+        if (!timer.Active)
+        {
+            // The plan: focus blocks in a soft accent, breaks as gaps of track.
+            foreach (var (fill, scale, focus) in _cycle) { fill.Background = UI.Brush(TimerVisuals.Tint(accent, 0x66)); scale.ScaleX = focus ? 1 : 0; }
+            int total = segments.Sum(segment => segment.Minutes);
+            if (_cycleLeft is not null) _cycleLeft.Text = Loc.T("完整一轮 ", "Full cycle ") + (total >= 60 ? $"{total / 60} {Loc.T("小时", "h")} {total % 60:00} {min}" : $"{total} {min}");
+            return;
+        }
+        int done = TimerVisuals.CycleDone(timer);
+        bool focusing = timer.Phase == TimerPhase.Focus && timer.Status != TimerStatus.Waiting;
+        int at = Math.Clamp(focusing ? 2 * done : 2 * done - 1, 0, _cycle.Count - 1);
+        double part = timer.Status == TimerStatus.Waiting ? 1 : timer.Progress;
+        for (int i = 0; i < _cycle.Count; i++)
+        {
+            var (fill, scale, focus) = _cycle[i];
+            fill.Background = UI.Brush(focus ? accent : TimerVisuals.Tint(accent, 0x99));
+            scale.ScaleX = i < at ? 1 : i == at ? part : 0;
+        }
+        double left = (timer.Status == TimerStatus.Waiting ? 0 : timer.RemainingSeconds) + segments.Skip(at + 1).Sum(segment => segment.Minutes * 60.0);
+        if (_cycleLeft is not null)
+            _cycleLeft.Text = Loc.T("剩余 ", "Left ") + TimerSession.Format(left) + (timer.Running ? Loc.T(" · 结束于 ", " · ends ") + DateTime.Now.AddSeconds(left).ToString("t", CultureInfo.CurrentCulture) : "");
+    }
+
+    // Value chips: a quiet label over the value; each opens its editor (or Settings).
+    private FrameworkElement ValueChips(IEnumerable<(string Label, string Value, string Name, Action Open)> items)
+    {
+        var list = items.ToList();
+        var grid = new UniformGrid { Rows = 1, Columns = list.Count, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var (label, value, name, open) in list) grid.Children.Add(Outlined(Action(name, open), Pair(label, value)));
+        return grid;
+    }
+    // A quiet label with its value: stacked when there is room, on one line when the card is short.
+    // Chips and facts share it, so idle and running pages keep the same rhythm.
+    private StackPanel Pair(string label, string value)
+    {
+        bool inline = _layout.Content < 40;
+        var pair = new StackPanel { Orientation = inline ? Orientation.Horizontal : Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+        var caption = Label(label, inline ? 11 : 10, "PanelTertiary"); caption.HorizontalAlignment = HorizontalAlignment.Left; caption.VerticalAlignment = VerticalAlignment.Center;
+        var figure = Label(value, inline ? 12 : _layout.Content < 48 ? 13 : _layout.Content >= 140 ? 18 : 15, "PanelPrimary"); figure.HorizontalAlignment = HorizontalAlignment.Left;
+        figure.FontWeight = FontWeights.SemiBold; figure.VerticalAlignment = VerticalAlignment.Center; caption.TextTrimming = TextTrimming.CharacterEllipsis;
+        if (inline) figure.Margin = new Thickness(6, 0, 0, 0);
+        pair.Children.Add(caption); pair.Children.Add(figure); return pair;
+    }
+    private FrameworkElement ChipRow(IEnumerable<(string Text, string Name, Action Open)> items)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var (text, name, open) in items)
+        {
+            var button = Outlined(Action(name, open), Label(text, 11, "PanelPrimary")); button.Height = 22; button.Padding = new Thickness(8, 0, 8, 0);
+            button.HorizontalAlignment = HorizontalAlignment.Left; row.Children.Add(button);
+        }
+        return row;
+    }
+    private Button Outlined(Button button, UIElement content)
+    {
+        double air = _layout.Content < 40 ? 3 : _layout.Content < 48 ? 2 : _layout.Content >= 140 ? 9 : 5;
+        button.Content = content; button.Height = double.NaN; button.Padding = new Thickness(10, air, 10, air); button.Margin = new Thickness(0, 0, 6, 0);
+        button.HorizontalAlignment = HorizontalAlignment.Stretch; button.HorizontalContentAlignment = HorizontalAlignment.Left;
+        button.SetResourceReference(Control.BorderBrushProperty, "PanelTrack"); return button;
+    }
+
+    private FrameworkElement CountdownChoices(bool compact)
+    {
+        var o = _workspace.Options;
+        var row = new Grid { VerticalAlignment = VerticalAlignment.Center }; row.ColumnDefinitions.Add(new() { Width = GridLength.Auto }); row.ColumnDefinitions.Add(new());
+        UIElement durationContent;
+        if (compact) durationContent = Label(TimerSession.Format(o.CountdownSeconds, true), 11, "PanelPrimary");
+        else
+        {
+            var stack = new StackPanel();
+            var caption = Label(Loc.T("时长", "Duration"), 10, "PanelTertiary"); caption.HorizontalAlignment = HorizontalAlignment.Left;
+            var figure = Label(TimerSession.Format(o.CountdownSeconds, true), _layout.Content < 48 ? 13 : 15, "PanelPrimary"); figure.HorizontalAlignment = HorizontalAlignment.Left; figure.FontWeight = FontWeights.SemiBold;
+            stack.Children.Add(caption); stack.Children.Add(figure); durationContent = stack;
+        }
+        var duration = Outlined(Action(Loc.T("设置时长", "Set duration"), () => { _countdownEdit = true; Update(); }), durationContent);
+        if (compact) { duration.Height = 22; duration.Padding = new Thickness(8, 0, 8, 0); }
+        else duration.MinWidth = 96;
+        row.Children.Add(duration);
+        var presets = new UniformGrid { Rows = 1, Columns = 4, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
+        foreach (int minutes in new[] { 1, 5, 10, 25 })
+        {
+            var button = Action($"{minutes} " + Loc.T("分", "min"), () =>
+            {
+                _workspace.Options.CountdownSeconds = minutes * 60; SavePreferences();
+            });
+            // Tag holds the preset's seconds; Update marks the one matching the current duration.
+            button.Height = compact ? 22 : 30; button.Padding = new Thickness(6, 0, 6, 0); button.Margin = new Thickness(0, 0, 4, 0); button.Tag = minutes * 60;
+            button.HorizontalAlignment = HorizontalAlignment.Stretch; button.SetResourceReference(Control.BorderBrushProperty, "PanelTrack");
+            presets.Children.Add(button); _presets.Add(button);
+        }
+        SetColumn(presets, 1); row.Children.Add(presets);
+        return row;
+    }
+
+    // Label-over-value facts in one row, the shared read-only summary of a running timer.
+    private UniformGrid Facts(params (string Label, string Value)[] facts)
+    {
+        var grid = new UniformGrid { Columns = facts.Length, Rows = 1, VerticalAlignment = VerticalAlignment.Center };
+        // The same tile as the idle chips, filled instead of outlined because it is read-only.
+        double air = _layout.Content < 40 ? 3 : _layout.Content < 48 ? 2 : _layout.Content >= 140 ? 9 : 5;
+        foreach (var (label, value) in facts)
+        {
+            var tile = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(10, air, 10, air), Margin = new Thickness(0, 0, 6, 0), Child = Pair(label, value) };
+            tile.SetResourceReference(Border.BackgroundProperty, "PanelFillSelected"); grid.Children.Add(tile);
+        }
+        return grid;
+    }
+
+    private Grid LapGrid()
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new() { Width = new GridLength(34) }); grid.ColumnDefinitions.Add(new()); grid.ColumnDefinitions.Add(new());
+        grid.ColumnDefinitions.Add(new() { Width = new GridLength(58) });
+        return grid;
+    }
+    private TextBlock Cell(Grid grid, int row, int column, double size, string resource)
+    {
+        var cell = Label("", size, resource); cell.HorizontalAlignment = column == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        SetRow(cell, row); SetColumn(cell, column); grid.Children.Add(cell); return cell;
+    }
+    private FrameworkElement LapTable()
+    {
+        int rows = _layout.LapRows;
+        var table = new Grid { VerticalAlignment = VerticalAlignment.Top };
+        table.RowDefinitions.Add(new() { Height = GridLength.Auto }); table.RowDefinitions.Add(new());
+        if (_layout.LapHeader)
+        {
+            var titles = LapGrid(); titles.Height = 20;
+            Cell(titles, 0, 0, 10, "PanelTertiary").Text = "#";
+            Cell(titles, 0, 1, 10, "PanelTertiary").Text = Loc.T("分段", "Split");
+            Cell(titles, 0, 2, 10, "PanelTertiary").Text = Loc.T("累计", "Total");
+            var rule = new Border { BorderThickness = new Thickness(0, 0, 0, 1), Child = titles };
+            rule.SetResourceReference(Border.BorderBrushProperty, "PanelTrack"); table.Children.Add(rule);
+        }
+        var records = _lapRecords = LapGrid(); SetRow(records, 1);
+        for (int at = 0; at < rows; at++)
+        {
+            records.RowDefinitions.Add(new() { Height = new GridLength(22) });
+            _lapLabels.Add(new(Cell(records, at, 0, 11, "PanelTertiary"), Cell(records, at, 1, 12, "PanelPrimary"),
+                Cell(records, at, 2, 12, "PanelSecondary"), Cell(records, at, 3, 10, "PanelTertiary")));
+        }
+        table.Children.Add(records);
+        return table;
+    }
+
+    private void RefreshLaps()
+    {
+        if (_lapRecords is null) return;
+        var timer = _workspace.Timer; var options = timer.Options; var laps = timer.Laps;
+        int pages = MiniAppsLayout.PageCount(laps.Count, _lapLabels.Count);
+        _lapPage = Math.Clamp(_lapPage, 0, pages - 1);
+        if (_lapButton is not null) _lapButton.IsEnabled = timer.CanLap;
+        string key = $"{laps.Count}/{_lapPage}/{options.StopwatchHundredths}/{PanelTheme.Generation}";
+        if (_lapKey == key) return;
+        bool animate = _lapKey.Length > 0; _lapKey = key;
+        if (_lapPageLabel is not null)
+        {
+            _lapPageLabel.Text = $"{_lapPage + 1}/{pages}";
+            _lapPageLabel.ToolTip = Loc.T($"共 {laps.Count} 条，最多 {options.StopwatchLapLimit} 条", $"{laps.Count} laps, limit {options.StopwatchLapLimit}");
+        }
+        if (_lapPrevious is not null) _lapPrevious.IsEnabled = _lapPage > 0;
+        if (_lapNext is not null) _lapNext.IsEnabled = _lapPage < pages - 1;
+        string Format(double seconds) => options.StopwatchHundredths ? TimerVisuals.LapTime(seconds) : TimerSession.Format(seconds);
+        // Fastest and slowest splits, once there are enough laps for the comparison to mean something.
+        int fastest = -1, slowest = -1;
+        if (laps.Count >= 3)
+        {
+            fastest = slowest = 0;
+            for (int i = 1; i < laps.Count; i++)
+            {
+                if (laps[i].SplitSeconds < laps[fastest].SplitSeconds) fastest = i;
+                if (laps[i].SplitSeconds > laps[slowest].SplitSeconds) slowest = i;
+            }
+            if (laps[slowest].SplitSeconds <= laps[fastest].SplitSeconds) slowest = -1;
+        }
+        var shown = laps.Reverse().Skip(_lapPage * _lapLabels.Count).Take(_lapLabels.Count).ToArray();
+        for (int at = 0; at < _lapLabels.Count; at++)
+        {
+            var row = _lapLabels[at];
+            if (at < shown.Length)
+            {
+                var item = shown[at]; int index = item.Number - 1;
+                row.Number.Text = $"{item.Number:00}"; row.Split.Text = Format(item.SplitSeconds); row.Total.Text = Format(item.ElapsedSeconds);
+                bool best = index == fastest, slow = index == slowest;
+                row.Mark.Text = best ? Loc.T("最快", "Fastest") : slow ? Loc.T("最慢", "Slowest") : "";
+                if (best || slow) { var brush = UI.Brush(best ? TimerVisuals.Faster : TimerVisuals.Slower); row.Mark.Foreground = brush; row.Split.Foreground = brush; }
+                else { row.Mark.SetResourceReference(TextBlock.ForegroundProperty, "PanelTertiary"); row.Split.SetResourceReference(TextBlock.ForegroundProperty, "PanelPrimary"); }
+                string description = Loc.T($"第 {item.Number} 段，分段 {Format(item.SplitSeconds)}，累计 {Format(item.ElapsedSeconds)}", $"Lap {item.Number}, split {Format(item.SplitSeconds)}, total {Format(item.ElapsedSeconds)}")
+                    + (row.Mark.Text.Length > 0 ? ", " + row.Mark.Text : "");
+                SetColumnSpan(row.Number, 1); row.Number.ToolTip = row.Split.ToolTip = row.Total.ToolTip = description; AutomationProperties.SetName(row.Number, description);
+            }
+            else
+            {
+                // The empty-state message spans the row; it is not a lap number.
+                row.Number.Text = at == 0 ? options.StopwatchLaps ? Loc.T("尚无分段 · 点 + 计次", "No laps yet · press + to record one") : Loc.T("分段记录已关闭", "Lap recording off") : "";
+                row.Split.Text = row.Total.Text = row.Mark.Text = ""; SetColumnSpan(row.Number, 4);
+                AutomationProperties.SetName(row.Number, row.Number.Text); row.Number.ToolTip = row.Number.Text; row.Split.ToolTip = row.Total.ToolTip = null;
+            }
+        }
+        if (_delta is { Child: TextBlock deltaText })
+        {
+            if (laps.Count >= 2)
+            {
+                double change = laps[^1].SplitSeconds - laps[^2].SplitSeconds, size = Math.Abs(change);
+                string accent = change <= 0 ? TimerVisuals.Faster : TimerVisuals.Slower;
+                deltaText.Text = (change <= 0 ? "−" : "+") + (size < 60 ? size.ToString("0.00", CultureInfo.CurrentCulture) + " s" : TimerSession.Format(size));
+                deltaText.Foreground = UI.Brush(accent); _delta.Background = UI.Brush(TimerVisuals.Tint(accent, 0x26)); _delta.Visibility = Visibility.Visible;
+                string words = change <= 0 ? Loc.T("比上一段快", "faster than the previous lap") : Loc.T("比上一段慢", "slower than the previous lap");
+                _delta.ToolTip = deltaText.Text + " " + words; AutomationProperties.SetName(_delta, (string)_delta.ToolTip);
+            }
+            else _delta.Visibility = Visibility.Collapsed;
+        }
+        // Keep buttons and the running clock in place; only the changed record area brightens.
+        if (animate && IsVisible) PageHandover.Brighten(_lapRecords);
     }
 
     private FieldSpec[] PomodoroSpecs()
     {
-        var o = _workspace.Options;
-        return [new("focus", Loc.T("专注 · 分钟", "Focus · min"), o.FocusMinutes, 1, 180, value => _workspace.Options.FocusMinutes = value),
-            new("short", Loc.T("短休息 · 分钟", "Short break · min"), o.ShortBreakMinutes, 1, 60, value => _workspace.Options.ShortBreakMinutes = value),
-            new("long", Loc.T("长休息 · 分钟", "Long break · min"), o.LongBreakMinutes, 1, 120, value => _workspace.Options.LongBreakMinutes = value),
-            new("rounds", Loc.T("长休息间隔 · 轮", "Sessions per long break"), o.Rounds, 1, 12, value => _workspace.Options.Rounds = value)];
+        var o = _workspace.Options; string min = Loc.T("分", "min");
+        return [new("focus", Loc.T("专注时长", "Focus length"), o.FocusMinutes, 1, 180, value => _workspace.Options.FocusMinutes = value, Loc.T("专注", "Focus"), min),
+            new("short", Loc.T("短休息", "Short break"), o.ShortBreakMinutes, 1, 60, value => _workspace.Options.ShortBreakMinutes = value, Loc.T("短休息", "Short break"), min),
+            new("long", Loc.T("长休息", "Long break"), o.LongBreakMinutes, 1, 120, value => _workspace.Options.LongBreakMinutes = value, Loc.T("长休息", "Long break"), min),
+            new("rounds", Loc.T("长休息间隔", "Sessions per long break"), o.Rounds, 1, 12, value => _workspace.Options.Rounds = value, Loc.T("长休息间隔", "Long after"), Loc.T("轮", "sessions"))];
     }
-    private void PomodoroFields(Grid host)
+
+    // One deliberate editing view: the value, its unit and Done, in place of the card.
+    private FrameworkElement Editor()
     {
-        var fields = new UniformGrid { Columns = _layout.FullFields ? _layout.FieldColumns : 4 };
-        double cellHeight = _layout.DetailHeight / (_layout.FullFields && _layout.FieldColumns == 2 ? 2 : 1);
-        foreach (var spec in PomodoroSpecs())
+        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        double height = Math.Min(42, _layout.DetailHeight);
+        if (_countdownEdit) row.Children.Add(CountdownInputs(height));
+        else if (_fieldEdit is { } spec)
         {
-            FrameworkElement content;
-            if (_layout.FullFields)
-            {
-                var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-                stack.Children.Add(Label(spec.Label, 11));
-                var input = Input(spec); input.Fit(128, cellHeight < 62 ? 30 : 38);
-                input.HorizontalAlignment = HorizontalAlignment.Center; stack.Children.Add(input); content = stack;
-            }
-            else
-            {
-                var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-                string shortLabel = spec.Max == 12 ? Loc.T("间隔 · 轮", "Every · rounds") : spec.Label;
-                // Compact labels retain the unit; the complete label remains the accessible name and tooltip.
-                shortLabel = shortLabel.Replace("分钟", "分").Replace("Short break", "Short").Replace("Long break", "Long");
-                stack.Children.Add(Label(shortLabel, 10)); stack.Children.Add(Label(spec.Value.ToString(), 16, "PanelPrimary"));
-                content = Action(spec.Label, () => { _fieldEdit = spec; Update(); });
-                ((Button)content).Content = stack; ((Button)content).Height = double.NaN;
-                ((Button)content).HorizontalAlignment = HorizontalAlignment.Stretch;
-                ((Button)content).Padding = new Thickness(2, 0, 2, 0);
-            }
-            var card = Card(content, _layout.FullFields ? 3 : 0); card.Margin = new Thickness(2);
-            fields.Children.Add(card);
+            var input = Input(spec); input.Fit(160, height); row.Children.Add(input);
+            var unit = Label(spec.Unit, 12, "PanelTertiary"); unit.Margin = new Thickness(10, 0, 0, 0); row.Children.Add(unit);
         }
-        host.Children.Add(fields);
+        var done = TimerVisuals.RoundButton(_owner, "M 6,12.5 L 10.5,17 L 18,7.5", Loc.T("完成", "Done"), FinishEdit, Math.Min(36, height), TimerVisuals.ThemeAccent);
+        done.Margin = new Thickness(16, 0, 0, 0); row.Children.Add(done);
+        return row;
     }
-    private void Countdown(Grid host)
-    {
-        if (!_layout.CountdownFields)
-        {
-            var row = new Grid(); row.ColumnDefinitions.Add(new()); row.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-            row.Children.Add(Presets()); var edit = Action(Loc.T("调整时长", "Set duration"), () => { _countdownEdit = true; Update(); });
-            SetColumn(edit, 1); row.Children.Add(edit); host.Children.Add(row); return;
-        }
-        host.RowDefinitions.Add(new());
-        bool presets = _layout.DetailHeight >= 90;
-        host.RowDefinitions.Add(new() { Height = new GridLength(presets ? 30 : 0) });
-        host.Children.Add(CountdownInputs());
-        if (presets) { var row = Presets(); SetRow(row, 1); host.Children.Add(row); }
-    }
-    private FrameworkElement CountdownInputs()
+    private FrameworkElement CountdownInputs(double height)
     {
         var options = _workspace.Options;
-        var fields = new UniformGrid { Columns = 3 };
-        foreach (var (label, value, max) in new[] { (Loc.T("小时", "Hours"), options.CountdownSeconds / 3600, 99),
-            (Loc.T("分钟", "Minutes"), options.CountdownSeconds / 60 % 60, 59), (Loc.T("秒", "Seconds"), options.CountdownSeconds % 60, 59) })
+        var fields = new StackPanel { Orientation = Orientation.Horizontal };
+        double width = Math.Clamp((_layout.DetailWidth - 120) / 3 - 36, 72, 110);
+        foreach (var (label, unit, value, max) in new[] { (Loc.T("小时", "Hours"), Loc.T("时", "h"), options.CountdownSeconds / 3600, 99),
+            (Loc.T("分钟", "Minutes"), Loc.T("分", "min"), options.CountdownSeconds / 60 % 60, 59), (Loc.T("秒", "Seconds"), Loc.T("秒", "sec"), options.CountdownSeconds % 60, 59) })
         {
-            var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            stack.Children.Add(Label(label, 11));
-            var input = new RollingStepper(_owner, label, value, 0, max) { Tag = "duration-" + _inputs.Count }; input.Fit(112, 32);
-            input.HorizontalAlignment = HorizontalAlignment.Center; stack.Children.Add(input); _inputs.Add(input);
+            var input = new RollingStepper(_owner, label, value, 0, max) { Tag = "duration-" + _inputs.Count }; input.Fit(width, Math.Min(36, height));
+            fields.Children.Add(input); _inputs.Add(input);
+            var suffix = Label(unit, 11, "PanelTertiary"); suffix.Margin = new Thickness(6, 0, 14, 0); suffix.ToolTip = label; fields.Children.Add(suffix);
             input.ValueChanged += _ =>
             {
                 if (_inputs.Count != 3) return;
@@ -317,135 +717,8 @@ internal sealed class TimerPageView : Grid, IModuleView
                 if (total == 0) { _inputs[2].SetValue(1, false); total = 1; }
                 _workspace.Options.CountdownSeconds = total; SavePreferences();
             };
-            var card = Card(stack, 3); card.Margin = new Thickness(2); fields.Children.Add(card);
         }
         return fields;
-    }
-    private FrameworkElement Presets()
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        foreach (int minutes in new[] { 1, 5, 10, 25 })
-        {
-            var button = Action($"{minutes} " + Loc.T("分", "min"), () =>
-            {
-                _workspace.Options.CountdownSeconds = minutes * 60;
-                if (_inputs.Count == 3) { _inputs[0].SetValue(0, false); _inputs[1].SetValue(minutes, false); _inputs[2].SetValue(0, false); }
-                SavePreferences();
-            });
-            button.Height = 26; button.Padding = new Thickness(7, 0, 7, 0); row.Children.Add(button);
-        }
-        return row;
-    }
-    private void StopwatchInfo(Grid host)
-    {
-        var options = _workspace.Options;
-        var stats = new UniformGrid { Columns = 2 };
-        stats.Children.Add(Stat(Loc.T("分段记录", "Lap recording"), options.StopwatchLaps ? Loc.T("已开启", "On") : Loc.T("已关闭", "Off")));
-        stats.Children.Add(Stat(Loc.T("记录上限", "Lap limit"), options.StopwatchLapLimit.ToString()));
-        host.Children.Add(stats);
-    }
-
-    private void ActiveDetails(Grid host, TimerMode mode)
-    {
-        var timer = _workspace.Timer; var o = timer.Options;
-        if (mode == TimerMode.Stopwatch) { LapRecords(host, o); return; }
-        var stats = new UniformGrid { Columns = mode == TimerMode.Pomodoro ? 4 : 2 };
-        if (mode == TimerMode.Pomodoro)
-        {
-            stats.Children.Add(Stat(Loc.T("已完成 · 轮", "Completed"), timer.CompletedFocus.ToString(), 4));
-            stats.Children.Add(Stat(Loc.T("专注 · 分钟", "Focus · min"), o.FocusMinutes.ToString(), 4));
-            stats.Children.Add(Stat(Loc.T("休息 · 分钟", "Breaks · min"), $"{o.ShortBreakMinutes} / {o.LongBreakMinutes}", 4));
-            stats.Children.Add(Stat(Loc.T("长休息间隔", "Long break every"), o.Rounds + Loc.T(" 轮", " sessions"), 4));
-        }
-        else
-        {
-            stats.Children.Add(Stat(Loc.T("总时长", "Duration"), TimerSession.Format(o.CountdownSeconds)));
-            stats.Children.Add(Stat(Loc.T("计时状态", "Status"), timer.Status == TimerStatus.Completed ? Loc.T("已完成", "Completed") : timer.Running ? Loc.T("进行中", "Running") : Loc.T("已暂停", "Paused")));
-        }
-        host.Children.Add(stats);
-    }
-    private void LapRecords(Grid host, TimerOptions options)
-    {
-        var timer = _workspace.Timer; int rows = _layout.LapRows;
-        int pages = MiniAppsLayout.PageCount(timer.Laps.Count, rows); _lapPage = Math.Clamp(_lapPage, 0, pages - 1);
-        bool slim = _layout.DetailHeight < 70;
-        var card = new Grid(); card.ColumnDefinitions.Add(new()); card.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-        if (!slim) { card.RowDefinitions.Add(new() { Height = new GridLength(26) }); card.RowDefinitions.Add(new()); }
-        var tools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        if (options.StopwatchLaps)
-        {
-            var lap = _lapButton = Action(Loc.T("计次", "Lap"), () => { _lapPage = 0; timer.Lap(); }, slim ? "+" : null);
-            lap.IsEnabled = timer.CanLap; lap.Height = 24; tools.Children.Add(lap);
-        }
-        var reset = Action(Loc.T("重置", "Reset"), () => { _lapPage = 0; timer.ResetStopwatch(); }, slim ? "↺" : null);
-        reset.Height = 24; tools.Children.Add(reset); card.Children.Add(tools);
-        var pager = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        var previous = _lapPrevious = Action(Loc.T("较新记录", "Newer laps"), () => { _lapPage--; Update(); }, "‹"); previous.IsEnabled = _lapPage > 0;
-        var next = _lapNext = Action(Loc.T("较早记录", "Older laps"), () => { _lapPage++; Update(); }, "›"); next.IsEnabled = _lapPage < pages - 1;
-        foreach (var button in new[] { previous, next }) { button.Height = 24; button.Width = 24; button.Padding = new Thickness(0); }
-        _lapPageLabel = Label($"{_lapPage + 1}/{pages}", 10);
-        pager.Children.Add(previous); pager.Children.Add(_lapPageLabel); pager.Children.Add(next);
-        SetColumn(pager, 1); card.Children.Add(pager);
-        var records = _lapRecords = new Grid();
-        for (int at = 0; at < rows; at++)
-        {
-            records.RowDefinitions.Add(new() { Height = new GridLength(slim ? 26 : 22) });
-            var record = Label("", slim ? 11 : 12);
-            SetRow(record, at); records.Children.Add(record); _lapLabels.Add(record);
-        }
-        if (slim)
-        {
-            // One record and its navigation share a row, so even the minimum panel keeps every action accessible.
-            tools.HorizontalAlignment = HorizontalAlignment.Left;
-            records.Margin = new Thickness(68, 0, 0, 0); records.HorizontalAlignment = HorizontalAlignment.Center;
-        }
-        else { SetRow(records, 1); SetColumnSpan(records, 2); }
-        card.Children.Add(records); host.Children.Add(Card(card, 3));
-    }
-
-    private void RefreshLaps()
-    {
-        if (_lapRecords is null || _lapPageLabel is null || _lapPrevious is null || _lapNext is null) return;
-        var timer = _workspace.Timer; var options = timer.Options;
-        int pages = MiniAppsLayout.PageCount(timer.Laps.Count, _lapLabels.Count);
-        _lapPage = Math.Clamp(_lapPage, 0, pages - 1);
-        if (_lapButton is not null) _lapButton.IsEnabled = timer.CanLap;
-        string key = $"{timer.Laps.Count}/{_lapPage}/{options.StopwatchHundredths}";
-        if (_lapKey == key) return;
-        bool animate = _lapKey.Length > 0; _lapKey = key;
-        _lapPageLabel.Text = $"{_lapPage + 1}/{pages}";
-        _lapPageLabel.ToolTip = Loc.T($"共 {timer.Laps.Count} 条，最多 {options.StopwatchLapLimit} 条", $"{timer.Laps.Count} laps, limit {options.StopwatchLapLimit}");
-        _lapPrevious.IsEnabled = _lapPage > 0; _lapNext.IsEnabled = _lapPage < pages - 1;
-        var records = timer.Laps.Reverse().Skip(_lapPage * _lapLabels.Count).Take(_lapLabels.Count).ToArray();
-        string Format(double seconds) => options.StopwatchHundredths ? TimerVisuals.LapTime(seconds) : TimerSession.Format(seconds);
-        for (int at = 0; at < _lapLabels.Count; at++)
-        {
-            var label = _lapLabels[at]; label.Visibility = Visibility.Visible;
-            if (at < records.Length)
-            {
-                var item = records[at]; label.Text = $"{item.Number:00}     {Format(item.SplitSeconds)}     {Format(item.ElapsedSeconds)}";
-                string description = Loc.T($"第 {item.Number} 段，分段 {Format(item.SplitSeconds)}，累计 {Format(item.ElapsedSeconds)}", $"Lap {item.Number}, split {Format(item.SplitSeconds)}, total {Format(item.ElapsedSeconds)}");
-                label.ToolTip = description; AutomationProperties.SetName(label, description);
-            }
-            else
-            {
-                label.Text = at == 0 ? options.StopwatchLaps ? Loc.T("尚无分段", "No laps yet") : Loc.T("分段记录已关闭", "Lap recording off") : "";
-                AutomationProperties.SetName(label, ""); label.ToolTip = label.Text;
-            }
-        }
-        // Keep buttons and the running clock in place; only the changed record area brightens.
-        if (animate && IsVisible) PageHandover.Brighten(_lapRecords);
-    }
-
-    private void BuildEditor()
-    {
-        if (_body is null) return;
-        if (_countdownEdit) { _body.Children.Add(CountdownInputs()); return; }
-        if (_fieldEdit is not { } spec) return;
-        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        var input = Input(spec); input.Fit(160, 42); row.Children.Add(input);
-        var done = Action(Loc.T("完成", "Done"), FinishEdit); done.Margin = new Thickness(12, 0, 0, 0); row.Children.Add(done);
-        _body.Children.Add(Card(row, 4));
     }
     private void FinishEdit()
     {
@@ -485,25 +758,12 @@ internal sealed class TimerPageView : Grid, IModuleView
     {
         var button = TimerVisuals.Button(_owner, glyph ?? label, action, label);
         button.Height = 30; button.Padding = new Thickness(glyph is null ? 9 : 7, 0, glyph is null ? 9 : 7, 0);
+        button.Background = Brushes.Transparent;
         return button;
     }
     private static TextBlock Label(string text, double size, string resource = "PanelSecondary")
     {
         var label = TimerVisuals.Text(text, size, resource); label.TextTrimming = TextTrimming.CharacterEllipsis;
         label.ToolTip = text; return label;
-    }
-    private Border Stat(string label, string value, int columns = 2)
-    {
-        var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        stack.Children.Add(Label(label, _layout.DetailHeight < 50 ? 10 : 11));
-        double cellWidth = _layout.DetailWidth / columns;
-        double size = Math.Clamp((cellWidth - 16) / Math.Max(1, value.Length * .65), 12, _layout.DetailHeight < 50 ? 14 : 20);
-        stack.Children.Add(Label(value, size, "PanelPrimary"));
-        var card = Card(stack, _layout.DetailHeight < 50 ? 0 : 4); card.Margin = new Thickness(2); return card;
-    }
-    private static Border Card(UIElement content, double padding)
-    {
-        var card = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(padding), Child = content };
-        card.SetResourceReference(Border.BackgroundProperty, "PanelFill"); return card;
     }
 }

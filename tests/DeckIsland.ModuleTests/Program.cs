@@ -286,16 +286,45 @@ internal static partial class Program
         foreach (string theme in new[] { "dark", "light" })
         {
             PanelTheme.Use(new DeckSettings { PanelTheme = theme });
+            timer.Timer.Stop(); timer.Timer.Start(TimerMode.Pomodoro, timer.Options); timer.Timer.Skip();
+            Check($"{theme} skip ends focus into a counted break", timer.Timer.Phase == TimerPhase.ShortBreak && timer.Timer.CompletedFocus == 1 && timer.Timer.Running);
+            timer.Timer.Skip(); Check($"{theme} skip ends a break into focus", timer.Timer.Phase == TimerPhase.Focus && timer.Timer.CompletedFocus == 1 && timer.Timer.Running);
+            // Every mode, idle and running, at the wide panel, the compact panel and the one-row minimum.
             foreach (var mode in Enum.GetValues<TimerMode>())
-            {
-                timer.Timer.Stop(); timer.Options.Mode = mode;
-                using var page = new TimerPageView(timer, owner, () => { }, () => { });
-                page.SetViewport(496, 246); Render(page, new Size(520, 270), $"{theme}-{mode}.png");
-                Check($"{theme} {mode} settings render", !Descendants(page).OfType<ScrollViewer>().Any());
-            }
+                foreach (bool running in new[] { false, true })
+                {
+                    timer.Timer.Stop(); timer.Options.Mode = mode;
+                    if (running) { timer.Timer.Start(mode, timer.Options); if (mode == TimerMode.Stopwatch) for (int lap = 0; lap < 3; lap++) timer.Timer.Lap(); }
+                    using var page = new TimerPageView(timer, owner, () => { }, () => { });
+                    foreach (var size in new[] { new Size(760, 370), new Size(800, 250), new Size(830, 170), new Size(560, 190), new Size(400, 100) })
+                    {
+                        page.SetViewport(size.Width, size.Height); Render(page, size, $"{theme}-{mode}-{(running ? "running" : "idle")}-{size.Width}x{size.Height}.png");
+                        Check($"{theme} {mode} {(running ? "running" : "idle")} {size} stays bounded", page.DesiredSize.Width <= size.Width + .1 && page.DesiredSize.Height <= size.Height + .1
+                            && !Descendants(page).OfType<ScrollViewer>().Any());
+                    }
+                    page.SetViewport(800, 250); page.Measure(new Size(800, 250)); page.Arrange(new Rect(0, 0, 800, 250)); page.UpdateLayout();
+                    var texts = Descendants(page).OfType<TextBlock>().Select(t => t.Text).ToList();
+                    if (mode == TimerMode.Pomodoro)
+                        Check($"{theme} Pomodoro shows one dot per session", Descendants(page).OfType<System.Windows.Shapes.Ellipse>().Count(e => Equals(e.Tag, "session-dot")) == timer.Options.Rounds);
+                    if (mode == TimerMode.Stopwatch && running)
+                    {
+                        Check($"{theme} lap table lists the newest lap first", texts.FirstOrDefault(t => t is "01" or "02" or "03") == "03");
+                        Check($"{theme} fastest lap is marked in words", texts.Count(t => t is "Fastest" or "最快") == 1);
+                    }
+                    if (!running) Check($"{theme} {mode} idle page has no stepper grid", !Descendants(page).OfType<RollingStepper>().Any());
+                }
+            timer.Timer.Stop();
             timer.Timer.Start(TimerMode.Countdown, timer.Options);
             using var expanded = new TimerActivityView(timer, viewContext, ActivityViewKind.Expanded); expanded.SetViewport(320, 76, 18);
             Render(expanded, new Size(320, 76), theme + "-controls.png");
+            foreach (var readout in new[] { TimerMode.Stopwatch, TimerMode.Countdown })
+            {
+                timer.Timer.Stop(); timer.Timer.Start(readout, timer.Options);
+                using var view = new TimerActivityView(timer, viewContext, ActivityViewKind.Expanded); view.SetViewport(320, 76, 18);
+                Render(view, new Size(320, 76), $"{theme}-controls-{readout}.png");
+                Check($"{theme} {readout} controls use the calm readout", Descendants(view).Any(d => d is StopwatchReadout or CountdownTiles && ((UIElement)d).Visibility == Visibility.Visible));
+            }
+            timer.Timer.Stop(); timer.Timer.Start(TimerMode.Countdown, timer.Options);
             using var compact = new TimerActivityView(timer, viewContext, ActivityViewKind.Compact); compact.SetViewport(190, 32, 1);
             Render(compact, new Size(232, 40), theme + "-compact.png");
         }
