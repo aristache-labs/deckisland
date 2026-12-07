@@ -182,8 +182,8 @@ public partial class MainWindow
 
     // While a notice covers the island, the island itself is not drawn (see IslandNotice.Present and Finish). A notice that has
     // gone back into the island (reveal) leaves it without content; the island's own content then fades back in.
-    private bool _islandCovered, _compactFaded;
-    internal void SetIslandCovered(bool covered, bool reveal = false, bool instantReveal = false)
+    private bool _islandCovered;
+    internal void SetIslandCovered(bool covered, bool reveal = false)
     {
         _islandCovered = covered;
         HoverZone.Visibility = covered ? Visibility.Hidden : Visibility.Visible;
@@ -193,41 +193,19 @@ public partial class MainWindow
         if (_fitAfterNotice) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, FitCompactToContent);
         if (!_compactFaded) return;
         _compactFaded = false;
-        bool fade = reveal && !instantReveal && Soft.Enabled && !_expanded && !_poweringOff && !BootHoldsPointer;
+        bool fade = reveal && Soft.Enabled && !_expanded && !_poweringOff && !BootHoldsPointer;
         if (fade) Animate(Compact, OpacityProperty, 1, IslandNotice.FadeIn, new Track(0, 1), Soft.Out);
         else SetImmediate(Compact, OpacityProperty, 1d);
     }
 
-    internal System.Windows.Media.Imaging.BitmapSource? CaptureCompactSnapshot(double dpi)
-    {
-        if (_expanded || _poweringOff || BootHoldsPointer || Collapsed.Style == CompactStyle.Line
-            || Compact.Visibility != Visibility.Visible || Island.ActualWidth <= 0 || Island.ActualHeight <= 0 || !(dpi > 0))
-            return null;
-        double prevCompact = Compact.Opacity;
-        try
-        {
-            SetImmediate(Compact, OpacityProperty, 1d);
-            IslandContent.UpdateLayout();
-            int pxW = Math.Max(1, (int)Math.Ceiling(Island.ActualWidth * dpi));
-            int pxH = Math.Max(1, (int)Math.Ceiling(Island.ActualHeight * dpi));
-            var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(pxW, pxH, 96 * dpi, 96 * dpi, PixelFormats.Pbgra32);
-            bmp.Render(IslandContent);
-            bmp.Freeze();
-            return bmp;
-        }
-        finally
-        {
-            SetImmediate(Compact, OpacityProperty, prevCompact);
-        }
-    }
-
     // The island's own content fades out before a notice takes the island, so the notice's words come in after it rather than over
     // it; done follows once it has gone (at once when nothing fades: the indicator has no content, an open panel, no animations).
-    internal void FadeIslandContent(Action done, int durationMs = IslandNotice.FadeOut)
+    private bool _compactFaded;
+    internal void FadeIslandContent(Action done)
     {
         if (_expanded || _poweringOff || BootHoldsPointer || !Soft.Enabled || Compact.Visibility != Visibility.Visible || Collapsed.Style == CompactStyle.Line) { done(); return; }
         _compactFaded = true;
-        Animate(Compact, OpacityProperty, 0, Math.Max(1, durationMs), new Track(0, 1), Soft.InOut, done);
+        Animate(Compact, OpacityProperty, 0, IslandNotice.FadeOut, new Track(0, 1), Soft.InOut, done);
     }
 
     // While a notice shows on the island the island keeps its width (FitCompactToContent).

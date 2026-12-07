@@ -40,15 +40,11 @@ Each notice shows on the island at one level. The levels are fixed:
 | Level | What shows |
 |---|---|
 | 0 · Silent | Only the notices page; nothing on the island |
-| Subtle | Brief notices from DeckIsland itself (track changes, clipboard, quota and device batteries), plug-ins and `-l plain`. Its motion (None / Rebound) and display time can be set under Settings › Notices › General; with Rebound on, the notch or capsule pinches slightly and springs to the notice's width. The indicator still lights up once. |
-| Flash | Used by apps' notices. Settings › Notices › General lets you choose Motion (None / Liquid / Rebound) and toggle Glow independently (Rebound combines cleanly with Glow), alongside display time and sound. On the indicator the glow is its breathing bloom. |
-| Stay | Used by calls, ringing alarms, event reminders and approvals waiting for you. Supports None or Liquid motion with Glow and sound until handled or the longest stay ends, playing again about every 3 seconds. The glow can be set to another color. |
+| 1 · Plain | The island keeps its shape; only its content is replaced by the notice's words, over the whole island or the place of one part of the collapsed island. The indicator, which has no room for words, lights up once |
+| 2 · Flash | Used by apps' notices. The island shows the words and its edge flashes |
+| 3 · Stay | Used by calls, ringing alarms, event reminders and approvals waiting for you. As Flash, and it stays until it is handled or its longest stay is over, playing again about every 3 seconds |
 
-With an app's "Island" switch off on the "Apps" page, its notices only go to the notice history and do not show on the island.
-
-How Subtle, Flash and Stay notices look is set under Settings › Notices › General: Subtle's motion (None or Rebound) and display time, Flash's motion (None, Liquid or Rebound), Glow switch, glow color, display time (0.5 seconds or 1 to 10 seconds, 3 by default) and sound, and Stay's motion (None or Liquid), Glow, longest stay (10 seconds to 3 minutes, 1 minute by default) and sound. "Send a sample" beside each section sends a sample notice. The app's icon always shows left of the words, or the sender's picture when a message has one.
-
-With animations off or in high contrast, notices show their text without motion.
+How Flash and Stay look is set under Settings › Notices › General: how long Flash shows (0.5 seconds, or 1 to 10 seconds; 3 by default), the effect (**Glow**, **Liquid** or **Glow + liquid**), the glow color and the sound, and Stay's longest stay (10 seconds to 3 minutes, 1 minute by default). "Send a sample" beside each level sends a sample notice. With animations off (DeckIsland's setting or Windows' own) or in high contrast, a notice only shows its words.
 
 A notice that stays ends when you click it, rest the pointer on it so the notices page opens, or open the panel; when its source no longer has it (cleared from Windows' notification center, closed by its sender); or when its longest stay is over. It then stays on the notices page.
 
