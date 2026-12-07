@@ -84,8 +84,10 @@ public sealed partial class SettingsWindow
     private readonly Dictionary<string, (double X, DateTime Pressed)> _segmentPresses = [];
 
     // The selected option's fill is one shared highlight that slides between options.
-    private Border SegmentBorder(FrameworkElement content)
+    private Border SegmentBorder(FrameworkElement content, bool slide = true)
     {
+        var frame = new Border { Background = UI.Brush(Inset), CornerRadius = new CornerRadius(7), Padding = new Thickness(3), Margin = new Thickness(0, 4, 0, 4) };
+        if (!slide) { frame.Child = content; return frame; }
         var options = ((Panel)content).Children.OfType<RadioButton>().ToList();
         string group = options.FirstOrDefault()?.GroupName ?? "";
         var move = new TranslateTransform();
@@ -126,12 +128,13 @@ public sealed partial class SettingsWindow
         // The first size pass places the highlight (and may start a continued slide); later passes only follow resizes.
         host.Loaded += (_, _) => { if (highlight.Visibility != Visibility.Visible) Place(false); };
         host.SizeChanged += (_, _) => { if (move.HasAnimatedProperties) return; Place(false); };
-        return new Border { Child = host, Background = UI.Brush(Inset), CornerRadius = new CornerRadius(7), Padding = new Thickness(3), Margin = new Thickness(0, 4, 0, 4) };
+        frame.Child = host;
+        return frame;
     }
 
     // A slider and its framed number. With steps, the slider moves through those values (not evenly apart) and a typed number
     // takes the nearest of them; without, through whole numbers from min to max by tick (as BrimDeck's).
-    private (Slider Slider, Border Number) NumericControls(string title, double value, double min, double max, double tick, string unit, Action<double> changed, double[]? steps = null)
+    private (Slider Slider, Border Number, Action<double> Refresh) NumericControls(string title, double value, double min, double max, double tick, string unit, Action<double> changed, double[]? steps = null)
     {
         // The slider's position of a number, and the number of a position.
         double Position(double number) => steps is null ? Math.Clamp(Math.Round(number),min,max) : Array.IndexOf(steps,steps.MinBy(step=>Math.Abs(step-number)));
@@ -155,7 +158,14 @@ public sealed partial class SettingsWindow
             if(Math.Abs(slider.Value-next)<.01) { input.Text=Shown(next);return; }
             slider.Value=next;
         }
-        slider.ValueChanged+=(_,_)=>{input.Text=Shown(slider.Value);changed(Number(slider.Value));};
+        bool refreshing = false;
+        slider.ValueChanged+=(_,_)=>{input.Text=Shown(slider.Value);if (!refreshing) changed(Number(slider.Value));};
+        void Refresh(double number)
+        {
+            refreshing = true;
+            try { slider.Value = Position(number); input.Text = Shown(slider.Value); }
+            finally { refreshing = false; }
+        }
         void Commit()
         {
             if(double.TryParse(input.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var number)&&double.IsFinite(number))Move(Position(number));
@@ -164,12 +174,16 @@ public sealed partial class SettingsWindow
         minus.Click+=(_,_)=>Move(slider.Value-tick);plus.Click+=(_,_)=>Move(slider.Value+tick);
         input.LostKeyboardFocus+=(_,_)=>Commit();
         input.KeyDown+=(_,e)=>{if(e.Key==Key.Enter){Commit();e.Handled=true;}if(e.Key==Key.Escape){input.Text=Shown(slider.Value);e.Handled=true;}};
-        return(slider,chip);
+        return(slider,chip,Refresh);
     }
     private FrameworkElement Dimension(string title, double value, double min, double max, Action<double> changed, string unit = "DIP", double tick = 10)
+        => Dimension(title, value, min, max, changed, out _, unit, tick);
+
+    private FrameworkElement Dimension(string title, double value, double min, double max, Action<double> changed, out Action<double> refresh, string unit = "DIP", double tick = 10)
     {
         var panel=new StackPanel();
         var controls=NumericControls(title,value,min,max,tick,unit,changed);
+        refresh = controls.Refresh;
         KeepPreview(controls.Slider); KeepPreview(controls.Number);
         var head=new DockPanel();DockPanel.SetDock(controls.Number,Dock.Right);head.Children.Add(controls.Number);
         var label=TextLine(title,13,TextPrimary);label.VerticalAlignment=VerticalAlignment.Center;head.Children.Add(label);panel.Children.Add(head);

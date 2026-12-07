@@ -757,8 +757,8 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         var (width, height) = DeckPages.Size(S, page);
         var (minWidth, maxWidth, minHeight, maxHeight) = DeckPages.Limits(S, page);
         var dimensions = new Grid { Margin = new Thickness(0, 8, 0, 0) }; dimensions.ColumnDefinitions.Add(new()); dimensions.ColumnDefinitions.Add(new());
-        var wide = Dimension(Loc.T("宽度", "Width"), width, minWidth, maxWidth, value => Resize(s => DeckPages.SetSize(s, page, value, DeckPages.Size(s, page).Height), page));
-        var tall = Dimension(Loc.T("高度", "Height"), height, minHeight, maxHeight, value => Resize(s => DeckPages.SetSize(s, page, DeckPages.Size(s, page).Width, value), page));
+        var wide = Dimension(Loc.T("宽度", "Width"), width, minWidth, maxWidth, value => Resize(s => DeckPages.SetSize(s, page, value, DeckPages.Size(s, page).Height), page), out var refreshWidth);
+        var tall = Dimension(Loc.T("高度", "Height"), height, minHeight, maxHeight, value => Resize(s => DeckPages.SetSize(s, page, DeckPages.Size(s, page).Width, value), page), out var refreshHeight);
         wide.Margin = new Thickness(0, 0, 20, 0); tall.Margin = new Thickness(20, 0, 0, 0); Grid.SetColumn(tall, 1);
         dimensions.Children.Add(wide); dimensions.Children.Add(tall);
         Target.Children.Add(dimensions);
@@ -768,7 +768,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             var (presetWidth, presetHeight) = Quick(page, size);
             var choice = new RadioButton { Style = (Style)FindResource("SettingsSegment"), Content = PanelSizes.Name(size), GroupName = "QuickSize" + page, IsChecked = (width, height) == (presetWidth, presetHeight) };
             AutomationProperties.SetName(choice, Loc.T(name + "快捷尺寸 ", name + " quick size ") + PanelSizes.Name(size));
-            choice.Checked += (_, _) => { Resize(s => DeckPages.SetSize(s, page, presetWidth, presetHeight), page); ShowPage(2); };
+            choice.Checked += (_, _) => ApplyQuickSize(refreshWidth, refreshHeight, s => DeckPages.SetSize(s, page, presetWidth, presetHeight), page);
             sizes.Children.Add(choice);
         }
         QuickSizeRow(sizes);
@@ -782,20 +782,34 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     private void QuickSizeRow(UniformGrid sizes)
     {
         Target.Children.Add(new Border { Height = 1, Background = UI.Brush(_palette.RowDivider), Margin = new Thickness(0, 20, 0, 0) });
-        Target.Children.Add(QuickRow(Loc.T("快捷尺寸", "Quick sizes"), sizes));
+        foreach (RadioButton choice in sizes.Children)
+            choice.Style = (Style)FindResource("SettingsQuickSize");
+        Target.Children.Add(QuickRow(Loc.T("快捷尺寸", "Quick sizes"), sizes, slide: false));
+    }
+
+    private void ApplyQuickSize(Action<double> refreshWidth, Action<double> refreshHeight, Action<DeckSettings> edit, DeckPage page = DeckPage.Usage)
+    {
+        // Let the radio group settle before applying the preset and synchronizing the visible inputs.
+        Dispatcher.BeginInvoke(() =>
+        {
+            Resize(edit, page);
+            var (width, height) = DeckPages.Size(S, page);
+            refreshWidth(width);
+            refreshHeight(height);
+        });
     }
     // A row of quick choices, as "快捷尺寸": labels inside an open row are set lighter than the row's own title.
-    private Grid QuickRow(string title, UniformGrid choices)
+    private Grid QuickRow(string title, UniformGrid choices, bool slide = true)
     {
-        var row = Row(title, SegmentBorder(choices));
+        var row = Row(title, SegmentBorder(choices, slide));
         if (row.Children[0] is StackPanel { Children: [TextBlock label, ..] }) label.FontWeight = FontWeights.Normal;
         return row;
     }
     private void UsageSizes()
     {
         var dimensions=new Grid { Margin=new Thickness(0,8,0,0) }; dimensions.ColumnDefinitions.Add(new()); dimensions.ColumnDefinitions.Add(new());
-        var width=Dimension(Loc.T("宽度", "Width"),S.Width,S.MinimumWidth,1200,value=>Resize(s=>{s.Width=value;s.QuickSize=null;})); width.Margin=new Thickness(0,0,20,0); dimensions.Children.Add(width);
-        var height=Dimension(Loc.T("高度", "Height"),S.Height,140,400,value=>Resize(s=>{s.Height=value;s.QuickSize=null;})); height.Margin=new Thickness(20,0,0,0); Grid.SetColumn(height,1); dimensions.Children.Add(height);
+        var width=Dimension(Loc.T("宽度", "Width"),S.Width,S.MinimumWidth,1200,value=>Resize(s=>{s.Width=value;s.QuickSize=null;}), out var refreshWidth); width.Margin=new Thickness(0,0,20,0); dimensions.Children.Add(width);
+        var height=Dimension(Loc.T("高度", "Height"),S.Height,140,400,value=>Resize(s=>{s.Height=value;s.QuickSize=null;}), out var refreshHeight); height.Margin=new Thickness(20,0,0,0); Grid.SetColumn(height,1); dimensions.Children.Add(height);
         Target.Children.Add(dimensions);
         // Quick sizes are computed from the enabled application count so each lands on one of the panel's typography tiers;
         // the segment that matches the current width and height is shown as selected.
@@ -807,7 +821,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
                 IsChecked = S.QuickSize is { } quick ? quick == size : (S.Width, S.Height) == (presetWidth, presetHeight) };
             AutomationProperties.SetName(choice, Loc.T("快捷尺寸 ", "Quick size ") + PanelSizes.Name(size));
             // The chosen size is written once; removing or adding applications later leaves it untouched.
-            choice.Checked += (_, _) => { Resize(s => { s.Width = presetWidth; s.Height = presetHeight; s.QuickSize = size; }); ShowPage(2); };
+            choice.Checked += (_, _) => ApplyQuickSize(refreshWidth, refreshHeight, s => { s.Width = presetWidth; s.Height = presetHeight; s.QuickSize = size; });
             sizes.Children.Add(choice);
         }
         QuickSizeRow(sizes);

@@ -632,7 +632,7 @@ public sealed partial class SettingsWindow
     {
         var shown = TextLine(text(steps.MinBy(step => Math.Abs(step - value))), 12.5, TextPrimary);
         shown.VerticalAlignment = VerticalAlignment.Center; shown.MinWidth = 56; shown.Margin = new Thickness(12, 0, 0, 0);
-        var (slider, _) = NumericControls(title, value, 0, 0, 1, "", number => { shown.Text = text(number); changed(number); }, steps);
+        var (slider, _, _) = NumericControls(title, value, 0, 0, 1, "", number => { shown.Text = text(number); changed(number); }, steps);
         slider.Width = LookSliderWidth; slider.VerticalAlignment = VerticalAlignment.Center;
         var line = new StackPanel { Orientation = Orientation.Horizontal };
         line.Children.Add(slider); line.Children.Add(shown);
