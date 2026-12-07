@@ -34,11 +34,9 @@ internal sealed partial class DockWindow
     private ScreenTimeExtra? ScreenExtra(DateOnly day) =>
         _app.Settings.ScreenTimeDetails.GetValueOrDefault(ScreenTime.DayKey(day.ToDateTime(TimeOnly.MinValue)));
 
-    private string? ScreenPath(string app) => _app.Settings.ScreenTimePaths.GetValueOrDefault(app);
-
     private FrameworkElement ScreenAppIcon(string app, double size)
     {
-        if (ScreenPath(app) is { } path && DockAppWindows.Icon(path, 64) is { } image)
+        if (App.ScreenTimeIcon(_app.Settings, app) is { } image)
         {
             var picture = new Image { Source = image, Width = size, Height = size };
             RenderOptions.SetBitmapScalingMode(picture, BitmapScalingMode.HighQuality);
@@ -91,10 +89,21 @@ internal sealed partial class DockWindow
         DockPanel.SetDock(badge, System.Windows.Controls.Dock.Left);
         DockPanel.SetDock(spark, System.Windows.Controls.Dock.Right);
         row.Children.Add(badge); row.Children.Add(spark); row.Children.Add(text);
-        badge.Child = pinned is null ? ScreenWatch(tile * 0.6, Accent) : ScreenAppIcon(pinned, tile * 0.56);
+        if (pinned is null) badge.Child = ScreenWatch(tile * 0.6, Accent);
+        (string? Id, string? Path) iconSource = default;
         string shown = "";
         return (row, () =>
         {
+            if (pinned is not null)
+            {
+                var settings = _app.Settings;
+                var current = (settings.ScreenTimeAppIds.GetValueOrDefault(pinned), settings.ScreenTimePaths.GetValueOrDefault(pinned));
+                if (badge.Child is null || current != iconSource)
+                {
+                    iconSource = current;
+                    badge.Child = ScreenAppIcon(pinned, tile * 0.56);
+                }
+            }
             var today = DateOnly.FromDateTime(DateTime.Now);
             var apps = ScreenApps(today);
             int seconds = pinned is null ? ScreenTime.Total(apps) : apps.FirstOrDefault(pair => string.Equals(pair.Key, pinned, StringComparison.OrdinalIgnoreCase)).Value;

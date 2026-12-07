@@ -54,14 +54,7 @@ internal static partial class DockAppWindows
             if (pid == own) continue;
             var exe = AppIdentity.ImagePath((int)pid);
             if (exe.Length == 0) continue;
-            // Store apps run inside ApplicationFrameHost; the app is the process of one of its child windows.
-            string? appId;
-            if (exe.EndsWith(@"\ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase))
-            {
-                if (StoreAppExe(window, pid) is { } real) exe = real;
-                appId = AppIdentity.WindowId(window);
-            }
-            else appId = AppIdentity.PackagedId(pid);
+            (exe, var appId) = WindowApp(window, pid, exe);
             string key = (appId is null ? exe : AppsFolder + appId).ToLowerInvariant();
             found.Add(new DockWindowInfo(window, key, exe, Title(window), IsIconic(window), z, appId));
         }
@@ -78,18 +71,32 @@ internal static partial class DockAppWindows
         return ClassName(window) is not ("Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd");
     }
 
-    private static string? StoreAppExe(nint frame, uint framePid)
+    public static bool IsAppFrame(string exe) => exe.EndsWith(@"\ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase);
+
+    public static (string Exe, string? AppId) WindowApp(nint window, uint pid, string exe)
+    {
+        if (!IsAppFrame(exe)) return (exe, AppIdentity.PackagedId(pid) ?? (exe.Length == 0 ? AppIdentity.WindowId(window) : null));
+        // The frame belongs to Windows. The app owns one of the child windows.
+        var (childExe, childPid) = StoreApp(window, pid);
+        exe = childExe ?? exe;
+        string? id = AppIdentity.WindowId(window);
+        if (id?.Contains('!') == true) return (exe, id);
+        return (exe, childPid == 0 ? null : AppIdentity.PackagedId(childPid));
+    }
+
+    private static (string? Exe, uint Pid) StoreApp(nint frame, uint framePid)
     {
         string? found = null;
+        uint foundPid = 0;
         EnumChildWindows(frame, (child, _) =>
         {
             GetWindowThreadProcessId(child, out var pid);
             if (pid == framePid) return true;
             var exe = AppIdentity.ImagePath((int)pid);
-            if (exe.Length > 0) { found = exe; return false; }
+            if (exe.Length > 0) { found = exe; foundPid = pid; return false; }
             return true;
         }, 0);
-        return found;
+        return (found, foundPid);
     }
 
     private static string Title(nint window) { var text = new StringBuilder(256); GetWindowText(window, text, text.Capacity); return text.ToString(); }
@@ -211,8 +218,8 @@ internal static partial class DockAppWindows
     [StructLayout(LayoutKind.Sequential)] private struct Bitmap { public int Type, Width, Height, WidthBytes; public ushort Planes, BitsPixel; public nint Bits; }
     [ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IShellItemImageFactory { [PreserveSig] int GetImage(IconSize size, int flags, out nint bitmap); }
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
-    private static extern void SHCreateItemFromParsingName(string path, nint context, ref Guid riid, [MarshalAs(UnmanagedType.Interface)] out IShellItemImageFactory item);
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHCreateItemFromParsingName(string path, nint context, ref Guid riid, [MarshalAs(UnmanagedType.Interface)] out IShellItemImageFactory? item);
     [DllImport("gdi32.dll")] private static extern int GetObject(nint handle, int size, out Bitmap bitmap);
     [DllImport("gdi32.dll")] private static extern bool DeleteObject(nint handle);
     private static readonly Dictionary<string, ImageSource?> Icons = new(StringComparer.OrdinalIgnoreCase);
@@ -220,9 +227,11 @@ internal static partial class DockAppWindows
     public static ImageSource? Icon(DockApp app, int size)
     {
         var window = app.Windows.FirstOrDefault();
-        return (window?.AppId is { } id ? Icon(AppsFolder + id, size) : null)
+        return AppIdIcon(window?.AppId, size)
             ?? Icon(app.Launch, size) ?? (window is null ? null : Icon(window.Exe, size));
     }
+
+    public static ImageSource? AppIdIcon(string? id, int size) => string.IsNullOrEmpty(id) ? null : Icon(AppsFolder + id, size);
 
     // The shell's picture for a shortcut, exe, folder or shell item at this pixel size, with its transparency; null when there is
     // none. Cached unless the picture changes (the Recycle Bin's).
@@ -231,13 +240,14 @@ internal static partial class DockAppWindows
         string cacheKey = size + "|" + path;
         if (cache && Icons.TryGetValue(cacheKey, out var cached)) return cached;
         nint handle = 0;
+        IShellItemImageFactory? item = null;
         ImageSource? icon = null;
         try
         {
             var riid = typeof(IShellItemImageFactory).GUID;
-            SHCreateItemFromParsingName(path, 0, ref riid, out var item);
             // SIIGBF_ICONONLY (4): the icon, not a thumbnail of the file.
-            if (item.GetImage(new IconSize { Width = size, Height = size }, 4, out handle) == 0 && handle != 0
+            if (SHCreateItemFromParsingName(path, 0, ref riid, out item) == 0 && item is not null
+                && item.GetImage(new IconSize { Width = size, Height = size }, 4, out handle) == 0 && handle != 0
                 && GetObject(handle, Marshal.SizeOf<Bitmap>(), out var bitmap) != 0 && bitmap.Bits != 0 && bitmap.BitsPixel == 32)
             {
                 // A bottom-up DIB in premultiplied BGRA; WPF wants it top-down.
@@ -251,7 +261,11 @@ internal static partial class DockAppWindows
             }
         }
         catch (Exception ex) when (ex is COMException or ArgumentException or FileNotFoundException or UnauthorizedAccessException) { }
-        finally { if (handle != 0) DeleteObject(handle); }
+        finally
+        {
+            if (handle != 0) DeleteObject(handle);
+            if (item is not null) Marshal.ReleaseComObject(item);
+        }
         if (cache) Icons[cacheKey] = icon;
         return icon;
     }

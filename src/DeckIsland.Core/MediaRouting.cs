@@ -95,6 +95,30 @@ public static class MediaRouting
     }
     public static bool IsAppleMusic(string appId) => appId.Contains("applemusic", StringComparison.OrdinalIgnoreCase);
 
+    private static readonly string[] DedicatedMusicSources =
+        ["QQ 音乐", "网易云音乐", "酷狗音乐", "Apple Music", "Spotify", LyricsService.QueMusicSource, "汽水音乐", "Soda Music"];
+    private static readonly string[] LivePhrases = ["哔哩哔哩直播", "bilibili live", "抖音直播", "快手直播", "youtube live", "tiktok live"];
+    private static readonly string[] LivePlatforms = ["斗鱼", "douyu", "虎牙", "huya", "twitch"];
+    private static readonly string[] UntimedLiveMarkers = ["正在直播", "直播中", " - live", " [live]", " (live)", "【直播】"];
+
+    public static bool IsLiveStream(string appId, MediaTrack track)
+    {
+        if (track.TimelinePending || DedicatedMusicSources.Contains(track.Source, StringComparer.OrdinalIgnoreCase)
+            || IsAppleMusic(appId) || appId.Contains("sodamusic", StringComparison.OrdinalIgnoreCase)
+            || appId.Contains("汽水音乐", StringComparison.Ordinal)) return false;
+
+        string channel = $"{appId}\n{track.Source}\n{track.Artist}\n{track.Album}";
+        // A platform name alone can be a song title. Require it in source or channel metadata.
+        return LivePlatforms.Any(marker => channel.Contains(marker, StringComparison.OrdinalIgnoreCase))
+            || LivePhrases.Any(marker => channel.Contains(marker, StringComparison.OrdinalIgnoreCase)
+                || track.Title.Contains(marker, StringComparison.OrdinalIgnoreCase))
+            || track.Duration == TimeSpan.Zero && UntimedLiveMarkers.Any(marker =>
+                track.Title.Contains(marker, StringComparison.OrdinalIgnoreCase)
+                || track.Artist.Contains(marker, StringComparison.OrdinalIgnoreCase)
+                || track.Album.Contains(marker, StringComparison.OrdinalIgnoreCase))
+            || track.Duration == TimeSpan.Zero && track.Title.TrimEnd().EndsWith(", LIVE", StringComparison.OrdinalIgnoreCase);
+    }
+
     // Apple Music reports its position in whole seconds, stamped with the time of the report, two to four times a
     // second (measured: 2.000 at :57.677, 2.000 at :58.219, 3.000 at :58.433). A report of n seconds at t places the song's
     // start, when it was at zero, after t - n - 1 and no later than t - n. Each report of the same playing song narrows that

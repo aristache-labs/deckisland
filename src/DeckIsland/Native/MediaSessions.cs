@@ -639,6 +639,7 @@ internal sealed class MediaSessions : IDisposable
                 CanShuffle = controls.IsShuffleEnabled, CanRepeat = controls.IsRepeatEnabled, Shuffle = playback.IsShuffleActive == true,
                 Repeat = playback.AutoRepeatMode switch { MediaPlaybackAutoRepeatMode.Track => MediaRepeat.Track, MediaPlaybackAutoRepeatMode.List => MediaRepeat.List, _ => MediaRepeat.None }
             };
+            read = read with { IsLive = MediaRouting.IsLiveStream(source.App, read) };
             if (MediaRouting.IsAppleMusic(source.App))
             {
                 var now = DateTimeOffset.UtcNow;

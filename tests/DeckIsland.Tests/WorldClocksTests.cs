@@ -128,11 +128,27 @@ internal static class ScreenTimeTests
         saved.Normalize();
         check("Screen time settings: an old day's count leaves today's fields, and paths of apps no longer counted are dropped",
             saved.ScreenTimeDate == "" && saved.ScreenTimeApps.Count == 0 && saved.ScreenTimeHours.Count == 24 && saved.ScreenTimePaths.Count == 0);
+        const string calculatorId = "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App";
+        var icons = new DeckSettings
+        {
+            ScreenTimeDate = ScreenTime.DayKey(DateTime.Now), ScreenTimeApps = new() { ["Calculator"] = 60, ["Explorer"] = 30 },
+            ScreenTimePaths = new() { ["Explorer"] = @"C:\Windows\explorer.exe" },
+            ScreenTimeAppIds = new() { ["calculator"] = calculatorId, ["Expired"] = "expired!App" }
+        };
+        var reloaded = System.Text.Json.JsonSerializer.Deserialize<DeckSettings>(System.Text.Json.JsonSerializer.Serialize(icons.Copy()))!;
+        reloaded.Normalize();
+        check("Screen time keeps registered icon IDs alongside legacy executable paths and prunes expired IDs",
+            reloaded.ScreenTimeAppIds.Count == 1 && reloaded.ScreenTimeAppIds.GetValueOrDefault("Calculator") == calculatorId
+            && reloaded.ScreenTimePaths.GetValueOrDefault("explorer") == @"C:\Windows\explorer.exe");
         check("Screen time reads a saved count back, dropping what cannot be", ScreenTime.Normalize("2026-11-21", new Dictionary<string, int> { ["a"] = 5, [" "] = 9, ["b"] = -3 }).Count == 1
             && ScreenTime.Normalize("yesterday", new Dictionary<string, int> { ["a"] = 5 }).Count == 0);
         check("Screen time writes durations in minutes", ScreenTime.Duration(0) == "0m" && ScreenTime.Duration(30) == "<1m" && ScreenTime.Duration(360) == "6m"
             && ScreenTime.Duration(4320) == "1h 12m" && ScreenTime.Duration(10800) == "3h");
         check("Screen time capitalizes an app's name", ScreenTime.Display("codex") == "Codex" && ScreenTime.Display("") == "");
+        string longName = " " + new string('a', ScreenTime.MaxNameLength + 1);
+        string shown = ScreenTime.Display(longName);
+        check("Screen time uses the same clipped name for counts and icons",
+            shown.Length == ScreenTime.MaxNameLength && ScreenTime.Add(date, apps, noon, shown, 5).Apps.ContainsKey(shown));
     }
 }
 

@@ -188,7 +188,7 @@ public sealed partial class SettingsWindow
     // A slider with its value box, filling the field's width; minutes for the Focus timer.
     private FrameworkElement FormSlider(string title, double value, string unit, Action<double> changed)
     {
-        var (slider, number) = NumericControls(title, value, FocusTimer.MinimumMinutes, FocusTimer.MaximumMinutes, 1, unit, changed);
+        var (slider, number, _) = NumericControls(title, value, FocusTimer.MinimumMinutes, FocusTimer.MaximumMinutes, 1, unit, changed);
         slider.Margin = new Thickness(2, 0, 14, 0);
         number.VerticalAlignment = VerticalAlignment.Center;
         var row = new DockPanel { Height = 36 };

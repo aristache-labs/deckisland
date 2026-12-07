@@ -51,7 +51,8 @@ public partial class MainWindow
         var s = _app.Settings;
         var (apps, hours) = ScreenTime.Day(_screenTimeDay, s.ScreenTimeDate, s.ScreenTimeApps, s.ScreenTimeHours, s.ScreenTimeHistory, now);
         int total = ScreenTime.Total(apps);
-        string key = string.Join("|", _screenTimeDay, total / 60, string.Join(",", apps.Take(ScreenTimeTopApps).Select(a => a.Key + a.Value / 60)),
+        string key = string.Join("|", _screenTimeDay, total / 60, string.Join(",", apps.Take(ScreenTimeTopApps).Select(a =>
+            (a.Key, a.Value / 60, s.ScreenTimePaths.GetValueOrDefault(a.Key), s.ScreenTimeAppIds.GetValueOrDefault(a.Key)))),
             string.Join(",", hours.Select(h => h / 60)), now.Hour * 60 / 10 + now.Minute / 10, Look.Generation, Loc.Language, ContentCanvas.Width, s.Uses24HourClock);
         if (key == _screenTimeBuilt && ScreenTimeContent.Children.Count > 0) return;
         _screenTimeBuilt = key;
@@ -128,7 +129,7 @@ public partial class MainWindow
         var list = new StackPanel();
         int top = apps[0].Value;
         foreach (var (name, seconds) in apps.Take(ScreenTimeTopApps))
-            list.Children.Add(ScreenTimeApp(name, s.ScreenTimePaths.GetValueOrDefault(name), seconds, top));
+            list.Children.Add(ScreenTimeApp(name, App.ScreenTimeIcon(s, name), seconds, top));
         int rest = apps.Skip(ScreenTimeTopApps).Sum(pair => pair.Value);
         if (rest > 0) list.Children.Add(ScreenTimeApp(Loc.T("其他应用", "Other apps"), null, rest, Math.Max(top, rest)));
         var scroll = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
@@ -136,16 +137,18 @@ public partial class MainWindow
         return grid;
     }
 
-    private FrameworkElement ScreenTimeApp(string name, string? path, int seconds, int top)
+    private FrameworkElement ScreenTimeApp(string name, ImageSource? source, int seconds, int top)
     {
         var row = new Grid { Margin = new Thickness(0, 2, 0, 2), MinHeight = 22 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26) });
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(52) });
-        if (path is not null) ProcessIcons.Prepare(path);
-        if (ProcessIcons.For(path) is { } source)
-            row.Children.Add(new Image { Source = source, Width = 16, Height = 16, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center });
+        var icon = source is null ? MonitorIcons.Icon("monitor", 16, UI.Brush(Look.Tertiary))
+            : new Image { Source = source, Width = 16, Height = 16 };
+        icon.HorizontalAlignment = HorizontalAlignment.Left;
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(icon);
         var label = new TextBlock { Text = name, FontSize = 13, Foreground = UI.Brush(Look.Primary), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 10, 0) };
         var bar = new ShareBar { Height = 5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
         bar.SetTrack(Look.Track); bar.Set([((double)seconds / Math.Max(1, top), Look.Accent)]);
