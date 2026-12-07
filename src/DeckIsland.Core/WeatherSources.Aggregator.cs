@@ -51,6 +51,7 @@ public static class WeatherAggregator
             merged ??= new WeatherPart();
             string Name(WeatherDomain domain) => part.Credits?.GetValueOrDefault(domain) ?? source.Info.Name;
             if (domains.Contains(WeatherDomain.Current) && part.Current is not null) { merged.Current ??= part.Current; sources[nameof(WeatherDomain.Current)] = Name(WeatherDomain.Current); }
+            if (domains.Contains(WeatherDomain.Hourly) && part.Hours is { Count: > 0 }) { merged.Hours ??= part.Hours; sources[nameof(WeatherDomain.Hourly)] = Name(WeatherDomain.Hourly); }
             if (domains.Contains(WeatherDomain.Minutely) && part.Minutes is { Count: > 0 })
             {
                 merged.Minutes ??= part.Minutes; merged.MinuteSummary ??= part.MinuteSummary;

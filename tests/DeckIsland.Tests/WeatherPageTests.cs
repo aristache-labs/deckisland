@@ -3,7 +3,7 @@ using DeckIsland.Core;
 
 // The weather page's rules: the one-sentence summary, the next two hours' precipitation, how readings are written, the warnings'
 // names and tones, and the conversion of the first weather page's settings.
-// Ported from BrimDeck (BrimDeck-Example), adapted to DeckIsland: Open-Meteo is the only weather source.
+// Ported from BrimDeck (BrimDeck-Example), adapted to DeckIsland.
 static class WeatherPageTests
 {
     public static void Run(Action<string, bool> check)
@@ -21,6 +21,51 @@ static class WeatherPageTests
         finally { Loc.Use(language); }
         Settings(check);
         Alerted(check);
+        RomanianAlerts(check);
+    }
+
+    private static void RomanianAlerts(Action<string, bool> check)
+    {
+        var bucharest = new City("București · România", 44.43, 26.10) { CountryCode = "RO" };
+        var cluj = new City("Cluj-Napoca · România", 46.77, 23.59);
+        var now = new DateTimeOffset(2026, 12, 7, 14, 20, 0, TimeSpan.FromHours(2));
+        const string feed = """
+            {"type":"FeatureCollection","features":[
+              {"properties":{"id":"ice","status":"active","level":2,"phenomena":"Polei","expires":"2026-12-07T17:00:00+02:00"},
+               "geometry":{"type":"MultiPolygon","coordinates":[[[[25,44],[27,44],[27,45],[25,45],[25,44]]]]}},
+              {"properties":{"id":"ice","status":"active","level":2,"expires":"2026-12-07T17:00:00+02:00"},
+               "geometry":{"type":"Polygon","coordinates":[[[25,44],[27,44],[27,45],[25,45],[25,44]]]}},
+              {"properties":{"id":"fog","status":"active","feed":"nowcasting","level":1,"phenomena":"Ceață","area_text":"Municipiul București<br>","expires":"2026-12-07T17:00:00+02:00"},"geometry":null},
+              {"properties":{"id":"outside","status":"active","feed":"nowcasting","area_text":"Bucureștii Noi","expires":"2026-12-07T17:00:00+02:00"},"geometry":null},
+              {"properties":{"id":"expired","status":"active","feed":"nowcasting","area_text":"București","expires":"2026-12-07T14:00:00+02:00"},"geometry":null}
+            ]}
+            """;
+        var warnings = RomanianWarnings.Parse(feed, bucharest, now);
+        check("ANM warnings select the right polygons or explicitly named Bucharest nowcasts, exclude expired items and deduplicate IDs",
+            warnings is [{ Id: "ice", Level: "orange" }, { Id: "fog", Text: "Municipiul București" }]
+            && RomanianWarnings.Parse(feed, cluj, now) is { Count: 0 }
+            && RomanianWarnings.Parse("""{"type":"FeatureCollection","features":[]}""", bucharest, now) is { Count: 0 }
+            && RomanianWarnings.Parse("{}", bucharest, now) is null);
+        check("Warning routing selects ANM for Romania while Open-Meteo remains the forecast provider",
+            WeatherSources.Owner(WeatherDomain.Warning, bucharest, new(), WeatherSettings.AutoSource)?.Info.Id == "anm"
+            && WeatherSources.Owner(WeatherDomain.Hourly, bucharest, new(), WeatherSettings.AutoSource)?.Info.Id == "openmeteo"
+            && WeatherSources.Owner(WeatherDomain.Warning, new City("Berlin", 52.52, 13.40), new(), WeatherSettings.AutoSource) is null);
+
+        var forecast = new WeatherSnapshot
+        {
+            TimeZoneId = "Europe/Bucharest",
+            Hours =
+            [
+                new() { Time = "2026-12-07T14:00", PrecipMm = 1 },
+                new() { Time = "2026-12-07T15:00", PrecipMm = 0 },
+                new() { Time = "2026-12-07T16:00", PrecipMm = 1, Code = 71 },
+                new() { Time = "2026-12-07T17:00", PrecipMm = 0 }
+            ]
+        };
+        check("Hourly precipitation belongs to the preceding hour and snow within two hours can trigger an alert",
+            WeatherSummary.HourlyAlertOutlook(forecast, now) is { StartsIn: 40, Snow: true, BarMinutes: 60 });
+        forecast.Hours[1].PrecipMm = null;
+        check("An unknown current hour does not establish a rain onset", WeatherSummary.HourlyAlertOutlook(forecast, now) is { Any: false });
     }
 
     // A snapshot of a city at UTC+8 at 14:20 on 2026-11-25, with 24 hours from 14:00.

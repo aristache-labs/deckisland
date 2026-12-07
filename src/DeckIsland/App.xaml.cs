@@ -174,6 +174,7 @@ public partial class App : Application
         _save.Tick += (_, _) => FlushSettings();
         Step(ApplyTray);
         Step(ApplyDock);
+        Step(InitializeWeatherAlerts);
         Step(() =>
         {
             _settingsEvent = new EventWaitHandle(false, EventResetMode.AutoReset, eventName);
@@ -306,6 +307,7 @@ public partial class App : Application
         // Kept now, off the UI thread: the worker may not run again before the app ends (the page closed).
         if (resumed.Count > 0 || DeviceReadStore.Book.Dirty) ThreadPool.QueueUserWorkItem(_ => DeviceReadStore.Save());
         Settings = settings;
+        UpdateWeatherAlerts();
         SpeedHistorySettingsChanged();
         // Every other profile's settings are made again from the new ones as panels ask for them.
         _profileSettings.Clear();
@@ -715,6 +717,7 @@ public partial class App : Application
         StopHud();
         _weatherTimer.Stop();
         CancelWeather();
+        StopWeatherAlerts();
         Exiting = true; Lifetime.Cancel(); Mail?.Dispose(); Agenda?.Dispose(); Notices?.Dispose(); _save.Stop(); _trim?.Stop(); _release?.Stop(); FinishWriting(); StopBackgroundUpdates(); DisplayPower.Uninstall(); Microsoft.Win32.SystemEvents.UserPreferenceChanged -= SystemThemeChanged; _tray?.Dispose(); DisposeHotkeys(); DisposeInputMethods(); WindowDrags?.Dispose(); _listener?.Unregister(null); _settingsEvent?.Dispose();
         ClipboardSync?.Dispose();
         if (Shelf is not null) { Shelf.Exit(); Shelf.Dispose(); }
