@@ -24,7 +24,7 @@ internal sealed class StopwatchReadout : StackPanel
         _face = new Path { Data = Geometry.Parse("M 19.5,14 A 7.5,7.5 0 1 1 4.5,14 A 7.5,7.5 0 1 1 19.5,14 M 10,2.5 H 14 M 12,2.5 V 6.5"),
             StrokeThickness = 2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
         _hand = new Path { Data = Geometry.Parse("M 12,14 V 9.5"), StrokeThickness = 2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, RenderTransform = _sweep };
-        if (glyph) Children.Add(new Viewbox { Width = size * .62, Height = size * .62, Margin = new Thickness(0, 0, size * .2, 0), VerticalAlignment = VerticalAlignment.Center,
+        if (glyph) Children.Add(new Viewbox { Width = size * .85, Height = size * .85, Margin = new Thickness(0, 0, size * .25, 0), VerticalAlignment = VerticalAlignment.Center,
             Child = new Canvas { Width = 24, Height = 24, Children = { _face, _hand } } });
         _main = Figures(size); _fraction = Figures(size * .6); _fraction.Opacity = .6; _fraction.Margin = new Thickness(1, 0, 0, size * .1);
         _fraction.VerticalAlignment = VerticalAlignment.Bottom;
@@ -64,7 +64,8 @@ internal sealed class CountdownTiles : StackPanel
     // The page keeps the three tiles in place so the readout does not change width; the strip drops the hours when they are zero.
     internal bool AlwaysHours { get; init; }
 
-    internal CountdownTiles(double size)
+    // tileWidth and gap are in multiples of the number's size.
+    internal CountdownTiles(double size, double tileWidth = 2.1, double gap = .15)
     {
         _size = size; Orientation = Orientation.Horizontal; VerticalAlignment = VerticalAlignment.Center;
         _tiles = new[] { Loc.T("时", "HRS"), Loc.T("分", "MIN"), Loc.T("秒", "SEC") }.Select(label =>
@@ -73,8 +74,8 @@ internal sealed class CountdownTiles : StackPanel
             var number = StopwatchReadout.Figures(size); number.HorizontalAlignment = HorizontalAlignment.Center; number.RenderTransform = drop;
             var caption = new TextBlock { Text = label, FontFamily = UI.PanelFont, FontSize = Math.Max(8, size * .38), FontWeight = FontWeights.SemiBold,
                 Opacity = .7, HorizontalAlignment = HorizontalAlignment.Center };
-            var tile = new Border { CornerRadius = new CornerRadius(size * .3), BorderThickness = new Thickness(1), Margin = new Thickness(size * .15, 0, 0, 0),
-                Padding = new Thickness(size * .3, size * .1, size * .3, size * .12), MinWidth = size * 2.1, ClipToBounds = true,
+            var tile = new Border { CornerRadius = new CornerRadius(size * .3), BorderThickness = new Thickness(1), Margin = new Thickness(size * gap, 0, 0, 0),
+                Padding = new Thickness(size * .3, size * .1, size * .3, size * .12), MinWidth = size * tileWidth, ClipToBounds = true,
                 Child = new StackPanel { Children = { number, caption } } };
             Children.Add(tile);
             return (tile, number, caption, drop);

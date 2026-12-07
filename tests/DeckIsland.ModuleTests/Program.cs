@@ -313,6 +313,27 @@ internal static partial class Program
                     }
                     if (!running) Check($"{theme} {mode} idle page has no stepper grid", !Descendants(page).OfType<RollingStepper>().Any());
                 }
+            timer.Timer.Stop(); timer.Options.Mode = TimerMode.Countdown;
+            using (var editing = new TimerPageView(timer, owner, () => { }, () => { }))
+            {
+                editing.SetViewport(760, 370);
+                var custom = Descendants(editing).OfType<Button>().First(b => System.Windows.Automation.AutomationProperties.GetName(b) is "Custom duration" or "自定义时长");
+                custom.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Render(editing, new Size(760, 370), $"{theme}-Countdown-editor-760x370.png");
+                Check($"{theme} countdown editor shows three steppers within the page", Descendants(editing).OfType<RollingStepper>().Count() == 3 && editing.DesiredSize.Width <= 760.1);
+                editing.CancelAdjustment();
+            }
+            timer.Options.Mode = TimerMode.Pomodoro;
+            using (var editing = new TimerPageView(timer, owner, () => { }, () => { }))
+            {
+                editing.SetViewport(760, 370);
+                var focus = Descendants(editing).OfType<Button>().First(b => System.Windows.Automation.AutomationProperties.GetName(b) is "Focus length" or "专注时长");
+                focus.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Render(editing, new Size(760, 370), $"{theme}-Pomodoro-editor-760x370.png");
+                Check($"{theme} field editor shows one stepper within the page", Descendants(editing).OfType<RollingStepper>().Count() == 1 && editing.DesiredSize.Width <= 760.1);
+                editing.CancelAdjustment();
+            }
+            timer.Options.Mode = TimerMode.Countdown;
             timer.Timer.Stop();
             timer.Timer.Start(TimerMode.Countdown, timer.Options);
             using var expanded = new TimerActivityView(timer, viewContext, ActivityViewKind.Expanded); expanded.SetViewport(320, 76, 18);
