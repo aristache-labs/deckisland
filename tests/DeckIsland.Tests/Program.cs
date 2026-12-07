@@ -38,6 +38,7 @@ try
     NoticeArchTests.Run(Check);
     NoticeCoreTests.Run(root, Check);
     NoticeLevelTests.Run(root, Check);
+    NoticeReboundTests.Run(Check);
     NoticeSoundTests.Run(Check);
     NoticeCodeTests.Run(root, Check);
     RowBatchesTests.Run(Check);

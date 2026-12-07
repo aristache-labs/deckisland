@@ -4,6 +4,22 @@ internal static class MediaRoutingTests
 {
     public static async Task Run(Action<string, bool> check)
     {
+        var stream = new MediaTrack { Source = "Google Chrome", Artist = "Channel", Title = "News 24/7 (LIVE)" };
+        check("Live playback recognizes an explicit broadcast and an untimed live marker",
+            MediaRouting.IsLiveStream("Chrome", stream)
+            && MediaRouting.IsLiveStream("Chrome", stream with { Title = "Bilibili Live - Finals", End = TimeSpan.FromMinutes(30) })
+            && MediaRouting.IsLiveStream("Edge", stream with { Artist = "Twitch", Title = "Finals", End = TimeSpan.FromMinutes(30) }));
+        check("Live detection distinguishes a reported duration from a usable seek position",
+            !MediaRouting.IsLiveStream("Chrome", stream with { PositionKnown = false, End = TimeSpan.FromMinutes(4) })
+            && !MediaRouting.IsLiveStream("Chrome", stream with { TimelinePending = true }));
+        check("Live detection excludes ordinary videos, platform names used as titles, and dedicated music players",
+            !MediaRouting.IsLiveStream("Chrome", stream with { Title = "Ordinary video" })
+            && !MediaRouting.IsLiveStream("Chrome", stream with { Title = "Twitch" })
+            && !MediaRouting.IsLiveStream("AppleMusic.exe", stream)
+            && !MediaRouting.IsLiveStream("SodaMusic.exe", stream)
+            && !MediaRouting.IsLiveStream("cloudmusic.exe", stream with { Source = "网易云音乐" })
+            && !MediaRouting.IsLiveStream("Spotify.exe", stream with { Source = "Spotify" }));
+
         int directCalls = 0, systemCalls = 0;
         async Task<bool> Route(MediaDispatchResult result) => await MediaRouting.DispatchAsync(
             () => { directCalls++; return Task.FromResult(result); },
