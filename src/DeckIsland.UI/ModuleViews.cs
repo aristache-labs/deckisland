@@ -161,6 +161,9 @@ public interface IModuleCompactWidth
 public interface IModuleCompactPart
 {
     IModuleView CreateView(ModuleViewContext context);
+    // The name the settings list shows for this part (Chinese, English); without one it shows the part's id.
+    string? Title => null;
+    string? TitleEn => null;
 }
 // A part whose view is built asynchronously, mirroring IModuleAsyncActivity.
 public interface IModuleAsyncCompactPart : IModuleCompactPart

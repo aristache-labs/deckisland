@@ -12,6 +12,8 @@ namespace DeckIsland.Timers;
 internal sealed class TimerPausedPart(TimerWorkspace workspace) : IModuleCompactPart
 {
     public IModuleView CreateView(ModuleViewContext context) => new TimerPausedView(workspace);
+    public string? Title => "暂停的计时器";
+    public string? TitleEn => "Paused timer";
 }
 
 internal sealed class TimerPausedView : Grid, IModuleView, IModuleLayoutView, IModuleCompactWidth
@@ -28,12 +30,12 @@ internal sealed class TimerPausedView : Grid, IModuleView, IModuleLayoutView, IM
         _workspace = workspace; workspace.Changed += Refresh; Build(1);
     }
 
-    private static string Name(TimerSession timer) => timer.Mode != TimerMode.Pomodoro ? TimerVisuals.ModeName(timer.Mode)
+    private static string Phrase(TimerSession timer) => timer.Mode != TimerMode.Pomodoro ? TimerVisuals.ModeName(timer.Mode)
         : timer.Phase == TimerPhase.Focus ? Loc.T("专注", "Focus") : Loc.T("休息", "Break");
     private bool Paused => _workspace.Timer.Status == TimerStatus.Paused;
     public bool Present => Paused;
     // Room for the ring, a gap and the word; Chinese characters are about twice as wide as Latin ones.
-    public double? PreferredWidth => Paused ? 19 + 7 + Name(_workspace.Timer).Sum(c => c > 255 ? 12.5 : 6.8) : null;
+    public double? PreferredWidth => Paused ? 19 + 7 + Phrase(_workspace.Timer).Sum(c => c > 255 ? 12.5 : 6.8) : null;
     public double? CompactWidth => null;
 
     private void Build(double scale)
@@ -59,7 +61,7 @@ internal sealed class TimerPausedView : Grid, IModuleView, IModuleLayoutView, IM
     {
         var timer = _workspace.Timer; string color = TimerVisuals.Accent(timer);
         if (_ring is null || _bars is null || _label is null) return;
-        _bars.Fill = UI.Brush(color); _label.Foreground = UI.Brush(color); _label.Text = Name(timer);
+        _bars.Fill = UI.Brush(color); _label.Foreground = UI.Brush(color); _label.Text = Phrase(timer);
         _ring.Set(TimerVisuals.RingFraction(timer), color, false);
     }
 

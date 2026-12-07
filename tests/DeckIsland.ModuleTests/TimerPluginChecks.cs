@@ -74,7 +74,7 @@ internal static partial class Program
             compact.SetViewport(190, 24); expanded.SetViewport(new(320, 76) { HorizontalInset = 18 });
             Check($"external timer mode {mode} mounts compact and expanded controls without extra pulses", scheduler.Callbacks.Count == 1 && host.Faults.Count == 0);
             host.Publish(new ModuleSuspending());
-            Check($"external timer mode {mode} pauses on host suspend event", activity.Value.State.Active && scheduler.Callbacks.Count == 0);
+            Check($"external timer mode {mode} pauses on host suspend event and becomes a chip, not the row", !activity.Value.State.Active && scheduler.Callbacks.Count == 0);
             Action("结束", "End").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check($"external timer mode {mode} ends from its page", !activity.Value.State.Active);
         }

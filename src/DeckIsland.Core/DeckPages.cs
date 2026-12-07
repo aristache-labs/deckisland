@@ -157,6 +157,7 @@ public static class DeckPages
             DeckPage.Notifications => (620, 380),
             DeckPage.Calls => (560, 260),
             DeckPage.Scratchpad or DeckPage.Terminal or DeckPage.Colour or DeckPage.Capture or DeckPage.Vault or DeckPage.ScreenTime or DeckPage.Calendar or DeckPage.AgentSpeed => (760, 380),
+            DeckPage.Modules => (760, 370),
             DeckPage.Converter => (620, 240),
             DeckPage.Weather => (740, 320),
             _ => (620, 280)
