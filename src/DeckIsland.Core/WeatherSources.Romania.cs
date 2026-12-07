@@ -66,8 +66,8 @@ internal sealed class RomanianWarnings : IWeatherSource
         catch (JsonException) { return null; }
     }
 
-    private static bool IsBucharest(City city) => City.FirstOf(city.Name).ToLowerInvariant() is
-        "bucharest" or "bucurești" or "bucureşti" or "bucuresti";
+    private static bool IsBucharest(City city) => City.SplitLevels(city.Name).Any(name =>
+        name.ToLowerInvariant() is "bucharest" or "bucurești" or "bucureşti" or "bucuresti");
 
     private static DateTimeOffset? Date(JsonElement props, string key) =>
         DateTimeOffset.TryParse(Json.Text(props, key), CultureInfo.InvariantCulture, DateTimeStyles.None, out var value) ? value : null;

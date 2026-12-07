@@ -43,6 +43,7 @@ static class WeatherPageTests
         var warnings = RomanianWarnings.Parse(feed, bucharest, now);
         check("ANM warnings select the right polygons or explicitly named Bucharest nowcasts, exclude expired items and deduplicate IDs",
             warnings is [{ Id: "ice", Level: "orange" }, { Id: "fog", Text: "Municipiul București" }]
+            && RomanianWarnings.Parse(feed, bucharest with { Name = "Sector 1 · București · România" }, now) is { Count: 2 }
             && RomanianWarnings.Parse(feed, cluj, now) is { Count: 0 }
             && RomanianWarnings.Parse("""{"type":"FeatureCollection","features":[]}""", bucharest, now) is { Count: 0 }
             && RomanianWarnings.Parse("{}", bucharest, now) is null);
@@ -254,7 +255,8 @@ static class WeatherPageTests
         chosen.ManualWeatherLocation = false;
         check("Weather settings: turning the manual city off shows the current location and keeps the city", chosen.WeatherSelected == -1 && chosen.WeatherCities.Count == 1);
         var fresh = new WeatherSettings();
-        check("Weather settings: Open-Meteo is the only source", fresh.SourceFor(null) == WeatherSettings.AutoSource && WeatherSources.Find(fresh.SourceFor(null)) is OpenMeteoSource && WeatherSources.All.Length == 1);
+        check("Weather settings: automatic forecasts use Open-Meteo", fresh.SourceFor(null) == WeatherSettings.AutoSource
+            && WeatherSources.Find(fresh.SourceFor(null)) is OpenMeteoSource);
         var noLocation = SettingsMigrations.Read("""{"Weather":{"UseLocation":false},"WeatherCities":[{"Name":"Sector 1 · București","Latitude":44.45,"Longitude":26.08}],"WeatherSelected":-1}""");
         check("Weather settings: without the current location the first saved city is shown", noLocation.WeatherSelected == 0);
         var many = new DeckSettings { WeatherCities = [.. Enumerable.Range(0, 14).Select(i => new City("c" + i, i, i))], WeatherSelected = 12 };

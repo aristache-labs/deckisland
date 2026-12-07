@@ -116,6 +116,7 @@ try
     TemperatureUnitTests.Run(Check);
     NetworkUnitTests.Run(Check);
     ScreenTimeTests.Run(Check);
+    ScreenTimeReportTests.Run(Check);
     SunMoonTests.Run(Check);
     SunPlaceTests.Run(Check);
     PeriodProgressTests.Run(Check);

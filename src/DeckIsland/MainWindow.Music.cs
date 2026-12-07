@@ -146,6 +146,7 @@ public partial class MainWindow
         bool changed = CurrentPage != page;
         if (changed)
         {
+            if (page == DeckPage.ScreenTime) _screenTime.Open(ScreenTimeRange.Month);
             CloseSourceMenu();
             PageToolTips.CloseWithin(PageContent(CurrentPage));
             if (CurrentPage == DeckPage.Calendar) LeaveAgenda();
