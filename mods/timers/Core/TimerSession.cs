@@ -127,6 +127,16 @@ public sealed class TimerSession(TimeProvider? clock = null)
         if (!Active) return;
         Status = TimerStatus.Idle; _elapsed = 0; CompletedFocus = 0; _laps.Clear(); Changed?.Invoke();
     }
+    // Ends the current Pomodoro phase early and starts the next one, as if its time had run out, without a completion alert.
+    public void Skip()
+    {
+        Tick();
+        if (!Active || Mode != TimerMode.Pomodoro) return;
+        if (Phase == TimerPhase.Focus && Status != TimerStatus.Waiting)
+        { CompletedFocus++; Phase = CompletedFocus % _options.Rounds == 0 ? TimerPhase.LongBreak : TimerPhase.ShortBreak; }
+        else Phase = TimerPhase.Focus;
+        _elapsed = 0; Status = TimerStatus.Running; _started = _clock.GetTimestamp(); Changed?.Invoke();
+    }
     public void ResetStopwatch()
     {
         if (!Active || Mode != TimerMode.Stopwatch) return;

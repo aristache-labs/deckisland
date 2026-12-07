@@ -17,8 +17,10 @@ public sealed class TimerModule : IModule
         var workspace = new TimerWorkspace(context);
         context.Own(workspace);
         platform.Registries.Register("timers", new ModulePage("计时器", "Timers", view => new TimerPageView(workspace, view.Owner,
-            () => view.ShowActivity(ActivityId), () => view.OpenSettings(Id + ":general")), 100) { IconPath = IconPath });
+            () => view.ShowActivity(ActivityId), () => view.OpenSettings(Id + ":" + SettingsKey(workspace))), 100)
+            { IconPath = IconPath, ShowsActivityControls = true, Size = new ModulePageSize(760, 370, 440, 1200, 140, 400) });
         platform.Registries.Register<IModuleActivity>("session", new TimerActivity(workspace));
+        platform.Registries.Register<IModuleCompactPart>("paused", new TimerPausedPart(workspace));
         platform.Registries.Register<IModuleSettings>("general", new TimerGeneralSettings(workspace));
         foreach (string action in TimerCommand.Actions) platform.Registries.Register<IModuleCommand>(action, new TimerCommand(workspace, action));
         platform.Events.On<ModuleActivityOpening>(e => { if (e.ContributionId == ActivityId && !workspace.Timer.Active) e.Cancel(); });
@@ -41,6 +43,12 @@ public sealed class TimerModule : IModule
             });
         }
         return ValueTask.CompletedTask;
+    }
+    // The page's settings link opens the shown timer's own settings; general ones when no timer is enabled.
+    private static string SettingsKey(TimerWorkspace workspace)
+    {
+        var options = workspace.Options; var mode = workspace.Timer.Active ? workspace.Timer.Mode : options.Mode;
+        return options.Allows(mode) ? mode.ToString().ToLowerInvariant() : "general";
     }
 }
 
@@ -107,7 +115,11 @@ internal sealed class TimerWorkspace : IDisposable
         Raise();
     }
     private void OnCompleted(TimerPhase phase)
-    { Completion++; CompletedUntil = Environment.TickCount64 + 900; Raise(); }
+    {
+        Completion++; CompletedUntil = Environment.TickCount64 + 900; Raise();
+        // No pulse runs while the timer waits, so look once more after the finish moment: the deck drops a waiting timer then.
+        IDisposable? once = null; once = _context.Every(TimeSpan.FromMilliseconds(1000), () => { once?.Dispose(); Raise(); });
+    }
     private void Write<T>(string key, T value)
     {
         try { _context.Storage.Write(key, value); SaveWarning = ""; }

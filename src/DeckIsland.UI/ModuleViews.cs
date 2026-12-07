@@ -115,6 +115,8 @@ public sealed record ModulePage(string Title, string TitleEn, Func<ModuleViewCon
     public string? IconPath { get; init; }
     public ModulePageSize? Size { get; init; }
     public bool SupportsLocalTheme { get; init; }
+    // The page already carries its activity's controls, so the host leaves the activity's expanded strip off while it is open.
+    public bool ShowsActivityControls { get; init; }
     public Func<ModuleViewContext, ValueTask<IModuleView>>? CreateViewAsync { get; init; }
     public static ModulePage Async(string title, string titleEn, Func<ModuleViewContext, ValueTask<IModuleView>> create, int order = 500)
     {
@@ -141,6 +143,8 @@ public interface IModuleCompactWidth
 {
     double? PreferredWidth { get; }
     double? PreferredHeight => null;
+    // False while the view has nothing to show: the host leaves it out of the row without a diagnostic.
+    bool Present => true;
     // An optional narrower form the host may use when the full width does not fit: room for fewer readings, a compact
     // figure. The view is told the narrower viewport and lays itself out for it (it decides what to drop), so the row
     // keeps showing something rather than dropping the part whole. Null means there is no narrower form.
@@ -157,6 +161,9 @@ public interface IModuleCompactWidth
 public interface IModuleCompactPart
 {
     IModuleView CreateView(ModuleViewContext context);
+    // The name the settings list shows for this part (Chinese, English); without one it shows the part's id.
+    string? Title => null;
+    string? TitleEn => null;
 }
 // A part whose view is built asynchronously, mirroring IModuleAsyncActivity.
 public interface IModuleAsyncCompactPart : IModuleCompactPart

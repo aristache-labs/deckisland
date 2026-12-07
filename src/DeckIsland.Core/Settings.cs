@@ -804,8 +804,8 @@ public sealed class DeckSettings
     public double AgentSpeedHeight { get; set; } = 300;
     // How many seconds of the live chart the page shows: 60, 120 or 300.
     public int AgentSpeedSpan { get; set; } = 120;
-    public double ModulesWidth { get; set; } = 480;
-    public double ModulesHeight { get; set; } = 266;
+    public double ModulesWidth { get; set; } = 760;
+    public double ModulesHeight { get; set; } = 370;
     // The module page last shown on the Modules page, by contribution id ("module:page").
     public string LastModulePage { get; set; } = "";
     // Plugin command bindings, by command id ("module:command"). Kept when the command's module is stopped or removed, so
@@ -1456,8 +1456,8 @@ public sealed class DeckSettings
         Weather ??= new(); Weather.Normalize();
         InputMethods ??= new(); InputMethods.Normalize();
         Modules ??= new(); Modules.Normalize();
-        ModulesWidth = double.IsFinite(ModulesWidth) ? Math.Clamp(ModulesWidth, DeckPages.MinWidth, DeckPages.MaxWidth) : 480;
-        ModulesHeight = double.IsFinite(ModulesHeight) ? Math.Clamp(ModulesHeight, DeckPages.MinHeight, DeckPages.MaxHeight) : 266;
+        ModulesWidth = double.IsFinite(ModulesWidth) ? Math.Clamp(ModulesWidth, DeckPages.MinWidth, DeckPages.MaxWidth) : 760;
+        ModulesHeight = double.IsFinite(ModulesHeight) ? Math.Clamp(ModulesHeight, DeckPages.MinHeight, DeckPages.MaxHeight) : 370;
         LastModulePage ??= "";
         // Command bindings are kept for modules that are not installed, so only the shape is checked here.
         ModuleHotkeys = (ModuleHotkeys ?? []).Where(pair => ModuleContributionId(pair.Key) && HotkeyText.Normalize(pair.Value) is { Length: > 0 })

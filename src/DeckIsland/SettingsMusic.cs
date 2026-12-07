@@ -114,12 +114,16 @@ public sealed partial class SettingsWindow
                 rows.Children.Add(builtIn == CompactPart.Clock ? ClockRow(style, rows) : PartRow(style, builtIn, rows));
             else if (part is string id)
             {
-                var grip = new GripHandle { Width = 22, Background = Brushes.Transparent, Cursor = Cursors.SizeAll, Child = Grip(TextTertiary) };
-                var toggle = ModuleToggle(id, S.ShowsCompactContribution(style, id), enabled => Change(s => s.ShowCompactContribution(style, id, enabled)));
-                var row = new DockPanel { LastChildFill = true };
-                DockPanel.SetDock(toggle, Dock.Right);
-                row.Children.Add(toggle); row.Children.Add(grip); row.Children.Add(SettingLabel(id));
-                AttachPartDrag(grip, id, style, rows);
+                string title = contributions.FirstOrDefault(entry => entry.Id == id)?.Value is { Title: { } name } moduleNamed ? Loc.T(name, moduleNamed.TitleEn ?? name) : id;
+                var grip = new GripHandle { Width = 22, Background = Brushes.Transparent, Cursor = Cursors.SizeAll, HorizontalAlignment = HorizontalAlignment.Left, Child = Grip(TextTertiary) };
+                var toggle = ModuleToggle(title, S.ShowsCompactContribution(style, id), enabled => Change(s => s.ShowCompactContribution(style, id, enabled)));
+                // A grid whose parent is the row border: the drag looks for exactly that shape, as the built-in rows have.
+                var row = new Grid { Background = Brushes.Transparent };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(PartHandleWidth) }); row.ColumnDefinitions.Add(new ColumnDefinition()); row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.Children.Add(grip);
+                var label = SettingLabel(title); Grid.SetColumn(label, 1); row.Children.Add(label);
+                Grid.SetColumn(toggle, 2); row.Children.Add(toggle);
+                AttachPartDrag(grip, title, style, rows);
                 rows.Children.Add(new Border { Child = row, Height = PartRowHeight, BorderBrush = UI.Brush(_palette.RowDivider), Tag = id, RenderTransform = new TranslateTransform() });
             }
         }
