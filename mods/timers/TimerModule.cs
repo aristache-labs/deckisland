@@ -56,6 +56,7 @@ internal sealed class TimerWorkspace : IDisposable
 {
     private readonly IModuleContext _context;
     private readonly IModulePresentation _presentation;
+    private readonly IModuleNotifications? _notices;
     private IDisposable? _pulse;
     private bool _disposed;
     private bool _sessionCorrupt;
@@ -71,6 +72,8 @@ internal sealed class TimerWorkspace : IDisposable
         _context = context;
         var platform = context.Platform();
         _presentation = platform.Services.Get<IModulePresentation>();
+        try { _notices = context.GetService<IModuleNotifications>(); }
+        catch (Exception error) when (error is ModuleApiException or InvalidOperationException) { context.Report("service notices", error); }
         Options = Read<TimerOptions>("preferences") ?? new(); Options.Normalize(); Options.ApplyDefaultMode();
         var saved = Read<TimerSnapshot>("session");
         if (saved is not null && Options.Allows(saved.Mode)) Timer.Restore(saved);
@@ -117,8 +120,21 @@ internal sealed class TimerWorkspace : IDisposable
     private void OnCompleted(TimerPhase phase)
     {
         Completion++; CompletedUntil = Environment.TickCount64 + 900; Raise();
+        Announce(phase);
         // No pulse runs while the timer waits, so look once more after the finish moment: the deck drops a waiting timer then.
         IDisposable? once = null; once = _context.Every(TimeSpan.FromMilliseconds(1000), () => { once?.Dispose(); Raise(); });
+    }
+    // The island's notice when a phase or a countdown ends, so it is seen with the panel closed. The stopwatch never ends.
+    private void Announce(TimerPhase phase)
+    {
+        if (_notices is null) return;
+        var (title, message) = phase switch
+        {
+            TimerPhase.Focus => (Loc.T("专注结束", "Focus complete"), Loc.T("该休息一下了。", "Time for a break.")),
+            TimerPhase.ShortBreak or TimerPhase.LongBreak => (Loc.T("休息结束", "Break over"), Loc.T("准备开始下一轮专注。", "Ready for the next focus session.")),
+            _ => (Loc.T("倒计时结束", "Countdown finished"), Loc.T($"{TimerSession.Format(Timer.DurationSeconds)} 已到。", $"{TimerSession.Format(Timer.DurationSeconds)} is up.")),
+        };
+        _notices.Show(new($"timers-{Completion}", title, message) { Tone = ModuleNoticeTone.Success, DurationMilliseconds = 5000 });
     }
     private void Write<T>(string key, T value)
     {

@@ -61,6 +61,8 @@ internal sealed class CountdownTiles : StackPanel
     private readonly (Border Tile, TextBlock Number, TextBlock Label, TranslateTransform Drop)[] _tiles;
     private readonly double _size;
     private string _color = "";
+    // The page keeps the three tiles in place so the readout does not change width; the strip drops the hours when they are zero.
+    internal bool AlwaysHours { get; init; }
 
     internal CountdownTiles(double size)
     {
@@ -82,7 +84,7 @@ internal sealed class CountdownTiles : StackPanel
     internal void Show(double seconds, string color)
     {
         long left = (long)Math.Ceiling(double.IsFinite(seconds) ? Math.Max(0, seconds) : 0);
-        bool hours = left >= 3600;
+        bool hours = left >= 3600 || AlwaysHours;
         _tiles[0].Tile.Visibility = hours ? Visibility.Visible : Visibility.Collapsed;
         Set(0, $"{left / 3600:00}"); Set(1, $"{left / 60 % 60:00}"); Set(2, $"{left % 60:00}");
         if (_color != color)

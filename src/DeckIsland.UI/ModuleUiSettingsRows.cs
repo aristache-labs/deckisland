@@ -45,7 +45,9 @@ public static partial class ModuleUi
     // sliding animation).
     public static FrameworkElement ChoiceRow(FrameworkElement scope, string title, int selected, (int Value, string Label)[] options, Action<int> changed, string? description = null)
     {
-        var strip = new UniformGrid { Columns = Math.Max(1, options.Length), Width = 292 };
+        // Wide enough that no label breaks across lines: a cell fits the longest label (Chinese characters count double) plus padding.
+        double cell = options.Length == 0 ? 0 : options.Max(o => o.Label.Sum(c => c > 255 ? 13 : 7) + 20);
+        var strip = new UniformGrid { Columns = Math.Max(1, options.Length), Width = Math.Max(292, cell * options.Length) };
         foreach (var option in options)
         {
             var choice = new RadioButton { Style = Style(scope, "SettingsSegment"), Content = option.Label, IsChecked = option.Value == selected };

@@ -39,6 +39,8 @@ internal sealed class TimerPageView : Grid, IModuleView
     private ModuleControlButton? _lapButton;
     private Border? _delta;
     private TextBlock? _cycleLeft;
+    private CountdownTiles? _tiles;
+    private TimerBorder? _border;
     private readonly List<(Border Fill, ScaleTransform Scale, bool Focus)> _cycle = [];
     private string _infoText = "", _lapKey = "", _key = "";
     private int _lapPage, _seenCompletion;
@@ -99,7 +101,7 @@ internal sealed class TimerPageView : Grid, IModuleView
                 .Where(item => item.Draft is not null).ToDictionary(item => item.Label, item => item.Draft!);
             bool hadContent = _surface.Children.Count > 0;
             _handover.Hold(_surface); _inputs.Clear(); _presets.Clear(); _time = null; _sub = _info = _phase = null; _ring = null; _delta = null;
-            _lapRecords = null; _lapPageLabel = null; _lapPrevious = _lapNext = null; _lapButton = null; _lapLabels.Clear(); _lapKey = ""; _cycle.Clear(); _cycleLeft = null;
+            _lapRecords = null; _lapPageLabel = null; _lapPrevious = _lapNext = null; _lapButton = null; _lapLabels.Clear(); _lapKey = ""; _cycle.Clear(); _cycleLeft = null; _tiles = null; _border = null;
             Build(mode); _viewMode = mode; _key = key;
             foreach (var input in _inputs)
                 if (drafts.TryGetValue((string)input.Tag, out var draft)) input.RestoreDraft(draft);
@@ -119,6 +121,8 @@ internal sealed class TimerPageView : Grid, IModuleView
             _time.Foreground = UI.Brush(accent);
         }
         if (_sub is not null) _sub.Text = DialCaption(timer, mode);
+        _tiles?.Show(timer.Active ? timer.RemainingSeconds : options.CountdownSeconds, accent);
+        _border?.Set(timer.Active ? TimerVisuals.RingFraction(timer) : 1, accent, !timer.Active);
         if (_phase is not null)
         {
             _phase.Text = !timer.Active ? mode == TimerMode.Pomodoro ? Loc.T("专注", "Focus") : TimerVisuals.ModeName(mode) : TimerVisuals.PhaseName(timer);
@@ -134,6 +138,8 @@ internal sealed class TimerPageView : Grid, IModuleView
         {
             bool chosen = (int)preset.Tag == options.CountdownSeconds;
             preset.Background = chosen ? UI.Brush(TimerVisuals.Tint(accent, 0x2E)) : Brushes.Transparent;
+            if (chosen && preset.Content is StackPanel) preset.BorderBrush = UI.Brush(TimerVisuals.Tint(accent, 0x99));
+            else if (preset.Content is StackPanel) preset.SetResourceReference(Control.BorderBrushProperty, "PanelTrack");
             if (chosen) preset.Foreground = UI.Brush(accent); else preset.SetResourceReference(Control.ForegroundProperty, "PanelPrimary");
         }
         RefreshLaps();
@@ -161,7 +167,7 @@ internal sealed class TimerPageView : Grid, IModuleView
 
     private void Build(TimerMode mode)
     {
-        var root = new Grid(); root.RowDefinitions.Add(new() { Height = new GridLength(_layout.Tabs) });
+        _tight = false; var root = new Grid(); root.RowDefinitions.Add(new() { Height = new GridLength(_layout.Tabs) });
         root.RowDefinitions.Add(new() { Height = new GridLength(_layout.Gap) }); root.RowDefinitions.Add(new());
         _surface.Children.Add(root);
         root.Children.Add(Navigation(mode));
@@ -175,8 +181,9 @@ internal sealed class TimerPageView : Grid, IModuleView
         }
         var card = new Border { CornerRadius = new CornerRadius(16), Padding = new Thickness(_layout.Pad) };
         card.SetResourceReference(Border.BackgroundProperty, "PanelFill"); body.Children.Add(card);
+        if (mode == TimerMode.Countdown && !_layout.Slim && _fieldEdit is null && !_countdownEdit && _layout.Ring >= 150) { _border = new TimerBorder(16); body.Children.Add(_border); }
         if (_fieldEdit is not null || _countdownEdit) { card.Child = Editor(); return; }
-        card.Child = _layout.Slim ? SlimStage(mode) : Stage(mode);
+        card.Child = _layout.Slim ? SlimStage(mode) : mode == TimerMode.Countdown && _layout.Ring >= 150 && _layout.DetailHeight >= 250 ? CountdownStage(mode) : Stage(mode);
     }
 
     private FrameworkElement Navigation(TimerMode mode)
@@ -196,12 +203,14 @@ internal sealed class TimerPageView : Grid, IModuleView
         {
             var button = Action(TimerVisuals.ModeName(available), () =>
             {
-                if (_workspace.Timer.Active) return;
+                // A finished timer is only waiting to be dismissed: choosing another mode clears it.
+                if (_workspace.Timer.Active && _workspace.Timer.Status != TimerStatus.Completed) return;
+                if (_workspace.Timer.Active) _workspace.Timer.Stop();
                 _workspace.Options.Mode = available; _lapPage = 0; SavePreferences();
             });
             button.Background = available == mode ? UI.Brush(UI.FillSelected) : Brushes.Transparent;
             button.SetResourceReference(Control.ForegroundProperty, available == mode ? "PanelPrimary" : "PanelSecondary");
-            button.IsEnabled = !_workspace.Timer.Active || available == mode;
+            button.IsEnabled = !_workspace.Timer.Active || _workspace.Timer.Status == TimerStatus.Completed || available == mode;
             button.Height = _layout.Tabs - 4; tabs.Children.Add(button);
         }
         var segment = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(2), HorizontalAlignment = HorizontalAlignment.Left, Child = tabs };
@@ -217,8 +226,9 @@ internal sealed class TimerPageView : Grid, IModuleView
         stage.ColumnDefinitions.Add(new() { Width = new GridLength(_layout.Ring) }); stage.ColumnDefinitions.Add(new() { Width = new GridLength(20) });
         stage.ColumnDefinitions.Add(new());
         var center = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-        _time = new RollingDigitsView(_layout.TimeSize) { HorizontalAlignment = HorizontalAlignment.Center };
-        _sub = Label("", _layout.Ring >= 150 ? 12 : 11); _sub.MaxWidth = _layout.Ring * .7; _sub.Margin = new Thickness(0, 2, 0, 0);
+        bool tiles = mode == TimerMode.Countdown && _layout.Ring >= 150;
+        _time = tiles ? null : new RollingDigitsView(_layout.TimeSize) { HorizontalAlignment = HorizontalAlignment.Center };
+        _sub = Label("", _layout.Ring >= 150 ? 12 : 11); _sub.MaxWidth = _layout.Ring * .7; _sub.Margin = new Thickness(0, tiles ? 10 : 2, 0, 0);
         _sub.HorizontalAlignment = HorizontalAlignment.Center; _sub.TextAlignment = TextAlignment.Center;
         if (_layout.Ring >= 150)
         {
@@ -226,9 +236,19 @@ internal sealed class TimerPageView : Grid, IModuleView
             _phase = Label("", 13, "PanelPrimary"); _phase.FontWeight = FontWeights.SemiBold; _phase.HorizontalAlignment = HorizontalAlignment.Center;
             _phase.Margin = new Thickness(0, 0, 0, 2); center.Children.Add(_phase);
         }
-        center.Children.Add(_time); center.Children.Add(_sub);
-        _ring = new TimerRing(_layout.Ring, Math.Clamp(_layout.Ring * .045, 4, 8), center) { VerticalAlignment = VerticalAlignment.Center };
-        stage.Children.Add(_ring);
+        if (tiles)
+        {
+            // The launch-countdown look: hours, minutes and seconds as tiles; the card's own border drains instead of a dial.
+            _tiles = new CountdownTiles(Math.Clamp(_layout.Ring / 6.8, 16, 38)) { AlwaysHours = true, HorizontalAlignment = HorizontalAlignment.Center };
+            center.Children.Add(_tiles); center.Children.Add(_sub);
+            center.HorizontalAlignment = HorizontalAlignment.Center; center.VerticalAlignment = VerticalAlignment.Center; stage.Children.Add(center);
+        }
+        else
+        {
+            center.Children.Add(_time!); center.Children.Add(_sub);
+            _ring = new TimerRing(_layout.Ring, Math.Clamp(_layout.Ring * .045, 4, 8), center) { VerticalAlignment = VerticalAlignment.Center };
+            stage.Children.Add(_ring);
+        }
         var column = new Grid(); SetColumn(column, 2); stage.Children.Add(column);
         column.RowDefinitions.Add(new() { Height = new GridLength(MiniAppsLayout.Header) });
         column.RowDefinitions.Add(new() { Height = new GridLength(MiniAppsLayout.RowGap) });
@@ -238,6 +258,26 @@ internal sealed class TimerPageView : Grid, IModuleView
         column.Children.Add(Header(mode));
         var content = Content(mode); SetRow(content, 2); column.Children.Add(content);
         var controls = Controls(mode, _layout.Controls); SetRow(controls, 4); column.Children.Add(controls);
+        return stage;
+    }
+
+    // Tall enough for a stacked countdown: the tiles are the hero across the card, then the choices or facts, then the controls, all centred on one axis.
+    private FrameworkElement CountdownStage(TimerMode mode)
+    {
+        var stage = new Grid(); _tight = true;
+        stage.RowDefinitions.Add(new()); stage.RowDefinitions.Add(new() { Height = GridLength.Auto }); stage.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        // Large controls and small choices; the tiles take what is left, less the label and caption above and below.
+        double control = Math.Clamp(_layout.DetailHeight * .2, 52, 68);
+        double hero = _layout.DetailHeight - 44 - control - 28;
+        double size = Math.Clamp(Math.Min((hero - 56) / 2.2, (_layout.DetailWidth - 20) / 6.8), 16, 56);
+        var center = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+        _phase = Label("", 13, "PanelPrimary"); _phase.FontWeight = FontWeights.SemiBold; _phase.HorizontalAlignment = HorizontalAlignment.Center; _phase.Margin = new Thickness(0, 0, 0, 8);
+        _tiles = new CountdownTiles(size) { AlwaysHours = true, HorizontalAlignment = HorizontalAlignment.Center };
+        _sub = Label("", 12); _sub.Margin = new Thickness(0, 10, 0, 0); _sub.HorizontalAlignment = HorizontalAlignment.Center; _sub.TextAlignment = TextAlignment.Center;
+        center.Children.Add(_phase); center.Children.Add(_tiles); center.Children.Add(_sub); stage.Children.Add(center);
+        var content = Content(mode); content.Margin = new Thickness(0, 14, 0, 0); SetRow(content, 1); stage.Children.Add(content);
+        var controls = Controls(mode, control); controls.Margin = new Thickness(0, 14, 0, 0); controls.HorizontalAlignment = HorizontalAlignment.Center;
+        SetRow(controls, 2); stage.Children.Add(controls);
         return stage;
     }
 
@@ -424,6 +464,9 @@ internal sealed class TimerPageView : Grid, IModuleView
     }
 
     // Tall cards show the whole cycle as a bar of phases sized by their minutes; short ones skip it.
+    // The height the choice and fact tiles size themselves by. The stacked countdown keeps them small so the tiles and controls can be large.
+    private bool _tight;
+    private double ContentRoom => _tight ? 44 : _layout.Content;
     private bool CycleShown => !_layout.Slim && _layout.Content >= 96;
     private FrameworkElement WithCycle(FrameworkElement top, TimerOptions o)
     {
@@ -494,10 +537,10 @@ internal sealed class TimerPageView : Grid, IModuleView
     // Chips and facts share it, so idle and running pages keep the same rhythm.
     private StackPanel Pair(string label, string value)
     {
-        bool inline = _layout.Content < 40;
+        bool inline = ContentRoom < 40;
         var pair = new StackPanel { Orientation = inline ? Orientation.Horizontal : Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
         var caption = Label(label, inline ? 11 : 10, "PanelTertiary"); caption.HorizontalAlignment = HorizontalAlignment.Left; caption.VerticalAlignment = VerticalAlignment.Center;
-        var figure = Label(value, inline ? 12 : _layout.Content < 48 ? 13 : _layout.Content >= 140 ? 18 : 15, "PanelPrimary"); figure.HorizontalAlignment = HorizontalAlignment.Left;
+        var figure = Label(value, inline ? 12 : ContentRoom < 48 ? 13 : ContentRoom >= 140 ? 18 : 15, "PanelPrimary"); figure.HorizontalAlignment = HorizontalAlignment.Left;
         figure.FontWeight = FontWeights.SemiBold; figure.VerticalAlignment = VerticalAlignment.Center; caption.TextTrimming = TextTrimming.CharacterEllipsis;
         if (inline) figure.Margin = new Thickness(6, 0, 0, 0);
         pair.Children.Add(caption); pair.Children.Add(figure); return pair;
@@ -514,38 +557,26 @@ internal sealed class TimerPageView : Grid, IModuleView
     }
     private Button Outlined(Button button, UIElement content)
     {
-        double air = _layout.Content < 40 ? 3 : _layout.Content < 48 ? 2 : _layout.Content >= 140 ? 9 : 5;
+        double air = ContentRoom < 40 ? 3 : ContentRoom < 48 ? 2 : ContentRoom >= 140 ? 9 : 5;
         button.Content = content; button.Height = double.NaN; button.Padding = new Thickness(10, air, 10, air); button.Margin = new Thickness(0, 0, 6, 0);
         button.HorizontalAlignment = HorizontalAlignment.Stretch; button.HorizontalContentAlignment = HorizontalAlignment.Left;
         button.SetResourceReference(Control.BorderBrushProperty, "PanelTrack"); return button;
     }
 
+    // Slim pages: the duration and the presets as one line of links; roomy pages use CountdownTiles.
     private FrameworkElement CountdownChoices(bool compact)
     {
+        if (!compact) return CountdownTiles();
         var o = _workspace.Options;
         var row = new Grid { VerticalAlignment = VerticalAlignment.Center }; row.ColumnDefinitions.Add(new() { Width = GridLength.Auto }); row.ColumnDefinitions.Add(new());
-        UIElement durationContent;
-        if (compact) durationContent = Label(TimerSession.Format(o.CountdownSeconds, true), 11, "PanelPrimary");
-        else
-        {
-            var stack = new StackPanel();
-            var caption = Label(Loc.T("时长", "Duration"), 10, "PanelTertiary"); caption.HorizontalAlignment = HorizontalAlignment.Left;
-            var figure = Label(TimerSession.Format(o.CountdownSeconds, true), _layout.Content < 48 ? 13 : 15, "PanelPrimary"); figure.HorizontalAlignment = HorizontalAlignment.Left; figure.FontWeight = FontWeights.SemiBold;
-            stack.Children.Add(caption); stack.Children.Add(figure); durationContent = stack;
-        }
-        var duration = Outlined(Action(Loc.T("设置时长", "Set duration"), () => { _countdownEdit = true; Update(); }), durationContent);
-        if (compact) { duration.Height = 22; duration.Padding = new Thickness(8, 0, 8, 0); }
-        else duration.MinWidth = 96;
-        row.Children.Add(duration);
+        var duration = Outlined(Action(Loc.T("设置时长", "Set duration"), () => { _countdownEdit = true; Update(); }), Label(TimerSession.Format(o.CountdownSeconds, true), 11, "PanelPrimary"));
+        duration.Height = 22; duration.Padding = new Thickness(8, 0, 8, 0); row.Children.Add(duration);
         var presets = new UniformGrid { Rows = 1, Columns = 4, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
         foreach (int minutes in new[] { 1, 5, 10, 25 })
         {
-            var button = Action($"{minutes} " + Loc.T("分", "min"), () =>
-            {
-                _workspace.Options.CountdownSeconds = minutes * 60; SavePreferences();
-            });
+            var button = Action($"{minutes} " + Loc.T("分", "min"), () => { _workspace.Options.CountdownSeconds = minutes * 60; SavePreferences(); });
             // Tag holds the preset's seconds; Update marks the one matching the current duration.
-            button.Height = compact ? 22 : 30; button.Padding = new Thickness(6, 0, 6, 0); button.Margin = new Thickness(0, 0, 4, 0); button.Tag = minutes * 60;
+            button.Height = 22; button.Padding = new Thickness(6, 0, 6, 0); button.Margin = new Thickness(0, 0, 4, 0); button.Tag = minutes * 60;
             button.HorizontalAlignment = HorizontalAlignment.Stretch; button.SetResourceReference(Control.BorderBrushProperty, "PanelTrack");
             presets.Children.Add(button); _presets.Add(button);
         }
@@ -553,12 +584,28 @@ internal sealed class TimerPageView : Grid, IModuleView
         return row;
     }
 
+    // Roomy pages: the duration and the four presets as equal tiles, like the Pomodoro settings; the chosen preset is outlined in the accent.
+    private FrameworkElement CountdownTiles()
+    {
+        var o = _workspace.Options;
+        var grid = new UniformGrid { Rows = 1, Columns = 5, VerticalAlignment = VerticalAlignment.Top };
+        grid.Children.Add(Outlined(Action(Loc.T("设置时长", "Set duration"), () => { _countdownEdit = true; Update(); }), Pair(Loc.T("时长", "Duration"), TimerSession.Format(o.CountdownSeconds, true))));
+        foreach (int minutes in new[] { 1, 5, 10, 25 })
+        {
+            var tile = Outlined(Action($"{minutes} " + Loc.T("分", "min"), () => { _workspace.Options.CountdownSeconds = minutes * 60; SavePreferences(); }),
+                Pair(Loc.T("预设", "Preset"), $"{minutes} " + Loc.T("分", "min")));
+            // Tag holds the preset's seconds; Update marks the one matching the current duration.
+            tile.Tag = minutes * 60; _presets.Add(tile); grid.Children.Add(tile);
+        }
+        return grid;
+    }
+
     // Label-over-value facts in one row, the shared read-only summary of a running timer.
     private UniformGrid Facts(params (string Label, string Value)[] facts)
     {
         var grid = new UniformGrid { Columns = facts.Length, Rows = 1, VerticalAlignment = VerticalAlignment.Center };
         // The same tile as the idle chips, filled instead of outlined because it is read-only.
-        double air = _layout.Content < 40 ? 3 : _layout.Content < 48 ? 2 : _layout.Content >= 140 ? 9 : 5;
+        double air = ContentRoom < 40 ? 3 : ContentRoom < 48 ? 2 : ContentRoom >= 140 ? 9 : 5;
         foreach (var (label, value) in facts)
         {
             var tile = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(10, air, 10, air), Margin = new Thickness(0, 0, 6, 0), Child = Pair(label, value) };
@@ -703,11 +750,12 @@ internal sealed class TimerPageView : Grid, IModuleView
     {
         var options = _workspace.Options;
         var fields = new StackPanel { Orientation = Orientation.Horizontal };
-        double width = Math.Clamp((_layout.DetailWidth - 120) / 3 - 36, 72, 110);
+        // Room for the two round buttons and the number between them, which the larger digits need.
+        double width = Math.Clamp((_layout.DetailWidth - 90) / 3 - 34, 80, 150);
         foreach (var (label, unit, value, max) in new[] { (Loc.T("小时", "Hours"), Loc.T("时", "h"), options.CountdownSeconds / 3600, 99),
             (Loc.T("分钟", "Minutes"), Loc.T("分", "min"), options.CountdownSeconds / 60 % 60, 59), (Loc.T("秒", "Seconds"), Loc.T("秒", "sec"), options.CountdownSeconds % 60, 59) })
         {
-            var input = new RollingStepper(_owner, label, value, 0, max) { Tag = "duration-" + _inputs.Count }; input.Fit(width, Math.Min(36, height));
+            var input = new RollingStepper(_owner, label, value, 0, max) { Tag = "duration-" + _inputs.Count }; input.Fit(width, Math.Min(40, height));
             fields.Children.Add(input); _inputs.Add(input);
             var suffix = Label(unit, 11, "PanelTertiary"); suffix.Margin = new Thickness(6, 0, 14, 0); suffix.ToolTip = label; fields.Children.Add(suffix);
             input.ValueChanged += _ =>

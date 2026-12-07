@@ -35,7 +35,9 @@ internal static partial class Program
         Check("timer package contains its own domain implementation and no SDK copies", File.Exists(Path.Combine(found.Directory, "DeckIsland.Timers.Core.dll"))
             && !Directory.EnumerateFiles(found.Directory).Any(f => Path.GetFileName(f) is "DeckIsland.UI.dll" or "DeckIsland.Core.dll" or "DeckIsland.Modules.Abstractions.dll"));
         var scheduler = new Scheduler();
-        using var host = new ModuleHost(data, scheduler, [], App.ModuleKinds(), [ModuleService.Of<IModulePresentation>(ModuleApi.UiPresentation, scope => new TestPresentation(scope))]);
+        var notices = new List<ModuleNotice>();
+        using var host = new ModuleHost(data, scheduler, [], App.ModuleKinds(), [ModuleService.Of<IModulePresentation>(ModuleApi.UiPresentation, scope => new TestPresentation(scope)),
+            ModuleService.Of<IModuleNotifications>(ModuleApi.NotificationsShow, scope => new AuthoringNotices(scope, notices.Add, () => ModuleNoticeResult.Shown))]);
         var definition = catalog.Definition(found, true); host.ReconcileAsync([definition]).GetAwaiter().GetResult();
         Check("timer activates without a builtin factory or private preference service", host.Modules.Single() is { Status: ModuleStatus.Ready, BuiltIn: false });
         Check("all three widgets and four settings contributions use the public registries", host.Registry.List<ModuleWidget>().Count == 3 && host.Registry.List<IModuleSettings>().Count == 4);
