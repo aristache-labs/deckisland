@@ -218,8 +218,8 @@ internal static partial class DockAppWindows
     [StructLayout(LayoutKind.Sequential)] private struct Bitmap { public int Type, Width, Height, WidthBytes; public ushort Planes, BitsPixel; public nint Bits; }
     [ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IShellItemImageFactory { [PreserveSig] int GetImage(IconSize size, int flags, out nint bitmap); }
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
-    private static extern void SHCreateItemFromParsingName(string path, nint context, ref Guid riid, [MarshalAs(UnmanagedType.Interface)] out IShellItemImageFactory item);
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHCreateItemFromParsingName(string path, nint context, ref Guid riid, [MarshalAs(UnmanagedType.Interface)] out IShellItemImageFactory? item);
     [DllImport("gdi32.dll")] private static extern int GetObject(nint handle, int size, out Bitmap bitmap);
     [DllImport("gdi32.dll")] private static extern bool DeleteObject(nint handle);
     private static readonly Dictionary<string, ImageSource?> Icons = new(StringComparer.OrdinalIgnoreCase);
@@ -240,13 +240,14 @@ internal static partial class DockAppWindows
         string cacheKey = size + "|" + path;
         if (cache && Icons.TryGetValue(cacheKey, out var cached)) return cached;
         nint handle = 0;
+        IShellItemImageFactory? item = null;
         ImageSource? icon = null;
         try
         {
             var riid = typeof(IShellItemImageFactory).GUID;
-            SHCreateItemFromParsingName(path, 0, ref riid, out var item);
             // SIIGBF_ICONONLY (4): the icon, not a thumbnail of the file.
-            if (item.GetImage(new IconSize { Width = size, Height = size }, 4, out handle) == 0 && handle != 0
+            if (SHCreateItemFromParsingName(path, 0, ref riid, out item) == 0 && item is not null
+                && item.GetImage(new IconSize { Width = size, Height = size }, 4, out handle) == 0 && handle != 0
                 && GetObject(handle, Marshal.SizeOf<Bitmap>(), out var bitmap) != 0 && bitmap.Bits != 0 && bitmap.BitsPixel == 32)
             {
                 // A bottom-up DIB in premultiplied BGRA; WPF wants it top-down.
@@ -260,7 +261,11 @@ internal static partial class DockAppWindows
             }
         }
         catch (Exception ex) when (ex is COMException or ArgumentException or FileNotFoundException or UnauthorizedAccessException) { }
-        finally { if (handle != 0) DeleteObject(handle); }
+        finally
+        {
+            if (handle != 0) DeleteObject(handle);
+            if (item is not null) Marshal.ReleaseComObject(item);
+        }
         if (cache) Icons[cacheKey] = icon;
         return icon;
     }
