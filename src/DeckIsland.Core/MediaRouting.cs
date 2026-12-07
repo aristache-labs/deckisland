@@ -115,7 +115,8 @@ public static class MediaRouting
             || track.Duration == TimeSpan.Zero && UntimedLiveMarkers.Any(marker =>
                 track.Title.Contains(marker, StringComparison.OrdinalIgnoreCase)
                 || track.Artist.Contains(marker, StringComparison.OrdinalIgnoreCase)
-                || track.Album.Contains(marker, StringComparison.OrdinalIgnoreCase));
+                || track.Album.Contains(marker, StringComparison.OrdinalIgnoreCase))
+            || track.Duration == TimeSpan.Zero && track.Title.TrimEnd().EndsWith(", LIVE", StringComparison.OrdinalIgnoreCase);
     }
 
     // Apple Music reports its position in whole seconds, stamped with the time of the report, two to four times a

@@ -7,6 +7,8 @@ internal static class MediaRoutingTests
         var stream = new MediaTrack { Source = "Google Chrome", Artist = "Channel", Title = "News 24/7 (LIVE)" };
         check("Live playback recognizes an explicit broadcast and an untimed live marker",
             MediaRouting.IsLiveStream("Chrome", stream)
+            && MediaRouting.IsLiveStream("Chrome", stream with { Title = "Interview, LIVE" })
+            && !MediaRouting.IsLiveStream("Chrome", stream with { Title = "Interview, LIVE", End = TimeSpan.FromMinutes(30) })
             && MediaRouting.IsLiveStream("Chrome", stream with { Title = "Bilibili Live - Finals", End = TimeSpan.FromMinutes(30) })
             && MediaRouting.IsLiveStream("Edge", stream with { Artist = "Twitch", Title = "Finals", End = TimeSpan.FromMinutes(30) }));
         check("Live detection distinguishes a reported duration from a usable seek position",
