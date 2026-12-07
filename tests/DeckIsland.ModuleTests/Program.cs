@@ -321,6 +321,16 @@ internal static partial class Program
                 custom.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Render(editing, new Size(760, 370), $"{theme}-Countdown-editor-760x370.png");
                 Check($"{theme} countdown editor shows three steppers within the page", Descendants(editing).OfType<RollingStepper>().Count() == 3 && editing.DesiredSize.Width <= 760.1);
+                // Wide values grow the fields; every stepper must still sit inside the page.
+                var steppers = Descendants(editing).OfType<RollingStepper>().ToList();
+                steppers[0].SetValue(99); steppers[1].SetValue(59); steppers[2].SetValue(59);
+                editing.Measure(new Size(760, 370)); editing.Arrange(new Rect(0, 0, 760, 370)); editing.UpdateLayout();
+                Render(editing, new Size(760, 370), $"{theme}-Countdown-editor-wide-760x370.png");
+                Check($"{theme} countdown editor keeps wide values inside the page", steppers.All(stepper =>
+                {
+                    var box = stepper.TransformToAncestor(editing).TransformBounds(new Rect(stepper.RenderSize));
+                    return box.Left >= -.5 && box.Right <= 760.5;
+                }));
                 editing.CancelAdjustment();
             }
             timer.Options.Mode = TimerMode.Pomodoro;

@@ -836,7 +836,8 @@ internal sealed class TimerPageView : Grid, IModuleView
         }
         var done = TimerVisuals.RoundButton(_owner, "M 6,12.5 L 10.5,17 L 18,7.5", Loc.T("完成", "Done"), FinishEdit, Math.Min(72, height), TimerVisuals.ThemeAccent);
         done.Margin = new Thickness(8, 0, 0, 0); row.Children.Add(done);
-        return row;
+        // The fields grow with their digits; on a narrow card the whole row scales down instead of running past the edges.
+        return new Viewbox { Child = row, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(16, 0, 16, 0) };
     }
     private FrameworkElement CountdownInputs(double height)
     {
