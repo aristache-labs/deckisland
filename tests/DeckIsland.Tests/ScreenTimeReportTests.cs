@@ -44,5 +44,30 @@ internal static class ScreenTimeReportTests
         settings.ScreenTimeHours = [];
         check("Screen Time surviving per-app samples can establish an hour",
             report.Read(report.Today).Hours[10] == 2400 && report.Days(ScreenTimeRange.Month)[^1].Seconds == 2400);
+
+        var compared = new DeckSettings { ScreenTimeDate = "2026-12-07" };
+        compared.ScreenTimeApps["Editor"] = 3600;
+        var today = new List<int>(new int[24]);
+        today[9] = 1800; today[10] = 1200; today[11] = 600;
+        compared.ScreenTimeHours = today;
+        var before = new List<int>(new int[24]);
+        before[9] = 600; before[10] = 600; before[15] = 3000;
+        compared.ScreenTimeHistory["2026-11-30"] = new() { Apps = new() { ["Browser"] = 4200 }, Hours = before };
+        compared.ScreenTimeHistory["2026-12-02"] = new() { Apps = new() { ["Browser"] = 900 } };
+        var withPrior = new ScreenTimeReport(compared, now);
+        check("Screen Time compares today with the same weekday a week earlier, both cut at the start of the current hour",
+            withPrior.Compare(withPrior.Today) is { Seconds: 3000, PriorSeconds: 1200, CutHour: 11 } cut && cut.Prior == new DateOnly(2026, 11, 30));
+        check("Screen Time hides a comparison whose earlier day has no record",
+            withPrior.Compare(withPrior.Today.AddDays(-1)) is null);
+        check("Screen Time cannot cut a day kept without hours",
+            withPrior.SecondsBefore(new DateOnly(2026, 12, 2), 11) is null && withPrior.SecondsBefore(new DateOnly(2026, 11, 30), 11) == 1200);
+        check("Screen Time comparison stops where the history ends",
+            withPrior.PriorDay(withPrior.Oldest.AddDays(6)) is null && withPrior.PriorDay(withPrior.Oldest.AddDays(7)) == withPrior.Oldest);
+        check("Screen Time today cannot be compared before 01:00",
+            new ScreenTimeReport(compared, new DateTime(2026, 12, 7, 0, 30, 0)).Compare(new DateOnly(2026, 12, 7)) is null);
+        var early = withPrior.Days(ScreenTimeRange.Week, new DateOnly(2026, 11, 1));
+        check("Screen Time week navigation stays whole inside the kept history and never passes today",
+            early[0].Date == withPrior.Oldest && early.Length == 7
+            && withPrior.Days(ScreenTimeRange.Week, withPrior.Today.AddDays(5))[^1].Date == withPrior.Today);
     }
 }
