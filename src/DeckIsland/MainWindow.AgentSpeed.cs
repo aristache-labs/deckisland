@@ -17,12 +17,10 @@ public partial class MainWindow
     private readonly DispatcherTimer _speedTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private readonly Dictionary<string, SpeedReading> _speedReadings = [];
     private FrameworkElement? _compactSpeed;
-    private bool _speedHooked, _speedHidden, _speedFaded, _speedShowName;
+    private bool _speedHooked, _speedShowName;
     private const double SpeedNameEvery = 20, SpeedNameFor = 3;
     private long _speedDemoStart;
     private int _speedDemoStep;
-    private long _speedActiveMs = Environment.TickCount64;
-
     // One orb of the row. Kept across the row's rebuilds, so its motion and effects go on instead of starting again from 0.
     private sealed class SpeedReading(SpeedOrbDef def)
     {
@@ -33,8 +31,9 @@ public partial class MainWindow
         public readonly SpeedTierTracker Tiers = new();
         public readonly SpeedPeakDetector Peaks = new();
         public int Length, BuiltLength;
-        public long ShrinkSince, Requests, Output;
-        public bool Built;
+        public long ShrinkSince, Requests, Output, ActiveMs = Environment.TickCount64;
+        public bool Built, Hidden, Faded;
+        public FrameworkElement? Part;
     }
 
     private FrameworkElement? CompactAgentSpeed(double scale, bool vertical = false)
@@ -46,7 +45,8 @@ public partial class MainWindow
         if (!_speedTimer.IsEnabled) _speedTimer.Start();
         var defs = Settings.SpeedOrbs;
         foreach (var gone in _speedReadings.Keys.Where(id => defs.All(d => d.Id != id)).ToList()) _speedReadings.Remove(gone);
-        if (_speedHidden) return null;
+        foreach (var def in defs) if (!_speedReadings.ContainsKey(def.Id)) _speedReadings[def.Id] = new SpeedReading(def);
+        if (defs.All(d => _speedReadings[d.Id].Hidden)) return null;
 
         // The orb is as large as the quota and monitor rings; its aura, waves and rays spill past it. Beside it the figure and its
         // unit, in the type of the system readings and the weather (CompactScreenTime): the figure is as wide as its digits, so
@@ -58,9 +58,10 @@ public partial class MainWindow
         var row = new StackPanel { Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal };
         foreach (var def in defs)
         {
-            if (!_speedReadings.TryGetValue(def.Id, out var r)) _speedReadings[def.Id] = r = new SpeedReading(def);
+            var r = _speedReadings[def.Id];
             r.Def = def;
             (r.Orb.Parent as Panel)?.Children.Remove(r.Orb);
+            if (r.Hidden) { r.Part = null; r.BuiltLength = 0; continue; }
             r.Orb.Side = side; r.Orb.OrbStyle = def.Style; r.Orb.Intensity = Settings.SpeedIntensity; r.Orb.Animate = Settings.Animations;
             r.Figure = WeatherText("", textSize); r.Unit = WeatherText("", textSize);
             foreach (var text in new[] { r.Figure, r.Unit }) { text.FontFamily = face.FontFamily; text.FontWeight = FontWeights.Normal; }
@@ -100,12 +101,13 @@ public partial class MainWindow
             r.Name.MaxWidth = room;
             r.Name.Opacity = _speedShowName ? 1 : 0; figures.Opacity = _speedShowName ? 0 : 1;
             reading.Children.Add(r.Name);
+            one.Opacity = r.Faded ? SpeedFadedOpacity : 1;
+            r.Part = one;
             row.Children.Add(one);
         }
         row.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         row.Width = Math.Ceiling(row.DesiredSize.Width + 2 * scale);
         row.Height = Math.Ceiling(Math.Max(row.DesiredSize.Height, side));
-        row.Opacity = _speedFaded ? SpeedFadedOpacity : 1;
         AutomationProperties.SetName(row, Loc.T("智能体速度", "Agent speed"));
         _compactSpeed = row;
         return row;
@@ -128,7 +130,8 @@ public partial class MainWindow
     // Preview Effects: a 20 s sweep through every tier, on the orbs of the collapsed row.
     internal void StartSpeedDemo()
     {
-        _speedDemoStart = Environment.TickCount64; _speedDemoStep = 0; _speedPageDemoStep = 0; _speedHidden = false;
+        _speedDemoStart = Environment.TickCount64; _speedDemoStep = 0; _speedPageDemoStep = 0;
+        foreach (var r in _speedReadings.Values) { r.Hidden = false; r.ActiveMs = Environment.TickCount64; }
         if (Settings.ShowsAgentSpeed(EffectiveStyle)) RenderCompact();
     }
 
@@ -172,27 +175,23 @@ public partial class MainWindow
         var demo = Demo();
         var snapshots = Settings.SpeedOrbs.Select(def => (def, snapshot: demo ?? Speed(def))).ToList();
         var now = Environment.TickCount64;
-        var active = snapshots.Any(s => s.snapshot.Live >= SpeedHeat.CruiseThreshold || s.snapshot.Generating > 0);
-        if (active) _speedActiveMs = now;
-        var idle = (now - _speedActiveMs) / 1000.0 >= SpeedIdleSeconds;
-
-        if (Settings.SpeedIdle == SpeedIdle.Hide && idle != _speedHidden && (idle || active))
+        // Each orb goes idle on its own, so one working agent does not keep the others shown.
+        var rebuild = false;
+        foreach (var (def, snapshot) in snapshots)
         {
-            _speedHidden = idle;
-            RenderCompact();
-            return;
+            if (!_speedReadings.TryGetValue(def.Id, out var r)) continue;
+            if (snapshot.Live >= SpeedHeat.CruiseThreshold || snapshot.Generating > 0) r.ActiveMs = now;
+            var idle = (now - r.ActiveMs) / 1000.0 >= SpeedIdleSeconds;
+            var hidden = Settings.SpeedIdle == SpeedIdle.Hide && idle;
+            if (hidden != r.Hidden) { r.Hidden = hidden; rebuild = true; }
+            var faded = Settings.SpeedIdle == SpeedIdle.Fade && idle;
+            if (faded == r.Faded) continue;
+            r.Faded = faded;
+            if (r.Part is null) continue;
+            if (Settings.Animations) r.Part.BeginAnimation(OpacityProperty, new DoubleAnimation(faded ? SpeedFadedOpacity : 1, TimeSpan.FromMilliseconds(600)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut } });
+            else r.Part.Opacity = faded ? SpeedFadedOpacity : 1;
         }
-        if (_speedHidden && active) { _speedHidden = false; RenderCompact(); return; }
-        var faded = Settings.SpeedIdle == SpeedIdle.Fade && idle;
-        if (faded != _speedFaded)
-        {
-            _speedFaded = faded;
-            if (_compactSpeed is not null)
-            {
-                if (Settings.Animations) _compactSpeed.BeginAnimation(OpacityProperty, new DoubleAnimation(faded ? SpeedFadedOpacity : 1, TimeSpan.FromMilliseconds(600)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut } });
-                else _compactSpeed.Opacity = faded ? SpeedFadedOpacity : 1;
-            }
-        }
+        if (rebuild) { RenderCompact(); return; }
         foreach (var (def, snapshot) in snapshots)
         {
             if (_speedReadings.TryGetValue(def.Id, out var r)) UpdateSpeed(r, snapshot);
