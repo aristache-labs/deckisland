@@ -255,10 +255,20 @@ public partial class MainWindow
         _speedPageOrb.Set(s.Live, redline, tier);
         _speedPageOrb.InvalidateVisual();
         _speedPageCounts!.Text = Loc.T($"{s.Generating} 个生成中 · {s.InTools} 个在用工具", $"{s.Generating} generating · {s.InTools} in tools");
-        var shown = s.Buckets.Skip(Math.Max(0, s.Buckets.Count - Settings.AgentSpeedSpan)).ToList();
-        _speedPageChart!.Set(shown, s.TodayPeak, redline, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        var span = Settings.AgentSpeedSpan;
+        // One series per source that the Sources list shows, in catalog order and that source's colour.
+        var series = SpeedSourceRows
+            .Where(r => s.TodayBySource.ContainsKey(r.Id) || s.LiveBySource.GetValueOrDefault(r.Id) > 0)
+            .Select(r =>
+            {
+                var buckets = s.BucketsBySource.TryGetValue(r.Id, out var own) ? own : s.Buckets;
+                return (r.Colour, Buckets: (IReadOnlyList<SpeedBucket>)buckets.Skip(Math.Max(0, buckets.Count - span)).ToList());
+            }).ToList();
+        if (series.Count == 0)
+            series.Add((SpeedSources.Catalog[0].Colour, s.Buckets.Skip(Math.Max(0, s.Buckets.Count - span)).ToList()));
+        _speedPageChart!.Set(series, s.TodayPeak, redline, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         _speedPageAxis!.Text = SpeedFormat.Tokens(_speedPageChart.Top);
-        _speedPageEstimating!.Visibility = shown.Any(b => b.Estimated > 0) ? Visibility.Visible : Visibility.Hidden;
+        _speedPageEstimating!.Visibility = series.Any(x => x.Buckets.Any(b => b.Estimated > 0)) ? Visibility.Visible : Visibility.Hidden;
 
         FillSpeedSources(s, demo is not null);
         FillSpeedAgents(s);
@@ -341,9 +351,16 @@ public partial class MainWindow
     }
 
     // The windows agent-speed's readers found in this computer's files (the 5-hour and the weekly one), in the page's own terms.
+    // Claude Code and Claude Desktop share one plan: if one side has no windows yet, the other's stand in.
     private List<Quota> SpeedPortQuotas(string id)
     {
-        if (_app.SpeedQuotaOf(id) is not { } snapshot) return [];
+        var snapshot = _app.SpeedQuotaOf(id);
+        if (snapshot is null || !snapshot.Windows.Any(w => w.Kind is global::AgentSpeed.Core.Quota.QuotaWindowKind.FiveHour or global::AgentSpeed.Core.Quota.QuotaWindowKind.SevenDay))
+        {
+            if (id == SpeedSources.ClaudeCode) snapshot = _app.SpeedQuotaOf(SpeedSources.ClaudeDesktop);
+            else if (id == SpeedSources.ClaudeDesktop) snapshot = _app.SpeedQuotaOf(SpeedSources.ClaudeCode);
+        }
+        if (snapshot is null) return [];
         return [.. snapshot.Windows.Where(w => w.Kind is global::AgentSpeed.Core.Quota.QuotaWindowKind.FiveHour or global::AgentSpeed.Core.Quota.QuotaWindowKind.SevenDay)
             .OrderBy(w => w.Minutes ?? int.MaxValue)
             .Select(w => new Quota(w.Kind == global::AgentSpeed.Core.Quota.QuotaWindowKind.FiveHour ? "5h" : "7d", w.UsedPercent,
@@ -353,7 +370,7 @@ public partial class MainWindow
     private static List<Quota> SpeedDemoQuotas(string id) => id switch
     {
         SpeedSources.Codex => [new("5h", 12, DateTimeOffset.Now.AddHours(2), 300), new("7d", 20, DateTimeOffset.Now.AddDays(3), 10080)],
-        SpeedSources.ClaudeDesktop => [new("5h", 31, DateTimeOffset.Now.AddHours(4), 300), new("7d", 64, DateTimeOffset.Now.AddDays(2), 10080)],
+        SpeedSources.ClaudeCode or SpeedSources.ClaudeDesktop => [new("5h", 31, DateTimeOffset.Now.AddHours(4), 300), new("7d", 64, DateTimeOffset.Now.AddDays(2), 10080)],
         _ => []
     };
 
@@ -587,14 +604,12 @@ public partial class MainWindow
     }
 }
 
-// The live chart: one-second buckets as an area, the measured part solid and the estimated part fainter on top of it, and a
-// dashed line at today's peak, labelled, when it falls within the scale (DESIGN 4, Live).
-// The live chart as agent-speed's LiveChart draws it (MIT, © 2026 zoefix; see THIRD-PARTY-NOTICES): smooth Catmull-Rom curves,
-// a gradient that takes its colour from the speed at each height, a dashed estimate, a peak line coloured by its heat, and a crosshair
-// with the second's time and speed.
+// The live chart: one series per source in that source's colour (Catalog), as one-second buckets with a soft fill, a solid
+// measured line and a dashed estimate; a dashed peak line; and a crosshair with the second's time and each source's speed
+// (after agent-speed's LiveChart: MIT, © 2026 zoefix; see THIRD-PARTY-NOTICES).
 internal sealed class SpeedChart : FrameworkElement
 {
-    private IReadOnlyList<SpeedBucket> _buckets = [];
+    private IReadOnlyList<(string Colour, IReadOnlyList<SpeedBucket> Buckets)> _series = [];
     private double _peak, _redline = 400, _scaleMax = 10;
     private long _nowMs;
     private Point? _hover;
@@ -608,9 +623,9 @@ internal sealed class SpeedChart : FrameworkElement
     public SpeedChart() { Cursor = System.Windows.Input.Cursors.Cross; }
 
     // nowMs is the time of the newest bucket.
-    public void Set(IReadOnlyList<SpeedBucket> buckets, double peak, double redline, long nowMs)
+    public void Set(IReadOnlyList<(string Colour, IReadOnlyList<SpeedBucket> Buckets)> series, double peak, double redline, long nowMs)
     {
-        _buckets = buckets; _peak = double.IsFinite(peak) ? peak : 0; _redline = redline; _nowMs = nowMs;
+        _series = series; _peak = double.IsFinite(peak) ? peak : 0; _redline = redline; _nowMs = nowMs;
         InvalidateVisual();
     }
 
@@ -667,16 +682,24 @@ internal sealed class SpeedChart : FrameworkElement
         return geometry;
     }
 
-    // The colour at each height is the heat of the speed there; the fill fades toward the baseline.
-    private LinearGradientBrush HeatGradient(double top, double height, double alpha)
+    private static SolidColorBrush SourceBrush(string colour, double alpha = 1)
     {
+        var c = (Color)ColorConverter.ConvertFromString(colour)!;
+        if (alpha < 1) c.A = (byte)Math.Round(255 * Math.Clamp(alpha, 0, 1));
+        var brush = new SolidColorBrush(c); brush.Freeze();
+        return brush;
+    }
+
+    // A soft vertical fill in the source colour, fading toward the baseline.
+    private static LinearGradientBrush SourceFill(string colour, double top, double height, double alpha)
+    {
+        var c = (Color)ColorConverter.ConvertFromString(colour)!;
         var brush = new LinearGradientBrush { MappingMode = BrushMappingMode.Absolute, StartPoint = new Point(0, top), EndPoint = new Point(0, height) };
-        for (var i = 0; i <= 8; i++)
+        for (var i = 0; i <= 6; i++)
         {
-            var offset = i / 8.0;
-            var colour = SpeedOrb.HeatColor(SpeedHeat.Heat(_scaleMax * (1 - offset), _redline));
-            colour.A = (byte)Math.Round(255 * (alpha < 1 ? alpha * (1 - offset * 0.8) : alpha));
-            brush.GradientStops.Add(new GradientStop(colour, offset));
+            var offset = i / 6.0;
+            var stop = c; stop.A = (byte)Math.Round(255 * alpha * (1 - offset * 0.85));
+            brush.GradientStops.Add(new GradientStop(stop, offset));
         }
         brush.Freeze();
         return brush;
@@ -692,20 +715,27 @@ internal sealed class SpeedChart : FrameworkElement
         if (w <= 4 || h <= 4) return;
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, h));
         var ppd = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        var count = _buckets.Count;
-        var measured = new double[Math.Max(count, 2)];
-        var total = new double[Math.Max(count, 2)];
-        var estimatedFrom = -1;
-        for (var i = 0; i < count; i++)
+        var count = _series.Count == 0 ? 0 : _series.Max(s => s.Buckets.Count);
+        var prepared = new List<(string Colour, double[] Measured, double[] Total, int EstimatedFrom)>(_series.Count);
+        double dataMax = 0;
+        foreach (var (colour, buckets) in _series)
         {
-            var m = Math.Max(0, _buckets[i].Measured); var e = Math.Max(0, _buckets[i].Estimated);
-            measured[i] = m; total[i] = m + e;
-            if (e > 0.05 && estimatedFrom < 0) estimatedFrom = i;
+            var n = Math.Max(buckets.Count, 2);
+            var measured = new double[n];
+            var total = new double[n];
+            var estimatedFrom = -1;
+            for (var i = 0; i < buckets.Count; i++)
+            {
+                var m = Math.Max(0, buckets[i].Measured); var e = Math.Max(0, buckets[i].Estimated);
+                measured[i] = m; total[i] = m + e;
+                if (e > 0.05 && estimatedFrom < 0) estimatedFrom = i;
+            }
+            if (buckets.Count < 2) { measured[1] = measured[0]; total[1] = total[0]; }
+            dataMax = Math.Max(dataMax, total.Length == 0 ? 0 : total.Max());
+            prepared.Add((colour, measured, total, estimatedFrom));
         }
-        if (count < 2) { measured[1] = measured[0]; total[1] = total[0]; }
 
         // The scale: room above the data, the peak in view when it is near, rounded up to a round number.
-        var dataMax = total.Max();
         var target = Math.Max(10, dataMax * 1.15);
         var peakInRange = _peak > 0 && _peak <= Math.Max(dataMax * 2.5, 20);
         if (peakInRange) target = Math.Max(target, _peak * 1.08);
@@ -723,17 +753,21 @@ internal sealed class SpeedChart : FrameworkElement
             var step = values.Length > 1 ? w / (values.Length - 1) : 0;
             return values.Select((v, i) => new Point(i * step, top + plot - Math.Clamp(v, 0, _scaleMax) / _scaleMax * plot)).ToArray();
         }
-        var stroke = HeatGradient(top, h, 1);
-        var fill = HeatGradient(top, h, 0.42);
-        var totalPoints = Project(total);
-        var measuredPoints = Project(measured);
 
-        if (estimatedFrom >= 0) { dc.PushOpacity(0.45); dc.DrawGeometry(fill, null, Area(totalPoints, h)); dc.Pop(); }
-        dc.DrawGeometry(fill, null, Area(measuredPoints, h));
-        var solid = new Pen(stroke, 1.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }; solid.Freeze();
-        dc.DrawGeometry(null, solid, Line(measuredPoints, 0));
-        if (estimatedFrom >= 0)
+        var projected = prepared.Select(s => (s.Colour, Measured: Project(s.Measured), Total: Project(s.Total), s.EstimatedFrom, s.Total)).ToList();
+        var fillAlpha = projected.Count > 1 ? 0.22 : 0.42;
+        foreach (var (colour, measuredPoints, totalPoints, estimatedFrom, _) in projected)
         {
+            var fill = SourceFill(colour, top, h, fillAlpha);
+            if (estimatedFrom >= 0) { dc.PushOpacity(0.45); dc.DrawGeometry(fill, null, Area(totalPoints, h)); dc.Pop(); }
+            dc.DrawGeometry(fill, null, Area(measuredPoints, h));
+        }
+        foreach (var (colour, measuredPoints, totalPoints, estimatedFrom, _) in projected)
+        {
+            var stroke = SourceBrush(colour);
+            var solid = new Pen(stroke, 1.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }; solid.Freeze();
+            dc.DrawGeometry(null, solid, Line(measuredPoints, 0));
+            if (estimatedFrom < 0) continue;
             var dashed = new Pen(stroke, 1.5) { DashStyle = new DashStyle([2, 2], 0), DashCap = PenLineCap.Round }; dashed.Freeze();
             dc.PushOpacity(0.8); dc.DrawGeometry(null, dashed, Line(totalPoints, Math.Max(0, estimatedFrom - 1))); dc.Pop();
         }
@@ -748,17 +782,36 @@ internal sealed class SpeedChart : FrameworkElement
             dc.DrawText(text, new Point(w - text.WidthIncludingTrailingWhitespace, y - text.Height - 1 < 0 ? y + 2 : y - text.Height - 1));
         }
 
-        if (_hover is { } hover && count > 0)
+        if (_hover is { } hover && count > 0 && projected.Count > 0)
         {
             var index = count <= 1 ? 0 : Math.Clamp((int)Math.Round(hover.X / w * (count - 1)), 0, count - 1);
-            var point = totalPoints[Math.Min(index, totalPoints.Length - 1)];
-            var x = Snap(point.X, ppd);
-            var line = new Pen(Label, 1); line.Freeze();
-            dc.DrawLine(line, new Point(x, 0), new Point(x, h));
-            var dot = SpeedOrb.HeatColor(SpeedHeat.Heat(total[index], _redline));
-            dc.DrawEllipse(new SolidColorBrush(dot), new Pen(Bubble, 1.5), point, 3.5, 3.5);
+            var step = count > 1 ? w / (count - 1) : 0;
+            var x = Snap(index * step, ppd);
+            var guide = new Pen(Label, 1); guide.Freeze();
+            dc.DrawLine(guide, new Point(x, 0), new Point(x, h));
+            var parts = new List<string>();
+            var sum = 0.0;
+            var dotted = false;
+            foreach (var (colour, _, totalPoints, _, totals) in projected)
+            {
+                var value = index < totals.Length ? totals[index] : 0;
+                sum += value;
+                if (value < 0.5) continue;
+                var point = totalPoints[Math.Min(index, totalPoints.Length - 1)];
+                dc.DrawEllipse(SourceBrush(colour), new Pen(Bubble, 1.5), point, 3.5, 3.5);
+                parts.Add(Speed(value));
+                dotted = true;
+            }
+            if (!dotted)
+            {
+                var (colour, _, totalPoints, _, totals) = projected[0];
+                var point = totalPoints[Math.Min(index, totalPoints.Length - 1)];
+                dc.DrawEllipse(SourceBrush(colour), new Pen(Bubble, 1.5), point, 3.5, 3.5);
+                sum = index < totals.Length ? totals[index] : 0;
+            }
             var time = DateTimeOffset.FromUnixTimeMilliseconds(_nowMs - (count - 1 - index) * 1000L).ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture);
-            var label = Text($"{time} · {Speed(total[index])} tok/s", 11, Label, ppd, true);
+            var body = parts.Count > 1 ? string.Join(" · ", parts) + " · Σ " + Speed(sum) : Speed(sum);
+            var label = Text($"{time} · {body} tok/s", 11, Label, ppd, true);
             var bw = label.WidthIncludingTrailingWhitespace + 12;
             var bx = Math.Clamp(x - bw / 2, 0, Math.Max(0, w - bw));
             dc.DrawRoundedRectangle(Bubble, new Pen(Track, 1), new Rect(bx, -2, bw, label.Height + 4), 4, 4);
