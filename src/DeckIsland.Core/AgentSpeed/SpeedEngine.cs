@@ -65,6 +65,8 @@ public sealed record SpeedSnapshot(double Live, double EstimatedShare, double Co
     // Today's cost of the priced responses, in USD, in all and per source; and when today's peak was set (Unix ms, 0 before any).
     public double TodayCostUsd { get; init; }
     public IReadOnlyDictionary<string, double> TodayCostBySource { get; init; } = new Dictionary<string, double>();
+    // One-second buckets of the live chart, one series per source that has activity in the window.
+    public IReadOnlyDictionary<string, IReadOnlyList<SpeedBucket>> BucketsBySource { get; init; } = new Dictionary<string, IReadOnlyList<SpeedBucket>>();
     public long TodayPeakAtMs { get; init; }
     // Each working agent's live output speed, by agent key.
     public IReadOnlyDictionary<string, double> LiveByAgent { get; init; } = new Dictionary<string, double>();
@@ -120,13 +122,16 @@ public sealed record SpeedSnapshot(double Live, double EstimatedShare, double Co
             [SpeedSources.Kimi] = new((long)(4 * grown), (long)(700_000 * grown), (long)(1_900 * grown)),
             [SpeedSources.GrokBuild] = new((long)(3 * grown), (long)(500_000 * grown), (long)(1_200 * grown))
         };
+        var sourceShare = shares.GroupBy(x => x.Source).ToDictionary(g => g.Key, g => g.Sum(x => x.Share));
+        var bucketsBySource = sourceShare.ToDictionary(p => p.Key, p => (IReadOnlyList<SpeedBucket>)buckets.Select(b =>
+            new SpeedBucket(b.Measured * p.Value, b.Estimated * p.Value)).ToList());
         var cost = new Dictionary<string, double> { [SpeedSources.Codex] = 0.9 * grown, [SpeedSources.ClaudeCode] = 4.1 * grown, [SpeedSources.ClaudeDesktop] = 2.3 * grown };
         var total = new SpeedTotals(perSource.Values.Sum(t => t.Requests), perSource.Values.Sum(t => t.Input), perSource.Values.Sum(t => t.Output));
         var peak = Enumerable.Range(0, (int)seconds + 1).Max(t => At(t));
         return new SpeedSnapshot(live, 0.4, live * 0.00001, 1, agents.Count(a => a.Phase == SpeedPhase.Generating), agents.Count(a => a.Phase == SpeedPhase.Tools),
             peak, buckets, total, 118, bySource, perSource, agents)
         {
-            Rows = agents, Perf = perf, Signals = new Dictionary<string, global::AgentSpeed.Core.Work.WorkSignals> { ["demo1"] = new(4, null, 0.25, 3, 1) }, TodayCostUsd = cost.Values.Sum(), TodayCostBySource = cost, TodayPeakAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), LiveByAgent = byAgent
+            Rows = agents, Perf = perf, Signals = new Dictionary<string, global::AgentSpeed.Core.Work.WorkSignals> { ["demo1"] = new(4, null, 0.25, 3, 1) }, TodayCostUsd = cost.Values.Sum(), TodayCostBySource = cost, BucketsBySource = bucketsBySource, TodayPeakAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), LiveByAgent = byAgent
         };
     }
 
@@ -246,6 +251,19 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
                 var (m, e) = Sum(segments, from, Math.Min(from + 1000, nowMs));
                 buckets.Add(new SpeedBucket(m, e));
             }
+            var bucketsBySource = new Dictionary<string, IReadOnlyList<SpeedBucket>>();
+            foreach (var id in bySource.Keys)
+            {
+                var sourceSegments = Segments(nowMs, Tokens, x => x == id);
+                var list = new List<SpeedBucket>(SpeedEngine.BucketCount);
+                for (var k = SpeedEngine.BucketCount - 1; k >= 0; k--)
+                {
+                    var from = (lastSecond - k) * 1000;
+                    var (m, e) = Sum(sourceSegments, from, Math.Min(from + 1000, nowMs));
+                    list.Add(new SpeedBucket(m, e));
+                }
+                bucketsBySource[id] = list;
+            }
 
             var agents = _agents.Values.Where(a => Wanted(a.Source) && a.Phase != SpeedPhase.Idle && nowMs - a.LastLineMs <= StaleAgentMs).ToList();
             var today = _responses.Values.Where(r => r.EndMs >= todayStartMs && Wanted(r.Source)).ToList();
@@ -275,7 +293,7 @@ public sealed class SpeedEngine(Func<SpeedResponse, decimal?>? priceUsd = null)
             return new SpeedSnapshot(live, share, costRate, known,
                 agents.Count(a => a.Phase == SpeedPhase.Generating), agents.Count(a => a.Phase == SpeedPhase.Tools),
                 peak.Value, buckets, Totals(today), duration > 0 ? measuredToday.Sum(r => r.Output) / duration : 0, bySource, perSource, agents)
-            { Rows = rows, Perf = perf, Signals = signals, TodayCostUsd = costBySource.Values.Sum(), TodayCostBySource = costBySource, TodayPeakAtMs = peak.At,
+            { Rows = rows, Perf = perf, Signals = signals, TodayCostUsd = costBySource.Values.Sum(), TodayCostBySource = costBySource, BucketsBySource = bucketsBySource, TodayPeakAtMs = peak.At,
               LiveByAgent = agents.ToDictionary(a => a.Key, a => Sum(segments.Where(x => x.Agent == a.Key).ToList(), nowMs - WindowMs, nowMs) is var (m, e) ? (m + e) / (WindowMs / 1000.0) : 0) };
         }
     }

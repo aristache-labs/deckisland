@@ -48,9 +48,16 @@ public sealed class QuotaMonitor : IDisposable
         {
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             if (_enabled("codex")) Update(SourceKind.Codex, _codex());
-            if (_enabled("claude-desktop"))
+            // Claude Code and Claude Desktop share one Anthropic plan (5h / 7d). Each keeps its own cache, so the
+            // rows used to disagree when one was fresher; their windows are joined the same way as the CLI bridge
+            // and ~/.claude.json (higher percent within a window, newer period otherwise).
+            var wantCode = _enabled("claude-code");
+            var wantDesktop = _enabled("claude-desktop");
+            QuotaSnapshot? desktopSnap = null;
+            if (wantDesktop || wantCode)
             {
-                // Claude Desktop's cache is only trusted while the app runs: its process is looked for once a minute.
+                // Desktop's cache is only trusted while the app runs: its process is looked for once a minute.
+                // Polled for Claude Code too, so a fresher Desktop value reaches the Code row.
                 if (now - _runningCheckedMs > 60_000)
                 {
                     _runningCheckedMs = now;
@@ -60,14 +67,27 @@ public sealed class QuotaMonitor : IDisposable
                 }
 
                 _desktop.Poll(_desktopRunning);
-                Update(SourceKind.ClaudeDesktop, _desktop.Snapshot);
+                desktopSnap = _desktop.Snapshot;
             }
 
-            if (_enabled("claude-code"))
+            QuotaSnapshot? codeSnap = null;
+            if (wantCode)
             {
                 _claudeCode.Poll();
                 _statusLine?.Poll();
-                Update(SourceKind.ClaudeCode, ClaudeCodeRoutes.Join(_statusLine?.Snapshot, _claudeCode.Snapshot));
+                codeSnap = ClaudeCodeRoutes.Join(_statusLine?.Snapshot, _claudeCode.Snapshot);
+            }
+
+            if (codeSnap is not null && desktopSnap is not null)
+            {
+                var joined = ClaudeCodeRoutes.Join(codeSnap, new QuotaSnapshot(SourceKind.ClaudeCode, desktopSnap.ObservedMs, desktopSnap.Windows));
+                if (wantCode) Update(SourceKind.ClaudeCode, joined);
+                if (wantDesktop) Update(SourceKind.ClaudeDesktop, new QuotaSnapshot(SourceKind.ClaudeDesktop, joined!.ObservedMs, joined.Windows));
+            }
+            else
+            {
+                if (wantCode) Update(SourceKind.ClaudeCode, codeSnap);
+                if (wantDesktop) Update(SourceKind.ClaudeDesktop, desktopSnap);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { }
