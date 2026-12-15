@@ -164,8 +164,7 @@ public partial class MainWindow
         string name = WidgetLayout.Name(kind);
         string configureLabel = Loc.T("设置", "Configure");
         bool detailed = DeckPages.Shown(Settings, page);
-        bool setup = kind == WidgetKind.Weather && !Settings.WeatherEnabled ||
-            kind == WidgetKind.Quotas && Settings.ConfiguredApps.Count == 0;
+        bool setup = kind == WidgetKind.Weather && !Settings.WeatherEnabled;
         if (kind == WidgetKind.Monitor) return MonitorWidget(frame, detailed);
         if (kind == WidgetKind.Today) return TodayWidget(frame);
         if (kind == WidgetKind.Clock) return ClockWidget(frame);
@@ -175,7 +174,7 @@ public partial class MainWindow
         if (kind == WidgetKind.SunMoon) return SunMoonWidget(frame);
         if (kind == WidgetKind.Progress) return ProgressWidget(frame);
         if (kind == WidgetKind.Devices) return DevicesWidget(frame, detailed);
-        if (!setup && kind == WidgetKind.Quotas) return QuotasWidget(frame, detailed);
+        if (kind == WidgetKind.Quotas) return QuotasWidget(frame, detailed);
         if (!setup && kind == WidgetKind.Weather) return WeatherWidget(frame, detailed);
         if (detailed || setup)
         {

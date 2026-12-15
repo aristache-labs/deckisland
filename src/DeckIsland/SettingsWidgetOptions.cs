@@ -23,13 +23,13 @@ public sealed partial class SettingsWindow
         about.TextWrapping = TextWrapping.Wrap; about.TextTrimming = TextTrimming.None;
         about.Margin = new Thickness(0, 3, 0, 0);
         Target.Children.Add(new StackPanel { Margin = new Thickness(2, 8, 0, 14), Children = { heading, about } });
-        Target.Children.Add(ClockOptionsCard());
+        Target.Children.Add(_optionCards[WidgetKind.Clock] = ClockOptionsCard());
         Target.Children.Add(MonitorOptionsCard());
         Target.Children.Add(ScreenTimeOptionsCard());
     }
 
-    // The card a former page opens on: ShowPage brings it into view when that page is asked for.
-    private readonly Dictionary<int, FrameworkElement> _optionCards = [];
+    // A widget can open its options directly below the gallery.
+    private readonly Dictionary<WidgetKind, FrameworkElement> _optionCards = [];
 
     private FrameworkElement ClockOptionsCard()
     {

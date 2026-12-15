@@ -317,7 +317,8 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     }
 
     public void ShowPage(int page) { using (OwnFonts()) ShowPageCore(page); }
-    private void ShowPageCore(int page)
+    internal void ShowClockOptions() { using (OwnFonts()) ShowPageCore(WidgetsSettingsPage, WidgetKind.Clock); }
+    private void ShowPageCore(int page, WidgetKind? card = null)
     {
         if (page < 0 || page >= _pages.Length && !_moduleSettingsPages.ContainsValue(page)) return;
         // A module page (a plugin's details or its settings) whose module stopped or vanished falls back to the list.
@@ -325,7 +326,6 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         StopModuleMonitoring();
         // Reminders' settings are on Events and to-dos; a link to the old Reminders page opens that.
         if (page == RemindersSettingsPage) page = AgendaSettingsPage;
-        int? card = null;
         RememberFocus();
         if (page != _page) { _expandedSource = null; _openSizes.Clear(); _phraseEdit = null; }
         if (page != ThemePage) WatchThemeFolder(false);
@@ -392,7 +392,10 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         // Apply the offset before the frame is drawn, so the rebuilt page never shows its top for a frame.
         if (keep > 0) { _scroll.UpdateLayout(); _scroll.ScrollToVerticalOffset(keep); _scroll.UpdateLayout(); }
         if (card is { } asked && _optionCards.TryGetValue(asked, out var opened))
-            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => { if (opened.IsLoaded) opened.BringIntoView(new Rect(0, 0, opened.ActualWidth, 1)); });
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
+            {
+                if (opened.IsLoaded) _scroll.ScrollToVerticalOffset(_scroll.VerticalOffset + opened.TranslatePoint(new Point(), _scroll).Y - 12);
+            });
         RestoreFocus();
     }
     // The navigation: the fixed pages in PageOrder, and under Modules each running module's details page and its settings pages.

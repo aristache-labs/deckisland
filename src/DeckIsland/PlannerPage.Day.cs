@@ -805,6 +805,12 @@ internal sealed partial class PlannerPage
 
     // ---- The note ----
 
+    internal void FocusNoteInput()
+    {
+        if (_view == AgendaView.Note && _noteBox is { IsVisible: true } box)
+            _deck.AgendaBeginTyping(box);
+    }
+
     private FrameworkElement NoteView()
     {
         if (_noteHost is null)

@@ -228,6 +228,7 @@ public partial class App : Application
     }
     public void OpenSettings() => ShowSettings(false);
     // The clipboard page's menus open the settings at its own pages (SettingsWindow.ClipboardSettingsPage, TransferSettingsPage).
+    internal void OpenClockOptions() { ShowSettings(false); _settingsWindow?.ShowClockOptions(); }
     internal void OpenSettingsPage(int page) { ShowSettings(false); _settingsWindow?.ShowPage(page); }
     // Starting DeckIsland while it runs shows the hidden panels as well as the settings, so the panels come back even without
     // the tray icon.
