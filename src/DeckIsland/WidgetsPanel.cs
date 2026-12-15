@@ -169,7 +169,6 @@ public partial class MainWindow
         if (kind == WidgetKind.Monitor) return MonitorWidget(frame, detailed);
         if (kind == WidgetKind.Today) return TodayWidget(frame);
         if (kind == WidgetKind.Clock) return ClockWidget(frame);
-        if (kind == WidgetKind.Countdown) return MiniTimerWidget(frame, "countdown", WidgetLayout.Name(kind));
         if (kind == WidgetKind.Todo) return TodoWidget(frame);
         if (kind == WidgetKind.Note) return NoteWidget(frame);
         if (kind == WidgetKind.ScreenTime) return ScreenTimeWidget(frame);
@@ -178,7 +177,6 @@ public partial class MainWindow
         if (kind == WidgetKind.Devices) return DevicesWidget(frame, detailed);
         if (!setup && kind == WidgetKind.Quotas) return QuotasWidget(frame, detailed);
         if (!setup && kind == WidgetKind.Weather) return WeatherWidget(frame, detailed);
-        if (kind == WidgetKind.Focus) return MiniTimerWidget(frame, "pomodoro", Loc.T("番茄钟", "Pomodoro"));
         if (detailed || setup)
         {
             var link = WidgetAction(setup ? $"{name} · {configureLabel}" : name,
@@ -372,24 +370,6 @@ public partial class MainWindow
             AutomationProperties.SetName(column, $"{label.Text} · {condition} · {degrees.Text}");
             hours.Children.Add(column);
         }
-    }
-
-    private Border MiniTimerWidget(Border frame, string mode, string title)
-    {
-        string id = "timers:" + mode;
-        frame.CornerRadius = new CornerRadius(Corner(16));
-        frame.Padding = new Thickness(WidgetSide, 6, WidgetSide, 6);
-        var play = WidgetSurface(WeatherText(title, 14), title, () =>
-        {
-            if (_app.Modules.Registry.List<IModuleCommand>().FirstOrDefault(c => c.Id == id) is { } command)
-                _app.RunModuleCommand(command);
-            else
-                _app.OpenModuleSettings(id);
-        });
-        var settings = WidgetSurface(WeatherText("⚙", 14), Loc.T("设置", "Settings"), () => _app.OpenModuleSettings(id));
-        settings.Width = settings.Height = 27;
-        frame.Child = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { play, settings } };
-        return frame;
     }
 
     private CompactPart[]? MinimalParts()

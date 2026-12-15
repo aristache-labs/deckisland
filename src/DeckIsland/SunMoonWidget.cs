@@ -10,22 +10,22 @@ namespace DeckIsland;
 
 public partial class MainWindow
 {
-    private const double MoonSize = 38;
+    private const double MoonSize = 27;
 
     // Sunrise and sunset where the weather is read, and tonight's moon with the name of its phase. The times are worked out on the
-    // PC (SunMoon) and shown in its time format and zone; without a place in Weather they are dashes. Redrawn when the place, the
-    // day, the format or the moon's look changes.
+    // PC (SunMoon) and shown in its time format and zone; without a location the card offers Weather settings. Redrawn when the place, the
+    // minute, the format or the moon's look changes.
     private Border SunMoonWidget(Border frame)
     {
         frame.CornerRadius = new CornerRadius(Corner(16));
-        frame.Padding = new Thickness(WidgetSide, 8, WidgetSide, 8);
+        frame.Padding = new Thickness(15, 6, 15, 6);
         string? drawn = null;
         _widgetUpdates.Add(() =>
         {
             var now = DateTime.Now;
             var place = _app.CurrentWeather?.Place;
             var phase = SunMoon.Phase(now.ToUniversalTime());
-            string key = $"{DateOnly.FromDateTime(now)}:{place?.Latitude}:{place?.Longitude}:{Settings.TimePattern}:{(int)(phase.Cycle * 200)}:{Loc.Language}:{Look.Generation}";
+            string key = $"{now:yyyyMMddHHmm}:{place?.Latitude}:{place?.Longitude}:{Settings.TimePattern}:{(int)(phase.Cycle * 200)}:{Loc.Language}:{Look.Generation}";
             if (key == drawn && frame.Child is not null) return;
             drawn = key;
             frame.Child = SunMoonContent(now, place, phase);
@@ -39,43 +39,75 @@ public partial class MainWindow
         string Clock(DateTime? utc) => utc is { } value ? value.ToLocalTime().ToString(Settings.TimePattern, Loc.Culture) : "—";
         string rise = Clock(sun?.Rise), set = Clock(sun?.Set);
 
-        FrameworkElement Line(string geometry, string time)
+        var dawn = Look.Readable("#FFBD59");
+        var dusk = Look.Readable("#FF8875");
+        var lunar = Look.Readable("#B4A3FF");
+        FrameworkElement Line(string geometry, string time, string color, string label)
         {
             var icon = new Path
             {
-                Data = Geometry.Parse(geometry), Stroke = UI.Brush(Look.Secondary), StrokeThickness = 1.5, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
-                StrokeLineJoin = PenLineJoin.Round, Width = 18, Height = 18, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0)
+                Data = Geometry.Parse(geometry), Stroke = UI.Brush(color), StrokeThickness = 1.5, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round, Width = 18, Height = 18, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0)
             };
-            var text = WeatherText(time, 17);
+            var text = WeatherText(time, Settings.Uses24HourClock ? 16 : 13);
             text.FontWeight = FontWeights.SemiBold;
             text.VerticalAlignment = VerticalAlignment.Center;
             Typography.SetNumeralAlignment(text, FontNumeralAlignment.Tabular);
-            return new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 4), Children = { icon, text } };
+            return new StackPanel { Orientation = Orientation.Horizontal, ToolTip = label, Children = { icon, text } };
         }
-        var times = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children =
+        var grid = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        if (sun is { } daylight)
         {
-            Line("M 1,15 H 17 M 4.5,15 A 4.5,4.5 0 0 1 13.5,15 M 9,5 V 1.5 M 7,3.3 L 9,1.2 L 11,3.3", rise),
-            Line("M 1,15 H 17 M 4.5,15 A 4.5,4.5 0 0 1 13.5,15 M 9,1.5 V 5 M 7,3.2 L 9,5.2 L 11,3.2", set)
-        } };
+            var morning = Line("M1 15H17 M4.5 15A4.5 4.5 0 0 1 13.5 15 M9 6V1 M6 4L9 1L12 4", rise, dawn, Loc.T("日出", "Sunrise"));
+            var evening = Line("M1 15H17 M4.5 15A4.5 4.5 0 0 1 13.5 15 M9 1V6 M6 3L9 6L12 3", set, dusk, Loc.T("日落", "Sunset"));
+            evening.HorizontalAlignment = HorizontalAlignment.Right;
+            grid.Children.Add(new Grid { Children = { morning, evening } });
 
-        var moon = Moon(phase, MoonSize, UI.Brush(Look.Primary), UI.Brush(Look.Hex("track")));
-        moon.HorizontalAlignment = HorizontalAlignment.Right;
+            var duration = daylight.Set - daylight.Rise;
+            var arc = new Grid { Height = 34, Margin = new Thickness(3, 0, 3, 5) };
+            var path = new Path
+            {
+                Data = Geometry.Parse("M0 24 Q100 -18 200 24"), Stretch = Stretch.Fill,
+                Stroke = new LinearGradientBrush(((SolidColorBrush)UI.Brush(dawn)).Color, ((SolidColorBrush)UI.Brush(dusk)).Color, 0),
+                StrokeThickness = 1.6, Margin = new Thickness(0, 5, 0, 6), Opacity = .8
+            };
+            arc.Children.Add(path);
+            double fraction = (now.ToUniversalTime() - daylight.Rise) / duration;
+            if (fraction is >= 0 and <= 1)
+            {
+                var sunDot = new Ellipse { Width = 8, Height = 8, Fill = UI.Brush(dawn),
+                    HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+                arc.SizeChanged += (_, _) => sunDot.Margin = new Thickness(
+                    .8 + (arc.ActualWidth - 1.6) * fraction - 4, 1.8 + 21.4 * Math.Pow(2 * fraction - 1, 2), 0, 0);
+                arc.Children.Add(sunDot);
+            }
+            var length = WeatherText(Loc.T($"日照 {duration.Hours} 小时 {duration.Minutes} 分", $"{duration.Hours}h {duration.Minutes:00}m daylight"), 11);
+            length.Foreground = UI.Brush(Look.Secondary);
+            length.HorizontalAlignment = HorizontalAlignment.Center;
+            length.VerticalAlignment = VerticalAlignment.Bottom;
+            arc.Children.Add(length);
+            grid.Children.Add(arc);
+        }
+        else
+        {
+            var hint = WeatherText(place is null ? Loc.T("设置天气位置", "Set weather location")
+                : Loc.T("今天没有日出或日落", "No sunrise or sunset today"), 13);
+            hint.Foreground = UI.Brush(place is null ? dawn : Look.Secondary);
+            hint.HorizontalAlignment = HorizontalAlignment.Center;
+            var placeholder = new Grid { Height = 48 };
+            placeholder.Children.Add(place is null ? WidgetSurface(hint, hint.Text, () => _app.OpenSettingsPage(SettingsWindow.WeatherSettingsPage)) : hint);
+            grid.Children.Add(placeholder);
+        }
+
+        var moon = Moon(phase, MoonSize, UI.Brush(lunar), UI.Brush(Look.Hex("ringTrack")));
+        moon.Margin = new Thickness(0, 0, 8, 0);
         var name = WeatherText(phase.Name, 12);
-        name.Foreground = UI.Brush(Look.Secondary);
-        name.HorizontalAlignment = HorizontalAlignment.Right;
-        name.TextTrimming = TextTrimming.CharacterEllipsis;
-        name.Margin = new Thickness(0, 4, 0, 0);
-        var right = new DockPanel { VerticalAlignment = VerticalAlignment.Stretch, HorizontalAlignment = HorizontalAlignment.Right };
-        DockPanel.SetDock(name, System.Windows.Controls.Dock.Bottom);
-        right.Children.Add(name); right.Children.Add(moon);
-        // The phase in words, for anyone who wonders what "waxing gibbous" is.
-        right.ToolTip = phase.Detail;
-
-        var grid = new Grid { VerticalAlignment = VerticalAlignment.Center };
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(right, 1);
-        grid.Children.Add(times); grid.Children.Add(right);
+        var lit = WeatherText(Loc.T($"受光 {phase.Lit:P0}", $"{phase.Lit:P0} lit"), 12);
+        lit.Foreground = UI.Brush(lunar);
+        lit.FontWeight = FontWeights.SemiBold;
+        lit.Margin = new Thickness(6, 0, 0, 0);
+        DockPanel.SetDock(lit, System.Windows.Controls.Dock.Right);
+        grid.Children.Add(new DockPanel { ToolTip = phase.Detail, Children = { moon, lit, name } });
         AutomationProperties.SetName(grid, $"{WidgetLayout.Name(WidgetKind.SunMoon)} · {Loc.T("日出", "Sunrise")} {rise} · {Loc.T("日落", "Sunset")} {set} · {phase.Detail}");
         return grid;
     }

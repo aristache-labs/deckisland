@@ -10,85 +10,114 @@ namespace DeckIsland;
 
 public partial class MainWindow
 {
-    // The first items of the list, each ticked off with a click; the plus and the "+N" chip open the full list.
-    // Redrawn when the list in the settings is a new one, that is after any change from here, the dialog or another island.
     private const int TodoRows = 2;
 
     private Border TodoWidget(Border frame)
     {
         frame.CornerRadius = new CornerRadius(Corner(16));
-        frame.Padding = new Thickness(WidgetSide, 8, WidgetSide, 8);
-        IReadOnlyList<AgendaTodo>? drawn = null;
-        _widgetUpdates.Add(() =>
+        frame.Padding = new Thickness(15, 5, 15, 5);
+        (DateOnly, int, AgendaDoneTodos)? drawn = null;
+        void Refresh()
         {
             var today = DateOnly.FromDateTime(DateTime.Today);
-            var items = AgendaQuery.Arranged(_app.Agenda.Book.TodosOf(today, today), AgendaCenter.Habits.AgendaDoneTodos).Main;
-            if (drawn is not null && items.SequenceEqual(drawn) && frame.Child is not null) return;
-            drawn = items;
-            frame.Child = TodoContent(items);
-        });
+            var book = _app.Agenda.Book;
+            var order = AgendaCenter.Habits.AgendaDoneTodos;
+            var key = (today, book.Revision, order);
+            if (drawn == key) return;
+            drawn = key;
+            var day = book.TodosOf(today, today);
+            var visible = AgendaQuery.Arranged(day, order);
+            // Count hidden completions too, so checking the last task fills the meter.
+            bool anytime = day.Main.Count == 0 && day.LongTerm.Count > 0;
+            frame.Child = TodoContent(today, anytime ? visible.LongTerm : visible.Main,
+                anytime ? day.LongTerm : day.Main, anytime, day.CarryOver, Refresh);
+        }
+        _widgetUpdates.Add(Refresh);
         return frame;
     }
 
-    private FrameworkElement TodoContent(IReadOnlyList<AgendaTodo> items)
+    private FrameworkElement TodoContent(DateOnly today, IReadOnlyList<AgendaTodo> items,
+        IReadOnlyList<AgendaTodo> all, bool anytime, AgendaCarryOver? carry, Action refresh)
     {
-        string accent = Look.Readable(Look.Hex("accent"), 4.5);
-        int open = items.Count(item => !item.Done), hidden = Math.Max(0, items.Count - TodoRows);
-
-        var title = WeatherText(WidgetLayout.Name(WidgetKind.Todo), 14);
-        title.FontWeight = FontWeights.SemiBold;
-        var name = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { title } };
-        if (open > 0)
+        string mint = Look.Readable("#3AD6A0");
+        int done = all.Count(item => item.Done);
+        string title = anytime ? Loc.T("长期", "Anytime") : WidgetLayout.Name(WidgetKind.Todo);
+        var heading = WeatherText(title, 14);
+        heading.FontWeight = FontWeights.SemiBold;
+        var summary = new DockPanel();
+        if (all.Count > 0)
         {
-            var count = WeatherText(open.ToString(Loc.Culture), 14);
-            count.FontWeight = FontWeights.SemiBold; count.Foreground = UI.Brush(accent); count.Margin = new Thickness(7, 0, 0, 0);
-            name.Children.Add(count);
+            var count = WeatherText(Loc.T($"已完成 {done}/{all.Count}", $"{done}/{all.Count} done"), 11.5);
+            count.Foreground = UI.Brush(mint);
+            count.Margin = new Thickness(6, 0, 6, 0);
+            DockPanel.SetDock(count, System.Windows.Controls.Dock.Right);
+            summary.Children.Add(count);
         }
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        if (hidden > 0)
+        summary.Children.Add(heading);
+        var open = WidgetSurface(summary, Loc.T("打开今天的待办", "Open today's to-dos"), () => OpenTodos());
+        open.Padding = new Thickness(0);
+        var plus = WidgetSurface(AgendaDraw.CentredIcon(AgendaDraw.Plus, 14, mint),
+            Loc.T("添加待办", "Add to-do"), () => OpenTodos(add: true));
+        plus.Height = plus.Width = 24;
+        plus.Background = UI.Brush(Look.Hex("fillSelected"));
+        plus.Padding = new Thickness(0);
+        DockPanel.SetDock(plus, System.Windows.Controls.Dock.Right);
+        var header = new DockPanel { Children = { plus, open } };
+        var body = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { header } };
+        if (all.Count > 0)
         {
-            var more = WeatherText($"+{hidden}", 12);
-            more.FontWeight = FontWeights.SemiBold; more.Foreground = UI.Brush(accent); more.VerticalAlignment = VerticalAlignment.Center;
-            var chevron = new Path { Data = Geometry.Parse("M 0,0 L 3.5,3.5 L 7,0"), Stroke = UI.Brush(Look.Secondary), StrokeThickness = 1.3,
-                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, Margin = new Thickness(5, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            var chip = WidgetSurface(new StackPanel { Orientation = Orientation.Horizontal, Children = { more, chevron } },
-                Loc.T($"还有 {hidden} 项，打开待办", $"{hidden} more, open To do"), OpenTodos);
-            chip.Background = UI.Brush(Look.Hex("fillSelected")); chip.Padding = new Thickness(10, 3, 10, 3); chip.Height = 26; chip.Margin = new Thickness(0, 0, 6, 0);
-            actions.Children.Add(chip);
+            var track = new Grid();
+            track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(done, GridUnitType.Star) });
+            track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(all.Count - done, GridUnitType.Star) });
+            if (done > 0) track.Children.Add(new Border { Background = UI.Brush(mint), CornerRadius = new CornerRadius(2) });
+            body.Children.Add(new Border { Background = UI.Brush(Look.Hex("track")), CornerRadius = new CornerRadius(2),
+                Child = track, Height = 4, Margin = new Thickness(0, 5, 0, 5) });
         }
-        var plus = WidgetSurface(new Path { Data = Geometry.Parse("M 5,0 V 10 M 0,5 H 10"), Stroke = UI.Brush(Look.Primary), StrokeThickness = 1.5,
-                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-            Loc.T("添加待办", "Add to do"), OpenTodos);
-        plus.Background = UI.Brush(Look.Hex("fillSelected")); plus.Width = plus.Height = 26;
-        actions.Children.Add(plus);
-        var content = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { new Grid { Children = { name, actions } } } };
-
+        foreach (var item in items.Take(TodoRows))
+            body.Children.Add(TodoRow(item, today, mint, refresh));
         if (items.Count == 0)
         {
-            var empty = WeatherText(Loc.T("没有待办。点 + 添加。", "Nothing to do. + adds one."), 13);
-            empty.Foreground = UI.Brush(Look.Secondary); empty.Margin = new Thickness(0, 12, 0, 0);
-            content.Children.Add(empty);
+            string hint = carry is not null ? Loc.T($"查看之前的 {carry.Count} 项待办", $"Review {carry.Count} earlier to-dos")
+                : done > 0 ? Loc.T("全部完成", "All caught up")
+                : Loc.T("添加今天的第一项待办", "Add your first to-do today");
+            var message = WeatherText(hint, 12);
+            message.Foreground = UI.Brush(done > 0 ? mint : Look.Secondary);
+            var empty = WidgetSurface(message, hint, () => OpenTodos(add: carry is null && done == 0));
+            empty.Height = 36;
+            empty.Padding = new Thickness(0);
+            body.Children.Add(empty);
         }
-        foreach (var item in items.Take(TodoRows)) content.Children.Add(TodoRow(item, accent));
-        AutomationProperties.SetName(content, $"{WidgetLayout.Name(WidgetKind.Todo)} · {Loc.T($"{open} 项未完成", $"{open} open")}");
-        return content;
+        AutomationProperties.SetName(body, Loc.T($"{title}，共 {all.Count} 项，已完成 {done} 项", $"{title}, {done} of {all.Count} complete"));
+        return body;
     }
 
-    private Button TodoRow(AgendaTodo item, string accent)
+    private FrameworkElement TodoRow(AgendaTodo item, DateOnly today, string mint, Action refresh)
     {
-        var text = WeatherText(item.Text, 13);
-        text.TextTrimming = TextTrimming.CharacterEllipsis;
-        text.VerticalAlignment = VerticalAlignment.Center;
-        text.Margin = new Thickness(8, 0, 0, 0);
+        var mark = WidgetSurface(TodoMark(item.Done, mint, Look.Secondary, Look.Hex("surface"), 15),
+            (item.Done ? Loc.T("标为未完成：", "Reopen: ") : Loc.T("标为完成：", "Complete: ")) + item.Text,
+            () => { _app.Agenda.Book.SetDone(item.Id, !item.Done, DateTime.Now); refresh(); });
+        mark.Width = 26;
+        mark.Margin = new Thickness(-5, 0, 0, 0);
+        mark.Padding = new Thickness(0);
+        var details = new DockPanel();
+        string tooltip = item.Text;
+        if (!item.Done && item.Due is { } due)
+        {
+            bool late = AgendaQuery.Overdue(item, today);
+            var badge = WeatherText(late ? Loc.T("已逾期", "Overdue") : due == today ? Loc.T("今天", "Today") : AgendaText.Date(due), 11);
+            badge.Foreground = UI.Brush(late ? Look.Hex("danger") : Look.Readable("#FFB866"));
+            badge.Margin = new Thickness(6, 0, 0, 0);
+            DockPanel.SetDock(badge, System.Windows.Controls.Dock.Right);
+            details.Children.Add(badge);
+            tooltip += " · " + AgendaText.Due(due, today);
+        }
+        var text = WeatherText(item.Text, 12.5);
         if (item.Done) { text.Foreground = UI.Brush(Look.Secondary); text.TextDecorations = TextDecorations.Strikethrough; }
-        var row = new DockPanel { Children = { TodoMark(item.Done, accent, Look.Secondary, Look.Hex("surface"), 16), text } };
-        var button = WidgetSurface(row, (item.Done ? Loc.T("标为未完成：", "Mark not done: ") : Loc.T("标为完成：", "Mark done: ")) + item.Text,
-            () => _app.Agenda.Book.SetDone(item.Id, !item.Done, DateTime.Now));
-        // The hover shape reaches 8 beyond the ring and the text, so they stay on the card's side margins like the other widgets' content.
-        button.Padding = new Thickness(8, 3, 8, 3);
-        button.Margin = new Thickness(-8, 3, -8, 0);
-        button.HorizontalContentAlignment = HorizontalAlignment.Left;
-        return button;
+        details.Children.Add(text);
+        var link = WidgetSurface(details, tooltip, () => OpenTodos(item.Id));
+        link.ToolTip = tooltip;
+        link.Padding = new Thickness(2, 0, 0, 0);
+        return new DockPanel { Height = 26, Children = { mark, link } };
     }
 
     // An empty ring while open; a filled disc with a check once done.
@@ -103,5 +132,17 @@ public partial class MainWindow
         return grid;
     }
 
-    private void OpenTodos() => OpenPlanner(new AgendaReveal(DateOnly.FromDateTime(DateTime.Today), AgendaView.Todos, From: this));
+    private void OpenTodos(string? id = null, bool add = false)
+    {
+        if (!DeckPages.Shown(Settings, DeckPage.Calendar))
+        {
+            _app.OpenSettingsPage(2); // Expanded view contains Show Events and to-dos.
+            return;
+        }
+        OpenPlanner(new AgendaReveal(DateOnly.FromDateTime(DateTime.Today), AgendaView.Todos, id, this));
+        if (add) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () =>
+        {
+            if (_expanded && CurrentPage == DeckPage.Calendar) _agenda?.FocusTodoInput();
+        });
+    }
 }
