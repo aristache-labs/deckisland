@@ -745,6 +745,13 @@ internal sealed partial class PlannerPage
         Show();
     }
 
+    // The widget's plus uses the same composer and scope as the planner.
+    internal void FocusTodoInput()
+    {
+        if (_view == AgendaView.Todos && _todoInput is { IsVisible: true } input)
+            _deck.AgendaBeginTyping(input);
+    }
+
     // The bar under the to-dos: type and press Enter to add one to the day or, with "长期" chosen at its end, to no day.
     private FrameworkElement TodoBar()
     {
@@ -797,6 +804,12 @@ internal sealed partial class PlannerPage
     }
 
     // ---- The note ----
+
+    internal void FocusNoteInput()
+    {
+        if (_view == AgendaView.Note && _noteBox is { IsVisible: true } box)
+            _deck.AgendaBeginTyping(box);
+    }
 
     private FrameworkElement NoteView()
     {

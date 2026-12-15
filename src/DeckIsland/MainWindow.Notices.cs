@@ -1655,7 +1655,7 @@ public partial class MainWindow
         // Row 1: the source filter at the left, "全部已读" and "未读" at the right (the sessions' head has neither).
         var filterRow = NoticeFilterRow(center, sessionsHead);
         DockPanel.SetDock(filterRow, System.Windows.Controls.Dock.Top); column.Children.Add(filterRow);
-        // Row 2: the title and its count, and at the right sync, pause and the magnifier; when the column is too narrow for that
+        // Row 2: the title and its count, and at the right sync, pause, clear and the magnifier; when the column is too narrow for that
         // the count goes under them (NoticeHead). The search box opens over the tools, in the same cell.
         var head = new NoticeHead();
         var headHost = new Grid { Margin = new Thickness(0, 8, 0, 0), Children = { head } };
@@ -1897,7 +1897,7 @@ public partial class MainWindow
         return row;
     }
 
-    // The tools at the right of the title row: sync, pause, and the magnifier (put in by RenderNoticeToolbar).
+    // The tools at the right of the title row: sync, pause, clear, and the magnifier (put in by RenderNoticeToolbar).
     private StackPanel NoticeTools(NoticeCenter center, bool sessionsHead)
     {
         var tools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -1905,6 +1905,18 @@ public partial class MainWindow
             tools.Children.Add(IconToggle(SyncIcon, Loc.T("同步 Windows 通知", "Sync Windows notifications"), () => _ = SyncWindowsNotices()));
         tools.Children.Add(IconToggle(center.Paused ? PlayIcon : MoonIcon, center.Paused ? Loc.T("恢复提醒", "Resume") : Loc.T("暂停提醒 1 小时", "Pause for 1 h"),
             () => { center.Pause(center.Paused ? null : TimeSpan.FromHours(1)); RenderNotices(); }));
+        if (!sessionsHead && center.Hub.Notices.Count > 0)
+        {
+            var clear = IconToggle(ClearNoticesIcon, Loc.T("清空所有通知历史", "Clear all notice history"), () =>
+            {
+                var menu = NewMenu();
+                menu.Items.Add(Item(Loc.T("清空 DeckIsland 中的所有通知", "Clear all DeckIsland notices"),
+                    center.Clear, MenuIcons.Delete, danger: true));
+                menu.Items.Add(Item(Loc.T("取消", "Cancel"), () => { }));
+                OpenMenu(menu, tools);
+            });
+            tools.Children.Add(clear);
+        }
         tools.SizeChanged += (_, _) => ClipNoticeCount();
         return _noticeTools = tools;
     }
@@ -1929,6 +1941,7 @@ public partial class MainWindow
 
     // Drawn icons (24 unit boxes, round strokes: Lucide, ISC) in place of font glyphs, which can draw as nothing or alike: the moon
     // pauses, the play triangle resumes, the arrows sync.
+    private const string ClearNoticesIcon = "M3 6H21 M9 6V3H15V6 M5 6L6 21H18L19 6 M10 10V17 M14 10V17";
     private const string MoonIcon = "M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z", PlayIcon = "M6 4v16l14-8z",
         SyncIcon = "M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8 M3 3v5h5 M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16 M16 16h5v5";
 

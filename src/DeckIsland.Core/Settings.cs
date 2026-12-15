@@ -1007,12 +1007,12 @@ public sealed class DeckSettings
     public bool FocusHideOtherWidgets { get; set; } = true;
     public FocusSound FocusEndSound { get; set; } = FocusSound.Asterisk;
     public FocusSound BreakEndSound { get; set; } = FocusSound.Hand;
-    public bool FocusSimplifiesCompact(CompactStyle style) => _widgetSlots.Contains(WidgetKind.Focus) && FocusHideOtherWidgets && style != CompactStyle.Line;
+    public bool FocusSimplifiesCompact(CompactStyle style) => ShowsFocus(style) && FocusHideOtherWidgets;
     public bool NotchFocus { get; set; } = true;
     public bool CapsuleFocus { get; set; } = true;
     public int FocusMinutes { get; set; } = 25;
     public int BreakMinutes { get; set; } = 5;
-    public bool ShowsFocus(CompactStyle style) => _widgetSlots.Contains(WidgetKind.Focus) && style is CompactStyle.Notch or CompactStyle.Capsule;
+    public bool ShowsFocus(CompactStyle style) => style == CompactStyle.Notch ? NotchFocus : style == CompactStyle.Capsule && CapsuleFocus;
     public bool WeatherPage { get; set; } = true;
     public bool NotchWeather { get; set; } = true;
     public bool CapsuleWeather { get; set; } = true;

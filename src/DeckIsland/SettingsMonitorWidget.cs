@@ -44,8 +44,8 @@ public sealed partial class SettingsWindow
         Show();
         // What is counted, then the one action: deleting every day's data, not only today's.
         return OptionsCard(WidgetLayout.Name(WidgetKind.ScreenTime),
-            Loc.T("小组件显示今天，屏幕使用时间页显示最近 30 天。小组件放在岛上或屏幕使用时间页打开显示时统计：你在键盘前时，哪个应用的窗口在最前面，按小时记录。不读取窗口标题或网页，两分钟没有键盘或鼠标操作不计入。数据只保存在这台电脑上，保留 30 天。",
-                "The widget shows today, the Screen Time page the last 30 days. Counted while the widget is on the island or the Screen Time page is shown: which app's window is in front while you are at the keyboard, hour by hour. No window titles or web pages are read, and two minutes without keyboard or mouse do not count. It stays on this PC for 30 days."),
+            Loc.T("小组件显示今天每小时的使用情况和最常用的两个应用。点击查看每天、每周和最近 30 天的记录。小组件放在岛上或屏幕使用时间页打开显示时统计：你在键盘前时，哪个应用的窗口在最前面，按小时记录。不读取窗口标题或网页，两分钟没有键盘或鼠标操作不计入。数据只保存在这台电脑上，保留 30 天。",
+                "The widget shows hourly activity and the top two apps today. Open it for daily, weekly and 30-day views. Counted while the widget is on the island or the Screen Time page is shown: which app's window is in front while you are at the keyboard, hour by hour. No window titles or web pages are read, and two minutes without keyboard or mouse do not count. It stays on this PC for 30 days."),
             ChoiceRow(Loc.T("删除屏幕使用时间", "Delete Screen Time"), Loc.T("删除所有日期的数据，不只是今天。", "Deletes every day's data, not only today's."), delete));
     }
 }

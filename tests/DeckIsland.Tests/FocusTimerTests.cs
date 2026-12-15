@@ -34,10 +34,10 @@ internal static class FocusTimerTests
             settings.NotchOrder.Contains(CompactPart.Focus));
         check("Focus simplifies Notch and Capsule by default", settings.FocusSimplifiesCompact(CompactStyle.Notch) &&
             settings.FocusSimplifiesCompact(CompactStyle.Capsule) && !settings.FocusSimplifiesCompact(CompactStyle.Line));
-        settings.WidgetSlots = [];
-        check("Deselecting Focus removes its compact indicator and simplified layout",
-            !settings.ShowsFocus(CompactStyle.Notch) && !settings.FocusSimplifiesCompact(CompactStyle.Notch));
-        settings.WidgetSlots = [WidgetKind.Focus];
+        settings.NotchFocus = false;
+        check("Disabling Notch focus leaves Capsule independent",
+            settings.ShowsFocus(CompactStyle.Capsule) && !settings.ShowsFocus(CompactStyle.Notch) && !settings.FocusSimplifiesCompact(CompactStyle.Notch));
+        settings.NotchFocus = true;
         settings.FocusHideOtherWidgets = false;
         check("Disabling simplified Focus keeps the timer in the normal widget row",
             !settings.FocusSimplifiesCompact(CompactStyle.Notch) && settings.ShowsFocus(CompactStyle.Notch));

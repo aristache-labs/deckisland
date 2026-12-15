@@ -36,7 +36,7 @@ public sealed partial class SettingsWindow
                 if (card.Content is UIElement content) content.Opacity = position < 0 && used >= slots.Length ? .35 : 1;
             }
         }
-        foreach (var kind in Enum.GetValues<WidgetKind>().Where(kind => kind != WidgetKind.Empty))
+        foreach (var kind in Enum.GetValues<WidgetKind>().Where(WidgetLayout.Available))
         {
             var badge = new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(12), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10, 1, 0, 0) };
             var card = new ToggleButton { Style = (Style)FindResource("SettingsWidgetCard"), Margin = new Thickness(6), Content = WidgetCardContent(kind, badge) };
@@ -139,14 +139,12 @@ public sealed partial class SettingsWindow
     {
         WidgetKind.Weather => Loc.T("当前天气，以及今天的最低和最高气温。", "Current conditions with today's low and high."),
         WidgetKind.Monitor => Loc.T("CPU、GPU、内存和网络，一眼看清。", "CPU, GPU, memory and network at a glance."),
-        WidgetKind.Focus => Loc.T("在岛上直接开始的专注计时器。", "A focus timer you start right on the island."),
-        WidgetKind.Devices => Loc.T("显示器，以及已连接设备的电量。", "Your display and the battery of connected devices."),
-        WidgetKind.Quotas => Loc.T("你的 AI 套餐已用了多少。", "How much of your AI plans you have used."),
-        WidgetKind.Today => Loc.T("今天的日期和所在的这一周。", "Today's date and the week around it."),
+        WidgetKind.Devices => Loc.T("查看设备电量和充电状态，点击低电量提示定位设备。", "Check battery levels and charging status. Select a low battery alert to find the device."),
+        WidgetKind.Quotas => Loc.T("切换应用，查看配额和重置时间。", "Switch providers to see quota levels and reset times."),
+        WidgetKind.Today => Loc.T("查看本周的日程、待办和便签。点击日期打开日程。", "See events, to-dos and notes for the week. Select a date to open the planner."),
         WidgetKind.Clock => Loc.T("你的时间，外加最多三个城市。", "Your time, plus up to three cities."),
-        WidgetKind.Countdown => Loc.T("距离你设定的日期还有几天。", "Days left until a date you set."),
-        WidgetKind.Todo => Loc.T("一个可以勾选、排序的简短清单。", "A short list you tick off and put in order."),
-        WidgetKind.Note => Loc.T("一张直接在岛上书写的便签。", "A sticky note you write on right there."),
+        WidgetKind.Todo => Loc.T("勾选圆圈完成待办，点击标题在日程中查看。", "Check the circle to finish a to-do. Select its title to open it in the planner."),
+        WidgetKind.Note => Loc.T("预览今天的便签，点击在日程中编辑。", "Preview today's note. Click to edit it in the planner."),
         WidgetKind.SunMoon => Loc.T("所在地的日出和日落，以及今晚的月相。", "Sunrise and sunset where you are, and tonight's moon phase."),
         WidgetKind.Progress => Loc.T("今天、本周、本月和今年已经过去了多少。", "How much of today, this week, this month and this year has passed."),
         WidgetKind.ScreenTime => Loc.T("今天每个应用在前台多久，只在这台电脑上统计和保存。", "How long each app was in front today, counted and kept on this PC only."),

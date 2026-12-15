@@ -51,6 +51,10 @@ internal sealed class ScreenTimeView : ScrollViewer
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
         Focusable = false;
+        ScrollChanged += (_, e) =>
+        {
+            if (e.Source == this && e.ViewportHeightChange != 0) _fitHeight?.Invoke();
+        };
         Refresh(settings, now, look);
     }
 
@@ -68,6 +72,8 @@ internal sealed class ScreenTimeView : ScrollViewer
     private sealed record Period(string Label, int? Total, string Note, ScreenTimeColumn[] Columns, bool Hourly, bool CanCompare,
         string? Message, IReadOnlyList<DateOnly> Days, string CurrentKey, string PriorKey, DateOnly? Previous, DateOnly? Next, bool Latest);
 
+    private Action? _fitHeight;
+
     private void Build(string? focus = null)
     {
         var range = _state.Range ?? ScreenTimeRange.Day;
@@ -75,20 +81,51 @@ internal sealed class ScreenTimeView : ScrollViewer
         bool compare = period.CanCompare && _state.Compare;
         var root = new StackPanel { Margin = new Thickness(0, 3, 0, 3) };
         root.Children.Add(Toolbar(range, period, compare));
+        var graph = new StackPanel();
         if (period.Message is { } message)
         {
             var empty = Text(message, 12, secondary: true);
             empty.TextWrapping = TextWrapping.Wrap;
             empty.Margin = new Thickness(0, 22, 0, 22);
-            root.Children.Add(empty);
+            graph.Children.Add(empty);
         }
         else
         {
-            root.Children.Add(Chart(period, compare));
+            graph.Children.Add(Chart(period, compare));
             var legend = Legend(period, compare);
-            if (legend.Children.Count > 0) root.Children.Add(legend);
+            if (legend.Children.Count > 0) graph.Children.Add(legend);
         }
-        AddApps(root, period.Days);
+        var apps = new StackPanel();
+        AddApps(apps, period.Days);
+        var body = new Grid { Children = { graph, apps } };
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(7, GridUnitType.Star) });
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+        body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        // Keep both panels readable when the island is resized to its smallest widths.
+        void ArrangePanels(double width)
+        {
+            bool split = width >= 600;
+            Grid.SetColumnSpan(graph, split ? 1 : 2);
+            Grid.SetColumn(apps, split ? 1 : 0);
+            Grid.SetColumnSpan(apps, split ? 1 : 2);
+            Grid.SetRow(apps, split ? 0 : 1);
+            graph.Margin = new Thickness(0, 0, split ? 16 : 0, 0);
+            apps.Margin = new Thickness(0, split ? 6 : 14, 0, 0);
+        }
+        ArrangePanels(ActualWidth);
+        body.SizeChanged += (_, e) => { if (e.WidthChanged) ArrangePanels(e.NewSize.Width); };
+        // Fill the panel below the toolbar, leaving space for the legend and grouping controls.
+        _fitHeight = () =>
+        {
+            double available = ViewportHeight - root.Children[0].DesiredSize.Height - root.Margin.Top - root.Margin.Bottom - 2;
+            if (graph.Children[0] is ScreenTimeChart chart)
+                chart.Height = Math.Max(158, available - 4 - (graph.Children.Count > 1 ? graph.Children[1].DesiredSize.Height : 0));
+            if (apps.Children.OfType<ScrollViewer>().FirstOrDefault() is { } list)
+                list.MaxHeight = Math.Max(160, available - apps.Margin.Top - apps.Children[0].DesiredSize.Height);
+        };
+        body.Loaded += (_, _) => _fitHeight();
+        root.Children.Add(body);
         Content = root;
         if (focus is not null) { UpdateLayout(); FocusWithin(root, focus); }
     }
@@ -350,12 +387,7 @@ internal sealed class ScreenTimeView : ScrollViewer
         }
         int unattributed = Math.Max(0, tracked - totals.Values.Sum());
 
-        var header = new DockPanel { Margin = new Thickness(0, 14, 0, 4) };
-        var caption = Text(tracked > 0 ? Loc.T($"已记录 {Duration(tracked)}", $"{Duration(tracked)} tracked") : "", 11, secondary: true);
-        DockPanel.SetDock(caption, Dock.Right);
-        header.Children.Add(caption);
-        header.Children.Add(Groupings());
-        root.Children.Add(header);
+        root.Children.Add(Groupings());
         if (tracked == 0)
         {
             var none = Text(Loc.T("这段时间没有应用记录。", "No apps recorded in this period."), 12, secondary: true);
@@ -381,7 +413,11 @@ internal sealed class ScreenTimeView : ScrollViewer
         var list = new StackPanel();
         AutomationProperties.SetName(list, _state.Grouping == ScreenTimeGrouping.Categories ? Loc.T("类别", "Categories") : Loc.T("应用", "Apps"));
         for (int i = 0; i < rows.Count; i++) list.Children.Add(Row(rows[i].Name, rows[i].Seconds, tracked, rows[i].Icon, i == 0));
-        root.Children.Add(list);
+        root.Children.Add(new ScrollViewer
+        {
+            Content = list, MaxHeight = 160, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false
+        });
     }
 
     private FrameworkElement Groupings()
@@ -411,7 +447,7 @@ internal sealed class ScreenTimeView : ScrollViewer
         string percent = share < 1 ? "<1%" : $"{Math.Round(share):0}%";
         var row = new DockPanel { Height = 30 };
         var pct = Text(percent, 12, secondary: true);
-        pct.Width = 40;
+        pct.Width = 34;
         pct.TextAlignment = TextAlignment.Right;
         DockPanel.SetDock(pct, Dock.Right);
         row.Children.Add(pct);
@@ -428,10 +464,14 @@ internal sealed class ScreenTimeView : ScrollViewer
         row.Children.Add(mark);
         var label = Text(name, 12);
         label.TextTrimming = TextTrimming.CharacterEllipsis;
-        label.Margin = new Thickness(0, 0, 10, 0);
+        label.Margin = new Thickness(0, 0, 5, 0);
         label.ToolTip = name;
         row.Children.Add(label);
-        var line = new Border { Child = row, BorderBrush = UI.Brush(_look.Hairline), BorderThickness = new Thickness(0, first ? 0 : 1, 0, 0) };
+        var meter = new Grid { Height = 2, VerticalAlignment = VerticalAlignment.Bottom };
+        meter.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(share, GridUnitType.Star) });
+        meter.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(0, 100 - share), GridUnitType.Star) });
+        meter.Children.Add(new Border { Background = UI.Brush(_look.Readable(Mint)), CornerRadius = new CornerRadius(1) });
+        var line = new Border { Child = new Grid { Children = { row, meter } }, BorderBrush = UI.Brush(_look.Hairline), BorderThickness = new Thickness(0, first ? 0 : 1, 0, 0) };
         AutomationProperties.SetName(line, $"{name}, {Duration(seconds)}, {percent}");
         return line;
     }

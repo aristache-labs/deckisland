@@ -3,20 +3,18 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Media;
 using DeckIsland.Core;
 
 namespace DeckIsland;
 
 public partial class MainWindow
 {
-    private const double ProgressBar = 6;
-
-    // How much of today, this week, this month and this year has gone: a label, a bar and the percent on each line. The week
-    // starts on the language's own first day. Redrawn when a percent changes, which is at most once in a few minutes.
+    // The local calendar determines the week boundary and the length of each period.
     private Border ProgressWidget(Border frame)
     {
         frame.CornerRadius = new CornerRadius(Corner(16));
-        frame.Padding = new Thickness(WidgetSide, 8, WidgetSide, 8);
+        frame.Padding = new Thickness(14, 6, 16, 6);
         string? drawn = null;
         _widgetUpdates.Add(() =>
         {
@@ -33,44 +31,56 @@ public partial class MainWindow
 
     private FrameworkElement ProgressContent(PeriodProgress.Shares shares, int year)
     {
+        var body = new DockPanel { VerticalAlignment = VerticalAlignment.Center };
+        string today = Loc.T("今天", "Today");
+        int day = PeriodProgress.Shares.Percent(shares.Day);
+        var drawing = new DrawingGroup();
+        using (var context = drawing.Open())
+            DevicesView.Ring(context, new Point(40, 40), 80, 5, shares.Day, Look.Readable("#3AD6A0"), look: Look);
+        drawing.Freeze();
+        var number = WeatherText($"{day}%", 19);
+        number.FontWeight = FontWeights.SemiBold;
+        number.TextAlignment = TextAlignment.Center;
+        var caption = WeatherText(today, 11);
+        caption.Foreground = UI.Brush(Look.Secondary);
+        caption.TextAlignment = TextAlignment.Center;
+        var dial = new Grid { Width = 80, Height = 80, Margin = new Thickness(0, 0, 16, 0) };
+        dial.Children.Add(new Image { Source = new DrawingImage(drawing) });
+        dial.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { number, caption } });
+        body.Children.Add(dial);
+
         var rows = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetIsSharedSizeScope(rows, true);
-        var lines = new (string Label, double Share)[]
+        body.Children.Add(rows);
+        var lines = new (string Label, double Share, string Color)[]
         {
-            (Loc.T("今天", "Day"), shares.Day), (Loc.T("本周", "Week"), shares.Week), (Loc.T("本月", "Month"), shares.Month), (year.ToString(CultureInfo.InvariantCulture), shares.Year)
+            (Loc.T("本周", "Week"), shares.Week, "#62B5FF"),
+            (Loc.T("本月", "Month"), shares.Month, "#B4A3FF"),
+            (year.ToString(CultureInfo.InvariantCulture), shares.Year, "#FFB866")
         };
-        var spoken = new List<string>();
-        foreach (var (label, share) in lines)
+        var spoken = new List<string> { $"{today} {day}%" };
+        foreach (var (label, share, color) in lines)
         {
             int percent = PeriodProgress.Shares.Percent(share);
-            var name = WeatherText(label, 13);
+            var name = WeatherText(label, 12);
             name.Foreground = UI.Brush(Look.Secondary);
-            name.VerticalAlignment = VerticalAlignment.Center;
-            var value = WeatherText($"{percent}%", 13);
+            var value = WeatherText($"{percent}%", 12);
             value.FontWeight = FontWeights.SemiBold;
-            value.HorizontalAlignment = HorizontalAlignment.Right;
-            value.VerticalAlignment = VerticalAlignment.Center;
             Typography.SetNumeralAlignment(value, FontNumeralAlignment.Tabular);
-            var track = new Grid { Height = ProgressBar, Margin = new Thickness(10, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
-            track.Children.Add(new Border { CornerRadius = new CornerRadius(ProgressBar / 2), Background = UI.Brush(Look.Hex("track")) });
+            DockPanel.SetDock(value, System.Windows.Controls.Dock.Right);
+            rows.Children.Add(new DockPanel { Children = { value, name } });
+
+            var track = new Grid { Height = 4, Margin = new Thickness(0, 3, 0, 4) };
+            track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(share, GridUnitType.Star) });
+            track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - share, GridUnitType.Star) });
+            var rail = new Border { CornerRadius = new CornerRadius(2), Background = UI.Brush(Look.Hex("track")) };
+            Grid.SetColumnSpan(rail, 2);
+            track.Children.Add(rail);
             if (percent > 0)
-            {
-                var filled = new Grid();
-                filled.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(percent, GridUnitType.Star) });
-                filled.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100 - percent, GridUnitType.Star) });
-                filled.Children.Add(new Border { CornerRadius = new CornerRadius(ProgressBar / 2), Background = UI.Brush(Look.Primary) });
-                track.Children.Add(filled);
-            }
-            var row = new Grid { Margin = new Thickness(0, 2, 0, 2) };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, SharedSizeGroup = "Label" });
-            row.ColumnDefinitions.Add(new ColumnDefinition());
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, SharedSizeGroup = "Percent" });
-            Grid.SetColumn(track, 1); Grid.SetColumn(value, 2);
-            row.Children.Add(name); row.Children.Add(track); row.Children.Add(value);
-            rows.Children.Add(row);
+                track.Children.Add(new Border { CornerRadius = new CornerRadius(2), Background = UI.Brush(Look.Readable(color)) });
+            rows.Children.Add(track);
             spoken.Add($"{label} {percent}%");
         }
-        AutomationProperties.SetName(rows, $"{WidgetLayout.Name(WidgetKind.Progress)} · {string.Join(" · ", spoken)}");
-        return rows;
+        AutomationProperties.SetName(body, $"{WidgetLayout.Name(WidgetKind.Progress)} · {string.Join(" · ", spoken)}");
+        return body;
     }
 }

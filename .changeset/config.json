@@ -6,6 +6,7 @@
   "changelog": false,
   "commit": false,
   "ignore": [],
+  "privatePackages": { "version": true, "tag": false },
   "fixed": [],
   "linked": [],
   "updateInternalDependencies": "patch",

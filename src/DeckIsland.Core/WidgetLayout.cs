@@ -6,13 +6,17 @@ public static class WidgetLayout
 {
     public static string Title => Loc.T("小组件", "Widgets");
 
+    // Keep retired timer values in the enum so saved numeric IDs remain stable.
+    public static bool Available(WidgetKind kind) =>
+        kind is not (WidgetKind.Empty or WidgetKind.Focus or WidgetKind.Countdown) && Enum.IsDefined(kind);
+
     public static WidgetKind[] Normalize(IEnumerable<WidgetKind>? slots)
     {
         var result = new WidgetKind[4];
         var seen = new HashSet<WidgetKind>();
         int index = 0;
-        foreach (var kind in (slots ?? [WidgetKind.Weather, WidgetKind.Monitor, WidgetKind.Focus, WidgetKind.Devices]).Take(4))
-            result[index++] = Enum.IsDefined(kind) && seen.Add(kind) ? kind : WidgetKind.Empty;
+        foreach (var kind in (slots ?? [WidgetKind.Weather, WidgetKind.Monitor, WidgetKind.Progress, WidgetKind.Devices]).Take(4))
+            result[index++] = Available(kind) && seen.Add(kind) ? kind : WidgetKind.Empty;
         return result;
     }
 

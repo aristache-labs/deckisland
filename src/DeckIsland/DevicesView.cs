@@ -445,7 +445,7 @@ internal sealed class DevicesView : FrameworkElement
 
     // The line under the name: the earbuds' parts, then charging, low or getting low, an estimate, or that the device reports no
     // battery; otherwise where the reading comes from.
-    private static string Detail(DeviceBattery device, MemoryLevel level)
+    internal static string Detail(DeviceBattery device, MemoryLevel level)
     {
         var parts = new List<string>();
         if (device.Parts.Count > 0) parts.Add(string.Join("  ", device.Parts.Select(part => Devices.PartName(part.Part) + " " + Devices.Figure(part.Percent))));
