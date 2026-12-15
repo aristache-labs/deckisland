@@ -139,7 +139,7 @@ public sealed partial class SettingsWindow
     {
         WidgetKind.Weather => Loc.T("当前天气，以及今天的最低和最高气温。", "Current conditions with today's low and high."),
         WidgetKind.Monitor => Loc.T("CPU、GPU、内存和网络，一眼看清。", "CPU, GPU, memory and network at a glance."),
-        WidgetKind.Devices => Loc.T("显示器，以及已连接设备的电量。", "Your display and the battery of connected devices."),
+        WidgetKind.Devices => Loc.T("查看设备电量和充电状态，点击低电量提示定位设备。", "Check battery levels and charging status. Select a low battery alert to find the device."),
         WidgetKind.Quotas => Loc.T("切换应用，查看配额和重置时间。", "Switch providers to see quota levels and reset times."),
         WidgetKind.Today => Loc.T("查看本周的日程、待办和便签。点击日期打开日程。", "See events, to-dos and notes for the week. Select a date to open the planner."),
         WidgetKind.Clock => Loc.T("你的时间，外加最多三个城市。", "Your time, plus up to three cities."),
