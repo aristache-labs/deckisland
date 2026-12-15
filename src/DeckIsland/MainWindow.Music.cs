@@ -140,13 +140,15 @@ public partial class MainWindow
     }
     // The page switch moves as one: the page left behind leaves as a picture toward the side it is left for, while the next
     // page is built at once and comes in from the other side and the panel takes its size (PageHandover).
-    internal void SelectPage(DeckPage page, bool remember = true)
+    internal void SelectPage(DeckPage page, bool remember = true) => SwitchPanelPage(page, remember, null);
+
+    private void SwitchPanelPage(DeckPage page, bool remember, DateOnly? screenTimeDay)
     {
         if (!DeckPages.Shown(Settings, page)) return;
         bool changed = CurrentPage != page;
         if (changed)
         {
-            if (page == DeckPage.ScreenTime) _screenTime.Open(ScreenTimeRange.Month);
+            if (page == DeckPage.ScreenTime) _screenTime.Open(screenTimeDay is null ? ScreenTimeRange.Month : ScreenTimeRange.Day, screenTimeDay);
             CloseSourceMenu();
             PageToolTips.CloseWithin(PageContent(CurrentPage));
             if (CurrentPage == DeckPage.Calendar) LeaveAgenda();
