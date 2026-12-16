@@ -6,6 +6,17 @@ internal static class DockReplacementSettingsTests
     public static void Run(Action<string, bool> check)
     {
         var defaults = new DockReplacementSettings();
+        check("Replacement Dock's main bar draws every item",
+            new[] { "weather", "clock", "tool:calc", "sys:widgets", "sys:search", "tray" }.All(id => DockReplacementItems.ShowsOn(id, true, false)));
+        check("Replacement Dock's other bars draw no widgets or tools",
+            !DockReplacementItems.ShowsOn("weather", false, true) && !DockReplacementItems.ShowsOn("tool:calc", false, true));
+        check("Replacement Dock's other bars draw the clock only when asked",
+            !DockReplacementItems.ShowsOn("clock", false, false) && DockReplacementItems.ShowsOn("clock", false, true));
+        check("Replacement Dock's other bars keep Windows' main-only buttons off",
+            !DockReplacementItems.ShowsOn("sys:widgets", false, false) && !DockReplacementItems.ShowsOn("sys:hotspot", false, false)
+            && DockReplacementItems.ShowsOn("sys:search", false, false) && DockReplacementItems.ShowsOn("sys:taskview", false, false));
+        check("Replacement Dock's other bars keep Start, apps, tray, status and DeckIsland",
+            new[] { "start", "apps", "tray", "status", "deckisland" }.All(id => DockReplacementItems.ShowsOn(id, false, false)));
         check("Replacement Dock uses the Crest default geometry",
             defaults.Edge == DockEdge.Bottom && defaults.Shape == DockBarShape.Floating &&
             defaults.Height == 44 && defaults.IconSize == 24 && defaults.WidgetScale == 100 &&

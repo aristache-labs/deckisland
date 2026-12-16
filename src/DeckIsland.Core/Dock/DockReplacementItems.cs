@@ -39,6 +39,19 @@ public static class DockReplacementItems
     public static bool IsRemovable(string id) => !Required.Contains(id);
     public static bool IsWidget(string id) => Widgets.Contains(id);
 
+    // The Windows buttons Windows keeps on the main taskbar only; every other one is on every bar (Crest's PRIMARY_SYS).
+    public static readonly IReadOnlyList<string> PrimaryOnlyWindowsButtons = ["widgets", "input", "privacy", "recycle", "eject", "hotspot"];
+
+    /// <summary>Whether a bar draws the item: the main bar draws everything; the others draw neither widgets (the clock with
+    /// "Clock on every taskbar") nor tool buttons, nor the main-only Windows buttons.</summary>
+    public static bool ShowsOn(string id, bool primary, bool clockOnAllBars)
+    {
+        if (primary) return true;
+        if (id == "clock") return clockOnAllBars;
+        if (IsWidget(id) || id.StartsWith("tool:", StringComparison.Ordinal)) return false;
+        return !(id.StartsWith("sys:", StringComparison.Ordinal) && PrimaryOnlyWindowsButtons.Contains(id[4..]));
+    }
+
     public static List<string> Of(DockZones zones, DockZone zone) => zone switch
     {
         DockZone.Left => zones.Left,

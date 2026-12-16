@@ -54,10 +54,16 @@ public partial class App
         foreach (var dock in _liveDocks.Where(d => wanted.All(w => w.Device != d.Device || w.Handle != d.Monitor)).ToList()) { dock.Close(); _liveDocks.Remove(dock); }
         foreach (var display in wanted.Where(w => _liveDocks.All(d => d.Device != w.Device)))
         {
-            var dock = new DockReplacementWindow(this, display.Handle, display.Device);
+            var dock = new DockReplacementWindow(this, display.Handle, display.Device, display.Primary);
             _liveDocks.Add(dock);
             dock.Show();
         }
-        foreach (var dock in _liveDocks) { dock.Place(); dock.ClaimPanicKey(); }
+        foreach (var dock in _liveDocks)
+        {
+            // The main screen may change (Windows' display settings): its bar takes every item, the old main bar loses them.
+            bool primary = wanted.Any(w => w.Device == dock.Device && w.Primary);
+            if (primary != dock.Primary) { dock.Primary = primary; dock.Redraw(); }
+            dock.Place(); dock.ClaimPanicKey();
+        }
     }
 }

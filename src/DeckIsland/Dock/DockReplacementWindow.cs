@@ -50,10 +50,11 @@ internal sealed partial class DockReplacementWindow : Window
 
     public IntPtr Monitor { get; }
     public string Device { get; }
+    public bool Primary { get; set; }
 
-    public DockReplacementWindow(App app, IntPtr monitor, string device)
+    public DockReplacementWindow(App app, IntPtr monitor, string device, bool primary)
     {
-        _app = app; Monitor = monitor; Device = device;
+        _app = app; Monitor = monitor; Device = device; Primary = primary;
         WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = null; ShowInTaskbar = false;
         Topmost = true; ShowActivated = false; ResizeMode = ResizeMode.NoResize; Focusable = false;
         Title = "DeckIsland Dock"; FontFamily = UI.PanelFont; UseLayoutRounding = true;
@@ -141,7 +142,7 @@ internal sealed partial class DockReplacementWindow : Window
         if (_desktop.ActualWidth <= 0) return;
         _desktop.Children.Clear();
         var bar = new DockReplacementBar(Settings, _desktop, _scene, false,
-            zones => _app.DockReplacement.Edit(s => s.Zones = zones, fromBar: true), _fit, apps: 0);
+            zones => _app.DockReplacement.Edit(s => s.Zones = zones, fromBar: true), _fit, apps: 0, primary: Primary);
         _fit = bar.Fit;
         _desktop.Children.Add(bar);
     }

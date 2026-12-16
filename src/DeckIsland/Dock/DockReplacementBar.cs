@@ -12,6 +12,8 @@ internal sealed partial class DockReplacementBar : Border
     private readonly int _icon;
     private readonly double _widgetFactor;
     private readonly bool _tiles;
+    // The bar on the main screen draws every item; the others leave out widgets, tools and main-only Windows buttons.
+    private readonly bool _primary;
     private readonly DockReplacementSettings _settings;
     private readonly Grid _desktop;
     private readonly DockPreviewScene _scene;
@@ -23,8 +25,9 @@ internal sealed partial class DockReplacementBar : Border
 
     // `edit`, when given, lets the items be dragged along the bar and onto the trash; it receives the new zones (DockReplacementBar.Drag).
     public DockReplacementBar(DockReplacementSettings settings, Grid desktop, DockPreviewScene scene, bool highContrast, Action<DockZones>? edit = null,
-        DockFit? was = null, int apps = 3)
+        DockFit? was = null, int apps = 3, bool primary = true)
     {
+        _primary = primary;
         _edit = edit;
         _settings = settings;
         _desktop = desktop;

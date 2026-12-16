@@ -141,3 +141,7 @@ Settings → Dock → General → **Use the new Dock (in development)** runs the
 
 With Auto-hide on, the bar slides away (or fades, per Hide animation) 300 ms after the window in front of its screen comes to overlap it, and comes back at once when the pointer touches the screen's edge. The pointer on the bar, its own panels and menus, a drag, Start, Win+X, the calendar and other apps' tray menus hold it up; the app in front's own context menu does not. Always hide treats the screen itself as the window in front. Only on the active screen lets only the bar of the screen holding the app in front slide. A bar never slides where the pointer could not bring it back: another monitor beyond its edge, or another program's band at that edge. The bar reserves no room while Auto-hide is on.
 
+## Several monitors (Step 11)
+
+Show on all displays puts a bar on every screen, each with its own reserved strip and auto-hide; off, only the main screen has one. Screens connected, disconnected or changed (resolution, scaling, which is main) are followed at once. As in Crest, only the main screen's bar draws widgets and tool buttons; the others keep Start, the apps, the tray, status, the DeckIsland button and the Windows buttons, except the ones Windows keeps on its main taskbar (Windows widgets, input language, privacy, Recycle Bin, eject, mobile hotspot). Clock on every taskbar adds the clock to the others. Which apps each bar lists (Show apps on) comes with the apps in Step 13.
+
