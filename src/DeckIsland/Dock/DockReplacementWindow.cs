@@ -1,0 +1,173 @@
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using DeckIsland.Core;
+using DeckIsland.Native;
+
+namespace DeckIsland;
+
+// The replacement Dock's bar on one screen (Step 9): a borderless, never-activated, topmost strip across the screen's edge holding a
+// DockReplacementBar. It is registered as an AppBar, and reserves its strip, so maximized windows stop above it, when the shape is
+// Docked or Keep room for the bar is on, as Crest's; never while Auto-hide is on. Hiding the Windows taskbar, giving it back and the
+// watchdog are DockTaskbar's, shared with the legacy Dock. Ctrl+Alt+Shift+Q switches the Dock off from anywhere.
+internal sealed class DockReplacementWindow : Window
+{
+    private const int GwlExStyle = -20, ExNoActivate = 0x08000000, ExToolWindow = 0x80;
+    private const uint AbmNew = 0, AbmRemove = 1, AbmQueryPos = 2, AbmSetPos = 3, AbeTop = 1, AbeBottom = 3;
+    private const int AbnPosChanged = 1, AbnFullscreenApp = 2;
+    private const int WmEndSession = 0x16, WmDisplayChange = 0x7E, WmDpiChanged = 0x2E0, WmHotkey = 0x312;
+    private const int PanicHotkey = 0x4443;
+    private const uint ModAlt = 1, ModControl = 2, ModShift = 4, ModNoRepeat = 0x4000, VkQ = 0x51;
+    private const uint SwpNoMove = 0x2, SwpNoSize = 0x1, SwpNoActivate = 0x10, SwpShowWindow = 0x40;
+    // Room above the bar for what is drawn past it while an item is dragged (the trash); see-through, so clicks pass to the windows under it.
+    private const int DragRoom = 72;
+    private static readonly IntPtr HwndTopmost = new(-1), HwndBottom = new(1);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct AppBarData
+    {
+        public int Size; public IntPtr Window; public uint CallbackMessage; public uint Edge;
+        public int Left, Top, Right, Bottom; public IntPtr Param;
+    }
+    [DllImport("shell32.dll")] private static extern UIntPtr SHAppBarMessage(uint message, ref AppBarData data);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern uint RegisterWindowMessage(string name);
+    [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr window, int index);
+    [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr window, int index, int value);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+    [DllImport("user32.dll")] private static extern bool RegisterHotKey(IntPtr window, int id, uint modifiers, uint key);
+    [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr window, int id);
+
+    private readonly App _app;
+    private readonly Grid _desktop = new();
+    private readonly DockPreviewScene _scene = new(false);
+    private IntPtr _handle;
+    private uint _callbackMessage, _taskbarCreated;
+    private bool _registered, _reserved, _fullscreen;
+    private DockFit? _fit;
+
+    public IntPtr Monitor { get; }
+    public string Device { get; }
+
+    public DockReplacementWindow(App app, IntPtr monitor, string device)
+    {
+        _app = app; Monitor = monitor; Device = device;
+        WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = null; ShowInTaskbar = false;
+        Topmost = true; ShowActivated = false; ResizeMode = ResizeMode.NoResize; Focusable = false;
+        Title = "DeckIsland Dock"; FontFamily = UI.PanelFont; UseLayoutRounding = true;
+        Content = _desktop;
+        _desktop.SizeChanged += (_, _) => Redraw();
+        SourceInitialized += (_, _) => Start();
+        // Closing, not Closed: the AppBar must be removed while its window still exists.
+        Closing += (_, _) => Stop();
+    }
+
+    private DockReplacementSettings Settings => _app.DockReplacement.Settings;
+
+    private void Start()
+    {
+        _handle = new WindowInteropHelper(this).Handle;
+        SetWindowLong(_handle, GwlExStyle, GetWindowLong(_handle, GwlExStyle) | ExNoActivate | ExToolWindow);
+        HwndSource.FromHwnd(_handle)?.AddHook(Hook);
+        _callbackMessage = RegisterWindowMessage("DeckIsland.DockReplacement.AppBarCallback");
+        _taskbarCreated = RegisterWindowMessage("TaskbarCreated");
+        ClaimPanicKey();
+        Place();
+    }
+
+    // One bar holds the key; on the others the registration fails and is not needed. App.SyncLiveDocks asks every bar again.
+    public void ClaimPanicKey()
+    {
+        if (_handle != IntPtr.Zero) RegisterHotKey(_handle, PanicHotkey, ModControl | ModAlt | ModShift | ModNoRepeat, VkQ);
+    }
+
+    private void Stop()
+    {
+        if (_handle == IntPtr.Zero) return;
+        UnregisterHotKey(_handle, PanicHotkey);
+        if (_registered) { var data = Data(); SHAppBarMessage(AbmRemove, ref data); _registered = _reserved = false; }
+    }
+
+    private AppBarData Data() => new() { Size = Marshal.SizeOf<AppBarData>(), Window = _handle, CallbackMessage = _callbackMessage };
+
+    /// <summary>Whether maximized windows stop above the bar: Docked always, the other shapes with Keep room; never with Auto-hide.</summary>
+    internal static bool Reserves(DockReplacementSettings s) => !s.AutoHide && (s.Shape == DockBarShape.Docked || s.KeepRoom);
+
+    // After a settings change: the strip is asked for again and the bar drawn again.
+    public void Apply() { Place(); Redraw(); }
+
+    // The window across the screen's edge, the bar's strip reserved with the shell when it should be.
+    public void Place()
+    {
+        if (_handle == IntPtr.Zero) return;
+        var s = Settings;
+        var (bounds, _, scale) = WindowsHost.MonitorScreen(Monitor) ?? WindowsHost.PrimaryScreen();
+        var screen = new PixelRect((int)bounds.Left, (int)bounds.Top, (int)bounds.Right, (int)bounds.Bottom);
+        bool top = s.Edge == DockEdge.Top;
+        int strip = (int)Math.Round((s.Height + DockReplacementLayout.EdgeGap(s.Shape)) * scale);
+        if (!_registered) { var data = Data(); _registered = SHAppBarMessage(AbmNew, ref data) != UIntPtr.Zero; }
+        var area = DockGeometry.Strip(screen, s.Edge, strip);
+        if (_registered && Reserves(s))
+        {
+            var data = Data();
+            data.Edge = top ? AbeTop : AbeBottom;
+            (data.Left, data.Top, data.Right, data.Bottom) = (area.Left, area.Top, area.Right, area.Bottom);
+            SHAppBarMessage(AbmQueryPos, ref data);
+            area = DockGeometry.KeepHeight(new PixelRect(data.Left, data.Top, data.Right, data.Bottom), s.Edge, strip);
+            (data.Left, data.Top, data.Right, data.Bottom) = (area.Left, area.Top, area.Right, area.Bottom);
+            SHAppBarMessage(AbmSetPos, ref data);
+            area = new PixelRect(data.Left, data.Top, data.Right, data.Bottom);
+            _reserved = true;
+        }
+        else if (_reserved)
+        {
+            // Room given back: removed and registered again, which reserves nothing but keeps the full-screen notices.
+            var data = Data(); SHAppBarMessage(AbmRemove, ref data);
+            data = Data(); _registered = SHAppBarMessage(AbmNew, ref data) != UIntPtr.Zero;
+            _reserved = false;
+        }
+        int room = (int)Math.Round(DragRoom * scale);
+        var window = top ? area with { Bottom = area.Bottom + room } : area with { Top = area.Top - room };
+        SetWindowPos(_handle, _fullscreen ? HwndBottom : HwndTopmost, window.Left, window.Top, window.Width, window.Height, SwpNoActivate | SwpShowWindow);
+    }
+
+    public void Redraw()
+    {
+        if (_desktop.ActualWidth <= 0) return;
+        _desktop.Children.Clear();
+        var bar = new DockReplacementBar(Settings, _desktop, _scene, false,
+            zones => _app.DockReplacement.Edit(s => s.Zones = zones, fromBar: true), _fit, apps: 0);
+        _fit = bar.Fit;
+        _desktop.Children.Add(bar);
+    }
+
+    private IntPtr Hook(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (_callbackMessage != 0 && message == _callbackMessage)
+        {
+            switch ((int)wParam)
+            {
+                case AbnPosChanged: Place(); break;
+                // A full-screen app covers the screen: the bar drops behind it and comes back after.
+                case AbnFullscreenApp:
+                    _fullscreen = lParam != IntPtr.Zero; Topmost = !_fullscreen;
+                    SetWindowPos(_handle, _fullscreen ? HwndBottom : HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
+                    break;
+            }
+            handled = true;
+        }
+        else if (_taskbarCreated != 0 && message == _taskbarCreated)
+        {
+            // Explorer restarted, showing its taskbar and forgetting every AppBar.
+            DockTaskbar.TaskbarRecreated();
+            _registered = _reserved = false; Place();
+        }
+        else if (message == WmEndSession && wParam != IntPtr.Zero) DockTaskbar.Restore();
+        else if (message == WmHotkey && (int)wParam == PanicHotkey) { _app.TurnOffDock(); handled = true; }
+        else if (message == WmDisplayChange) Dispatcher.BeginInvoke(_app.SyncLiveDocks, DispatcherPriority.Background);
+        else if (message == WmDpiChanged) Dispatcher.BeginInvoke(Place, DispatcherPriority.Background);
+        return IntPtr.Zero;
+    }
+}

@@ -80,6 +80,8 @@ internal static class DockReplacementPreview
         var lightScene = new DockPreviewScene(true);
         bool lightBackdrop = false;
         bool highContrast = false;
+        int appCount = 3;
+        DockFit? lastFit = null;
         var lensControls = new WrapPanel { Margin = new Thickness(0, 4, 0, 0), Visibility = Visibility.Collapsed };
         var controls = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
         heading.Children.Add(controls);
@@ -91,6 +93,7 @@ internal static class DockReplacementPreview
             value => settings.IconSize = value);
         AddSize("Widget size", settings.WidgetScale, DockReplacementLayout.MinWidgetScale, DockReplacementLayout.MaxWidgetScale,
             value => settings.WidgetScale = value, "%");
+        AddSize("Sample apps", appCount, 0, 40, value => appCount = value);
         var weather = new CheckBox
         {
             Content = "Weather sample",
@@ -155,11 +158,13 @@ internal static class DockReplacementPreview
             var scene = lightBackdrop ? lightScene : darkScene;
             desktop.Background = new ImageBrush(scene.Image) { Stretch = Stretch.Fill };
             desktop.Children.Clear();
-            desktop.Children.Add(new DockReplacementBar(settings, desktop, scene, highContrast, zones =>
+            var bar = new DockReplacementBar(settings, desktop, scene, highContrast, zones =>
             {
                 settings.Zones = zones;
                 DrawBar();
-            }));
+            }, lastFit, appCount);
+            lastFit = bar.Fit;
+            desktop.Children.Add(bar);
         }
 
         void AddToggle(string name, Action<bool> change)

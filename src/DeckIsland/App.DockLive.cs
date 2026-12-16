@@ -1,0 +1,63 @@
+using DeckIsland.Core;
+using DeckIsland.Native;
+
+namespace DeckIsland;
+
+// The replacement Dock run for real (Step 9): with the Dock on and Settings → Dock → General's "Use the new Dock" on, one
+// DockReplacementWindow per wanted screen takes the Windows taskbar's place. DockTaskbar hides that taskbar, records how it was,
+// and gives it back when the Dock stops, DeckIsland exits, or (through its watchdog) DeckIsland is killed.
+public partial class App
+{
+    private readonly List<DockReplacementWindow> _liveDocks = [];
+    private bool _liveDockWired;
+    private bool _liveDockWas;
+
+    private void StartLiveDock()
+    {
+        if (!_liveDockWired)
+        {
+            _liveDockWired = true;
+            _liveDockWas = DockReplacement.Settings.Live;
+            DockReplacement.Changed += LiveDockSettingsChanged;
+        }
+        if (_liveDocks.Count > 0) return;
+        GuardDockCrash();
+        DockTaskbar.Apply(DockTaskbarMode.Hide);
+        SyncLiveDocks();
+    }
+
+    private void StopLiveDock()
+    {
+        foreach (var dock in _liveDocks.ToList()) dock.Close();
+        _liveDocks.Clear();
+    }
+
+    // Switching "Use the new Dock" swaps the Docks; any other change redraws the bars where they are.
+    private void LiveDockSettingsChanged()
+    {
+        if (Exiting) return;
+        bool live = DockReplacement.Settings.Live;
+        if (live != _liveDockWas) { _liveDockWas = live; ApplyDock(); return; }
+        if (_liveDocks.Count == 0) return;
+        SyncLiveDocks();
+        foreach (var dock in _liveDocks) dock.Apply();
+    }
+
+    // One bar per wanted screen, as App.SyncDocks for the legacy Dock.
+    internal void SyncLiveDocks()
+    {
+        if (!Settings.DockEnabled || !DockReplacement.Settings.Live) return;
+        var displays = Native.Displays.Current();
+        var wanted = DockReplacement.Settings.Displays == DockDisplays.All ? displays : displays.Where(d => d.Primary).Take(1).ToList();
+        // No screen reported (mid-change): keep the bars there are rather than close them all with nothing to bring them back.
+        if (wanted.Count == 0) return;
+        foreach (var dock in _liveDocks.Where(d => wanted.All(w => w.Device != d.Device || w.Handle != d.Monitor)).ToList()) { dock.Close(); _liveDocks.Remove(dock); }
+        foreach (var display in wanted.Where(w => _liveDocks.All(d => d.Device != w.Device)))
+        {
+            var dock = new DockReplacementWindow(this, display.Handle, display.Device);
+            _liveDocks.Add(dock);
+            dock.Show();
+        }
+        foreach (var dock in _liveDocks) { dock.Place(); dock.ClaimPanicKey(); }
+    }
+}

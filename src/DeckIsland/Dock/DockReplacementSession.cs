@@ -14,6 +14,8 @@ internal sealed class DockReplacementSession
     public string? Error { get; private set; }
     public event Action? Changed;
     public event Action? SaveStatusChanged;
+    // An edit made on the bar itself (dragging an item), so an open Settings page shows it.
+    public event Action? EditedOnBar;
 
     public DockReplacementSession(string directory)
     {
@@ -27,10 +29,11 @@ internal sealed class DockReplacementSession
         }
     }
 
-    public void Edit(Action<DockReplacementSettings> edit)
+    public void Edit(Action<DockReplacementSettings> edit, bool fromBar = false)
     {
         edit(Settings);
         Apply();
+        if (fromBar) EditedOnBar?.Invoke();
     }
 
     public void Reset()

@@ -121,6 +121,8 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         Native.SensorGuard.Changed += SensorStopsChanged;
         SizeChanged += (_, _) => { if (_priceTable is not null) _priceTable.Height = Math.Max(220, ActualHeight - PriceTableReserve); };
         _app.InputMethods.CatalogChanged += InputMethodsCatalogChanged;
+        _app.DockReplacement.EditedOnBar += DockEditedOnBar;
+        Closed += (_, _) => _app.DockReplacement.EditedOnBar -= DockEditedOnBar;
         Closed += (_, _) => _app.InputMethods.CatalogChanged -= InputMethodsCatalogChanged;
         Closed += (_, _) => StopModuleMonitoring();
         IsVisibleChanged += (_, _) => UpdateModuleMonitoring();

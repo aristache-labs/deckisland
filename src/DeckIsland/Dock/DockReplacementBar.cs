@@ -22,7 +22,8 @@ internal sealed partial class DockReplacementBar : Border
     private readonly Color _tint;
 
     // `edit`, when given, lets the items be dragged along the bar and onto the trash; it receives the new zones (DockReplacementBar.Drag).
-    public DockReplacementBar(DockReplacementSettings settings, Grid desktop, DockPreviewScene scene, bool highContrast, Action<DockZones>? edit = null)
+    public DockReplacementBar(DockReplacementSettings settings, Grid desktop, DockPreviewScene scene, bool highContrast, Action<DockZones>? edit = null,
+        DockFit? was = null, int apps = 3)
     {
         _edit = edit;
         _settings = settings;
@@ -49,6 +50,8 @@ internal sealed partial class DockReplacementBar : Border
         bool top = settings.Edge == DockEdge.Top;
         int sideGap = DockReplacementLayout.SideGap(settings.Shape);
         int edgeGap = DockReplacementLayout.EdgeGap(settings.Shape);
+        _appCount = apps;
+        _fit = FitBar(settings, desktop.ActualWidth, sideGap, was);
         Margin = new Thickness(sideGap, top ? edgeGap : 0, sideGap, top ? 0 : edgeGap);
         VerticalAlignment = top ? VerticalAlignment.Top : VerticalAlignment.Bottom;
         ToolTip = _glass != settings.Glass
@@ -57,7 +60,7 @@ internal sealed partial class DockReplacementBar : Border
         if (settings.Shape == DockBarShape.Capsule)
         {
             HorizontalAlignment = HorizontalAlignment.Center;
-            var zone = Zone(settings.Zones.Left.Concat(settings.Zones.Center).Concat(settings.Zones.Right));
+            var zone = Zone(Shown(settings.Zones.Left.Concat(settings.Zones.Center).Concat(settings.Zones.Right)));
             zone.Margin = new Thickness(DockReplacementLayout.BarPadding, 0, DockReplacementLayout.BarPadding, 0);
             Child = Surface(zone, radius);
             return;
@@ -66,9 +69,9 @@ internal sealed partial class DockReplacementBar : Border
         bool docked = settings.Shape == DockBarShape.Docked;
         var row = new ZonePanel(_tiles ? DockReplacementLayout.ItemGap : 0) { ClipToBounds = true };
         if (!docked) row.Margin = new Thickness(DockReplacementLayout.BarPadding, 0, DockReplacementLayout.BarPadding, 0);
-        row.Children.Add(Zone(settings.Zones.Left, padFirst: docked));
-        row.Children.Add(Zone(settings.Zones.Center));
-        row.Children.Add(Zone(settings.Zones.Right, padLast: docked));
+        row.Children.Add(Zone(Shown(settings.Zones.Left), padFirst: docked));
+        row.Children.Add(Zone(Shown(settings.Zones.Center)));
+        row.Children.Add(Zone(Shown(settings.Zones.Right), padLast: docked));
         Child = _tiles ? row : Surface(row, radius);
     }
 
@@ -83,7 +86,7 @@ internal sealed partial class DockReplacementBar : Border
     private StackPanel Zone(IEnumerable<string> ids, bool padFirst = false, bool padLast = false)
     {
         var zone = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        var drawn = ids.Select(id => (Id: id, Item: SampleItem(id))).Where(x => x.Item is not null).ToArray();
+        var drawn = ids.Select(id => (Id: id, Item: (FrameworkElement?)Made(id))).ToArray();
         for (int i = 0; i < drawn.Length; i++)
         {
             FrameworkElement item = drawn[i].Item!;
@@ -153,18 +156,6 @@ internal sealed partial class DockReplacementBar : Border
             windows.Children.Add(pane);
         }
         return windows;
-    }
-
-    private StackPanel SampleApps()
-    {
-        var apps = new StackPanel { Orientation = Orientation.Horizontal };
-        apps.Children.Add(Slot("File Explorer", Glyph("\uE8B7", _icon, Brushes.Gold)));
-        apps.Children.Add(Slot("Terminal", Text(">_", _icon * 0.67, Brushes.LightGreen), open: true));
-        apps.Children.Add(Slot("Notepad", Glyph("\uE8A5", _icon, Brushes.LightSkyBlue), open: true, active: true));
-        if (_tiles)
-            for (int i = 1; i < apps.Children.Count; i++)
-                ((FrameworkElement)apps.Children[i]).Margin = new Thickness(DockReplacementLayout.ItemGap, 0, 0, 0);
-        return apps;
     }
 
     private StackPanel Clock()

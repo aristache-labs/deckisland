@@ -50,12 +50,11 @@ public partial class App
     private void ApplyDock()
     {
         if (!Settings.DockEnabled) { StopDock(); return; }
+        // Only one Dock ever holds the taskbar: switching between them stops the other first, which gives the taskbar back.
+        if (DockReplacement.Settings.Live) { if (_docks.Count > 0) StopDock(); StartLiveDock(); return; }
+        if (_liveDocks.Count > 0) StopDock();
         if (_docks.Count > 0) { PresentWeather(DockWeatherViewer, DockWantsWeather); return; }
-        if (!_dockCrashGuard)
-        {
-            _dockCrashGuard = true;
-            AppDomain.CurrentDomain.UnhandledException += (_, _) => DockTaskbar.Restore();
-        }
+        GuardDockCrash();
         if (!_dockMonitorWatched) { _dockMonitorWatched = true; MonitorUpdated += snapshot => DockMonitor = snapshot; }
         DockTaskbar.Apply(DockSettings.TaskbarMode);
         SyncDocks();
@@ -86,8 +85,16 @@ public partial class App
     internal bool DockWantsMonitor => _docks.Count > 0 && DockSettings.Widgets.Any(w => w.Kind is DockWidgetKind.Cpu
         or DockWidgetKind.Memory or DockWidgetKind.Network or DockWidgetKind.TopCpu or DockWidgetKind.TopRam or DockWidgetKind.Temperature);
 
+    private void GuardDockCrash()
+    {
+        if (_dockCrashGuard) return;
+        _dockCrashGuard = true;
+        AppDomain.CurrentDomain.UnhandledException += (_, _) => DockTaskbar.Restore();
+    }
+
     private void StopDock()
     {
+        StopLiveDock();
         _dockPicker?.Close();
         foreach (var dock in _docks.ToList()) dock.Close();
         _docks.Clear();

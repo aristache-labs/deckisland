@@ -11,6 +11,7 @@ JsonElement Json(string value) { using var doc = JsonDocument.Parse(value); retu
 if (args is ["--dock-replacement"])
 {
     DockReplacementSettingsTests.Run(Check);
+    DockReplacementFitTests.Run(Check);
     Console.WriteLine($"Passed {passed} replacement Dock checks.");
     return;
 }
@@ -110,6 +111,7 @@ try
     WorldClocksTests.Run(Check);
     DockSettingsTests.Run(root, Check);
     DockReplacementSettingsTests.Run(Check);
+    DockReplacementFitTests.Run(Check);
     TrayIconTintTests.Run(Check);
     QuickTogglesTests.Run(Check);
     WorldZonesTests.Run(Check);

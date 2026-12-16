@@ -28,6 +28,8 @@ public sealed class DockReplacementSettings
     public int IconSize { get; set; } = 24;
     public int WidgetScale { get; set; } = 100;
     public DockZones Zones { get; set; } = new([], ["start", "apps"], ["weather", "tray", "status", "clock", "deckisland"]);
+    // Temporary, until the legacy Dock is removed (Step 35): with the Dock on, true runs this Dock instead of the legacy one.
+    public bool Live { get; set; }
     public bool AutoHide { get; set; }
     public bool AlwaysHide { get; set; }
     public bool AutoHideOnlyOnActiveScreen { get; set; }

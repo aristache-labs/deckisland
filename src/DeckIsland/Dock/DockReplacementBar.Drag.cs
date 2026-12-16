@@ -29,7 +29,7 @@ internal sealed partial class DockReplacementBar
     private void Place(string id, FrameworkElement element)
     {
         _placed.Add((id, element));
-        if (_edit is null || id == "apps") return;
+        if (_edit is null || id is "apps" or "more") return;
         element.Focusable = true;
         element.FocusVisualStyle = null;
         element.MouseLeftButtonDown += (_, e) =>

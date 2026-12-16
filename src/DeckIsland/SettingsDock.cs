@@ -35,6 +35,9 @@ public sealed partial class SettingsWindow
 
     private bool _showLegacyDockSettings;
 
+    // An item dragged on the live bar: Items shows where it went at once, as Crest's.
+    private void DockEditedOnBar() { if (_page == DockItemsPage) ShowPage(_page); }
+
     private void DockEdit(Action<DockReplacementSettings> change, bool rebuild = false)
     {
         _app.DockReplacement.Edit(change);
@@ -123,6 +126,9 @@ public sealed partial class SettingsWindow
             DockSwitch(Loc.T("启用 Dock", "Turn on the dock"), S.DockEnabled, v => Change(s => s.DockEnabled = v),
                 Loc.T("隐藏 Windows 任务栏，并在每个显示器上显示 DeckIsland 的。关闭，或 DeckIsland 退出时，Windows 任务栏会恢复。按 Ctrl+Alt+Shift+Q 可随时恢复。",
                     "Hides the Windows taskbar and shows DeckIsland's on every display. Turned off, or when DeckIsland ends, the Windows one comes back. Press Ctrl+Alt+Shift+Q at any time to restore it.")),
+            DockSwitch(Loc.T("使用新 Dock（开发中）", "Use the new Dock (in development)"), d.Live, v => d.Live = v,
+                Loc.T("开启时运行与 Crest 一致的新 Dock，代替当前的 Dock。应用、托盘和面板会在后续步骤中加入。",
+                    "Runs the new, Crest-matched Dock instead of the current one. Apps, the tray and the panels come in later steps.")),
             DockSwitch(Loc.T("自动隐藏", "Auto-hide"), d.AutoHide, v => d.AutoHide = v,
                 Loc.T("窗口碰到栏（例如最大化的窗口）时，栏滑走；指针碰到屏幕边缘时，栏回来。",
                     "The bar slides away when a window touches it, for example a maximized one, and comes back when the pointer touches its screen edge."), rebuild: true),
