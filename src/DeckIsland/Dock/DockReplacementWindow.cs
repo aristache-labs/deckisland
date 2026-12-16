@@ -13,7 +13,7 @@ namespace DeckIsland;
 // DockReplacementBar. It is registered as an AppBar, and reserves its strip, so maximized windows stop above it, when the shape is
 // Docked or Keep room for the bar is on, as Crest's; never while Auto-hide is on. Hiding the Windows taskbar, giving it back and the
 // watchdog are DockTaskbar's, shared with the legacy Dock. Ctrl+Alt+Shift+Q switches the Dock off from anywhere.
-internal sealed class DockReplacementWindow : Window
+internal sealed partial class DockReplacementWindow : Window
 {
     private const int GwlExStyle = -20, ExNoActivate = 0x08000000, ExToolWindow = 0x80;
     private const uint AbmNew = 0, AbmRemove = 1, AbmQueryPos = 2, AbmSetPos = 3, AbeTop = 1, AbeBottom = 3;
@@ -85,6 +85,7 @@ internal sealed class DockReplacementWindow : Window
 
     private void Stop()
     {
+        _hideWatch.Stop();
         if (_handle == IntPtr.Zero) return;
         UnregisterHotKey(_handle, PanicHotkey);
         if (_registered) { var data = Data(); SHAppBarMessage(AbmRemove, ref data); _registered = _reserved = false; }
@@ -129,8 +130,10 @@ internal sealed class DockReplacementWindow : Window
             _reserved = false;
         }
         int room = (int)Math.Round(DragRoom * scale);
-        var window = top ? area with { Bottom = area.Bottom + room } : area with { Top = area.Top - room };
-        SetWindowPos(_handle, _fullscreen ? HwndBottom : HwndTopmost, window.Left, window.Top, window.Width, window.Height, SwpNoActivate | SwpShowWindow);
+        _screen = screen; _band = area;
+        _windowRect = top ? area with { Bottom = area.Bottom + room } : area with { Top = area.Top - room };
+        WatchAutoHide();
+        Move();
     }
 
     public void Redraw()

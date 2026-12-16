@@ -136,3 +136,8 @@ Native Crest shell takeover, physical multi-monitor behavior, live provider inte
 ## Running the new Dock (Step 9)
 
 Settings → Dock → General → **Use the new Dock (in development)** runs the replacement bar instead of the legacy Dock while **Turn on the dock** is on. Only one of them holds the Windows taskbar at a time. The bar reserves its strip (maximized windows stop above it) when the shape is Docked or **Keep room for the bar** is on, never with Auto-hide. The Windows taskbar comes back when the Dock is turned off, when DeckIsland exits or is killed (watchdog), and with Ctrl+Alt+Shift+Q. Dragging an item on the bar saves it, and an open Settings → Dock → Items follows. Apps, tray, panels and auto-hide arrive in Steps 10–21; glass on the live bar samples a sample scene, not the real desktop, until live capture lands.
+
+## Auto-hide (Step 10)
+
+With Auto-hide on, the bar slides away (or fades, per Hide animation) 300 ms after the window in front of its screen comes to overlap it, and comes back at once when the pointer touches the screen's edge. The pointer on the bar, its own panels and menus, a drag, Start, Win+X, the calendar and other apps' tray menus hold it up; the app in front's own context menu does not. Always hide treats the screen itself as the window in front. Only on the active screen lets only the bar of the screen holding the app in front slide. A bar never slides where the pointer could not bring it back: another monitor beyond its edge, or another program's band at that edge. The bar reserves no room while Auto-hide is on.
+
