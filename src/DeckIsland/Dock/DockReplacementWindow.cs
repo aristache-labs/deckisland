@@ -147,9 +147,12 @@ internal sealed partial class DockReplacementWindow : Window
         Move();
     }
 
+    private DockReplacementBar? _bar;
+
     public void Redraw()
     {
         if (_desktop.ActualWidth <= 0) return;
+        var was = _desktop.Children.OfType<DockReplacementBar>().FirstOrDefault()?.AppPositions();
         _desktop.Children.Clear();
         var bar = new DockReplacementBar(Settings, _desktop, _scene, false,
             zones => _app.DockReplacement.Edit(s => s.Zones = zones, fromBar: true), _fit, primary: Primary, realApps: _apps, perWindow: _perWindow);
@@ -157,6 +160,8 @@ internal sealed partial class DockReplacementWindow : Window
         WireActions(bar);
         WireApps(bar);
         _desktop.Children.Add(bar);
+        _bar = bar;
+        if (was is not null) bar.SlideFrom(was);
     }
 
     private IntPtr Hook(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)

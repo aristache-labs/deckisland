@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using DeckIsland.Core;
 
 namespace DeckIsland;
@@ -52,8 +53,9 @@ internal sealed partial class DockReplacementBar : Border
         double radius = _glass == DockBarGlass.LiquidGlassPlus && settings.Shape != DockBarShape.Docked
             ? Height / 2 : DockReplacementLayout.CornerRadius(settings.Shape, settings.Height);
         UseLayoutRounding = true;
+        RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
         FlowDirection = FlowDirection.LeftToRight;
-        ClipToBounds = true;
+        ClipSides(this);
         bool top = settings.Edge == DockEdge.Top;
         int sideGap = DockReplacementLayout.SideGap(settings.Shape);
         int edgeGap = DockReplacementLayout.EdgeGap(settings.Shape);
@@ -74,13 +76,20 @@ internal sealed partial class DockReplacementBar : Border
         }
 
         bool docked = settings.Shape == DockBarShape.Docked;
-        var row = new ZonePanel(_tiles ? DockReplacementLayout.ItemGap : 0) { ClipToBounds = true };
+        var row = new ZonePanel(_tiles ? DockReplacementLayout.ItemGap : 0);
+        ClipSides(row);
         if (!docked) row.Margin = new Thickness(DockReplacementLayout.BarPadding, 0, DockReplacementLayout.BarPadding, 0);
         row.Children.Add(Zone(Shown(settings.Zones.Left), padFirst: docked));
         row.Children.Add(Zone(Shown(settings.Zones.Center)));
         row.Children.Add(Zone(Shown(settings.Zones.Right), padLast: docked));
         Child = _tiles ? row : Surface(row, radius);
     }
+
+    // Clipped at the sides only: a magnified icon grows past the bar's edge, as Crest's.
+    private static void ClipSides(FrameworkElement element) =>
+        element.SizeChanged += (_, e) => element.Clip = new RectangleGeometry(new Rect(0, -MagnifyRoom, e.NewSize.Width, e.NewSize.Height + 2 * MagnifyRoom));
+
+    private const double MagnifyRoom = 200;
 
     private Grid Surface(FrameworkElement content, double radius)
     {
@@ -222,24 +231,48 @@ internal sealed partial class DockReplacementBar : Border
         var layer = new FrameworkElementFactory(typeof(Border), "StateLayer");
         layer.SetValue(Border.BackgroundProperty, Brushes.Transparent);
         layer.SetValue(Border.CornerRadiusProperty, new CornerRadius(_tiles ? TileRadius() : 12));
-        layer.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
+        var stack = new FrameworkElementFactory(typeof(Grid));
+        layer.AppendChild(stack);
         var template = new ControlTemplate(typeof(Button)) { VisualTree = layer };
-        AddState(Button.IsMouseOverProperty, Color.FromArgb(26, 160, 160, 160));
-        AddState(Button.IsPressedProperty, Color.FromArgb(58, 160, 160, 160));
+        if (_highContrast)
+        {
+            foreach (var property in new[] { Button.IsMouseOverProperty, Button.IsPressedProperty })
+            {
+                var trigger = new Trigger { Property = property, Value = true };
+                trigger.Setters.Add(new Setter(Border.BorderBrushProperty, SystemColors.HighlightBrush, "StateLayer"));
+                trigger.Setters.Add(new Setter(Border.BorderThicknessProperty, new Thickness(1), "StateLayer"));
+                template.Triggers.Add(trigger);
+            }
+        }
+        else
+        {
+            // The hover and press layers fade in and out, as Crest's state layer.
+            AddFade("Hover", Button.IsMouseOverProperty, Color.FromArgb(26, 160, 160, 160));
+            AddFade("Press", Button.IsPressedProperty, Color.FromArgb(32, 160, 160, 160));
+        }
+        stack.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
         var button = new Button { Template = template, Content = content };
         AutomationProperties.SetName(button, name);
         return button;
 
-        void AddState(DependencyProperty property, Color color)
+        void AddFade(string part, DependencyProperty property, Color color)
         {
-            Brush outline = _highContrast ? SystemColors.HighlightBrush : new SolidColorBrush(color);
+            var fade = new FrameworkElementFactory(typeof(Border), part);
+            fade.SetValue(Border.BackgroundProperty, new SolidColorBrush(color));
+            fade.SetValue(Border.CornerRadiusProperty, new CornerRadius(_tiles ? TileRadius() : 12));
+            fade.SetValue(OpacityProperty, 0.0);
+            fade.SetValue(IsHitTestVisibleProperty, false);
+            stack.AppendChild(fade);
             var trigger = new Trigger { Property = property, Value = true };
-            if (_highContrast)
+            Storyboard To(double opacity)
             {
-                trigger.Setters.Add(new Setter(Border.BorderBrushProperty, outline, "StateLayer"));
-                trigger.Setters.Add(new Setter(Border.BorderThicknessProperty, new Thickness(1), "StateLayer"));
+                var animation = new DoubleAnimation(opacity, TimeSpan.FromMilliseconds(ReducedMotion ? 0 : 120));
+                Storyboard.SetTargetName(animation, part);
+                Storyboard.SetTargetProperty(animation, new PropertyPath(OpacityProperty));
+                return new Storyboard { Children = { animation } };
             }
-            else trigger.Setters.Add(new Setter(Border.BackgroundProperty, outline, "StateLayer"));
+            trigger.EnterActions.Add(new BeginStoryboard { Storyboard = To(1) });
+            trigger.ExitActions.Add(new BeginStoryboard { Storyboard = To(0) });
             template.Triggers.Add(trigger);
         }
     }

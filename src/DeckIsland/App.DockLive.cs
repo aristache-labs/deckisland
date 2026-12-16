@@ -9,6 +9,7 @@ namespace DeckIsland;
 public partial class App
 {
     private readonly List<DockReplacementWindow> _liveDocks = [];
+    private DockBarKeys? _liveDockKeys;
     private bool _liveDockWired;
     private bool _liveDockWas;
 
@@ -27,10 +28,12 @@ public partial class App
         GuardDockCrash();
         DockTaskbar.Apply(DockTaskbarMode.Hide);
         SyncLiveDocks();
+        SyncLiveDockKeys();
     }
 
     private void StopLiveDock()
     {
+        _liveDockKeys?.Dispose(); _liveDockKeys = null;
         foreach (var dock in _liveDocks.ToList()) dock.Close();
         _liveDocks.Clear();
     }
@@ -43,7 +46,25 @@ public partial class App
         if (live != _liveDockWas) { _liveDockWas = live; ApplyDock(); return; }
         if (_liveDocks.Count == 0) return;
         SyncLiveDocks();
+        SyncLiveDockKeys();
         foreach (var dock in _liveDocks) dock.Apply();
+    }
+
+    // Win+number, Win+T and Win+B while the bars run and Settings → Dock's "Windows keyboard shortcuts" is on.
+    private void SyncLiveDockKeys()
+    {
+        bool want = _liveDocks.Count > 0 && DockReplacement.Settings.WindowsKeys;
+        if (want == (_liveDockKeys is not null)) return;
+        if (want) _liveDockKeys = new DockBarKeys(LiveDockKey);
+        else { _liveDockKeys!.Dispose(); _liveDockKeys = null; }
+    }
+
+    // A key goes to the bar of the screen the app in front is on, else the main bar.
+    private void LiveDockKey(DockBarKey key)
+    {
+        var front = WindowsHost.MonitorOf((IntPtr)DockAppWindows.Foreground);
+        var dock = _liveDocks.FirstOrDefault(d => d.Monitor == front) ?? _liveDocks.FirstOrDefault(d => d.Primary) ?? _liveDocks.FirstOrDefault();
+        dock?.BarKey(key);
     }
 
     // One bar per wanted screen, as App.SyncDocks for the legacy Dock.

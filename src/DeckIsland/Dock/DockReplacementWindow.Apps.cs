@@ -17,7 +17,8 @@ internal sealed partial class DockReplacementWindow
 {
     private const int HshellWindowCreated = 1, HshellWindowDestroyed = 2, HshellWindowActivated = 4, HshellRedraw = 6, HshellFlash = 0x8006, HshellRudeActivated = 0x8004;
     private const uint MonitorDefaultToNearest = 2;
-    private const int IconPixels = 48;
+    // Large enough for a 1.5x magnified icon on a 200% screen; drawn down with high-quality scaling.
+    private const int IconPixels = 96;
     [DllImport("user32.dll")] private static extern bool RegisterShellHookWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern bool DeregisterShellHookWindow(IntPtr window);
 
@@ -123,7 +124,7 @@ internal sealed partial class DockReplacementWindow
 
     private void WireApps(DockReplacementBar bar)
     {
-        bar.AppClicked += app => DockAppWindows.Act(app, DockApps.Click(app, DockAppWindows.Foreground));
+        bar.AppClicked += ClickApp;
         bar.AppMiddleClicked += app =>
         {
             switch (Settings.MiddleClick)
@@ -145,6 +146,37 @@ internal sealed partial class DockReplacementWindow
             else OpenAppMenu(app, anchor);
         };
         bar.AppMoved += MoveApp;
+        bar.AppFolded += FoldApp;
+        bar.KeysDone += GiveKeyboardBack;
+    }
+
+    // A click on an app: with Window animation on, a minimize or a restore from the bar plays the genie into or out of its button.
+    private void ClickApp(DockApp app)
+    {
+        var click = DockApps.Click(app, DockAppWindows.Foreground);
+        if (Settings.WindowAnimation == DockWindowAnimation.Genie && !DockReplacementBar.ReducedMotion && ButtonRect(app) is { } button)
+        {
+            nint window = (nint)click.Handle;
+            if (click.Kind == DockClickKind.Minimize && DockGenie.Minimize(window, button)) return;
+            if (click.Kind == DockClickKind.Focus && app.Windows.FirstOrDefault(w => w.Handle == click.Handle) is { Minimized: true })
+            {
+                _ = RestoreWithGenie(app, click, window, button);
+                return;
+            }
+        }
+        DockAppWindows.Act(app, click);
+    }
+
+    private static async Task RestoreWithGenie(DockApp app, DockClick click, nint window, Rect button)
+    {
+        if (!await DockGenie.Restore(window, button, () => DockAppWindows.Focus(window))) DockAppWindows.Act(app, click);
+    }
+
+    // The app's button on the screen, in pixels.
+    private Rect? ButtonRect(DockApp app)
+    {
+        if (_bar?.AppButton(app.Key) is not { IsLoaded: true } button) return null;
+        return new Rect(button.PointToScreen(new Point(0, 0)), button.PointToScreen(new Point(button.ActualWidth, button.ActualHeight)));
     }
 
     private List<(DockPin Pin, string Key)> PinKeys() => DockReplacementPins.Shown(Settings).Select(pin => (pin, DockAppWindows.PinKey(pin))).ToList();
@@ -189,6 +221,15 @@ internal sealed partial class DockReplacementWindow
         string? to = before is null ? null : PlaceId(before);
         var moved = DockReplacementFolders.DropOnBar(set, id, to);
         if (!ReferenceEquals(moved, set) || PlaceId(app) is null) EditPins(moved);
+    }
+
+    // A pinned app held over another pinned app or a folder, then dropped: into that folder, or a new one of the two (Crest's intoFolder).
+    private void FoldApp(DockApp app, DockApp target)
+    {
+        if (PinPath(app) is not { } path || PlaceId(target) is not { } onto) return;
+        var set = PinSet();
+        var folded = DockReplacementFolders.IntoFolder(set, path, onto, NewFolderId(), DockReplacementFolders.NextName(set.Folders, FolderLabel));
+        if (!ReferenceEquals(folded, set)) EditPins(folded);
     }
 
     private static string NewFolderId() => Guid.NewGuid().ToString("N")[..8];
@@ -340,5 +381,58 @@ internal sealed partial class DockReplacementWindow
         var set = PinSet();
         var folders = DockReplacementFolders.Rename(set.Folders, id, box.Text);
         if (!ReferenceEquals(folders, set.Folders)) EditPins(set with { Folders = folders });
+    }
+
+    private IntPtr _keysFrom;
+
+    // A Windows key for this bar (App.DockLive routes it to the bar of the screen in front): Win+number acts on the n-th app button as
+    // a click with the same keys, Win+T and Win+B take the keyboard to the bar until Esc gives it back.
+    internal void BarKey(DockBarKey key)
+    {
+        if (_bar is not { } bar) return;
+        long foreground = DockAppWindows.Foreground;
+        switch (key)
+        {
+            case DockBarKey.Number(var n, var mods):
+                var laid = bar.Laid;
+                var app = n <= laid.Count ? laid[n - 1].App : null;
+                var (action, window) = DockReplacementMotion.NumberKey(app, mods, foreground);
+                var button = app is null ? null : bar.AppButton(app.Key);
+                switch (action)
+                {
+                    case DockKeyAction.Click when button is not null: button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); break;
+                    case DockKeyAction.Click: DockAppWindows.Act(app!, DockApps.Click(app!, foreground)); break;
+                    case DockKeyAction.NewInstance: DockAppWindows.Launch(app!.Launch); break;
+                    case DockKeyAction.NewInstanceAdmin: LaunchAsAdministrator(app!.Launch); break;
+                    case DockKeyAction.Activate: DockAppWindows.Focus((nint)window); break;
+                    case DockKeyAction.Menu: TakeKeyboard(); OpenAppMenu(app!, (FrameworkElement?)button ?? bar); break;
+                }
+                break;
+            case DockBarKey.Apps(var by): TakeKeyboard(); bar.FocusApp(by); break;
+            case DockBarKey.Tray: TakeKeyboard(); bar.FocusTray(); break;
+        }
+    }
+
+    private void TakeKeyboard()
+    {
+        var front = (IntPtr)DockAppWindows.Foreground;
+        if (front != _handle) _keysFrom = front;
+        DockAppWindows.Focus(_handle);
+        Activate();
+    }
+
+    // Esc: back to the app that had the keyboard, when it is still there.
+    private void GiveKeyboardBack()
+    {
+        Keyboard.ClearFocus();
+        if (_keysFrom != IntPtr.Zero && IsWindowVisible(_keysFrom)) DockAppWindows.Focus(_keysFrom);
+        _keysFrom = IntPtr.Zero;
+    }
+
+    private static void LaunchAsAdministrator(string path)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true, Verb = "runas" })?.Dispose(); }
+        // The UAC prompt was declined, or the target cannot be elevated.
+        catch (System.ComponentModel.Win32Exception) { }
     }
 }

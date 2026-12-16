@@ -90,6 +90,7 @@ internal sealed partial class DockReplacementBar
         {
             // One button per window while the fit says so ("When full" with room, "Never" always).
             var real = _fit.Split && _perWindow is { } split ? split : combined;
+            Laid = real;
             keys = real.Select(a => a.App.Key).ToList();
             // The app in front and those asking for attention keep their places.
             kept = real.Where(a => a.App.Active).Concat(real.Where(a => a.Flashing)).Select(a => a.App.Key).ToList();
@@ -119,6 +120,7 @@ internal sealed partial class DockReplacementBar
         if (_tiles)
             for (int i = 1; i < apps.Children.Count; i++)
                 ((FrameworkElement)apps.Children[i]).Margin = new Thickness(DockReplacementLayout.ItemGap, 0, 0, 0);
+        Magnify(apps, width + (_tiles ? DockReplacementLayout.ItemGap : 0));
         return apps;
     }
 

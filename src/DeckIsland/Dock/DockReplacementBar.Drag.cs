@@ -50,6 +50,9 @@ internal sealed partial class DockReplacementBar
     {
         _placed.Add((id, element));
         if (_edit is null || id is "apps" or "more") return;
+        // Enter and Space on a focused item (Win+B, the arrows) click it; a mouse click comes through the preview events below.
+        if ((element as Button ?? (element as Panel)?.Children.OfType<Button>().FirstOrDefault()) is { } keyed)
+            keyed.Click += (_, _) => { if (!_dragging) ItemClicked?.Invoke(id, element); };
         element.Focusable = true;
         element.FocusVisualStyle = null;
         // Preview: the button handles the press itself, so the plain events never reach here.

@@ -168,6 +168,7 @@ internal sealed partial class DockReplacementBar
             _overlay.Children.Add(_line);
             _desktop.Children.Add(_overlay);
         }
+        RestOver(at);
         var (_, lineX) = AppDropAt(at);
         var bar = Bounds(this);
         Canvas.SetLeft(_line!, lineX - 1);
@@ -192,9 +193,11 @@ internal sealed partial class DockReplacementBar
     {
         if (!_appDragging || _appPress is not { } press) { _appPress = null; return false; }
         var (before, _) = AppDropAt(at);
+        var into = FolderTarget();
         EndAppDrag();
         // After the release, as for items: the edit draws the bar again.
-        Dispatcher.BeginInvoke(() => AppMoved?.Invoke(press.App, before));
+        if (into is not null) Dispatcher.BeginInvoke(() => AppFolded?.Invoke(press.App, into));
+        else Dispatcher.BeginInvoke(() => AppMoved?.Invoke(press.App, before));
         return true;
     }
 
@@ -204,6 +207,7 @@ internal sealed partial class DockReplacementBar
         if (_overlay is not null) _desktop.Children.Remove(_overlay);
         _overlay = null; _line = null;
         _appPress = null;
+        EndRest();
         // The click that ends a drag is not a click on the app.
         Dispatcher.BeginInvoke(() => _appDragging = false);
     }

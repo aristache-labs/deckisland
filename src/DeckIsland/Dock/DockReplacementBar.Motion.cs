@@ -1,0 +1,123 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+using DeckIsland.Core;
+
+namespace DeckIsland;
+
+// The bar's motion (Step 17), after Crest's: the app icons near the pointer grow as a dock's (Magnification), apps slide from their old
+// places to their new ones when the bar is drawn again, and a pinned app held still over another for half a second makes a folder of
+// the two when dropped. None of it plays with Windows' animations turned off (reduced motion).
+internal sealed partial class DockReplacementBar
+{
+    private static readonly Duration Settle = new(TimeSpan.FromMilliseconds(180));
+    private IReadOnlyDictionary<string, double>? _wasAt;
+    private readonly DispatcherTimer _rest = new() { Interval = DockReplacementMotion.FolderRest };
+    private string? _over, _folderTarget;
+
+    public event Action<DockApp, DockApp>? AppFolded;
+
+    public static bool ReducedMotion => !SystemParameters.ClientAreaAnimation;
+
+    private static Button? ButtonOf(FrameworkElement element) => element as Button ?? (element as Panel)?.Children.OfType<Button>().FirstOrDefault()
+        ?? ((element as Border)?.Child as Button);
+
+    // Each app button's left edge on the bar, by key, for the next bar to slide from.
+    public IReadOnlyDictionary<string, double> AppPositions() => (_appsRow?.Children.OfType<FrameworkElement>() ?? [])
+        .Select(e => (Key: (ButtonOf(e)?.Tag as DockApp)?.Key, X: e.IsLoaded ? e.TranslatePoint(new Point(0, 0), _desktop).X : double.NaN))
+        .Where(x => x.Key is not null && !double.IsNaN(x.X)).GroupBy(x => x.Key!).ToDictionary(g => g.Key, g => g.First().X);
+
+    // The apps slide from where the last bar had them, once this one is laid out.
+    public void SlideFrom(IReadOnlyDictionary<string, double> was)
+    {
+        if (ReducedMotion || was.Count == 0) return;
+        _wasAt = was;
+        LayoutUpdated += Slide;
+    }
+
+    private void Slide(object? sender, EventArgs e)
+    {
+        if (_wasAt is not { } was || _appsRow is null || !_appsRow.IsLoaded) return;
+        LayoutUpdated -= Slide;
+        _wasAt = null;
+        foreach (var element in _appsRow.Children.OfType<FrameworkElement>())
+        {
+            if (ButtonOf(element)?.Tag is not DockApp app || !was.TryGetValue(app.Key, out var from)) continue;
+            double by = from - element.TranslatePoint(new Point(0, 0), _desktop).X;
+            if (Math.Abs(by) < 1) continue;
+            var move = new TranslateTransform(by, 0);
+            element.RenderTransform = move;
+            move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, Settle) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+        }
+    }
+
+    // Magnification over the apps row: each icon by its distance from the pointer, grown from the bar's edge.
+    private void Magnify(StackPanel apps, double pitch)
+    {
+        if (!_settings.Magnification || ReducedMotion) return;
+        double origin = _settings.Edge == DockEdge.Top ? 0 : 1;
+        IEnumerable<FrameworkElement> Faces() => apps.Children.OfType<FrameworkElement>().Select(e => ButtonOf(e)?.Content as FrameworkElement).OfType<FrameworkElement>();
+        apps.MouseMove += (_, e) =>
+        {
+            if (_appDragging) return;
+            foreach (var face in Faces())
+            {
+                double center = face.TranslatePoint(new Point(face.ActualWidth / 2, 0), apps).X;
+                double scale = DockReplacementMotion.Scale(e.GetPosition(apps).X - center, pitch);
+                face.RenderTransformOrigin = new Point(0.5, origin);
+                if (face.RenderTransform is not ScaleTransform grow) face.RenderTransform = grow = new ScaleTransform();
+                grow.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+                grow.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+                grow.ScaleX = grow.ScaleY = scale;
+            }
+        };
+        apps.MouseLeave += (_, _) =>
+        {
+            foreach (var face in Faces())
+                if (face.RenderTransform is ScaleTransform grow)
+                {
+                    grow.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1, Settle));
+                    grow.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1, Settle));
+                }
+        };
+    }
+
+    // While a pinned app is dragged: the place under its middle half, and after FolderRest there the drop makes a folder.
+    private void RestOver(Point at)
+    {
+        if (_appPress is not { } press || !press.App.Pinned) return;
+        var slots = (_appsRow?.Children.OfType<FrameworkElement>() ?? [])
+            .Select(e => (App: ButtonOf(e)?.Tag as DockApp, Box: Bounds(e)))
+            .Where(x => x.App is { Pinned: true } && !x.App.Key.Contains(DockReplacementApps.WindowSeparator))
+            .Select(x => (x.App!.Key, x.Box.Left, x.Box.Width)).ToList();
+        var over = DockReplacementMotion.PinOver(slots, press.App.Key, at.X);
+        if (over == _over) return;
+        _over = over;
+        Fold(null);
+        _rest.Stop();
+        if (over is null) return;
+        _rest.Tick -= Rested;
+        _rest.Tick += Rested;
+        _rest.Start();
+    }
+
+    private void Rested(object? sender, EventArgs e) { _rest.Stop(); Fold(_over); }
+
+    // The place a drop now folds into, lit; the insertion line goes meanwhile.
+    private void Fold(string? key)
+    {
+        _folderTarget = key;
+        if (_line is not null) _line.Visibility = key is null ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var element in _appsRow?.Children.OfType<FrameworkElement>() ?? [])
+            if (ButtonOf(element) is { Tag: DockApp app } button)
+                button.Background = app.Key == key ? new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)) : null;
+    }
+
+    private DockApp? FolderTarget() => _folderTarget is null ? null : (_appsRow?.Children.OfType<FrameworkElement>() ?? [])
+        .Select(e => ButtonOf(e)?.Tag as DockApp).FirstOrDefault(a => a?.Key == _folderTarget);
+
+    private void EndRest() { _rest.Stop(); _over = null; _folderTarget = null; }
+}

@@ -175,3 +175,37 @@ Windows' Search button opens Windows' own search (Win+S). The Search or open box
 
 Enter runs the best sure row, never a guess. The arrows move and wrap, and Esc or a click elsewhere closes. With nothing typed, the panel lists the last five searches and a few to try. The search glow switch draws a coloured edge and glow. DeckIsland has no AI provider, so Crest's Ask is replaced by those commands. Money and unit conversions and city times are left out until DeckIsland has their engines, and tools join the search in Step 32.
 
+
+## Step 17: animations and keyboard shortcuts
+
+The rules come from Crest's code and use Crest's test values. They live in `DockReplacementMotion`.
+
+Motion:
+
+- **Magnification** (Settings → Dock): the icon under the pointer grows to 1.5×. One place away it is about 1.33×, and from two and a half places on it stays at 1×. Icons grow from the bar's edge.
+- **Hover and press**: their highlight fades in and out.
+- **Reordering**: when the bar is drawn again, apps slide from their old places to their new ones.
+- **Folders by drag**: hold a pinned app over the middle half of another pinned app, or of a folder, for half a second. The target lights up, and dropping makes a folder or adds the app to it.
+- **Window animation: Genie** (Settings → Dock → General): a minimize or restore from the bar plays on a copy of the window, cut into strips. The strips by the bar narrow first, and the copy slides into the button, or out of it for a restore.
+  - The real window is made transparent while Windows minimizes or restores it, and is shown again when the copy lands, or after 2 s at the latest.
+  - A window that cannot be captured, such as one run as administrator, minimizes and restores as it did before, with no animation.
+- **Reduced motion**: with Windows' "Animation effects" off, none of these animations play.
+
+Keyboard (Settings → Dock → "Windows keys on the bar"):
+
+- Win+1 … Win+9 and Win+0 act on that app button, counting the ones hidden behind "…":
+  - **Win+n**: clicks it.
+  - **Shift**: starts a new instance.
+  - **Ctrl+Shift**: starts a new instance as administrator.
+  - **Ctrl**: switches to the app's next window.
+  - **Alt**: opens the app's menu.
+- **Win+T** and **Win+Shift+T**: move the keyboard round the app buttons.
+- **Win+B**: moves the keyboard to the notification area.
+- On the bar:
+  - The arrows, Home and End move along the buttons without wrapping.
+  - Enter or Space clicks the focused button.
+  - Esc gives the keyboard back to the app that had it.
+- The keys go to the bar on the screen of the app in front.
+- DeckIsland takes these keys with a keyboard hook. Crest instead turns them off in Explorer and restarts Explorer; DeckIsland does neither.
+
+Not done: Crest also grows a newly opened window out of its button. That launch animation is left for the parity review in Step 33.
