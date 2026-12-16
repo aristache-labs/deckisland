@@ -209,3 +209,21 @@ Keyboard (Settings → Dock → "Windows keys on the bar"):
 - DeckIsland takes these keys with a keyboard hook. Crest instead turns them off in Explorer and restarts Explorer; DeckIsland does neither.
 
 Not done: Crest also grows a newly opened window out of its button. That launch animation is left for the parity review in Step 33.
+
+## Step 18: shared floating panel
+
+Each bar has one panel (`DockBarPanel`). Its placement and size rules come from Crest's `panelModel.ts` and `placeMenu`, with Crest's test values, and live in `DockReplacementPanels`.
+
+- **Placement**: centred over the item that opened it, 8 DIP past the bar, and kept at least 8 DIP inside the screen's sides. It works with the bar at the top or the bottom.
+- **Size**: each panel gets Crest's size for its content, then is lowered to fit the room beside the bar. Content that doesn't fit scrolls.
+  - Folder: its name, then three to five icons per row.
+  - Apps behind "…": the same grid without a name.
+  - Hidden items: rows up to 480 DIP wide.
+  - Tray, Quick Settings and the clock get their sizes with their panels in Steps 19–21.
+- **Look**: a 16 DIP rounded surface with a border and a shadow, and plain system colours in high contrast.
+- **Motion**: it grows and fades in from the bar's side and fades out when it closes. With Windows' animations off, it opens and closes at once.
+- **Clicks**: a click on the item it is open over closes it. A click on another item swaps the content in place. A click anywhere else closes it.
+- **Keyboard**: Esc closes it and gives the keyboard back to the app that had it. Opened with the keyboard, the panel takes keyboard focus.
+- **Redraw**: when the bar is drawn again, its panel closes.
+
+Window previews and the search panel keep their own windows, as in Crest.

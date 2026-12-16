@@ -75,7 +75,7 @@ internal sealed partial class DockReplacementBar
         var face = Slot(Loc.T($"另外 {_fit.Hide.Count} 项", $"{_fit.Hide.Count} more items"), Glyph("", _icon * 0.6), width: (int)MoreWidth);
         // The hidden ones in the bar's order, as Crest's widgets panel.
         var order = _settings.Zones.Left.Concat(_settings.Zones.Center).Concat(_settings.Zones.Right).Where(_fit.Hide.Contains).ToList();
-        return WithPanel(face, () => order.Select(Made));
+        return WithPanel(face, "more", () => order.Select(Made), PanelLayout.Rows);
     }
 
     private FrameworkElement SampleApps()
@@ -115,7 +115,7 @@ internal sealed partial class DockReplacementBar
         if (hidden.Count > 0)
         {
             var more = Slot(Loc.T($"另外 {hidden.Count} 个应用", $"{hidden.Count} more apps"), Text("…", _icon * 0.67), width: width);
-            apps.Children.Add(WithPanel(more, () => hidden.Select(k => make(k, _icon, null))));
+            apps.Children.Add(WithPanel(more, "apps", () => hidden.Select(k => make(k, _icon, null)), PanelLayout.Grid));
         }
         if (_tiles)
             for (int i = 1; i < apps.Children.Count; i++)
@@ -124,35 +124,68 @@ internal sealed partial class DockReplacementBar
         return apps;
     }
 
-    // A button that opens a panel over the bar with `items` in a row; outside clicks and Esc close it.
-    private FrameworkElement WithPanel(FrameworkElement face, Func<IEnumerable<FrameworkElement>> items)
+    private enum PanelLayout { Grid, Rows }
+
+    private DockBarPanel? _panel;
+    /// <summary>The bar's one floating panel (Step 18); Esc in it gives the keyboard back as Esc on the bar does.</summary>
+    internal DockBarPanel Panel
+    {
+        get
+        {
+            if (_panel is not null) return _panel;
+            _panel = new DockBarPanel(this, _settings.Edge == DockEdge.Top, _highContrast, () => KeysDone?.Invoke());
+            // The bar drawn again (or closed) takes its panel with it.
+            Unloaded += (_, _) => _panel.CloseNow();
+            return _panel;
+        }
+    }
+
+    // A button that opens the bar's panel with `items`: an app grid (a folder, with its name over it, or the apps past the bar's room,
+    // Crest's FOLDER_SIZE) or hidden items in rows as the bar has them (WIDGETS_SIZE).
+    private FrameworkElement WithPanel(FrameworkElement face, string key, Func<IEnumerable<FrameworkElement>> items, PanelLayout layout, string? title = null)
     {
         var button = face as Button ?? ((Panel)face).Children.OfType<Button>().Single();
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
-        bool top = _settings.Edge == DockEdge.Top;
-        var panel = new Popup
-        {
-            PlacementTarget = button, Placement = top ? PlacementMode.Bottom : PlacementMode.Top, VerticalOffset = top ? 8 : -8,
-            StaysOpen = false, AllowsTransparency = true,
-            Child = new Border
-            {
-                Background = _highContrast ? SystemColors.WindowBrush : new SolidColorBrush(Color.FromArgb(0xF2, 0x1C, 0x1C, 0x1E)),
-                BorderBrush = _highContrast ? SystemColors.WindowTextBrush : new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
-                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(6), Child = row,
-            },
-        };
         button.Click += (_, _) =>
         {
-            if (panel.IsOpen) { panel.IsOpen = false; return; }
-            row.Children.Clear();
-            foreach (var item in items())
-            {
-                (item.Parent as Panel)?.Children.Remove(item);
-                item.Margin = new Thickness(row.Children.Count > 0 ? DockReplacementLayout.ItemGap : 0, 0, 0, 0);
-                row.Children.Add(item);
-            }
-            panel.IsOpen = true;
+            var made = items().ToList();
+            foreach (var item in made) (item.Parent as Panel)?.Children.Remove(item);
+            var (content, size) = layout == PanelLayout.Grid ? AppGrid(made, title) : ItemRows(made);
+            Panel.Toggle(key, button, size, () => content, focus: button.IsKeyboardFocused);
         };
         return face;
+    }
+
+    private (FrameworkElement, (double, double)) AppGrid(List<FrameworkElement> made, string? title)
+    {
+        int cols = DockReplacementPanels.FolderCols(made.Count);
+        var grid = new UniformGrid { Columns = cols, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        foreach (var item in made) { item.Width = item.Height = _icon + 16; grid.Children.Add(item); }
+        var size = DockReplacementPanels.FolderSize(_icon, made.Count);
+        if (title is null) return (grid, (size.W, size.H - 36));
+        var stack = new StackPanel();
+        stack.Children.Add(new TextBlock
+        {
+            Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = _ink, Height = 36, Padding = new Thickness(4, 6, 4, 0),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        });
+        stack.Children.Add(grid);
+        return (stack, size);
+    }
+
+    private (FrameworkElement, (double, double)) ItemRows(List<FrameworkElement> made)
+    {
+        double gap = DockReplacementLayout.ItemGap;
+        var widths = made.Select(e => { e.Measure(new Size(double.PositiveInfinity, Height)); return Math.Ceiling(e.DesiredSize.Width); }).ToList();
+        var rows = new StackPanel();
+        var at = DockReplacementPanels.Rows(widths, gap);
+        for (int i = 0; i < made.Count; i++)
+        {
+            if (i == 0 || at[i] != at[i - 1])
+                rows.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Height = Height, Margin = new Thickness(0, i == 0 ? 0 : gap, 0, 0) });
+            var row = (StackPanel)rows.Children[^1];
+            made[i].Margin = new Thickness(row.Children.Count > 0 ? gap : 0, 0, 0, 0);
+            row.Children.Add(made[i]);
+        }
+        return (rows, DockReplacementPanels.WidgetsSize(widths, Height, gap));
     }
 }

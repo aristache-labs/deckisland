@@ -70,7 +70,7 @@ internal sealed partial class DockReplacementBar
         if (shown.FolderApps is { } apps)
         {
             // A folder: its apps in a panel over the bar; its own menu on the right button; it moves along the bar as one.
-            element = WithPanel(element, () => apps.Select(a => RealApp(a, _icon, null)));
+            element = WithPanel(element, DockReplacementFolders.Key(app.Key), () => apps.Select(a => RealApp(a, _icon, null)), PanelLayout.Grid, title: app.Name);
             var folderButton = element as Button ?? ((Panel)element).Children.OfType<Button>().Single();
             folderButton.Tag = app;
             folderButton.MouseRightButtonUp += (_, e) => { AppMenu?.Invoke(app, element); e.Handled = true; };

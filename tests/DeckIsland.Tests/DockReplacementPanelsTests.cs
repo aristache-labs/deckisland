@@ -1,0 +1,35 @@
+using DeckIsland.Core;
+
+// Crest's panelModel.test.ts and model.test.ts (placeMenu) cases.
+internal static class DockReplacementPanelsTests
+{
+    public static void Run(Action<string, bool> check)
+    {
+        void Is(string name, bool ok) => check("Dock panels: " + name, ok);
+        Is("left centred", DockReplacementPanels.Left(900, 40, 200, 1920) == 820);
+        Is("left kept in", DockReplacementPanels.Left(0, 40, 200, 1920) == 8 && DockReplacementPanels.Left(1900, 40, 200, 1920) == 1712);
+        Is("left too wide", DockReplacementPanels.Left(100, 40, 3000, 1920) == 8);
+        Is("top", DockReplacementPanels.Top(false, 60, 200, 1080) == 820 && DockReplacementPanels.Top(true, 60, 200, 1080) == 60);
+        Is("fit", DockReplacementPanels.Fit((640, 284), (1904, 568)) == (640, 284) && DockReplacementPanels.Fit((560, 600), (1350, 512.6)) == (560, 512));
+        Is("room", DockReplacementPanels.Room((1920, 1080), 60) == (1904, 1004));
+
+        var item = new DockPanelAnchor(120, 40);
+        Is("anchor: same item moved or wider", new[] { new DockPanelAnchor(124, 40), new DockPanelAnchor(100, 40), new DockPanelAnchor(110, 60) }.All(m => DockReplacementPanels.SameAnchor(item, m) && DockReplacementPanels.SameAnchor(m, item)));
+        Is("anchor: neighbours are not", new[] { new DockPanelAnchor(160, 40), new DockPanelAnchor(80, 40), new DockPanelAnchor(162, 40), new DockPanelAnchor(0, 100) }.All(o => !DockReplacementPanels.SameAnchor(item, o) && !DockReplacementPanels.SameAnchor(o, item)));
+        Is("anchor: zero width is none", !DockReplacementPanels.SameAnchor(item, new(130, 0)) && !DockReplacementPanels.SameAnchor(new(130, 0), new(130, 0)));
+
+        DockPanelAnchor stato = new(1700, 90), batteries = new(1500, 60);
+        Is("closes: nothing open", !DockReplacementPanels.Closes(null, "quick", stato));
+        Is("closes: same item", DockReplacementPanels.Closes(("quick", stato), "quick", stato) && DockReplacementPanels.Closes(("quick", stato), "quick", new(1690, 104)));
+        Is("closes: another item moves it", !DockReplacementPanels.Closes(("quick", stato), "quick", batteries) && !DockReplacementPanels.Closes(("quick", stato), "tray", stato));
+
+        Is("tray size", DockReplacementPanels.TraySize(24, 0) == (224, 64) && DockReplacementPanels.TraySize(24, 5) == (224, 64) && DockReplacementPanels.TraySize(24, 6) == (224, 104)
+            && DockReplacementPanels.TraySize(24, 40) == (224, 184) && DockReplacementPanels.TraySize(16, 40) == (184, 152));
+        Is("folder size", DockReplacementPanels.FolderSize(24, 1) == (200, 100) && DockReplacementPanels.FolderSize(24, 3) == (200, 100) && DockReplacementPanels.FolderSize(24, 5) == (224, 100)
+            && DockReplacementPanels.FolderSize(24, 12) == (224, 180) && DockReplacementPanels.FolderSize(24, 30) == (224, 220));
+        Is("folder cols", new[] { 1, 3, 4, 5, 30 }.Select(DockReplacementPanels.FolderCols).SequenceEqual([3, 3, 4, 5, 5]));
+        Is("widgets one row", DockReplacementPanels.WidgetsSize([64, 40], 44, 6) == (134, 68));
+        Is("widgets wrap", DockReplacementPanels.WidgetsSize([176, 176, 176], 44, 6) == (382, 118) && DockReplacementPanels.Rows([176, 176, 176], 6).SequenceEqual([0, 0, 1]));
+        Is("widgets four rows", DockReplacementPanels.WidgetsSize(Enumerable.Repeat(176.0, 10).ToList(), 64, 2) == (378, 286));
+    }
+}
