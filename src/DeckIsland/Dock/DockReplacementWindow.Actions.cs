@@ -24,6 +24,8 @@ internal sealed partial class DockReplacementWindow
         {
             if (id == "start") { HoldBriefly(); DockShell.OpenStart(); }
             else if (id == "deckisland") OpenMenu(element);
+            else if (id == DockReplacementItems.WindowsPrefix + "search") { HoldBriefly(); DockShell.OpenSearch(); }
+            else if (id == DockReplacementItems.WindowsPrefix + "searchbox") ToggleSearch(element);
         };
         bar.ItemMenu += (id, element) =>
         {
@@ -97,5 +99,19 @@ internal sealed partial class DockReplacementWindow
         try { StartupRegistration.SetEnabled(on); }
         catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException) { return; }
         var copy = _app.Settings.Copy(); copy.LaunchAtStartup = on; _app.UpdateSettings(copy);
+    }
+
+    private DockReplacementSearchPanel? _search;
+    private DateTime _searchClosed;
+
+    // The search panel over the search box; a second click closes it (the click that took the focus from it already did).
+    private void ToggleSearch(FrameworkElement box)
+    {
+        if (_search is not null || DateTime.UtcNow - _searchClosed < TimeSpan.FromMilliseconds(300)) { _search?.Close(); return; }
+        var topLeft = box.PointToScreen(new Point(0, 0));
+        var bottomRight = box.PointToScreen(new Point(box.ActualWidth, box.ActualHeight));
+        _search = new DockReplacementSearchPanel(_app, new Rect(topLeft, bottomRight), Settings.Edge == DockEdge.Top, Settings.SearchGlow);
+        _search.Closed += (_, _) => { _search = null; _searchClosed = DateTime.UtcNow; };
+        _search.Show();
     }
 }

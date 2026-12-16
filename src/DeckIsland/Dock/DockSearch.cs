@@ -50,11 +50,18 @@ internal sealed class DockSearch : Window
         Fill();
     }
 
-    // The Start menu's shortcuts, read once and kept.
     private async Task LoadApps()
     {
         if (_apps is not null) return;
-        _apps = await Task.Run(() =>
+        await StartApps();
+        if (IsLoaded) Fill();
+    }
+
+    // The Start menu's shortcuts, read once and kept; the new Dock's search reads them too.
+    internal static async Task<List<(string Name, string Path)>> StartApps()
+    {
+        if (_apps is not null) return _apps;
+        return _apps = await Task.Run(() =>
         {
             var folders = new[] { Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu), Environment.GetFolderPath(Environment.SpecialFolder.StartMenu) };
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -74,7 +81,6 @@ internal sealed class DockSearch : Window
             }
             return found;
         });
-        if (IsLoaded) Fill();
     }
 
     private void Fill()

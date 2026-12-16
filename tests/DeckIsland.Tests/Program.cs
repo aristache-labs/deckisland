@@ -16,6 +16,7 @@ if (args is ["--dock-replacement"])
     DockReplacementAppsTests.Run(Check);
     DockReplacementFoldersTests.Run(Check);
     DockReplacementPreviewsTests.Run(Check);
+    DockReplacementSearchTests.Run(Check);
     Console.WriteLine($"Passed {passed} replacement Dock checks.");
     return;
 }
@@ -120,6 +121,7 @@ try
     DockReplacementAppsTests.Run(Check);
     DockReplacementFoldersTests.Run(Check);
     DockReplacementPreviewsTests.Run(Check);
+    DockReplacementSearchTests.Run(Check);
     TrayIconTintTests.Run(Check);
     QuickTogglesTests.Run(Check);
     WorldZonesTests.Run(Check);

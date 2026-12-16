@@ -126,6 +126,7 @@ internal sealed partial class DockReplacementBar : Border
             Glyph("\uE83E", _icon * 0.67, Brushes.LightGreen), Text(_settings.BatteryPercentage ? "64%" : "", _icon * 0.5)),
         "clock" => Slot("Clock, December 16 at 5:18 PM", Clock(), width: (int)Math.Round(16 + 70 * _widgetFactor)),
         "deckisland" => Slot("DeckIsland menu", Text("D", _icon * 0.75)),
+        "sys:searchbox" => SearchBox(),
         // Every other widget, tool and Windows button: its icon, until its own face comes with its step.
         _ => Slot(DockItemInfo.Name(id), Glyph(DockItemInfo.Glyph(id), _icon * 0.75)),
     };

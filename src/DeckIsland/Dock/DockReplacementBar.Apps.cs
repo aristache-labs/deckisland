@@ -89,6 +89,22 @@ internal sealed partial class DockReplacementBar
         return element;
     }
 
+    // Crest's search box: a 120 px pill with the sparkles and "Search or open", sized with the widgets; a click opens the search.
+    private FrameworkElement SearchBox()
+    {
+        var hint = Text(Loc.T("搜索或打开", "Search or open"), 12 * _widgetFactor, new SolidColorBrush(Color.FromArgb(0x99, 0xF2, 0xF2, 0xF4)));
+        hint.TextWrapping = TextWrapping.NoWrap;
+        hint.FontWeight = FontWeights.Normal;
+        hint.TextTrimming = TextTrimming.CharacterEllipsis;
+        hint.TextAlignment = TextAlignment.Left;
+        var row = new DockPanel { Width = 120 * _widgetFactor - 20, LastChildFill = true };
+        var sparkle = Glyph("\uE945", 14 * _widgetFactor, new SolidColorBrush(Color.FromRgb(0x8E, 0x9C, 0xFF)));
+        sparkle.Margin = new Thickness(0, 0, 6, 0);
+        row.Children.Add(sparkle);
+        row.Children.Add(hint);
+        return Pill(Loc.T("搜索或打开", "Search or open"), row);
+    }
+
     private void WatchAppDrag(Button button, DockApp app, FrameworkElement element)
     {
         button.PreviewMouseLeftButtonDown += (_, e) => _appPress = (app, e.GetPosition(_desktop), element);

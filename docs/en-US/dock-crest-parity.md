@@ -161,3 +161,17 @@ Combine apps: Always gives each app one button. When full gives each window its 
 
 Resting the pointer on a running app for 400 ms opens its window previews over the button, on that button's screen. Each window gets a live DWM thumbnail (192 x 120, narrower when many windows share the screen width), with its icon, title and a close button; a click brings that window forward. With too many windows for the room, or when no thumbnail can be drawn, the card lists the windows' titles instead. An open card keeps an auto-hiding bar up. The app's right-click menu starts with its jump list (the app's tasks, frequent, recent and pinned items under their headings), then the app's name (a new instance), Move to folder, Pin or Unpin, Open file location, End task (when allowed) and Close window(s). Shift+right-click opens the window's own menu (Restore, Move, Size, Minimize, Maximize, Close, enabled as Windows enables them) or, for several windows, the group menu (Cascade, stacked, side by side, Restore all, Minimize all, Close all). Progress bars and overlay badges move to Step 19, since apps send them to the taskbar's tray window, which the bar takes over there. Reordering windows by dragging their previews is not done yet.
 
+## Search (Step 16)
+
+Windows' Search button opens Windows' own search (Win+S). The Search or open box is a 120 px pill with the sparkles, sized with the widgets; a click opens DeckIsland's search panel over it, the field at the bar's side. Rows come in Crest's groups and limits:
+- a sum worked out (Enter copies it);
+- apps from the Start menu, with "Switch to" for an open one;
+- the bar's settings by name in Chinese or English ("height 50", "glass liquid", "auto-hide", "volume 30");
+- widgets to add or remove;
+- files and folders from Windows' search index (Ctrl+Enter opens the folder);
+- a plain-words command ("dock to the top");
+- a row that opens the Dock settings;
+- a typed path, or a web search.
+
+Enter runs the best sure row, never a guess. The arrows move and wrap, and Esc or a click elsewhere closes. With nothing typed, the panel lists the last five searches and a few to try. The search glow switch draws a coloured edge and glow. DeckIsland has no AI provider, so Crest's Ask is replaced by those commands. Money and unit conversions and city times are left out until DeckIsland has their engines, and tools join the search in Step 32.
+

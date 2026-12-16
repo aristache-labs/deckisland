@@ -28,9 +28,16 @@ internal static class DockShell
     // Opens Start as the Windows key does.
     public static void OpenStart() { keybd_event(VkLeftWindows, 0, 0, 0); keybd_event(VkLeftWindows, 0, KeyUp, 0); }
 
-    private const byte VkX = 0x58;
+    private const byte VkX = 0x58, VkS = 0x53;
 
     // Windows' power-user menu, as Win+X opens it.
+    // Windows' own search, as its Search button and Win+S open it.
+    public static void OpenSearch()
+    {
+        keybd_event(VkLeftWindows, 0, 0, 0); keybd_event(VkS, 0, 0, 0);
+        keybd_event(VkS, 0, KeyUp, 0); keybd_event(VkLeftWindows, 0, KeyUp, 0);
+    }
+
     public static void OpenPowerMenu()
     {
         keybd_event(VkLeftWindows, 0, 0, 0); keybd_event(VkX, 0, 0, 0);
