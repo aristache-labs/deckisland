@@ -26,8 +26,9 @@ internal sealed partial class DockReplacementBar : Border
 
     // `edit`, when given, lets the items be dragged along the bar and onto the trash; it receives the new zones (DockReplacementBar.Drag).
     public DockReplacementBar(DockReplacementSettings settings, Grid desktop, DockPreviewScene scene, bool highContrast, Action<DockZones>? edit = null,
-        DockFit? was = null, int apps = 3, bool primary = true, IReadOnlyList<DockBarApp>? realApps = null, IReadOnlyList<DockBarApp>? perWindow = null)
+        DockFit? was = null, int apps = 3, bool primary = true, IReadOnlyList<DockBarApp>? realApps = null, IReadOnlyList<DockBarApp>? perWindow = null, DockBarTray? tray = null)
     {
+        _tray = tray;
         _realApps = realApps;
         _perWindow = perWindow;
         if (realApps is not null) apps = realApps.Count;
@@ -129,7 +130,7 @@ internal sealed partial class DockReplacementBar : Border
         "start" => Slot("Windows Start", StartMark()),
         "apps" => SampleApps(),
         "weather" => Pill("Weather, 54 degrees", Glyph("\uE753", 16 * _widgetFactor), Text("54°", 12 * _widgetFactor)),
-        "tray" => Slot("Notification area", Glyph("\uE70E", _icon / 2.0), width: _tiles ? null : (int)Math.Round(_icon * 2 / 3.0) + 16),
+        "tray" => TrayItem(),
         "status" => Pill("System status, 64 percent battery",
             Glyph("\uE701", _icon * 0.63), Glyph("\uE767", _icon * 0.58),
             Glyph("\uE83E", _icon * 0.67, Brushes.LightGreen), Text(_settings.BatteryPercentage ? "64%" : "", _icon * 0.5)),
@@ -204,13 +205,15 @@ internal sealed partial class DockReplacementBar : Border
         return _tiles ? Surface(button, TileRadius()) : button;
     }
 
-    private FrameworkElement Slot(string name, FrameworkElement content, int? width = null, bool open = false, bool active = false)
+    private FrameworkElement Slot(string name, FrameworkElement content, int? width = null, bool open = false, bool active = false, DockProgress? progress = null)
     {
         var slot = new Grid { Width = width ?? _icon + 16, Height = Height };
         content.VerticalAlignment = VerticalAlignment.Center;
         content.HorizontalAlignment = HorizontalAlignment.Center;
         slot.Children.Add(content);
-        if (open)
+        if (progress is not null)
+            slot.Children.Add(ProgressLine(progress, DockReplacementAppearance.AppMark(_settings.Indicator, active).Height));
+        else if (open)
         {
             var (markWidth, markHeight) = DockReplacementAppearance.AppMark(_settings.Indicator, active);
             slot.Children.Add(new Border

@@ -63,6 +63,35 @@ internal sealed partial class DockReplacementWindow : Window
         SourceInitialized += (_, _) => Start();
         // Closing, not Closed: the AppBar must be removed while its window still exists.
         Closing += (_, _) => Stop();
+        _app.DockTrayChanged += TrayChanged;
+        _app.DockDecorChanged += DecorChanged;
+        Closed += (_, _) => { _app.DockTrayChanged -= TrayChanged; _app.DockDecorChanged -= DecorChanged; };
+    }
+
+    // The tray's icons changed: the bar draws its tray again, unless an icon is being dragged or the panel shows them.
+    private void TrayChanged()
+    {
+        if (System.Windows.Input.Mouse.LeftButton == System.Windows.Input.MouseButtonState.Pressed || _bar?.Panel.IsOpen == true)
+        {
+            _trayStale = true;
+            // While the button is held (an icon dragged), again in a moment.
+            if (_bar?.Panel.IsOpen != true) Dispatcher.InvokeAsync(async () => { await Task.Delay(500); TrayChanged(); });
+            return;
+        }
+        Redraw();
+    }
+
+    private bool _trayStale;
+
+    // The tray's icons for the bar, Windows' own volume, network and power icons left out (the bar's status item shows those).
+    private DockBarTray? Tray()
+    {
+        if (_app.DockTray is not { } tray) return null;
+        var icons = DockWindow.VisibleTrayIcons(tray.AllIcons.OfType<ManagedShell.WindowsTray.NotifyIcon>())
+            .Where(i => !DockReplacementTray.WindowsOwn(i.GUID))
+            .Select(i => (new DockTrayIcon(DockReplacementTray.Id(i.GUID, i.Path, i.UID), i.GUID != Guid.Empty ? "g:" + i.GUID : $"w:{i.HWnd}:{i.UID}", i.Title ?? ""), i))
+            .ToList();
+        return new DockBarTray(icons, (shown, hidden) => _app.DockReplacement.Edit(s => { s.TrayShown = shown; s.TrayHidden = hidden; }));
     }
 
     private DockReplacementSettings Settings => _app.DockReplacement.Settings;
@@ -155,12 +184,15 @@ internal sealed partial class DockReplacementWindow : Window
         var was = _desktop.Children.OfType<DockReplacementBar>().FirstOrDefault()?.AppPositions();
         _desktop.Children.Clear();
         var bar = new DockReplacementBar(Settings, _desktop, _scene, false,
-            zones => _app.DockReplacement.Edit(s => s.Zones = zones, fromBar: true), _fit, primary: Primary, realApps: _apps, perWindow: _perWindow);
+            zones => _app.DockReplacement.Edit(s => s.Zones = zones, fromBar: true), _fit, primary: Primary, realApps: _apps, perWindow: _perWindow, tray: Tray());
         _fit = bar.Fit;
         WireActions(bar);
         WireApps(bar);
         _desktop.Children.Add(bar);
         _bar = bar;
+        _trayStale = false;
+        // Icons that changed while the tray panel was open come in once it closes.
+        bar.Panel.Closed += () => { if (_trayStale && ReferenceEquals(_bar, bar)) Dispatcher.BeginInvoke(Redraw); };
         if (was is not null) bar.SlideFrom(was);
     }
 

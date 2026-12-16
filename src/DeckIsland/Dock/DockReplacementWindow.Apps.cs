@@ -76,6 +76,9 @@ internal sealed partial class DockReplacementWindow
     }
 
     // The apps this bar lists, drawn again only when what shows changed, and never under a drag or an open menu.
+    // A progress or overlay changed: the apps again (the signature redraws only what differs).
+    private void DecorChanged() => Dispatcher.BeginInvoke(RefreshApps);
+
     private void RefreshApps()
     {
         if (_handle == IntPtr.Zero || Mouse.Captured is not null || _menu is { IsOpen: true } || AnyPopupOpen()) return;
@@ -89,10 +92,11 @@ internal sealed partial class DockReplacementWindow
             DockReplacementApps.Shows(s.AppsOn, Primary, MonitorFromWindow((nint)w.Handle, MonitorDefaultToNearest), Monitor, bars));
         _flashing.RemoveWhere(h => windows.All(w => w.Handle != h));
         var places = DockReplacementApps.Places(mine, pins, PinSet().Folders);
+        _decor = _app.DockDecor();
         _apps = places.Select(p => Shown(p, s)).ToList();
         _perWindow = s.Combine == DockAppCombining.Always ? null : DockReplacementApps.WindowButtons(places, foreground).Select(p => Shown(p, s)).ToList();
         string signature = string.Join(";", (_perWindow ?? _apps).Select(a =>
-            $"{a.App.Key},{a.App.Name},{a.Title},{a.App.Pinned},{a.App.Windows.Count},{a.App.Active},{a.Flashing},{string.Join("|", a.FolderApps?.Select(f => f.App.Key) ?? [])}"));
+            $"{a.App.Key},{a.App.Name},{a.Title},{a.App.Pinned},{a.App.Windows.Count},{a.App.Active},{a.Flashing},{string.Join("|", a.FolderApps?.Select(f => f.App.Key) ?? [])},{a.Progress},{a.Overlay?.GetHashCode()},{a.OverlayTip}"));
         if (signature == _appSignature) return;
         _appSignature = signature;
         Redraw();
@@ -107,8 +111,13 @@ internal sealed partial class DockReplacementWindow
             var folder = place.App with { Name = place.App.Name.Length > 0 ? place.App.Name : FolderLabel(1) };
             return new DockBarApp(folder, null, false, FolderApps: apps);
         }
-        return new DockBarApp(place.App, IconOf(place.App), Flashing(place.App), place.Title);
+        var (overlay, progress) = DockReplacementDecor.ForButton(place.App.Windows.Select(w => w.Handle), _decor.Decor, DockAppWindows.Foreground);
+        var picture = overlay is null ? default : _decor.Overlays.GetValueOrDefault(overlay.Window);
+        return new DockBarApp(place.App, IconOf(place.App), Flashing(place.App), place.Title, Progress: progress, Overlay: picture.Icon, OverlayTip: picture.Tip);
     }
+
+    private (IReadOnlyDictionary<long, DockDecor> Decor, IReadOnlyDictionary<long, (ImageSource Icon, string Tip)> Overlays) _decor =
+        (new Dictionary<long, DockDecor>(), new Dictionary<long, (ImageSource, string)>());
 
     private static string FolderLabel(int n) => n == 1 ? Loc.T("文件夹", "Folder") : Loc.T($"文件夹 {n}", $"Folder {n}");
 

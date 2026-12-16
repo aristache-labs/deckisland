@@ -29,6 +29,7 @@ public partial class App
         DockTaskbar.Apply(DockTaskbarMode.Hide);
         SyncLiveDocks();
         SyncLiveDockKeys();
+        ApplyDockTray();
     }
 
     private void StopLiveDock()
@@ -47,6 +48,7 @@ public partial class App
         if (_liveDocks.Count == 0) return;
         SyncLiveDocks();
         SyncLiveDockKeys();
+        ApplyDockTray();
         foreach (var dock in _liveDocks) dock.Apply();
     }
 

@@ -24,6 +24,7 @@ internal sealed partial class DockReplacementWindow
         {
             if (id == "start") { HoldBriefly(); DockShell.OpenStart(); }
             else if (id == "deckisland") OpenMenu(element);
+            else if (id == "tray") bar.ToggleTray();
             else if (id == DockReplacementItems.WindowsPrefix + "search") { HoldBriefly(); DockShell.OpenSearch(); }
             else if (id == DockReplacementItems.WindowsPrefix + "searchbox") ToggleSearch(element);
         };

@@ -10,7 +10,8 @@ using DeckIsland.Core;
 namespace DeckIsland;
 
 /// <summary>An app as the live bar draws it: the app, its icon and whether one of its windows is asking for attention.</summary>
-internal sealed record DockBarApp(DockApp App, ImageSource? Icon, bool Flashing, string? Title = null, IReadOnlyList<DockBarApp>? FolderApps = null)
+internal sealed record DockBarApp(DockApp App, ImageSource? Icon, bool Flashing, string? Title = null, IReadOnlyList<DockBarApp>? FolderApps = null,
+    DockProgress? Progress = null, ImageSource? Overlay = null, string? OverlayTip = null)
 {
     public bool IsFolder => FolderApps is not null;
 }
@@ -49,6 +50,13 @@ internal sealed partial class DockReplacementBar
             : shown.Icon is { } icon ? new Image { Source = icon, Width = size, Height = size }
             : Glyph("\uE737", size * 0.8));
         if (_settings.WindowCount && DockReplacementApps.Badge(app.Windows.Count) is { } count) face.Children.Add(Badge(count, size));
+        // The overlay icon the app set on its button (a status, an unread count), on the icon's corner as Windows draws it.
+        else if (shown.Overlay is { } overlay)
+            face.Children.Add(new Image
+            {
+                Source = overlay, Width = size * 0.6, Height = size * 0.6, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, -size * 0.15, -size * 0.15),
+            });
         FrameworkElement content = face;
         int? slotWidth = width;
         if (label is { } w && shown.Title is { } title)
@@ -66,7 +74,10 @@ internal sealed partial class DockReplacementBar
         }
         string name = shown.Title ?? app.Name;
         if (_settings.WindowCount && app.Windows.Count > 1) name = Loc.T($"{name}，{app.Windows.Count} 个窗口", $"{name}, {app.Windows.Count} windows");
-        var element = Slot(name, content, width: slotWidth, open: app.Open, active: app.Active);
+        if (shown.OverlayTip is { Length: > 0 } tip) name += ", " + tip;
+        if (shown.Progress is { } p) name += ", " + ProgressText(p);
+        var element = Slot(name, content, width: slotWidth, open: app.Open, active: app.Active,
+            progress: DockReplacementDecor.LineIsProgress(shown.Flashing, shown.Progress) ? shown.Progress : null);
         if (shown.FolderApps is { } apps)
         {
             // A folder: its apps in a panel over the bar; its own menu on the right button; it moves along the bar as one.
@@ -210,5 +221,46 @@ internal sealed partial class DockReplacementBar
         EndRest();
         // The click that ends a drag is not a click on the app.
         Dispatcher.BeginInvoke(() => _appDragging = false);
+    }
+
+    private static string ProgressText(DockProgress p) => p.State switch
+    {
+        DockProgressState.Indeterminate => Loc.T("进行中", "In progress"),
+        DockProgressState.Paused => Loc.T($"已暂停，{p.Value:P0}", $"Paused at {p.Value:P0}"),
+        DockProgressState.Error => Loc.T($"出错，{p.Value:P0}", $"Error at {p.Value:P0}"),
+        _ => Loc.T($"进度 {p.Value:P0}", $"{p.Value:P0} done"),
+    };
+
+    // An app's progress as Windows shows it, as wide as the icon: green, yellow while paused, red after an error; a third-wide segment
+    // going to and fro while the app cannot say how far it is (still with Windows' animations off).
+    private FrameworkElement ProgressLine(DockProgress p, double height)
+    {
+        var fill = new SolidColorBrush(p.State switch
+        {
+            DockProgressState.Paused => Color.FromRgb(0xFF, 0xCC, 0x00),
+            DockProgressState.Error => Color.FromRgb(0xFF, 0x45, 0x3A),
+            _ => Color.FromRgb(0x30, 0xD1, 0x58),
+        });
+        var track = new Grid
+        {
+            Width = _icon, Height = height, ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new Thickness(0, 0, 0, Math.Max(1, Math.Round((Height - _icon - height * 2) / 4))),
+            Background = new SolidColorBrush(Color.FromArgb(0x40, 0x80, 0x80, 0x80)),
+        };
+        bool moving = p.State == DockProgressState.Indeterminate;
+        var bar = new Border
+        {
+            Background = fill, CornerRadius = new CornerRadius(height / 2), HorizontalAlignment = HorizontalAlignment.Left,
+            Width = moving ? _icon / 3.0 : Math.Max(height, _icon * p.Value),
+        };
+        track.Children.Add(new Border { CornerRadius = new CornerRadius(height / 2), Child = bar, ClipToBounds = true });
+        if (moving && !ReducedMotion)
+        {
+            var go = new TranslateTransform();
+            bar.RenderTransform = go;
+            go.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, _icon * 2 / 3.0, TimeSpan.FromSeconds(1.2))
+            { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } });
+        }
+        return track;
     }
 }

@@ -227,3 +227,45 @@ Each bar has one panel (`DockBarPanel`). Its placement and size rules come from 
 - **Redraw**: when the bar is drawn again, its panel closes.
 
 Window previews and the search panel keep their own windows, as in Crest.
+
+## Step 19: system tray, progress and overlay icons
+
+The tray uses ManagedShell (Apache-2.0), which the old Dock already used, and which Crest's own tray code is adapted from. While a new Dock bar shows the notification area, ManagedShell:
+
+- holds the tray's `Shell_TrayWnd`, so it sees every icon apps add;
+- passes every message on to Explorer, which keeps its icons;
+- takes the icons back after Explorer restarts.
+
+The rules for which icons stay on the bar come from Crest's `trayModel.ts` and `traywire.rs`, with Crest's test values. They live in `DockReplacementTray`.
+
+- **On the bar**: the icons you keep, in your order, then the ^ button. The ^ button opens the other icons in the bar's shared panel, five to a row. Icons are two-thirds of the app icon size.
+- **Remembered**: which icons stay on the bar, and the panel's order, are saved in `TrayShown` and `TrayHidden`. Each icon is saved by its GUID, or else by its program's path and number. Version folders in the path (for example `app-1.0.9175`) count as one, so an app update keeps your choice.
+- **Clicks**: left, double, right and middle clicks reach the icon's app as from Windows' tray, with the box the icon is drawn in, so menus and flyouts open beside it. Resting on an icon for 400 ms tells its app, as Windows does. Enter on a focused icon is a left click.
+- **Drag**:
+  - Along the tray: the icon moves there.
+  - Onto ^: it is hidden.
+  - Into the panel: it goes to that cell.
+  - From the panel onto the tray: it stays on the bar.
+  - There is no insertion line yet.
+- **Filtering**:
+  - Repeated registrations of one icon are dropped.
+  - Only one Windows Security icon is shown.
+  - Windows' own volume, network and power icons are dropped, because the status item shows those.
+- **Light bars**: a plain white glyph takes the bar's ink, so it stays readable on a light bar.
+- **Updates**: changes reach the bars 250 ms after the last one, as Crest's `EMIT_MS`. They wait while you drag an icon or while the panel is open.
+
+Progress and overlay icons follow Crest's `decorModel.ts`, in `DockReplacementDecor`. While the tray host runs, ManagedShell's task service is the taskbar's "taskband", so it receives the `ITaskbarList3` progress and overlay calls apps make.
+
+- **Progress**: a button shows its first window's progress as a line as wide as the icon, in the running mark's place. A flashing app keeps its mark.
+  - Green while running, yellow when paused, red after an error.
+  - A third-wide segment moves to and fro when the app can't say how far it is. It stays still with Windows' animations off.
+- **Overlay**: the overlay icon of the window in front, or else of the first window that has one, sits on the icon's corner.
+- **Value only**: an app that sets a value without a state (Chrome's downloads) shows as running, as Windows does, until 5 seconds after its last report. ManagedShell's values run from 0 to 65535.
+- **Explorer's copy, move and delete dialogs** (beyond Crest): they report only to Explorer's own taskbar from inside explorer.exe. While the bar runs, each dialog's progress bar is read through UI Automation once a second and shown on the Explorer button. A paused copy stays green.
+- **Accessibility**: screen readers hear the progress and the overlay's text with the app's name.
+
+Limits:
+
+- Progress and overlays need the notification area on the bar, as in Crest.
+- Explorer's own taskbar doesn't get them while DeckIsland's tray host runs.
+- Crest also reads the badges Store apps send through Windows' notification database (`wpndatabase.db`). That isn't done.

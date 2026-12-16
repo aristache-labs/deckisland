@@ -20,7 +20,7 @@ internal sealed partial class DockWindow
     private const int TrayColumns = 6;
     private Popup? _trayPopup;
 
-    [DllImport("user32.dll")] private static extern uint GetDoubleClickTime();
+    [DllImport("user32.dll")] internal static extern uint GetDoubleClickTime();
 
     private (FrameworkElement, Action) TrayArrow(double tile)
     {
@@ -72,7 +72,7 @@ internal sealed partial class DockWindow
     private bool SoundInQuickToggles => _app.DockSettings.Widgets.Any(w => w.Kind == DockWidgetKind.QuickToggles)
         && _app.DockSettings.ShownToggles.Contains(QuickToggle.Sound);
 
-    private static IEnumerable<NotifyIcon> VisibleTrayIcons(IEnumerable<NotifyIcon> icons)
+    internal static IEnumerable<NotifyIcon> VisibleTrayIcons(IEnumerable<NotifyIcon> icons)
     {
         var callbacks = new HashSet<(nint Window, uint Id)>();
         var guids = new HashSet<Guid>();
@@ -163,7 +163,7 @@ internal sealed partial class DockWindow
     private static string ClassOf(IntPtr window) { var name = new System.Text.StringBuilder(32); GetClassName(window, name, name.Capacity); return name.ToString(); }
 
     // Where the icon is, in screen pixels, so the app opens its menu or flyout beside it.
-    private static void Place(NotifyIcon icon, FrameworkElement cell)
+    internal static void Place(NotifyIcon icon, FrameworkElement cell)
     {
         if (PresentationSource.FromVisual(cell) is null) return;
         var corner = cell.PointToScreen(new Point(0, 0));
@@ -172,7 +172,7 @@ internal sealed partial class DockWindow
     }
 
     // The cursor as a window message packs it: x in the low word, y in the high word.
-    private static uint CursorParam()
+    internal static uint CursorParam()
     {
         GetCursorPos(out var point);
         return (uint)((point.Y & 0xFFFF) << 16 | (point.X & 0xFFFF));

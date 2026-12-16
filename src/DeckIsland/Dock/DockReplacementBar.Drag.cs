@@ -51,13 +51,14 @@ internal sealed partial class DockReplacementBar
         _placed.Add((id, element));
         if (_edit is null || id is "apps" or "more") return;
         // Enter and Space on a focused item (Win+B, the arrows) click it; a mouse click comes through the preview events below.
-        if ((element as Button ?? (element as Panel)?.Children.OfType<Button>().FirstOrDefault()) is { } keyed)
+        if (id != "tray" && (element as Button ?? (element as Panel)?.Children.OfType<Button>().FirstOrDefault()) is { } keyed)
             keyed.Click += (_, _) => { if (!_dragging) ItemClicked?.Invoke(id, element); };
         element.Focusable = true;
         element.FocusVisualStyle = null;
         // Preview: the button handles the press itself, so the plain events never reach here.
         element.PreviewMouseLeftButtonDown += (_, e) =>
         {
+            if (OnTrayIcon(e.OriginalSource)) return;
             _pressed = id;
             _pressedAt = e.GetPosition(_desktop);
             _cancelled = false;
@@ -88,7 +89,7 @@ internal sealed partial class DockReplacementBar
             if (click) ItemClicked?.Invoke(id, element);
             e.Handled = true;
         };
-        element.MouseRightButtonUp += (_, e) => { if (_dragging) return; ItemMenu?.Invoke(id, element); e.Handled = true; };
+        element.MouseRightButtonUp += (_, e) => { if (_dragging || OnTrayIcon(e.OriginalSource)) return; ItemMenu?.Invoke(id, element); e.Handled = true; };
         element.LostMouseCapture += (_, _) => { if (_dragging && !element.IsMouseCaptured) EndDrag(); };
         element.KeyDown += (_, e) =>
         {
