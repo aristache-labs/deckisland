@@ -115,25 +115,26 @@ internal sealed class DockReplacementBar : Border
         _ => null,
     };
 
-    private FrameworkElement StartMark()
+    private FrameworkElement StartMark() => StartMark(_settings.StartIcon, _icon, _ink);
+
+    // The Start button's icon at `size`; Settings → Dock → Appearance draws its tiles with it too.
+    internal static FrameworkElement StartMark(DockStartIcon icon, double size, Brush ink)
     {
-        if (_settings.StartIcon == DockStartIcon.Dots)
+        if (icon == DockStartIcon.Dots)
         {
-            var dots = new System.Windows.Controls.Primitives.UniformGrid { Rows = 3, Columns = 3, Width = _icon, Height = _icon };
+            var dots = new System.Windows.Controls.Primitives.UniformGrid { Rows = 3, Columns = 3, Width = size, Height = size };
             for (int i = 0; i < 9; i++)
-                dots.Children.Add(new System.Windows.Shapes.Ellipse { Fill = _ink, Margin = new Thickness(_icon / 13.0) });
+                dots.Children.Add(new System.Windows.Shapes.Ellipse { Fill = ink, Margin = new Thickness(size / 13.0) });
             return dots;
         }
-        if (_settings.StartIcon != DockStartIcon.Windows)
-            return Text(_settings.StartIcon switch
+        if (icon != DockStartIcon.Windows)
+            return new TextBlock
             {
-                DockStartIcon.DeckIsland => "D",
-                DockStartIcon.Rocket => "🚀",
-                DockStartIcon.Sparkle => "✦",
-                _ => "★",
-            }, _icon);
+                Text = icon switch { DockStartIcon.DeckIsland => "D", DockStartIcon.Rocket => "🚀", DockStartIcon.Sparkle => "✦", _ => "★" },
+                FontSize = size, Foreground = ink, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            };
 
-        var windows = new Grid { Width = _icon, Height = _icon, HorizontalAlignment = HorizontalAlignment.Center };
+        var windows = new Grid { Width = size, Height = size, HorizontalAlignment = HorizontalAlignment.Center };
         for (int i = 0; i < 2; i++)
         {
             windows.RowDefinitions.Add(new RowDefinition());
@@ -141,7 +142,7 @@ internal sealed class DockReplacementBar : Border
         }
         for (int i = 0; i < 4; i++)
         {
-            var pane = new Border { Background = _ink, Margin = new Thickness(0.75) };
+            var pane = new Border { Background = ink, Margin = new Thickness(0.75) };
             Grid.SetRow(pane, i / 2);
             Grid.SetColumn(pane, i % 2);
             windows.Children.Add(pane);

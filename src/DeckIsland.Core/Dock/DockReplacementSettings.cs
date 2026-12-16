@@ -41,6 +41,7 @@ public sealed class DockReplacementSettings
     public int GlassRefraction { get; set; } = 80;
     public int GlassFrost { get; set; }
     public int GlassRim { get; set; } = 100;
+    public int GlassFps { get; set; } = 10;
     public bool KeepRoom { get; set; }
     public DockStartIcon StartIcon { get; set; } = DockStartIcon.Windows;
     public DockIndicator Indicator { get; set; } = DockIndicator.Dot;

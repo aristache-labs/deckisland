@@ -6,8 +6,12 @@ using DeckIsland.Core;
 
 namespace DeckIsland;
 
+internal enum DockSection { General, Items, Widgets, Apps, Appearance }
+
 internal sealed class DockReplacementEditor : StackPanel
 {
+    // Set when the editor shows one section (a page of Settings → Dock); null shows every section as tabs (the standalone preview).
+    private readonly DockSection? _section;
     private readonly DockReplacementSession _session;
     private readonly Func<DockSettings> _importSource;
     private readonly Func<bool> _confirmReset;
@@ -19,23 +23,30 @@ internal sealed class DockReplacementEditor : StackPanel
     private DockReplacementSettings S => _session.Settings;
 
     public DockReplacementEditor(DockReplacementSession session, Func<DockSettings> importSource,
-        Action? openLegacy, Func<bool> confirmReset)
+        Action? openLegacy, Func<bool> confirmReset, DockSection? section = null)
     {
         _session = session;
         _importSource = importSource;
         _confirmReset = confirmReset;
-        var intro = Caption(Loc.T("此处的设置会保存到新 Dock。预览使用示例数据；当前任务栏仍使用现有 Dock。",
-            "Settings here are saved for the replacement Dock. The preview uses sample data. The current taskbar uses its own settings."));
-        Children.Add(intro);
-        if (openLegacy is not null)
-            Children.Add(Button(Loc.T("当前 Dock 设置", "Current Dock settings"), openLegacy));
+        _section = section;
+        if (section is null or DockSection.General)
+        {
+            Children.Add(Caption(Loc.T("此处的设置会保存到新 Dock。预览使用示例数据；当前任务栏仍使用现有 Dock。",
+                "Settings here are saved for the replacement Dock. The preview uses sample data. The current taskbar uses its own settings.")));
+            if (openLegacy is not null)
+                Children.Add(Button(Loc.T("当前 Dock 设置", "Current Dock settings"), openLegacy));
+        }
         Children.Add(_status);
-        foreach (var name in new[] { Loc.T("常规", "General"), Loc.T("项目", "Items"), Loc.T("小组件", "Widgets"),
-            Loc.T("应用和窗口", "Apps and windows"), Loc.T("外观", "Appearance") })
-            _tabs.Items.Add(Tab(name));
-        Children.Add(_tabs);
-        _tabs.SelectedIndex = 0;
-        _tabs.SelectionChanged += (_, e) => { if (ReferenceEquals(e.Source, _tabs)) RenderPage(); };
+        if (section is null)
+        {
+            foreach (var name in new[] { Loc.T("常规", "General"), Loc.T("项目", "Items"), Loc.T("小组件", "Widgets"),
+                Loc.T("应用和窗口", "Apps and windows"), Loc.T("外观", "Appearance") })
+                _tabs.Items.Add(Tab(name));
+            Children.Add(_tabs);
+            _tabs.SelectedIndex = 0;
+            _tabs.SelectionChanged += (_, e) => { if (ReferenceEquals(e.Source, _tabs)) RenderPage(); };
+        }
+        else Children.Add(_page);
         Loaded += (_, _) =>
         {
             _session.Changed += DrawBar;
@@ -86,7 +97,7 @@ internal sealed class DockReplacementEditor : StackPanel
             if (ReferenceEquals(tab.Content, _page)) tab.Content = null;
         _desktop = null;
         _page.Children.Clear();
-        switch (_tabs.SelectedIndex)
+        switch (_section is { } section ? (int)section : _tabs.SelectedIndex)
         {
             case 0: General(); break;
             case 1: Items(); break;
@@ -94,7 +105,7 @@ internal sealed class DockReplacementEditor : StackPanel
             case 3: Apps(); break;
             case 4: Appearance(); break;
         }
-        if (_tabs.SelectedItem is TabItem selected) selected.Content = _page;
+        if (_section is null && _tabs.SelectedItem is TabItem selected) selected.Content = _page;
     }
 
     private void General()
@@ -114,6 +125,7 @@ internal sealed class DockReplacementEditor : StackPanel
             Choice(Loc.T("应用显示位置", "Show apps on"), S.AppsOn, v => S.AppsOn = v);
             Check(Loc.T("所有屏幕显示时钟", "Clock on all bars"), S.ClockOnAllBars, v => S.ClockOnAllBars = v);
         }
+        Check(Loc.T("显示闪烁提示", "Show flashing on apps"), S.Flashing, v => S.Flashing = v);
         Choice(Loc.T("双击空白区域", "Double-click empty space"), S.EmptySpaceDoubleClick, v => S.EmptySpaceDoubleClick = v);
         Choice(Loc.T("窗口动画", "Window animation"), S.WindowAnimation, v => S.WindowAnimation = v);
         Check(Loc.T("在 Dock 中使用 Windows 快捷键", "Windows keys on the bar"), S.WindowsKeys, v => S.WindowsKeys = v);
@@ -181,7 +193,6 @@ internal sealed class DockReplacementEditor : StackPanel
         Note(Loc.T("为新 Dock 保存窗口分组和应用菜单选项。", "Save window grouping and app menu preferences for the replacement Dock."));
         Choice(Loc.T("合并任务栏按钮", "Combine taskbar buttons"), S.Combine, v => S.Combine = v);
         Check(Loc.T("显示所有桌面上的窗口", "Show windows from all desktops"), S.AllVirtualDesktops, v => S.AllVirtualDesktops = v);
-        Check(Loc.T("显示闪烁提示", "Show flashing apps"), S.Flashing, v => S.Flashing = v);
         Check(Loc.T("显示窗口数量", "Show window count"), S.WindowCount, v => S.WindowCount = v);
         Choice(Loc.T("鼠标中键", "Middle click"), S.MiddleClick, v => S.MiddleClick = v);
         Check(Loc.T("应用菜单中显示结束任务", "End task in app menu"), S.EndTask, v => S.EndTask = v);
@@ -234,14 +245,16 @@ internal sealed class DockReplacementEditor : StackPanel
         _status.Visibility = _status.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    internal static string ItemName(string id) => id switch
+    {
+        "start" => Loc.T("开始", "Start"), "apps" => Loc.T("应用", "Apps"), "weather" => Loc.T("天气", "Weather"),
+        "tray" => Loc.T("通知区域", "Notification area"), "status" => Loc.T("状态", "Status"),
+        "clock" => Loc.T("时钟", "Clock"), "deckisland" => "DeckIsland", _ => id,
+    };
+
     private void Zone(string name, List<string> ids)
     {
-        var text = Caption(ids.Count == 0 ? Loc.T("空", "Empty") : string.Join(" · ", ids.Select(id => id switch
-        {
-            "start" => Loc.T("开始", "Start"), "apps" => Loc.T("应用", "Apps"), "weather" => Loc.T("天气", "Weather"),
-            "tray" => Loc.T("通知区域", "Notification area"), "status" => Loc.T("状态", "Status"),
-            "clock" => Loc.T("时钟", "Clock"), "deckisland" => "DeckIsland", _ => id,
-        })));
+        var text = Caption(ids.Count == 0 ? Loc.T("空", "Empty") : string.Join(" · ", ids.Select(ItemName)));
         text.MaxWidth = 220;
         text.TextAlignment = TextAlignment.Right;
         Row(name, text);

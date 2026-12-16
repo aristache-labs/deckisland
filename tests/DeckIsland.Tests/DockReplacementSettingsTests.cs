@@ -10,7 +10,7 @@ internal static class DockReplacementSettingsTests
             defaults.Edge == DockEdge.Bottom && defaults.Shape == DockBarShape.Floating &&
             defaults.Height == 44 && defaults.IconSize == 24 && defaults.WidgetScale == 100 &&
             defaults.Background == DockBarBackground.Island && defaults.Transparency == 0 &&
-            defaults.Glass == DockBarGlass.Off && !defaults.KeepRoom);
+            defaults.Glass == DockBarGlass.Off && !defaults.KeepRoom && defaults.GlassFps == 10);
         check("Replacement Dock orders the default zones",
             defaults.Zones.Left.Count == 0 && defaults.Zones.Center.SequenceEqual(["start", "apps"]) &&
             defaults.Zones.Right.SequenceEqual(["weather", "tray", "status", "clock", "deckisland"]));
@@ -71,7 +71,59 @@ internal static class DockReplacementSettingsTests
         check("Replacement Dock keeps active marks wider in all three styles",
             Enum.GetValues<DockIndicator>().All(style =>
                 DockReplacementAppearance.AppMark(style, true).Width > DockReplacementAppearance.AppMark(style, false).Width));
+        CheckItems(check);
+        CheckPins(check);
         CheckFiles(check);
+    }
+
+    private static void CheckPins(Action<string, bool> check)
+    {
+        DockPin a = new("a.exe", "A"), b = new("b.exe", "B"), c = new("c.exe", "C");
+        var settings = new DockReplacementSettings { WindowsPins = [a, b] };
+        check("Dock pinned apps follow Windows until a list of their own is saved",
+            DockReplacementPins.Shown(settings).SequenceEqual([a, b]) &&
+            DockReplacementPins.Shown(new DockReplacementSettings { Pins = [], WindowsPins = [a] }).Count == 0);
+        List<DockPin> pins = [a, b, c];
+        check("Dock pinned apps step up and down and stop at the ends",
+            DockReplacementPins.Step(pins, b, -1).SequenceEqual([b, a, c]) && DockReplacementPins.Step(pins, b, 1).SequenceEqual([a, c, b]) &&
+            DockReplacementPins.Step(pins, a, -1).SequenceEqual(pins) && DockReplacementPins.Step(pins, c, 1).SequenceEqual(pins));
+        check("Dock pinned apps drop before a row or at the end and are removed",
+            DockReplacementPins.MoveBefore(pins, c, a).SequenceEqual([c, a, b]) && DockReplacementPins.MoveBefore(pins, a, null).SequenceEqual([b, c, a]) &&
+            DockReplacementPins.Remove(pins, b).SequenceEqual([a, c]) && pins.Count == 3);
+    }
+
+    private static void CheckItems(Action<string, bool> check)
+    {
+        var zones = new DockReplacementSettings().Zones;
+        var added = DockReplacementItems.Add(zones, "timer", DockZone.Right);
+        check("Dock items are added before the DeckIsland menu",
+            added.Right.SequenceEqual(["weather", "tray", "status", "clock", "timer", "deckisland"]) && zones.Right.Count == 5);
+        check("Dock Windows Search goes right after Start",
+            DockReplacementItems.Add(zones, "sys:search", DockZone.Center).Center.SequenceEqual(["start", "sys:search", "apps"]));
+        check("Dock items already on the bar are not added twice",
+            ReferenceEquals(DockReplacementItems.Add(added, "timer", DockZone.Left), added));
+        check("Dock Start and apps cannot be removed",
+            ReferenceEquals(DockReplacementItems.Remove(zones, "start"), zones) &&
+            !DockReplacementItems.Remove(zones, "weather").Right.Contains("weather"));
+        var stepped = DockReplacementItems.Step(zones, "tray", -1);
+        check("Dock items step up and down within their zone and stop at the ends",
+            stepped.Right.SequenceEqual(["tray", "weather", "status", "clock", "deckisland"]) &&
+            DockReplacementItems.Step(zones, "status", 1).Right.SequenceEqual(["weather", "tray", "clock", "status", "deckisland"]) &&
+            ReferenceEquals(DockReplacementItems.Step(zones, "weather", -1), zones) &&
+            ReferenceEquals(DockReplacementItems.Step(zones, "deckisland", 1), zones));
+        var moved = DockReplacementItems.MoveTo(zones, "weather", DockZone.Left);
+        check("Dock zone menu moves items between zones",
+            moved.Left.SequenceEqual(["weather"]) && !moved.Right.Contains("weather") &&
+            DockReplacementItems.MoveTo(zones, "start", DockZone.Right).Right[^1] == "start");
+        var dropped = DockReplacementItems.MoveBefore(zones, "clock", DockZone.Center, "apps");
+        check("Dock drag and drop inserts before the target row across zones",
+            dropped.Center.SequenceEqual(["start", "clock", "apps"]) && !dropped.Right.Contains("clock") &&
+            ReferenceEquals(DockReplacementItems.MoveBefore(zones, "tray", DockZone.Right, "status"), zones));
+        check("Dock add menus offer only items off the bar",
+            !DockReplacementItems.AddableWidgets(zones).Contains("weather") && DockReplacementItems.AddableWidgets(zones).Contains("timer") &&
+            DockReplacementItems.AddableWidgets(DockReplacementItems.Remove(zones, "tray")).Contains("tray") &&
+            !DockReplacementItems.AddableTools(DockReplacementItems.Add(zones, "tool:ask", DockZone.Left)).Contains("tool:ask") &&
+            DockReplacementItems.AddableWindowsButtons(zones).Count == 16);
     }
 
     private static void CheckFiles(Action<string, bool> check)
