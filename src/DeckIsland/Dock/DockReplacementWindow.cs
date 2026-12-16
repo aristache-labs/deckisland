@@ -151,7 +151,7 @@ internal sealed partial class DockReplacementWindow : Window
         if (_desktop.ActualWidth <= 0) return;
         _desktop.Children.Clear();
         var bar = new DockReplacementBar(Settings, _desktop, _scene, false,
-            zones => _app.DockReplacement.Edit(s => s.Zones = zones, fromBar: true), _fit, primary: Primary, realApps: _apps);
+            zones => _app.DockReplacement.Edit(s => s.Zones = zones, fromBar: true), _fit, primary: Primary, realApps: _apps, perWindow: _perWindow);
         _fit = bar.Fit;
         WireActions(bar);
         WireApps(bar);

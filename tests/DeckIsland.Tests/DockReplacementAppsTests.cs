@@ -30,6 +30,23 @@ internal static class DockReplacementAppsTests
         Is("pinned app stays without windows", only1.Any(x => x.Key == "p"));
         Is("running app elsewhere goes", only1.All(x => x.Key != "c"));
         Is("active stays with a window here", DockReplacementApps.ForBar(apps, w => w.Handle == 2).First(x => x.Key == "a").Active);
+        Is("badge", DockReplacementApps.Badge(1) is null && DockReplacementApps.Badge(2) == "2" && DockReplacementApps.Badge(9) == "9" && DockReplacementApps.Badge(10) == "9+");
+        Is("label span", DockReplacementApps.LabelSpan(24) == (96, 168));
+        Is("app key", DockReplacementApps.AppKey("a\n12") == "a" && DockReplacementApps.AppKey("a") == "a");
+
+        // Pins x, y (in folder f), z (in f); y runs, r runs unpinned.
+        var y1 = new DockWindowInfo(5, "y", "y.exe", "", false, 0);
+        DockApp X = new("x", "X", true, "x.lnk", [], false), Y = new("y", "Y", true, "y.lnk", [y1], true), Z = new("z", "Z", true, "z.lnk", [], false),
+            R = new("r", "R", false, "r.exe", [y1 with { Handle = 6, Key = "r", Title = "Doc" }, y1 with { Handle = 7, Key = "r", Title = "" }], false);
+        (DockPin, string)[] pins = [(new("x.lnk", "X"), "x"), (new("y.lnk", "Y"), "y"), (new("z.lnk", "Z"), "z")];
+        var places = DockReplacementApps.Places([X, Y, Z, R], pins, [new DockAppFolder("f", "F", ["z.lnk", "y.lnk"])]);
+        Is("places: folder at its first app, running folder app with the running", string.Join(",", places.Select(p => p.App.Key)) == "x,folder:f,y,r");
+        Is("places: folder apps in its order", string.Join(",", places[1].FolderApps!.Select(a => a.Key)) == "z,y");
+        Is("places: no folders, same order", string.Join(",", DockReplacementApps.Places([X, Y, Z, R], pins, []).Select(p => p.App.Key)) == "x,y,z,r");
+        var split = DockReplacementApps.WindowButtons(places, 6);
+        Is("window buttons", string.Join(",", split.Select(p => p.App.Key.Replace('\n', '/'))) == "x,folder:f,y/5,r/6,r/7");
+        Is("window titles", split[2].Title == "Y" && split[3].Title == "Doc" && split[4].Title == "R" && split[0].Title is null);
+        Is("window active", split[3].App.Active && !split[4].App.Active && !split[2].App.Active);
         Is("not active without a window here", !DockReplacementApps.ForBar([apps[0]], w => false).Any());
     }
 }

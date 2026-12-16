@@ -25,9 +25,10 @@ internal sealed partial class DockReplacementBar : Border
 
     // `edit`, when given, lets the items be dragged along the bar and onto the trash; it receives the new zones (DockReplacementBar.Drag).
     public DockReplacementBar(DockReplacementSettings settings, Grid desktop, DockPreviewScene scene, bool highContrast, Action<DockZones>? edit = null,
-        DockFit? was = null, int apps = 3, bool primary = true, IReadOnlyList<DockBarApp>? realApps = null)
+        DockFit? was = null, int apps = 3, bool primary = true, IReadOnlyList<DockBarApp>? realApps = null, IReadOnlyList<DockBarApp>? perWindow = null)
     {
         _realApps = realApps;
+        _perWindow = perWindow;
         if (realApps is not null) apps = realApps.Count;
         _primary = primary;
         WatchEmptySpace();

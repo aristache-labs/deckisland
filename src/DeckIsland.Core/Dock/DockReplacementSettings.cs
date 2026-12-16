@@ -14,7 +14,8 @@ public enum DockEmptySpaceAction { None, ShowDesktop, TaskManager }
 
 public sealed record DockZones(List<string> Left, List<string> Center, List<string> Right);
 public sealed record DockStatusIcons(DockStatusStyle Network, DockStatusStyle Sound, DockStatusStyle Battery);
-public sealed record DockAppFolder(string Name, List<DockPin> Pins);
+// A folder on the bar: its apps by pin path, in the folder's order; the apps stay in Pins, which a folder only names (Crest's folderModel).
+public sealed record DockAppFolder(string Id, string Name, List<string> Apps);
 public sealed record DockImportedProfile(string Id, string Name, DockZones Zones, Dictionary<string, string> Variants);
 
 // Separate from the legacy DockSettings contract. DeckSettings.DockEnabled will remain the master switch.

@@ -50,11 +50,18 @@ internal sealed partial class DockReplacementBar
             return new DockFitEntry(id, item.DesiredSize.Width, GivesOf(id));
         }).ToList();
         // shortcut: the tray is its ^ alone until Step 19 brings its kept icons, so nothing goes back behind it yet.
-        // shortcut: no window buttons in the preview, so "When full" and "Never" never title; Step 14 measures them.
         var measure = new DockFitMeasure(width - 2 * sideGap - 2 * DockReplacementLayout.BarPadding, DockReplacementLayout.ItemGap,
             s.Shape == DockBarShape.Capsule, apps, Entries(zones.Left), Entries(zones.Center), Entries(zones.Right),
-            _appCount, _icon + 16, CompactWidth, More: MoreWidth);
+            _appCount, _icon + 16, CompactWidth, WindowSplit(s), MoreWidth);
         return DockReplacementFit.Fit(measure, was);
+    }
+
+    // "When full" and "Never": how many window buttons there would be, how many titled, their width range.
+    private DockFitSplit? WindowSplit(DockReplacementSettings s)
+    {
+        if (_perWindow is not { } split) return null;
+        var (min, max) = DockReplacementApps.LabelSpan(_icon);
+        return new DockFitSplit(split.Count, split.Count(a => a.Title is not null), min, max, s.Combine == DockAppCombining.Never);
     }
 
     // The zone as drawn: hidden widgets gone, the button that shows them in the first one's place.
@@ -79,12 +86,14 @@ internal sealed partial class DockReplacementBar
         List<string> keys;
         List<string> kept;
         Func<string, double, int?, FrameworkElement> make;
-        if (_realApps is { } real)
+        if (_realApps is { } combined)
         {
+            // One button per window while the fit says so ("When full" with room, "Never" always).
+            var real = _fit.Split && _perWindow is { } split ? split : combined;
             keys = real.Select(a => a.App.Key).ToList();
             // The app in front and those asking for attention keep their places.
             kept = real.Where(a => a.App.Active).Concat(real.Where(a => a.Flashing)).Select(a => a.App.Key).ToList();
-            make = (key, size, w) => RealApp(real.First(a => a.App.Key == key), size, w);
+            make = (key, size, w) => RealApp(real.First(a => a.App.Key == key), size, w, _fit.Mode == DockFitMode.Labels && w is not null ? _fit.Label : null);
         }
         else
         {

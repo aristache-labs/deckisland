@@ -40,7 +40,8 @@ internal static partial class DockAppWindows
     public static long Foreground => GetForegroundWindow();
 
     // Every window the Windows taskbar would show a button for, top first.
-    public static List<DockWindowInfo> Collect()
+    // With allDesktops, also the windows of the other virtual desktops, which Windows cloaks.
+    public static List<DockWindowInfo> Collect(bool allDesktops = false)
     {
         var all = new List<nint>();
         EnumWindows((window, _) => { all.Add(window); return true; }, 0);
@@ -49,7 +50,7 @@ internal static partial class DockAppWindows
         for (int z = 0; z < all.Count; z++)
         {
             var window = all[z];
-            if (!IsTaskbarWindow(window)) continue;
+            if (!IsTaskbarWindow(window, allDesktops)) continue;
             GetWindowThreadProcessId(window, out var pid);
             if (pid == own) continue;
             var exe = AppIdentity.ImagePath((int)pid);
@@ -61,12 +62,12 @@ internal static partial class DockAppWindows
         return found;
     }
 
-    private static bool IsTaskbarWindow(nint window)
+    private static bool IsTaskbarWindow(nint window, bool allDesktops)
     {
         if (!IsWindowVisible(window)) return false;
         long ex = GetWindowLongPtr(window, GwlExStyle);
         if ((ex & ExAppWindow) == 0 && ((ex & (ExToolWindow | ExNoActivate)) != 0 || GetWindow(window, GwOwner) != 0)) return false;
-        if (DwmGetWindowAttribute(window, DwmCloaked, out int cloaked, sizeof(int)) == 0 && cloaked != 0) return false;
+        if (DwmGetWindowAttribute(window, DwmCloaked, out int cloaked, sizeof(int)) == 0 && cloaked != 0 && !(allDesktops && ProcessWindows.OnOtherDesktop(window))) return false;
         if (GetWindowTextLength(window) == 0) return false;
         return ClassName(window) is not ("Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd");
     }
