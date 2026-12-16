@@ -1,0 +1,134 @@
+# Crest taskbar parity checklist
+
+**Baseline** — Local Crest 1.4.4 at `C:\Personal\crest`. The source directory has no Git metadata. DeckIsland was inspected at `58adcc68` on `dev`. Use the recorded source and executable behavior for acceptance. The migration uses C#/WPF and DeckIsland branding. Crest source and bundled assets serve as references for independent implementation.
+
+| Baseline file in Crest | SHA-256 |
+| --- | --- |
+| `package-lock.json` | `01807b80b1a14abae523ecd60fa25637ddfe2ca28bbeed30939f9263921604a9` |
+| `src/features/taskbar/model.ts` | `b295c7a5b8b3296e96139b908362c5a22b4ffd4ebe781f34703d32df983d8467` |
+| `src/features/taskbar/window/TaskbarWindow.tsx` | `3e3b8f32bdb844c7203248b4e5f5937eb3469f809ca9188869118369f86f96eb` |
+| `src-tauri/src/taskbar/mod.rs` | `cfc74d07dc2eba1b3820c32a9425b49e932520ee422f76ddb177a7e8b5f9b7c6` |
+
+## Settings and saved state
+
+The five pages are defined by `src/features/settings/SettingsView.tsx`. Within `src/features/taskbar`, use `model.ts` for normalization, `TaskbarSettings.tsx` for control dependencies, and `WidgetsPage.tsx` and `WidgetRows.tsx` for selection and previews.
+
+- [ ] **General.** Off on a fresh install. Auto-hide off, always hide off, slide selected with fade available. The foreground-screen-only option defaults off and appears with auto-hide and all screens enabled. All screens defaults on. Running apps default to their own monitor, with main-plus-own and all available. Clock on all bars off. App flashing on. Wheel volume off. Battery percentage on. Network, sound and battery icon styles are individually configurable and default to Apple, with Windows, Icons and Cells available. Empty-space double click defaults to none, with show desktop and Task Manager available. Genie animation and Windows taskbar keys default off. Surface conflicts and shortcut availability are reported here.
+- [ ] **Items.** Physical left, center and right zones. Fresh zones are empty, Start plus Apps, and Weather plus Tray plus Status plus Clock plus DeckIsland menu, respectively. Start and Apps are required. Add widgets, tools or Windows buttons, reorder within each zone, move across zones, and remove optional items. Preserve saved zones when Capsule displays them as one row. Preserve user removals when migrating older settings that predate default widgets, tray or Status.
+- [ ] **Widgets.** Provide previews, variants, setup hints, Add/Remove and per-widget options. Search or open has its own colored-glow option, on by default. Clock date on, seconds off. Main readings CPU, RAM and GPU on, network off. Now Playing lyrics and continuous scrolling off. Unread defaults to WhatsApp and accepts up to three apps. Markets default to BTC, AAPL and one day, with week, month and year ranges. Use the shared tool settings for connected services and location.
+- [ ] **Apps and windows.** Combine always by default, with when full and never available. All virtual desktops off. Use Windows pins as the initial source until a custom pin list exists. End task off. Middle click opens a new instance, with close and none available. Window count off. Fresh pin lists use the unset state and folders start empty.
+- [ ] **Appearance.** Floating by default, bottom edge, height 44 (32–64), icon size 24 (16–40), widget size 100% (75–125%). Docked, Floating, Capsule and Tiles. Keep room off for floating shapes. Dot marker by default, large dot and line available. Magnification on. Start variants Windows (default), Crest equivalent with DeckIsland branding, Dots, Rocket, Sparkle and Star. Closed island background by default with theme background available. Transparency 0% (0–100%). Glass off with standard Glass and Liquid Glass + modes. The advanced glass settings inherit theme defaults for refraction 80, frost 0, rim 100 and sampling 10 FPS. The option to apply advanced glass to the island toolbar defaults off. Crest and Material styles follow the shared theme selection.
+- [ ] **Configuration migration.** Keep the existing master switch and leave old `dock.json` available for optional pin and profile import. Start the new configuration from the baseline defaults and report settings that have no equivalent. Check application restart, reset and import with a legacy configuration that contains unknown entries.
+
+## Shell, interaction and panels
+
+| Check | Crest behavior and source | DeckIsland disposition |
+| --- | --- | --- |
+| [ ] 2–5, 7–8 · Window, layout and appearance | `TaskbarWindow.tsx`, `decorModel.ts`, `fit.ts`, `ItemDrop.tsx`, `BarGlass.tsx`: preserve physical zones in right-to-left layouts, center until constrained, narrow apps and move eligible items to overflow. Floating gap 4 logical units. Hit targets reach corners in Docked. Tile spacing and Capsule width vary with content. Glass responds to transparency and contrast preferences. | Replace layout and rendering in `DockWindow` and `DockGeometry`. Assess the existing capture and blur path for standard glass. Prototype advanced glass independently. |
+| [ ] 9–11 · Explorer ownership and display routing | `explorer.rs`, `reserve.rs`, `screens.rs`, `front.rs`, `autoHide.ts`: one owner, restore the original state, reserve the edge when required, respect conflicting bars, foreground windows, fullscreen, monitor changes, shell flyouts and Start/Search. Windows Search can move the bar aside even with auto-hide off. Widgets and selected system items are primary-only, with clock exceptions. | Retain backup, recovery watchdog and emergency hotkey in `DockTaskbar` and `DockWindow`. Replace visibility and reservation rules. Verify failure rollback and mixed-DPI placement. |
+| [ ] 12 · Start and main menu | `StartMark.tsx`, `BarMenu.tsx`, `start.rs`: Start and Win+X, open island, Task Manager, settings, add widget, launch at login, auto-hide, quit. | Reuse Start and Show Desktop primitives from `DockShell`. Replace the menu and add the remaining actions. |
+| [ ] 13–14 · App identity, pins and folders | `tasks.rs`, `pins.rs`, `ownpins.rs`, `folderModel.ts`: group Win32 and Store apps by identity, merge Explorer windows, track Windows pins until customized, activate/minimize/cycle, create folders by hovering while dragging, keep running folder apps accessible. | Reuse compatible `DockAppWindows` and `DockApps` logic. Implement folders, three group modes, virtual desktop rules, flash state and monitor filtering. |
+| [ ] 15 · App menus and previews | `Preview.tsx`, `BarMenu.tsx`, `jumplist.rs`, `taskband.rs`, `badges.rs`: live thumbnails and list fallback, per-window select/close, app launch, pin/unpin, reveal, move into/out of folder, recent/pinned destinations, close one/all, opt-in End task, Shift+right-click window menu, progress, overlays and badges. Folder menus create, rename and dissolve. | Audit DWM previews and jump-list readers. Rebuild menus and implement missing badge and progress behavior. |
+| [ ] 16 · Search or open | `SearchPanel.tsx`, `search/`, `search.rs`: apps, settings, widgets, tools, files, recents and quick answers including calculations. Optional Ask resolves supported actions. Native Windows Search is a separate button. | Reuse `DockSearch` application lookup and compatible local commands. Add catalog search, file and recent results, answer display and opt-in Ask. |
+| [ ] 17 · Keyboard and window animation | Arrow keys move among items. Home/End reach the first/last item. Shift+F10 or Menu opens the context menu. Escape returns focus. Win+number toggles or opens apps, previews or folders, Shift launches another instance, Ctrl cycles windows, Ctrl+Shift launches elevated, Alt opens the menu. Win+T and Win+Shift+T move through apps, Win+B focuses the tray. Route to the foreground monitor. `keys.rs` and `genie/` cover shell ownership and GPU animation. | Audit `DockKeys`, which currently uses a keyboard hook and has different behavior. Restore Windows shortcut ownership when disabled. Validate Genie with ordinary windows and fallback with protected or unavailable captures. |
+| [ ] 18 · Shared panels | `panelModel.ts`, `BarPanel.tsx`, `panel.rs`: anchor to the item, clamp to monitor, open away from edge, default 8-unit gap, adapt to available space. Same anchor and content toggles, changes switch panels, Escape and outside click dismiss. Hold auto-hide while active. | Replace independent popup geometry with shared behavior. |
+| [ ] 19 · Tray | `Tray.tsx`, `TrayPanel.tsx`, `tray.rs`, `traywire.rs`: visible/hidden icons, overflow, reorder, native mouse actions, tooltips, live changes and reconnect after Explorer restart. Filter duplicate status icons. | Audit existing ManagedShell host in `App.DockTray` and click forwarding. Replace overflow-only presentation and persist visibility/order. |
+| [ ] 20 · Status and Quick Settings | `Status.tsx`, `QuickPanel.tsx`, `WifiPage.tsx`, `BluetoothPage.tsx`, `MixerPage.tsx`: network, sound and battery pill, Wi-Fi and Bluetooth pages, volume, outputs, per-app mixer, brightness, energy saver, airplane mode, microphone, cast, night light, Do Not Disturb, accessibility and More settings. Reflect state and available hardware. | Reuse compatible `QuickSystem` and mixer services. Add missing controls and pages, capability signals and external state updates. |
+| [ ] 21 · Clock panel | `BarClock.tsx`, `panelModel.ts`: Notices with Calendar and agenda, month navigation, date selection, refresh, meeting links, individual dismiss and Clear all. At 100% nominal 560 × 514 combined and 560 × 294 calendar only. Fall back to Calendar when vertical space is limited. Check Windows notification-center access on secondary bars. | Reuse calendar data and verify Windows Notices access under DeckIsland packaging. Replace popup layout. |
+| [ ] 22 · Weather panel | `WeatherFaces.tsx` and the Weather tool: current conditions, hourly and daily forecasts, temperature range, wind, humidity, precipitation and daylight. Verify location, units, refresh, unavailable data and adaptive placement. | Reuse weather data and rebuild widget faces and panel layout. |
+
+### Windows buttons (step 23)
+
+Add and remove each button through Items. Compare state, action and keyboard access. Primary-only buttons are marked **P**.
+
+- [ ] Search, Task View, Windows Widgets **P**, Show desktop.
+- [ ] Input language **P**, Privacy **P**, Recycle Bin **P**, Windows theme.
+- [ ] On-Screen Keyboard, Notification center, Do Not Disturb, Recent files.
+- [ ] Search box, Desktop icons, Eject USB drive **P**, Mobile hotspot **P**.
+
+Reuse existing Start/Search, Show Desktop, Recycle Bin and Quick Settings system helpers where compatible. Check keyboard layout changes, privacy indications, contextual recycle/eject menus and unavailable features. Use disposable files for Recycle Bin tests.
+
+## Widget coverage (steps 24–31)
+
+Source IDs below come from `src/notch/row/parts.ts`. Variant order is from `model.ts` and the first listed variant is the default. `widgets.ts` and `window/Widget*.tsx` establish click, context and provider behavior. The default bar's Clock placement and secondary clock rules also apply.
+
+| Check | ID | Variants or behavior | DeckIsland starting point |
+| --- | --- | --- | --- |
+| [ ] | readings | dials, bars, line, net | Monitor data, new combined readings |
+| [ ] | disk | system, all, fullest, opens drives | Storage tile, new drive panel |
+| [ ] | processes | cpu, ram | Top CPU and RAM |
+| [ ] | battery | ring, cells, gauge, dots, classic | Battery data and gauge |
+| [ ] | temps | history, fans | Temperature readings, check fan support |
+| [ ] | bluetooth | lowest, devices, opens Bluetooth page | Radio controls, add device batteries |
+| [ ] | rings | AI quota rings | DeckIsland provider data and Agent Speed guidance |
+| [ ] | title | text, play, cover, disc, track | Now Playing, add faces and options |
+| [ ] | equalizer | Animated media levels | Media integration, add renderer |
+| [ ] | mic | mic, both, click to mute | Quick toggles, add face and state |
+| [ ] | clock | digital, analog, zones, flip, segment, weather | Existing clock faces, adapt options |
+| [ ] | timer | countdown, ring | Timers module |
+| [ ] | stopwatch | Start/pause, lap, reset, view laps | Timers module |
+| [ ] | progress | day, month, year | Existing progress faces |
+| [ ] | date | fulldate, sheet, week | Date faces, align variants |
+| [ ] | world | world, cities | World clocks |
+| [ ] | weather | temp, icon, condition, hours, details, forecast, sun | Weather provider and existing faces |
+| [ ] | calendar | Calendar and next-event entry | Calendar data and popup |
+| [ ] | todo | Next item, mark complete | Audit planner backend |
+| [ ] | note | Latest note, opens Notes | Audit scratchpad and note storage |
+| [ ] | keepawake | icon, left, click to toggle | System controls, add duration face |
+| [ ] | downloads | Shelf download state | Audit Shelf and transfer data |
+| [ ] | unread | badge, each, opens selected app | Add per-app selection and counts |
+| [ ] | screentime | total, apps, hourly | Existing Dock Screen Time |
+| [ ] | timeline | fullday, ahead | Existing Dock Day Timeline |
+| [ ] | wallpaper | thumb, keys, previous/next actions | Add wallpaper source and actions |
+| [ ] | discord | Discord entry and connection state | Validate integration and setup requirements |
+| [ ] | github | today, overview | Validate provider, add widget |
+| [ ] | leetcode | Activity opens LeetCode tool | Validate provider, add widget |
+| [ ] | script | Script output opens Notices | Audit notification bridge and script sources |
+| [ ] | currency | Exchange rates, opens currency converter | Converter, add face |
+| [ ] | crypto | coin, stock, portfolio, opens market detail | Add quotes and detail panel |
+| [ ] | revenue | today, month, mrr, opens dashboard | Add Stripe provider and dashboard link |
+| [ ] | cloudflare | visits, traffic, workers, opens selected zone dashboard | Add provider and zone selection |
+
+- [ ] Match gallery preview, variant, width, semantics, click action and contextual options for each widget. Check combined data such as readings and empty, loading, offline and unconfigured states. Connect polling to widget visibility and panel demand. Use the upstream Agent Speed design for affected widgets.
+- [ ] Verify keyboard labels and contrast, long translations and stable widths during value refresh. Use deterministic data for provider-dependent visual checks.
+
+## Tool-button coverage (step 32)
+
+The model yields 30 eligible buttons. Availability depends on tool enablement and the panel routing defined in `widgets.ts` and `panelModel.ts`. In particular, Clipboard and Ask respect the tool switch, and Find remains available as a special action. Reuse an equivalent DeckIsland service where one exists. Provide equivalent taskbar-facing behavior for gaps.
+
+- [ ] **Bar panel.** Overview, Media, To-dos, Notes, Clipboard, Shelf, Ask, Converter, Trading, Usage, System, Water, Scratchpad, Launcher, Notices, Recorder, Camera, Habits, Colour, Clocks, Agents, Calculator and Wallpapers.
+- [ ] **Island handoff or separate action.** Vault, Terminal, Capture, Teleprompter, Translate, Files and Find.
+- [ ] Verify placement, availability, state retention, anchored opening or correct handoff, keyboard entry and closing. Weather, Calendar, Discord, GitHub, LeetCode and Screen Time enter from their widget paths in this baseline. The Timer widget opens the Timer tool.
+
+## Reproduce the reference safely
+
+1. Copy the local Crest sources into a temporary directory, excluding existing `node_modules`, Rust `target` and Git metadata. Compare the hashes above. Use a fresh browser context.
+2. In that copy run `npm ci --ignore-scripts --no-audit --no-fund` and `npm run dev -- --host 127.0.0.1 --port 15444 --strictPort`. Open `http://127.0.0.1:15444/taskbar.html` for the actual Crest taskbar frontend and development fixtures. The fixture injects two example tray icons and has no real running applications.
+3. For the settings pages, open `http://127.0.0.1:15444/settings.html`. In DevTools evaluate `(await import('/src/features/taskbar/store.ts')).demoBarOffered.set(true)`, then select Taskbar. This enables the browser's settings scope for the page lifetime. Use a fresh context and block non-local requests for fixture comparisons. Stop Vite when done.
+4. For Windows integration comparisons, use an isolated Windows VM or separate test session with no other taskbar replacement active. Run the same Crest baseline using its native development build. Begin with the replacement disabled. Before making a native comparison, verify the enable/disable path and record Windows build, monitor layout, DPI, theme and hardware. Keep native findings separate from the browser fixture.
+
+## Acceptance and verification
+
+### Development preview
+
+Run `dotnet run --project src/DeckIsland/DeckIsland.csproj -c Release -- --preview-dock` from the repository root. The WPF window shows a simulated display. It opens with the default Floating bar on the bottom edge. The controls switch shapes and edges and adjust bar, icon and widget sizes. Toggle the Weather sample to check how Capsule grows and shrinks. Weather, apps, status and time are fixed examples. The preview exits when its window closes. Persistent replacement settings and optional legacy import are part of the settings checkpoint.
+
+The appearance controls exercise Island and Theme surfaces, transparency, standard Glass, Liquid Glass +, app marks and Start icons. Use Light backdrop and High contrast to compare readability and the opaque fallback. The glass prototype samples a generated test scene in the preview. Integrating capture of the live Windows desktop and measuring its performance belong to the native taskbar checkpoints.
+
+Open **Settings → Dock** for the replacement's General, Items, Widgets, Apps and windows, and Appearance sections. Current Dock settings remains available during the migration. The existing switch still controls the current Dock. Replacement settings save to `dock-replacement.json`. To test the same editor with separate files, run `dotnet run --project src/DeckIsland/DeckIsland.csproj -c Release -- --preview-dock-settings "<test directory>"`. The standalone editor loads `dock.json` only when you choose Import. Apply an imported layout from Items and use Appearance to check it. Window behavior settings are saved for later implementation checkpoints.
+
+### Migration checklist
+
+- [x] Read the Crest taskbar model, UI and Windows module inventory and compare with the current DeckIsland Dock source.
+- [x] Run Crest's focused suite with `node --test "src/features/taskbar/**/*.test.ts"` in the isolated copy. **403 passed, 0 failed.**
+- [x] Render Crest's bar and visit all five Taskbar settings pages in a browser with non-local requests blocked.
+- [x] User approval of Step 1.
+- [x] User approval of Step 2.
+- [x] User approval of Step 3.
+- [x] User approval of Step 4.
+- [x] User approval of Step 5.
+- [ ] User approval of Step 6.
+- [ ] At each implementation checkpoint, compare against this baseline using the same display and settings. Record the build, focused automated tests, visual comparison and any conditions requiring physical hardware. Wait for user acceptance before advancing.
+- [ ] At steps 33–35, verify the full catalog, real Windows shell recovery, mixed DPI and display hotplug, power transitions, accessibility, idle resource usage, install/upgrade/uninstall and regression tests before removing the legacy implementation. Record and obtain approval for any platform-dependent parity gaps.
+
+Native Crest shell takeover, physical multi-monitor behavior, live provider integrations and DeckIsland parity remain to be verified during their implementation checkpoints.

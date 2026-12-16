@@ -15,6 +15,39 @@ public sealed partial class SettingsWindow
 
     private void DockSettings()
     {
+        if (_showLegacyDockSettings)
+        {
+            SectionTitle(Loc.T("当前 Dock", "Current Dock"), ActionButton(Loc.T("返回新 Dock 设置", "Back to replacement settings"), () =>
+            {
+                _showLegacyDockSettings = false;
+                ShowPage(DockSettingsPage);
+            }));
+            Group(TextLine(Loc.T("这些设置用于当前运行的任务栏。", "These settings apply to the current taskbar."), 12, TextSecondary));
+            LegacyDockSettings();
+            return;
+        }
+
+        SectionTitle("DeckIsland Dock");
+        Group(Toggle(Loc.T("启用 Dock", "Turn on the dock"), S.DockEnabled, value => Change(s => s.DockEnabled = value),
+            help: Loc.T("使用当前 Dock 替代 Windows 任务栏。按 Ctrl+Alt+Shift+Q 可恢复 Windows 任务栏。",
+                "Use the current DeckIsland Dock as your Windows taskbar. Press Ctrl+Alt+Shift+Q to restore the Windows taskbar.")));
+        var editor = new DockReplacementEditor(_app.DockReplacement,
+            importSource: () => _app.DockSettings,
+            openLegacy: () =>
+            {
+                _showLegacyDockSettings = true;
+                ShowPage(DockSettingsPage);
+            },
+            confirmReset: () => Confirm(Loc.T("恢复默认", "Restore defaults"),
+                Loc.T("重置新 Dock 的设置和已导入的配置？", "Reset replacement Dock settings, including imported layouts and pins?"),
+                Loc.T("重置", "Reset")));
+        Outer.Children.Add(editor);
+    }
+
+    private bool _showLegacyDockSettings;
+
+    private void LegacyDockSettings()
+    {
         var dock = _app.DockSettings;
         SectionTitle("DeckIsland Dock", description: Loc.T("代替 Windows 任务栏的程序坞，带应用和小组件。", "A dock with apps and widgets that replaces the Windows taskbar."));
         Group(Describe(Toggle(Loc.T("启用 Dock", "Turn on the dock"), S.DockEnabled, value => Change(s => s.DockEnabled = value),

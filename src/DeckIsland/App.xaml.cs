@@ -713,6 +713,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         PauseModulesForExit(); DisposeModules();
+        _dockReplacement?.Flush();
         StopDock();
         EndVaultSession();
         StopHud();

@@ -12,6 +12,8 @@ public partial class App
     private static readonly TimeSpan DockSaveDelay = TimeSpan.FromMilliseconds(400);
     private DockSettingsStore? _dockStore;
     private DockSettings? _dockSettings;
+    private DockReplacementSession? _dockReplacement;
+    internal DockReplacementSession DockReplacement => _dockReplacement ??= new(Store.DirectoryPath);
     private readonly List<DockWindow> _docks = [];
     private DockKeys? _dockKeys;
     private bool _dockCrashGuard;

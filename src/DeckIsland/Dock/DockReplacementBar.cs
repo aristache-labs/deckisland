@@ -1,0 +1,290 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Media;
+using DeckIsland.Core;
+
+namespace DeckIsland;
+
+internal sealed class DockReplacementBar : Border
+{
+    private static readonly FontFamily Symbols = new("Segoe MDL2 Assets");
+    private readonly int _icon;
+    private readonly double _widgetFactor;
+    private readonly bool _tiles;
+    private readonly DockReplacementSettings _settings;
+    private readonly Grid _desktop;
+    private readonly DockPreviewScene _scene;
+    private readonly bool _highContrast;
+    private readonly bool _transparencyAllowed;
+    private readonly DockBarGlass _glass;
+    private readonly Brush _ink;
+    private readonly Color _tint;
+
+    public DockReplacementBar(DockReplacementSettings settings, Grid desktop, DockPreviewScene scene, bool highContrast)
+    {
+        _settings = settings;
+        _desktop = desktop;
+        _scene = scene;
+        _highContrast = highContrast || SystemParameters.HighContrast;
+        _transparencyAllowed = !_highContrast && PanelTheme.GlassAvailable;
+        _glass = DockReplacementAppearance.EffectiveGlass(settings.Glass, _transparencyAllowed, RenderCapability.Tier >> 16 >= 2);
+        _tint = _highContrast ? SystemColors.WindowColor
+            : _glass == DockBarGlass.LiquidGlassPlus || settings.Background == DockBarBackground.Island ? Colors.Black
+            : PanelTheme.ColorOf("surface");
+        _ink = _highContrast ? SystemColors.WindowTextBrush
+            : _glass == DockBarGlass.LiquidGlassPlus || settings.Background == DockBarBackground.Island ? Brushes.White
+            : new SolidColorBrush(PanelTheme.ColorOf("textPrimary"));
+        _icon = DockReplacementLayout.FitIcon(settings.Height, settings.IconSize);
+        _widgetFactor = DockReplacementLayout.WidgetFactor(settings.Height, settings.IconSize, settings.WidgetScale);
+        _tiles = settings.Shape == DockBarShape.Tiles;
+        Height = settings.Height;
+        double radius = _glass == DockBarGlass.LiquidGlassPlus && settings.Shape != DockBarShape.Docked
+            ? Height / 2 : DockReplacementLayout.CornerRadius(settings.Shape, settings.Height);
+        UseLayoutRounding = true;
+        FlowDirection = FlowDirection.LeftToRight;
+        ClipToBounds = true;
+        bool top = settings.Edge == DockEdge.Top;
+        int sideGap = DockReplacementLayout.SideGap(settings.Shape);
+        int edgeGap = DockReplacementLayout.EdgeGap(settings.Shape);
+        Margin = new Thickness(sideGap, top ? edgeGap : 0, sideGap, top ? 0 : edgeGap);
+        VerticalAlignment = top ? VerticalAlignment.Top : VerticalAlignment.Bottom;
+        ToolTip = _glass != settings.Glass
+            ? _glass == DockBarGlass.Off ? "Glass is off while transparency effects are unavailable." : "Using standard glass on this device."
+            : null;
+        if (settings.Shape == DockBarShape.Capsule)
+        {
+            HorizontalAlignment = HorizontalAlignment.Center;
+            var zone = Zone(settings.Zones.Left.Concat(settings.Zones.Center).Concat(settings.Zones.Right));
+            zone.Margin = new Thickness(DockReplacementLayout.BarPadding, 0, DockReplacementLayout.BarPadding, 0);
+            Child = Surface(zone, radius);
+            return;
+        }
+
+        bool docked = settings.Shape == DockBarShape.Docked;
+        var row = new ZonePanel(_tiles ? DockReplacementLayout.ItemGap : 0) { ClipToBounds = true };
+        if (!docked) row.Margin = new Thickness(DockReplacementLayout.BarPadding, 0, DockReplacementLayout.BarPadding, 0);
+        row.Children.Add(Zone(settings.Zones.Left, padFirst: docked));
+        row.Children.Add(Zone(settings.Zones.Center));
+        row.Children.Add(Zone(settings.Zones.Right, padLast: docked));
+        Child = _tiles ? row : Surface(row, radius);
+    }
+
+    private Grid Surface(FrameworkElement content, double radius)
+    {
+        var host = new Grid();
+        host.Children.Add(new DockReplacementSurface(_settings, _desktop, _scene, _glass, _transparencyAllowed, _tint, radius));
+        host.Children.Add(content);
+        return host;
+    }
+
+    private StackPanel Zone(IEnumerable<string> ids, bool padFirst = false, bool padLast = false)
+    {
+        var zone = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var items = ids.Select(SampleItem).OfType<FrameworkElement>().ToArray();
+        for (int i = 0; i < items.Length; i++)
+        {
+            FrameworkElement item = items[i];
+            // In Docked, the outer items extend their hit targets into what would be bar padding.
+            int left = padFirst && i == 0 ? DockReplacementLayout.BarPadding : 0;
+            int right = padLast && i == items.Length - 1 ? DockReplacementLayout.BarPadding : 0;
+            if (left + right > 0) item = new Border
+            {
+                Height = Height,
+                Padding = new Thickness(left, 0, right, 0),
+                Background = Brushes.Transparent,
+                Child = item,
+            };
+            if (zone.Children.Count > 0) item.Margin = new Thickness(DockReplacementLayout.ItemGap, 0, 0, 0);
+            zone.Children.Add(item);
+        }
+        return zone;
+    }
+
+    private FrameworkElement? SampleItem(string id) => id switch
+    {
+        "start" => Slot("Windows Start", StartMark()),
+        "apps" => SampleApps(),
+        "weather" => Pill("Weather, 54 degrees", Glyph("\uE753", 16 * _widgetFactor), Text("54°", 12 * _widgetFactor)),
+        "tray" => Slot("Notification area", Glyph("\uE70E", _icon / 2.0), width: _tiles ? null : (int)Math.Round(_icon * 2 / 3.0) + 16),
+        "status" => Pill("System status, 64 percent battery",
+            Glyph("\uE701", _icon * 0.63), Glyph("\uE767", _icon * 0.58),
+            Glyph("\uE83E", _icon * 0.67, Brushes.LightGreen), Text(_settings.BatteryPercentage ? "64%" : "", _icon * 0.5)),
+        "clock" => Slot("Clock, December 16 at 5:18 PM", Clock(), width: (int)Math.Round(16 + 70 * _widgetFactor)),
+        "deckisland" => Slot("DeckIsland menu", Text("D", _icon * 0.75)),
+        _ => null,
+    };
+
+    private FrameworkElement StartMark()
+    {
+        if (_settings.StartIcon == DockStartIcon.Dots)
+        {
+            var dots = new System.Windows.Controls.Primitives.UniformGrid { Rows = 3, Columns = 3, Width = _icon, Height = _icon };
+            for (int i = 0; i < 9; i++)
+                dots.Children.Add(new System.Windows.Shapes.Ellipse { Fill = _ink, Margin = new Thickness(_icon / 13.0) });
+            return dots;
+        }
+        if (_settings.StartIcon != DockStartIcon.Windows)
+            return Text(_settings.StartIcon switch
+            {
+                DockStartIcon.DeckIsland => "D",
+                DockStartIcon.Rocket => "🚀",
+                DockStartIcon.Sparkle => "✦",
+                _ => "★",
+            }, _icon);
+
+        var windows = new Grid { Width = _icon, Height = _icon, HorizontalAlignment = HorizontalAlignment.Center };
+        for (int i = 0; i < 2; i++)
+        {
+            windows.RowDefinitions.Add(new RowDefinition());
+            windows.ColumnDefinitions.Add(new ColumnDefinition());
+        }
+        for (int i = 0; i < 4; i++)
+        {
+            var pane = new Border { Background = _ink, Margin = new Thickness(0.75) };
+            Grid.SetRow(pane, i / 2);
+            Grid.SetColumn(pane, i % 2);
+            windows.Children.Add(pane);
+        }
+        return windows;
+    }
+
+    private StackPanel SampleApps()
+    {
+        var apps = new StackPanel { Orientation = Orientation.Horizontal };
+        apps.Children.Add(Slot("File Explorer", Glyph("\uE8B7", _icon, Brushes.Gold)));
+        apps.Children.Add(Slot("Terminal", Text(">_", _icon * 0.67, Brushes.LightGreen), open: true));
+        apps.Children.Add(Slot("Notepad", Glyph("\uE8A5", _icon, Brushes.LightSkyBlue), open: true, active: true));
+        if (_tiles)
+            for (int i = 1; i < apps.Children.Count; i++)
+                ((FrameworkElement)apps.Children[i]).Margin = new Thickness(DockReplacementLayout.ItemGap, 0, 0, 0);
+        return apps;
+    }
+
+    private StackPanel Clock()
+    {
+        var clock = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        clock.Children.Add(Text(_settings.ClockSeconds ? "5:18:42 PM" : "5:18 PM", 13 * _widgetFactor));
+        if (_settings.ClockDate) clock.Children.Add(Text("Wed, Dec 16", 11 * _widgetFactor));
+        return clock;
+    }
+
+    private FrameworkElement Pill(string name, params FrameworkElement[] parts)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var part in parts)
+        {
+            if (row.Children.Count > 0) part.Margin = new Thickness(4, 0, 0, 0);
+            row.Children.Add(part);
+        }
+        var pill = new Border
+        {
+            Padding = new Thickness(10, 0, 10, 0),
+            Height = _tiles ? Height : Math.Round(Height * 0.68),
+            CornerRadius = new CornerRadius(_tiles ? 12 : Height / 2),
+            Background = _tiles ? null : _highContrast ? SystemColors.WindowBrush
+                : new SolidColorBrush(Color.FromArgb(38, 255, 255, 255)),
+            Child = row,
+        };
+        FrameworkElement button = PreviewButton(name, pill);
+        return _tiles ? Surface(button, TileRadius()) : button;
+    }
+
+    private FrameworkElement Slot(string name, FrameworkElement content, int? width = null, bool open = false, bool active = false)
+    {
+        var slot = new Grid { Width = width ?? _icon + 16, Height = Height };
+        content.VerticalAlignment = VerticalAlignment.Center;
+        content.HorizontalAlignment = HorizontalAlignment.Center;
+        slot.Children.Add(content);
+        if (open)
+        {
+            var (markWidth, markHeight) = DockReplacementAppearance.AppMark(_settings.Indicator, active);
+            slot.Children.Add(new Border
+            {
+                Height = markHeight, Width = markWidth, Background = _ink, CornerRadius = new CornerRadius(markHeight / 2.0),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, 0, Math.Max(1, Math.Round((Height - _icon - markHeight * 2) / 4))),
+            });
+        }
+        var button = PreviewButton(name, slot);
+        return _tiles ? Surface(button, TileRadius()) : button;
+    }
+
+    private double TileRadius() => _glass == DockBarGlass.LiquidGlassPlus ? Height * .45 : 12;
+
+    private Button PreviewButton(string name, FrameworkElement content)
+    {
+        var layer = new FrameworkElementFactory(typeof(Border), "StateLayer");
+        layer.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+        layer.SetValue(Border.CornerRadiusProperty, new CornerRadius(_tiles ? TileRadius() : 12));
+        layer.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
+        var template = new ControlTemplate(typeof(Button)) { VisualTree = layer };
+        AddState(Button.IsMouseOverProperty, Color.FromArgb(26, 160, 160, 160));
+        AddState(Button.IsPressedProperty, Color.FromArgb(58, 160, 160, 160));
+        var button = new Button { Template = template, Content = content };
+        AutomationProperties.SetName(button, name);
+        return button;
+
+        void AddState(DependencyProperty property, Color color)
+        {
+            Brush outline = _highContrast ? SystemColors.HighlightBrush : new SolidColorBrush(color);
+            var trigger = new Trigger { Property = property, Value = true };
+            if (_highContrast)
+            {
+                trigger.Setters.Add(new Setter(Border.BorderBrushProperty, outline, "StateLayer"));
+                trigger.Setters.Add(new Setter(Border.BorderThicknessProperty, new Thickness(1), "StateLayer"));
+            }
+            else trigger.Setters.Add(new Setter(Border.BackgroundProperty, outline, "StateLayer"));
+            template.Triggers.Add(trigger);
+        }
+    }
+
+    private TextBlock Text(string text, double size = 12, Brush? ink = null) => new()
+    {
+        Text = text, FontSize = size, FontWeight = FontWeights.SemiBold, Foreground = _highContrast ? _ink : ink ?? _ink,
+        TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    private TextBlock Glyph(string glyph, double size, Brush? ink = null) => new()
+    {
+        Text = glyph, FontFamily = Symbols, FontSize = size, Foreground = _highContrast ? _ink : ink ?? _ink,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    private sealed class ZonePanel(int zoneGap) : Panel
+    {
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            foreach (UIElement child in InternalChildren)
+                child.Measure(new Size(double.PositiveInfinity, availableSize.Height));
+            double width = double.IsPositiveInfinity(availableSize.Width)
+                ? InternalChildren.Cast<UIElement>().Sum(child => child.DesiredSize.Width)
+                : availableSize.Width;
+            return new Size(width, InternalChildren.Cast<UIElement>().Max(child => child.DesiredSize.Height));
+        }
+
+        protected override Size ArrangeOverride(Size size)
+        {
+            var left = InternalChildren[0];
+            var center = InternalChildren[1];
+            var right = InternalChildren[2];
+            double leftWidth = left.DesiredSize.Width;
+            double centerWidth = center.DesiredSize.Width;
+            double rightWidth = right.DesiredSize.Width;
+            double leftGap = leftWidth > 0 && centerWidth > 0 ? zoneGap : 0;
+            double rightGap = rightWidth > 0 && centerWidth > 0 ? zoneGap : 0;
+            double middle = DockReplacementLayout.CenterStart(size.Width, leftWidth + leftGap,
+                centerWidth, rightWidth + rightGap);
+            Place(left, 0);
+            Place(center, middle);
+            double afterCenter = middle + centerWidth + rightGap;
+            if (centerWidth == 0 && leftWidth > 0 && rightWidth > 0)
+                afterCenter = leftWidth + zoneGap;
+            Place(right, Math.Max(afterCenter, size.Width - rightWidth));
+            return size;
+
+            void Place(UIElement child, double x) =>
+                child.Arrange(new Rect(x, 0, child.DesiredSize.Width, size.Height));
+        }
+    }
+}

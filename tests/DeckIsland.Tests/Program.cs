@@ -8,6 +8,12 @@ void Check(string name, bool condition)
     Console.WriteLine("PASS: " + name); passed++;
 }
 JsonElement Json(string value) { using var doc = JsonDocument.Parse(value); return doc.RootElement.Clone(); }
+if (args is ["--dock-replacement"])
+{
+    DockReplacementSettingsTests.Run(Check);
+    Console.WriteLine($"Passed {passed} replacement Dock checks.");
+    return;
+}
 DeckSettings Only(params ProviderId[] ids) => new() { Apps = ids.Select(id => new AppEntry { Id = id }).ToList() };
 if (args is ["--clipboard-tools"])
 {
@@ -103,6 +109,7 @@ try
     AntigravityUsageTests.Run(root, Check);
     WorldClocksTests.Run(Check);
     DockSettingsTests.Run(root, Check);
+    DockReplacementSettingsTests.Run(Check);
     TrayIconTintTests.Run(Check);
     QuickTogglesTests.Run(Check);
     WorldZonesTests.Run(Check);

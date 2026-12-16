@@ -1,0 +1,75 @@
+namespace DeckIsland.Core;
+
+public enum DockBarShape { Docked, Floating, Capsule, Tiles }
+public enum DockHideMotion { Slide, Fade }
+public enum DockWindowAnimation { Off, Genie }
+public enum DockBarBackground { Island, Theme }
+public enum DockBarGlass { Off, Glass, LiquidGlassPlus }
+public enum DockAppCombining { Always, WhenFull, Never }
+public enum DockMiddleClick { NewInstance, Close, None }
+public enum DockAppsOn { OwnMonitor, MainAndOwnMonitor, AllMonitors }
+public enum DockStatusStyle { Apple, Windows, Icons, Cells }
+public enum DockStartIcon { Windows, DeckIsland, Dots, Rocket, Sparkle, Star }
+public enum DockEmptySpaceAction { None, ShowDesktop, TaskManager }
+
+public sealed record DockZones(List<string> Left, List<string> Center, List<string> Right);
+public sealed record DockStatusIcons(DockStatusStyle Network, DockStatusStyle Sound, DockStatusStyle Battery);
+public sealed record DockAppFolder(string Name, List<DockPin> Pins);
+public sealed record DockImportedProfile(string Id, string Name, DockZones Zones, Dictionary<string, string> Variants);
+
+// Separate from the legacy DockSettings contract. DeckSettings.DockEnabled will remain the master switch.
+public sealed class DockReplacementSettings
+{
+    public const int CurrentSchemaVersion = 1;
+    public int SchemaVersion { get; init; } = CurrentSchemaVersion;
+    public DockEdge Edge { get; set; } = DockEdge.Bottom;
+    public DockBarShape Shape { get; set; } = DockBarShape.Floating;
+    public int Height { get; set; } = 44;
+    public int IconSize { get; set; } = 24;
+    public int WidgetScale { get; set; } = 100;
+    public DockZones Zones { get; set; } = new([], ["start", "apps"], ["weather", "tray", "status", "clock", "deckisland"]);
+    public bool AutoHide { get; set; }
+    public bool AlwaysHide { get; set; }
+    public bool AutoHideOnlyOnActiveScreen { get; set; }
+    public DockHideMotion HideMotion { get; set; } = DockHideMotion.Slide;
+    public DockWindowAnimation WindowAnimation { get; set; } = DockWindowAnimation.Off;
+    public bool Magnification { get; set; } = true;
+    public DockBarBackground Background { get; set; } = DockBarBackground.Island;
+    public int Transparency { get; set; }
+    public DockBarGlass Glass { get; set; } = DockBarGlass.Off;
+    public bool GlassOnIslandToolbar { get; set; }
+    public int GlassRefraction { get; set; } = 80;
+    public int GlassFrost { get; set; }
+    public int GlassRim { get; set; } = 100;
+    public bool KeepRoom { get; set; }
+    public DockStartIcon StartIcon { get; set; } = DockStartIcon.Windows;
+    public DockIndicator Indicator { get; set; } = DockIndicator.Dot;
+    public DockAppCombining Combine { get; set; } = DockAppCombining.Always;
+    public bool WindowCount { get; set; }
+    public bool Flashing { get; set; } = true;
+    public DockMiddleClick MiddleClick { get; set; } = DockMiddleClick.NewInstance;
+    public bool EndTask { get; set; }
+    public bool WheelVolume { get; set; }
+    public bool BatteryPercentage { get; set; } = true;
+    public DockStatusIcons StatusIcons { get; set; } = new(DockStatusStyle.Apple, DockStatusStyle.Apple, DockStatusStyle.Apple);
+    public bool ClockDate { get; set; } = true;
+    public bool ClockSeconds { get; set; }
+    public bool ClockOnAllBars { get; set; }
+    public DockDisplays Displays { get; set; } = DockDisplays.All;
+    public DockAppsOn AppsOn { get; set; } = DockAppsOn.OwnMonitor;
+    public bool AllVirtualDesktops { get; set; }
+    public bool WindowsKeys { get; set; }
+    public DockEmptySpaceAction EmptySpaceDoubleClick { get; set; } = DockEmptySpaceAction.None;
+    public bool SearchGlow { get; set; } = true;
+    public List<DockPin>? Pins { get; set; }
+    public List<DockPin>? WindowsPins { get; set; }
+    public List<DockAppFolder> Folders { get; set; } = [];
+    public List<DockImportedProfile> ImportedProfiles { get; set; } = [];
+    public List<string> TrayShown { get; set; } = [];
+    public List<string> TrayHidden { get; set; } = [];
+    public Dictionary<string, string> WidgetVariants { get; set; } = [];
+    public string Coin { get; set; } = "BTC";
+    public string Stock { get; set; } = "AAPL";
+    public string MarketRange { get; set; } = "1d";
+    public List<string> UnreadApps { get; set; } = ["5319275a.whatsappdesktop_cv1g1gvanyjgm!app"];
+}

@@ -1,0 +1,61 @@
+using System.IO;
+using System.Text.Json;
+using System.Windows.Threading;
+using DeckIsland.Core;
+
+namespace DeckIsland;
+
+internal sealed class DockReplacementSession
+{
+    private readonly DockReplacementSettingsStore _store;
+    private readonly DispatcherTimer _save = new() { Interval = TimeSpan.FromMilliseconds(400) };
+    public DockReplacementSettings Settings { get; private set; }
+    public bool CanSave { get; }
+    public string? Error { get; private set; }
+    public event Action? Changed;
+    public event Action? SaveStatusChanged;
+
+    public DockReplacementSession(string directory)
+    {
+        _store = new(directory);
+        _save.Tick += (_, _) => Flush();
+        try { Settings = _store.Load(); CanSave = true; }
+        catch (Exception ex) when (IsFileError(ex))
+        {
+            Settings = new();
+            Error = Loc.T("无法读取新 Dock 设置。已保留原文件。", "Could not read the replacement Dock settings. The saved file was preserved.");
+        }
+    }
+
+    public void Edit(Action<DockReplacementSettings> edit)
+    {
+        edit(Settings);
+        Apply();
+    }
+
+    public void Reset()
+    {
+        Settings = new();
+        Apply();
+    }
+
+    private void Apply()
+    {
+        if (CanSave) { _save.Stop(); _save.Start(); }
+        Changed?.Invoke();
+    }
+
+    public void Flush()
+    {
+        if (!_save.IsEnabled) return;
+        _save.Stop();
+        try { _store.Save(Settings); Error = null; }
+        catch (Exception ex) when (IsFileError(ex))
+        {
+            Error = Loc.T("无法保存新 Dock 设置。下次编辑时会重试。", "Could not save the replacement Dock settings. The next edit will retry.");
+        }
+        SaveStatusChanged?.Invoke();
+    }
+
+    private static bool IsFileError(Exception ex) => ex is IOException or UnauthorizedAccessException or JsonException;
+}
