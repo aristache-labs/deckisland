@@ -89,6 +89,7 @@ internal sealed partial class DockReplacementWindow : Window
     {
         _hideWatch.Stop();
         StopApps();
+        _preview?.Close();
         if (_handle == IntPtr.Zero) return;
         UnregisterHotKey(_handle, PanicHotkey);
         if (_registered) { var data = Data(); SHAppBarMessage(AbmRemove, ref data); _registered = _reserved = false; }

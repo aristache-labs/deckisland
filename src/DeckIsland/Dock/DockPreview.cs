@@ -14,7 +14,9 @@ namespace DeckIsland;
 // has the window's title and a close button; a click brings that window forward. It never takes focus.
 internal sealed class DockPreview : Window
 {
-    private const double CardWidth = 220, ThumbHeight = 124, TitleHeight = 28, Pad = 8, Gap = 8;
+    private const double TitleHeight = 28, Pad = 8, Gap = 8, RowHeight = 32, ListWidth = 280;
+    private double CardWidth = 220, ThumbHeight = 124;
+    private readonly bool _crest;
     private const int GwlExStyle = -20, ExNoActivate = 0x08000000, ExToolWindow = 0x80;
     private const int DwmTnpRectDestination = 0x1, DwmTnpVisible = 0x8, DwmTnpSourceClientAreaOnly = 0x10;
 
@@ -41,9 +43,13 @@ internal sealed class DockPreview : Window
     private (DockApp App, FrameworkElement Tile)? _pending;
     private string _shownKey = "";
 
-    public DockPreview(Func<DockEdge> edge)
+    // crest: the new Dock's card (Crest's 192 x 120 tiles, narrower with many windows, the titles as a list when they would be too
+    // small or no thumbnail shows, on the pointer's screen, after its 400 ms rest).
+    public DockPreview(Func<DockEdge> edge, bool crest = false)
     {
         _edge = edge;
+        _crest = crest;
+        if (crest) { _open.Interval = DockReplacementPreviews.Delay; _hide.Interval = DockReplacementPreviews.Close; }
         WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ShowInTaskbar = false;
         Topmost = true; ShowActivated = false; ResizeMode = ResizeMode.NoResize; Focusable = false; SizeToContent = SizeToContent.Manual;
         FontFamily = UI.PanelFont; Foreground = UI.Brush("#F2F2F4");
@@ -94,26 +100,27 @@ internal sealed class DockPreview : Window
         _shownKey = key;
         Clear();
         int count = app.Windows.Count;
+        var (_, work, _) = _crest ? WindowsHost.CursorScreen() : WindowsHost.PrimaryScreen();
+        var layout = _crest ? DockReplacementPreviews.Layout(count, work.Width / VisualTreeHelper.GetDpi(tile).DpiScaleX) : null;
+        if (layout is { List: true }) { PresentList(app, tile, work); return; }
+        if (layout is { } tiles) { CardWidth = tiles.Width + 12; ThumbHeight = tiles.Height + 6; }
         Width = Pad * 2 + count * CardWidth + (count - 1) * Gap;
         Height = Pad * 2 + TitleHeight + ThumbHeight;
         _canvas.Width = Width; _canvas.Height = Height;
         for (int i = 0; i < count; i++) _canvas.Children.Add(Card(app.Windows[i], Pad + i * (CardWidth + Gap)));
 
         // Above the tile on a bottom dock, below it on a top one, kept on the tile's screen.
-        var scale = VisualTreeHelper.GetDpi(tile).DpiScaleX;
-        var origin = tile.PointToScreen(new Point(tile.ActualWidth / 2, 0));
-        var below = tile.PointToScreen(new Point(0, tile.ActualHeight));
-        var (_, work, _) = WindowsHost.PrimaryScreen();
-        double left = origin.X / scale - Width / 2, top = _edge() == DockEdge.Top ? below.Y / scale + 10 : origin.Y / scale - Height - 14;
-        Left = Math.Clamp(left, work.Left / scale + 8, Math.Max(work.Left / scale + 8, work.Right / scale - Width - 8));
-        Top = top;
+        Place(tile, work);
         if (!IsVisible) base.Show();
         UpdateLayout();
         var handle = new WindowInteropHelper(this).Handle;
         double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var shown = new List<bool>();
         for (int i = 0; i < count; i++)
         {
-            if (DwmRegisterThumbnail(handle, (nint)app.Windows[i].Handle, out var thumbnail) != 0) continue;
+            bool ok = DwmRegisterThumbnail(handle, (nint)app.Windows[i].Handle, out var thumbnail) == 0;
+            shown.Add(ok);
+            if (!ok) continue;
             _thumbnails.Add(thumbnail);
             DwmQueryThumbnailSourceSize(thumbnail, out var source);
             // Fit the window's shape into the card's picture area.
@@ -128,9 +135,37 @@ internal sealed class DockPreview : Window
             };
             DwmUpdateThumbnailProperties(thumbnail, ref properties);
         }
+        if (_crest && DockReplacementPreviews.FallsBack(shown, count)) PresentList(app, tile, work);
     }
 
-    private FrameworkElement Card(DockWindowInfo window, double left)
+    // The windows' titles as rows, each with its close button, when no thumbnails show.
+    private void PresentList(DockApp app, FrameworkElement tile, Rect work)
+    {
+        Clear();
+        Width = Pad * 2 + ListWidth;
+        Height = Pad * 2 + app.Windows.Count * RowHeight;
+        _canvas.Width = Width; _canvas.Height = Height;
+        for (int i = 0; i < app.Windows.Count; i++)
+        {
+            var row = Card(app.Windows[i], Pad, ListWidth, RowHeight);
+            Canvas.SetTop(row, Pad + i * RowHeight);
+            _canvas.Children.Add(row);
+        }
+        Place(tile, work);
+        if (!IsVisible) base.Show();
+    }
+
+    private void Place(FrameworkElement tile, Rect work)
+    {
+        var scale = VisualTreeHelper.GetDpi(tile).DpiScaleX;
+        var origin = tile.PointToScreen(new Point(tile.ActualWidth / 2, 0));
+        var below = tile.PointToScreen(new Point(0, tile.ActualHeight));
+        double left = origin.X / scale - Width / 2, top = _edge() == DockEdge.Top ? below.Y / scale + 10 : origin.Y / scale - Height - 14;
+        Left = Math.Clamp(left, work.Left / scale + 8, Math.Max(work.Left / scale + 8, work.Right / scale - Width - 8));
+        Top = top;
+    }
+
+    private FrameworkElement Card(DockWindowInfo window, double left, double? width = null, double? height = null)
     {
         var title = new TextBlock { Text = window.Title, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 4, 0) };
         var close = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(5), Cursor = Cursors.Hand, Background = UI.Brush("#00FFFFFF"), Margin = new Thickness(0, 0, 3, 0),
@@ -140,13 +175,19 @@ internal sealed class DockPreview : Window
         close.MouseEnter += (_, _) => close.Background = UI.Brush("#E0C42B1C");
         close.MouseLeave += (_, _) => close.Background = UI.Brush("#00FFFFFF");
         close.MouseLeftButtonUp += (_, e) => { DockAppWindows.Close((nint)window.Handle); HideNow(); e.Handled = true; };
+        if (_crest)
+        {
+            var icon = DockAppWindows.Icon(window.Exe, 16);
+            if (icon is not null) title.Inlines.InsertBefore(title.Inlines.FirstInline, new System.Windows.Documents.InlineUIContainer(new Image { Source = icon, Width = 16, Height = 16, Margin = new Thickness(0, 0, 6, -3) }));
+        }
         var head = new DockPanel { Height = TitleHeight, LastChildFill = true, VerticalAlignment = VerticalAlignment.Top };
         DockPanel.SetDock(close, System.Windows.Controls.Dock.Right); head.Children.Add(close); head.Children.Add(title);
-        var card = new Border { Width = CardWidth, Height = TitleHeight + ThumbHeight, CornerRadius = new CornerRadius(7), Background = UI.Brush("#00FFFFFF"), Cursor = Cursors.Hand,
+        var card = new Border { Width = width ?? CardWidth, Height = height ?? TitleHeight + ThumbHeight, CornerRadius = new CornerRadius(7), Background = UI.Brush("#00FFFFFF"), Cursor = Cursors.Hand,
             Child = head };
         card.MouseEnter += (_, _) => card.Background = UI.Brush("#14FFFFFF");
         card.MouseLeave += (_, _) => card.Background = UI.Brush("#00FFFFFF");
         card.MouseLeftButtonUp += (_, _) => { DockAppWindows.Focus((nint)window.Handle); HideNow(); };
+        if (height is not null) head.Height = height.Value;
         Canvas.SetLeft(card, left); Canvas.SetTop(card, Pad);
         return card;
     }

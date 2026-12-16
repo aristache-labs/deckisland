@@ -27,6 +27,7 @@ internal sealed partial class DockReplacementWindow
     private List<string> _order = [];
     private IReadOnlyList<DockBarApp> _apps = [];
     private IReadOnlyList<DockBarApp>? _perWindow;
+    private DockPreview? _preview;
     private string _appSignature = "";
     private uint _shellMessage;
     private bool _appsStarted, _refreshQueued;
@@ -131,7 +132,18 @@ internal sealed partial class DockReplacementWindow
                 case DockMiddleClick.Close: foreach (var w in app.Windows) DockAppWindows.Close((nint)w.Handle); break;
             }
         };
-        bar.AppMenu += OpenAppMenu;
+        bar.AppHovered += (app, element) =>
+        {
+            _preview ??= new DockPreview(() => Settings.Edge, crest: true);
+            if (app is not null && element is not null && app.Open) _preview.Show(app, element);
+            else _preview.HideSoon();
+        };
+        bar.AppMenu += (app, anchor) =>
+        {
+            _preview?.HideNow();
+            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) OpenShiftMenu(app, anchor);
+            else OpenAppMenu(app, anchor);
+        };
         bar.AppMoved += MoveApp;
     }
 
@@ -194,8 +206,6 @@ internal sealed partial class DockReplacementWindow
             menu.Items.Add(item);
         }
         bool folder = app.Key.StartsWith(DockReplacementFolders.KeyPrefix, StringComparison.Ordinal);
-        menu.Items.Add(new MenuItem { Header = app.Name, IsEnabled = false });
-        menu.Items.Add(new Separator());
         if (folder)
         {
             string id = app.Key[DockReplacementFolders.KeyPrefix.Length..];
@@ -204,16 +214,86 @@ internal sealed partial class DockReplacementWindow
             Show(menu, anchor);
             return;
         }
+        // The app's jump list first, its groups under their headings, as Crest's and Windows' menus; then the app's name starts a new instance.
+        if (!folder) JumpRows(menu, app);
+        Add(app.Name, () => DockAppWindows.Launch(app.Launch));
         if (PinPath(app) is { } path) FolderItems(menu, path);
         if (app.Pinned) Add(Loc.T("从任务栏取消固定", "Unpin from taskbar"), () => EditPins(DockApps.Unpin(PinKeys(), DockReplacementApps.AppKey(app.Key))));
         else Add(Loc.T("固定到任务栏", "Pin to taskbar"), () => EditPins(DockApps.Pin(DockReplacementPins.Shown(Settings), new DockPin(app.Launch, app.Name))));
-        if (!app.Open) Add(Loc.T("打开", "Open"), () => DockAppWindows.Launch(app.Launch));
-        else Add(Loc.T("新窗口", "New window"), () => DockAppWindows.Launch(app.Launch));
+        if (app.Open) Add(Loc.T("打开文件位置", "Open file location"), () => DockAppWindows.OpenFileLocation(app.Windows[0].Exe));
         if (app.Open && Settings.EndTask) Add(Loc.T("结束任务", "End task"), () => DockAppWindows.EndTask(app));
         if (app.Open) Add(app.Windows.Count > 1 ? Loc.T("关闭所有窗口", "Close all windows") : Loc.T("关闭窗口", "Close window"),
             () => { foreach (var w in app.Windows) DockAppWindows.Close((nint)w.Handle); });
         Show(menu, anchor);
     }
+
+    private static void JumpRows(ContextMenu menu, DockApp app)
+    {
+        List<DockJumpLists.Section> sections;
+        try { sections = DockJumpLists.For(app); }
+        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or System.IO.IOException) { return; }
+        foreach (var section in sections)
+        {
+            menu.Items.Add(new MenuItem { Header = section.Title, IsEnabled = false, FontSize = 11.5 });
+            foreach (var row in section.Items)
+            {
+                var item = new MenuItem { Header = row.Title };
+                if (ShellIcons.ForItem(row.Target, 16) is { } icon) item.Icon = new Image { Source = icon, Width = 16, Height = 16 };
+                item.Click += (_, _) => row.Open();
+                menu.Items.Add(item);
+            }
+            menu.Items.Add(new Separator());
+        }
+    }
+
+    // Shift+right-click: the window's own menu with one window, the group's with several, else the app's (Crest's shiftMenu).
+    private void OpenShiftMenu(DockApp app, FrameworkElement anchor)
+    {
+        bool folder = app.Key.StartsWith(DockReplacementFolders.KeyPrefix, StringComparison.Ordinal);
+        var kind = DockReplacementPreviews.ShiftMenu(folder, app.Windows.Count);
+        if (kind is DockShiftMenu.App or DockShiftMenu.Folder) { OpenAppMenu(app, anchor); return; }
+        _menu ??= DockMenus.Create();
+        var menu = _menu;
+        menu.Items.Clear();
+        void Add(string header, bool enabled, Action action)
+        {
+            var item = new MenuItem { Header = header, IsEnabled = enabled };
+            item.Click += (_, _) => action();
+            menu.Items.Add(item);
+        }
+        if (kind == DockShiftMenu.Window)
+        {
+            nint window = (nint)app.Windows[0].Handle;
+            foreach (var (entry, enabled) in DockReplacementPreviews.WindowMenu(DockWindowMenus.State(window)))
+            {
+                if (entry == DockWindowEntry.Close) menu.Items.Add(new Separator());
+                Add(WindowEntryName(entry), enabled, () => DockWindowMenus.Do(window, entry));
+            }
+        }
+        else
+        {
+            var windows = app.Windows.Select(w => (nint)w.Handle).ToList();
+            foreach (var entry in DockReplacementPreviews.GroupMenu)
+            {
+                if (entry is DockGroupEntry.RestoreAll or DockGroupEntry.CloseAll) menu.Items.Add(new Separator());
+                Add(GroupEntryName(entry), true, () => DockWindowMenus.Do(windows, entry));
+            }
+        }
+        Show(menu, anchor);
+    }
+
+    private static string WindowEntryName(DockWindowEntry entry) => entry switch
+    {
+        DockWindowEntry.Restore => Loc.T("还原", "Restore"), DockWindowEntry.Move => Loc.T("移动", "Move"), DockWindowEntry.Size => Loc.T("大小", "Size"),
+        DockWindowEntry.Minimize => Loc.T("最小化", "Minimize"), DockWindowEntry.Maximize => Loc.T("最大化", "Maximize"), _ => Loc.T("关闭", "Close"),
+    };
+
+    private static string GroupEntryName(DockGroupEntry entry) => entry switch
+    {
+        DockGroupEntry.Cascade => Loc.T("层叠窗口", "Cascade windows"), DockGroupEntry.Stack => Loc.T("堆叠显示窗口", "Show windows stacked"),
+        DockGroupEntry.Side => Loc.T("并排显示窗口", "Show windows side by side"), DockGroupEntry.RestoreAll => Loc.T("还原所有窗口", "Restore all windows"),
+        DockGroupEntry.MinimizeAll => Loc.T("最小化所有窗口", "Minimize all windows"), _ => Loc.T("关闭所有窗口", "Close all windows"),
+    };
 
     private void Show(ContextMenu menu, FrameworkElement anchor)
     {

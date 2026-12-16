@@ -28,6 +28,8 @@ internal sealed partial class DockReplacementBar
     private bool _appDragging;
 
     public event Action<DockApp>? AppClicked;
+    // The pointer rests on an app button, or left it (null).
+    public event Action<DockApp?, FrameworkElement?>? AppHovered;
     public event Action<DockApp>? AppMiddleClicked;
     public event Action<DockApp, FrameworkElement>? AppMenu;
     // Dragged before another app (null: to the end).
@@ -78,7 +80,9 @@ internal sealed partial class DockReplacementBar
         var button = element as Button ?? ((Panel)element).Children.OfType<Button>().Single();
         button.Tag = app;
         AutomationProperties.SetItemStatus(button, app.Open ? Loc.T("已打开", "Open") : "");
-        button.Click += (_, _) => { if (!_appDragging) { CloseFolderPanels(button); AppClicked?.Invoke(app); } };
+        button.Click += (_, _) => { if (!_appDragging) { CloseFolderPanels(button); AppHovered?.Invoke(null, null); AppClicked?.Invoke(app); } };
+        button.MouseEnter += (_, _) => { if (!_appDragging) AppHovered?.Invoke(app, element); };
+        button.MouseLeave += (_, _) => AppHovered?.Invoke(null, null);
         button.PreviewMouseUp += (_, e) => { if (e.ChangedButton == MouseButton.Middle) { AppMiddleClicked?.Invoke(app); e.Handled = true; } };
         button.MouseRightButtonUp += (_, e) => { AppMenu?.Invoke(app, element); e.Handled = true; };
         if (_edit is not null && width is not null) WatchAppDrag(button, app, element);
@@ -140,6 +144,7 @@ internal sealed partial class DockReplacementBar
         {
             if (Math.Abs(at.X - press.At.X) < SystemParameters.MinimumHorizontalDragDistance) return;
             _appDragging = true;
+            AppHovered?.Invoke(null, null);
             press.Element.Opacity = 0.4;
             press.Element.CaptureMouse();
             _overlay = new Canvas { IsHitTestVisible = false };
