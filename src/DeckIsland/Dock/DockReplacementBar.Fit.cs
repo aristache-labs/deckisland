@@ -76,22 +76,36 @@ internal sealed partial class DockReplacementBar
         bool full = _fit.Mode is DockFitMode.Full or DockFitMode.Labels;
         int width = (int)(full ? _icon + 16 : CompactWidth);
         double icon = full ? _icon : Math.Round(_icon * 5 / 6.0);
-        var keys = Enumerable.Range(0, _appCount).Select(i => i.ToString()).ToList();
-        // The app in front (the third) keeps a place, as Crest's splitApps keeps the active app and those asking for attention.
-        var (shown, hidden) = DockReplacementFit.SplitApps(keys, _fit.Mode == DockFitMode.Overflow ? _fit.Visible : _appCount, _appCount > 2 ? ["2"] : []);
-        FrameworkElement App(string key, double size, int? w)
+        List<string> keys;
+        List<string> kept;
+        Func<string, double, int?, FrameworkElement> make;
+        if (_realApps is { } real)
         {
-            int i = int.Parse(key);
-            var face = SampleAppFaces[i % SampleAppFaces.Length];
-            return Slot(i < SampleAppFaces.Length ? face.Name : $"{face.Name} {i / SampleAppFaces.Length + 1}",
-                Glyph(face.Glyph, size, new SolidColorBrush(face.Ink)), width: w, open: i % 3 != 0, active: i == 2);
+            keys = real.Select(a => a.App.Key).ToList();
+            // The app in front and those asking for attention keep their places.
+            kept = real.Where(a => a.App.Active).Concat(real.Where(a => a.Flashing)).Select(a => a.App.Key).ToList();
+            make = (key, size, w) => RealApp(real.First(a => a.App.Key == key), size, w);
         }
+        else
+        {
+            keys = Enumerable.Range(0, _appCount).Select(i => i.ToString()).ToList();
+            kept = _appCount > 2 ? ["2"] : [];
+            make = (key, size, w) =>
+            {
+                int i = int.Parse(key);
+                var face = SampleAppFaces[i % SampleAppFaces.Length];
+                return Slot(i < SampleAppFaces.Length ? face.Name : $"{face.Name} {i / SampleAppFaces.Length + 1}",
+                    Glyph(face.Glyph, size, new SolidColorBrush(face.Ink)), width: w, open: i % 3 != 0, active: i == 2);
+            };
+        }
+        var (shown, hidden) = DockReplacementFit.SplitApps(keys, _fit.Mode == DockFitMode.Overflow ? _fit.Visible : keys.Count, kept);
         var apps = new StackPanel { Orientation = Orientation.Horizontal };
-        foreach (var key in shown) apps.Children.Add(App(key, icon, width));
+        _appsRow = apps;
+        foreach (var key in shown) apps.Children.Add(make(key, icon, width));
         if (hidden.Count > 0)
         {
             var more = Slot(Loc.T($"另外 {hidden.Count} 个应用", $"{hidden.Count} more apps"), Text("…", _icon * 0.67), width: width);
-            apps.Children.Add(WithPanel(more, () => hidden.Select(k => App(k, _icon, null))));
+            apps.Children.Add(WithPanel(more, () => hidden.Select(k => make(k, _icon, null))));
         }
         if (_tiles)
             for (int i = 1; i < apps.Children.Count; i++)

@@ -76,6 +76,7 @@ internal sealed partial class DockReplacementWindow : Window
         _taskbarCreated = RegisterWindowMessage("TaskbarCreated");
         ClaimPanicKey();
         Place();
+        StartApps();
     }
 
     // One bar holds the key; on the others the registration fails and is not needed. App.SyncLiveDocks asks every bar again.
@@ -87,6 +88,7 @@ internal sealed partial class DockReplacementWindow : Window
     private void Stop()
     {
         _hideWatch.Stop();
+        StopApps();
         if (_handle == IntPtr.Zero) return;
         UnregisterHotKey(_handle, PanicHotkey);
         if (_registered) { var data = Data(); SHAppBarMessage(AbmRemove, ref data); _registered = _reserved = false; }
@@ -98,7 +100,14 @@ internal sealed partial class DockReplacementWindow : Window
     internal static bool Reserves(DockReplacementSettings s) => !s.AutoHide && (s.Shape == DockBarShape.Docked || s.KeepRoom);
 
     // After a settings change: the strip is asked for again and the bar drawn again.
-    public void Apply() { Place(); Redraw(); }
+    public void Apply()
+    {
+        Place();
+        // The pins or "Show apps on" may have changed: the apps are read again, and the bar drawn again either way.
+        _appSignature = "";
+        RefreshApps();
+        if (_appSignature == "") Redraw();
+    }
 
     // The window across the screen's edge, the bar's strip reserved with the shell when it should be.
     public void Place()
@@ -142,14 +151,16 @@ internal sealed partial class DockReplacementWindow : Window
         if (_desktop.ActualWidth <= 0) return;
         _desktop.Children.Clear();
         var bar = new DockReplacementBar(Settings, _desktop, _scene, false,
-            zones => _app.DockReplacement.Edit(s => s.Zones = zones, fromBar: true), _fit, apps: 0, primary: Primary);
+            zones => _app.DockReplacement.Edit(s => s.Zones = zones, fromBar: true), _fit, primary: Primary, realApps: _apps);
         _fit = bar.Fit;
         WireActions(bar);
+        WireApps(bar);
         _desktop.Children.Add(bar);
     }
 
     private IntPtr Hook(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if (ShellMessage(message, wParam, lParam)) return IntPtr.Zero;
         if (_callbackMessage != 0 && message == _callbackMessage)
         {
             switch ((int)wParam)

@@ -12,6 +12,9 @@ public partial class App
     private bool _liveDockWired;
     private bool _liveDockWas;
 
+    // The screens with a live bar: a window on a screen without one shows on the main bar (DockReplacementApps.Shows).
+    internal IReadOnlyCollection<nint> LiveDockMonitors => _liveDocks.Select(d => (nint)d.Monitor).ToList();
+
     private void StartLiveDock()
     {
         if (!_liveDockWired)

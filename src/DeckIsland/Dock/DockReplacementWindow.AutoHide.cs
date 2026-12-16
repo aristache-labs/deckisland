@@ -114,9 +114,9 @@ internal sealed partial class DockReplacementWindow
             .Any(p => p.RootVisual?.GetType().Name == "PopupRoot" && IsWindowVisible(p.Handle));
 
         bool covered = !_staysUp && DockAutoHide.Touches(frame, _band) && DockAutoHide.MaySlide(s.AutoHideOnlyOnActiveScreen, _seen.Front, listedHere);
-        // shortcut: no app asks for attention until the apps come (Step 13); Windows' search panel holds the bar up instead of
+        // shortcut: Windows' search panel holds the bar up instead of
         // sending it aside until Search does (Step 16).
-        return DockAutoHide.Slides(true, covered, pointer, open, attention: false, held);
+        return DockAutoHide.Slides(true, covered, pointer, open, AppsAskAttention, held);
     }
 
     // The window where it belongs, part of the way off the screen while it slides (or faded), hidden once all the way out.
