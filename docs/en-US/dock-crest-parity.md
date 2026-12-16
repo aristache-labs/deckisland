@@ -283,10 +283,10 @@ The rules come from Crest's `statusModel.ts` and `panelModel.ts`, with its test 
   - The built-in screen's brightness, through WMI; left out where no screen answers.
   - Chips, three to a row: Energy saver, Airplane mode, Ethernet (only while a cable carries the internet), Microphone, Cast, Night light, Do not disturb, Accessibility, then Windows' own beyond Crest: Mobile hotspot, Live captions, Nearby sharing and Project.
   - A footer with what went wrong and More settings.
-- **Pages**: Wi-Fi lists the networks in range, the connected one first; a click opens a row's Connect, or Disconnect for the one in use; a new secured network asks its password in the row, as Crest's. Refresh scans again. Bluetooth lists the paired devices, connected first. The mixer lists the output itself, then each app with a sound session, System sounds included. While the panel is open the status is read every 300 ms, so the volume follows the keys.
+- **Pages**: Wi-Fi lists the networks in range, the connected one first; a click opens a row's Connect, or Disconnect for the one in use; a new secured network asks its password in the row, as Crest's. Refresh scans again. Bluetooth lists the paired devices, connected first; an audio device connects and disconnects from its row through its audio driver (KSPROPERTY_ONESHOT_RECONNECT / _DISCONNECT), as Windows' own; other devices open Bluetooth settings. Project and Accessibility (Magnifier, Narrator, Live captions, Sticky keys) are pages in the panel, beyond Crest. Buttons are pills, the accent for the action a row asks for, and the password field is a dark rounded box with the accent edge while typing. The mixer lists the output itself, then each app with a sound session, System sounds included. While the panel is open the status is read every 300 ms, so the volume follows the keys.
 
 Limits:
 
-- Night light and Cast open their Settings pages: Windows has no API for night light's state.
-- A Bluetooth device's row opens Settings instead of connecting it.
+- Night light and Nearby sharing switch through the per-user values Windows' Settings writes (night light's CloudStore blob, the CDP policy), which are undocumented and may change with Windows. Cast opens Windows' Cast page.
+- Energy saver switches through powercfg's threshold; where Windows does not follow (it may not on the charger), its Settings page opens.
 - The status is polled every two seconds rather than told by Windows' events.

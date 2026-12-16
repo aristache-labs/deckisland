@@ -17,7 +17,7 @@ namespace DeckIsland.Native;
 internal static class QuickSystem
 {
     public sealed record WifiNetwork(string Ssid, bool Secured, int Bars, bool Connected);
-    public sealed record BluetoothItem(string Id, string Name, bool Connected, bool Audio, bool Phone);
+    public sealed record BluetoothItem(string Id, string Name, bool Connected, bool Audio, bool Phone, ulong Address = 0);
 
     public static void OpenSettings(string page)
     {
@@ -129,7 +129,7 @@ internal static class QuickSystem
                 if (device is null) continue;
                 var major = device.ClassOfDevice.MajorClass;
                 items.Add(new BluetoothItem(info.Id, string.IsNullOrWhiteSpace(device.Name) ? info.Name : device.Name,
-                    device.ConnectionStatus == BluetoothConnectionStatus.Connected, major == BluetoothMajorClass.AudioVideo, major == BluetoothMajorClass.Phone));
+                    device.ConnectionStatus == BluetoothConnectionStatus.Connected, major == BluetoothMajorClass.AudioVideo, major == BluetoothMajorClass.Phone, device.BluetoothAddress));
             }
         }
         catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or InvalidOperationException) { }
@@ -274,7 +274,8 @@ internal static class QuickSystem
         bool ok = await PowerCfg($"/setdcvalueindex SCHEME_CURRENT SUB_ENERGYSAVER ESBATTTHRESHOLD {threshold}")
             & await PowerCfg($"/setacvalueindex SCHEME_CURRENT SUB_ENERGYSAVER ESBATTTHRESHOLD {threshold}")
             & await PowerCfg("/setactive SCHEME_CURRENT");
-        await Task.Delay(400);
+        // Windows takes a moment to follow the threshold.
+        for (int i = 0; i < 10 && ok && EnergySaverOn() != on; i++) await Task.Delay(200);
         return ok && EnergySaverOn() == on;
     }
 
