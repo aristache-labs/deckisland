@@ -144,6 +144,18 @@ internal sealed class WindowsNoticeSource : IDisposable
     // carries the number of the last Refresh the reading covers.
     public event Action<int>? Synced;
 
+    // The Dock's clock panel deletes and clears in Windows' notification center too, as Windows' own; false without access.
+    public static bool RemoveFromCenter(uint? id)
+    {
+        try
+        {
+            if (AccessStatus() != UserNotificationListenerAccessStatus.Allowed) return false;
+            if (id is { } one) UserNotificationListener.Current.RemoveNotification(one); else UserNotificationListener.Current.ClearNotifications();
+            return true;
+        }
+        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or InvalidOperationException or ArgumentException) { return false; }
+    }
+
     public static UserNotificationListenerAccessStatus AccessStatus()
     {
         try { return UserNotificationListener.Current.GetAccessStatus(); }

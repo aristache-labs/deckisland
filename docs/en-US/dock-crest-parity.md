@@ -283,10 +283,24 @@ The rules come from Crest's `statusModel.ts` and `panelModel.ts`, with its test 
   - The built-in screen's brightness, through WMI; left out where no screen answers.
   - Chips, three to a row: Energy saver, Airplane mode, Ethernet (only while a cable carries the internet), Microphone, Cast, Night light, Do not disturb, Accessibility, then Windows' own beyond Crest: Mobile hotspot, Live captions, Nearby sharing and Project.
   - A footer with what went wrong and More settings.
-- **Pages**: Wi-Fi lists the networks in range, the connected one first; a click opens a row's Connect, or Disconnect for the one in use; a new secured network asks its password in the row, as Crest's. Refresh scans again. Bluetooth lists the paired devices, connected first. The mixer lists the output itself, then each app with a sound session, System sounds included. While the panel is open the status is read every 300 ms, so the volume follows the keys.
+- **Pages**: Wi-Fi lists the networks in range, the connected one first; a click opens a row's Connect, or Disconnect for the one in use; a new secured network asks its password in the row, as Crest's. Refresh scans again. Bluetooth lists the paired devices, connected first; an audio device connects and disconnects from its row through its audio driver (KSPROPERTY_ONESHOT_RECONNECT / _DISCONNECT), as Windows' own; other devices open Bluetooth settings. Project and Accessibility (Magnifier, Narrator, Live captions, Sticky keys) are pages in the panel, beyond Crest. Buttons are pills, the accent for the action a row asks for, and the password field is a dark rounded box with the accent edge while typing. The mixer lists the output itself, then each app with a sound session, System sounds included. While the panel is open the status is read every 300 ms, so the volume follows the keys.
 
 Limits:
 
-- Night light and Cast open their Settings pages: Windows has no API for night light's state.
-- A Bluetooth device's row opens Settings instead of connecting it.
+- Night light and Nearby sharing switch through the per-user values Windows' Settings writes (night light's CloudStore blob, the CDP policy), which are undocumented and may change with Windows. Cast opens Windows' Cast page.
+- Energy saver switches through powercfg's threshold; where Windows does not follow (it may not on the charger), its Settings page opens.
 - The status is polled every two seconds rather than told by Windows' events.
+
+## Step 21: clock, calendar and notices
+
+- The clock writes the time over the date (weekday, day and month, short) in the system's culture, ticking at the minute or the second, in the width of the widest time and date of the year, as Crest's `BarClock`.
+- A click opens Crest's clock panel, 560 wide: DeckIsland's notice history over the calendar, 514 tall. Where the screen leaves the notices less than 120, the calendar shows alone (`fitClock`).
+- Notices: newest first, the app's icon (or its letter), name and short time ("Now", "5 min", the time, "Yesterday …", then the date), title and two lines of text. Hovering shows mute (the app's notices stay here only), hide (the app is no longer received) and delete; Clear all and the settings gear are in the header. Opening the panel marks them seen.
+- Calendar: Crest's month (212 wide, a dot per calendar, today in the accent, the picked day shaded), from last month to two ahead, and the agenda of the picked day and the next six busy days, with Join for meeting links. Without a connected calendar, the month still shows, with Add calendar.
+- DeckIsland differences: the calendars are DeckIsland's own (Settings → Connections), with its local events; 12-hour or 24-hour time follows Windows, not a setting of the bar. The newest 100 notices are drawn.
+
+## Step 22: weather
+
+- The bar's weather item is Crest's temperature face: the condition's icon and the temperature. Its other faces (icon, condition, hours, details, next days, sun) come with the Weather widget, Step 28.
+- A click opens Crest's Weather panel, 640 × 284: now over a sky like it (the place, the icon and temperature, the condition, feels-like and today's range, wind with its arrow, humidity, today's rain, sunrise and sunset), the next eight hours, and seven days with each day's low to high on the week's scale, coloured from cold to heat, and the rain.
+- DeckIsland differences: the readings, place and units are DeckIsland's own (Settings → Weather); the place opens those settings, as Crest's bar does. Crest's rain map is the notch's only and is left out.

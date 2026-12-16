@@ -19,12 +19,13 @@ internal sealed partial class DockReplacementBar
     private sealed class QuickRead
     {
         public bool? Wifi, Bluetooth;
-        public bool Airplane, Dnd, Saver, MicMuted, Hotspot;
+        public bool Airplane, Dnd, Saver, MicMuted, Hotspot, Nearby;
+        public bool? Night;
         public int? Brightness;
         public bool Read;
     }
 
-    private enum QuickPage { Main, Wifi, Bluetooth, Mixer }
+    private enum QuickPage { Main, Wifi, Bluetooth, Mixer, Project, Access }
 
     // Kept between opens, so the panel opens at the size the last one found while it reads again.
     private static readonly QuickRead Quick = new() { Wifi = false, Bluetooth = false };
@@ -66,6 +67,8 @@ internal sealed partial class DockReplacementBar
         Quick.Saver = QuickSystem.EnergySaverOn();
         Quick.MicMuted = Host.MicMuted;
         Quick.Hotspot = QuickSystem.HotspotOn();
+        Quick.Night = QuickSwitches.NightLightOn();
+        Quick.Nearby = QuickSwitches.NearbyOn();
         Quick.Brightness = await Task.Run(MonitorBrightness.Read);
         Quick.Read = true;
         if (Panel.OpenKey == "status") _quickRefresh?.Invoke();
@@ -76,6 +79,7 @@ internal sealed partial class DockReplacementBar
         QuickPage.Wifi => DockReplacementStatus.PageSize((_wifiNetworks?.Count ?? DockReplacementStatus.PageMaxRows) + (_wifiAsk is null ? 0 : 1)),
         QuickPage.Bluetooth => DockReplacementStatus.PageSize(_btDevices?.Count ?? 1),
         QuickPage.Mixer => DockReplacementStatus.PageSize(1 + AudioMixer.Apps().Count),
+        QuickPage.Project or QuickPage.Access => DockReplacementStatus.PageSize(4),
         // The chips' grid keeps 8 under its last row too.
         _ => Taller(DockReplacementStatus.QuickSize(Quick.Wifi is not null || Quick.Bluetooth is not null, Quick.Brightness is not null,
             _quickOutputs ? Math.Min(6, AudioMixer.Outputs().Count) * 40 + 14 : 0, Chips().Count), 8),
@@ -90,6 +94,8 @@ internal sealed partial class DockReplacementBar
         QuickPage.Wifi => WifiPage(),
         QuickPage.Bluetooth => BluetoothPage(),
         QuickPage.Mixer => MixerPage(),
+        QuickPage.Project => ProjectPage(),
+        QuickPage.Access => AccessPage(),
         _ => QuickMain(),
     };
 
@@ -203,15 +209,15 @@ internal sealed partial class DockReplacementBar
             DockQuickChip.Airplane => ("", "飞行模式", "Airplane mode", Quick.Airplane, () => Run(() => Task.FromResult(QuickSystem.SetAirplane(!Quick.Airplane)), "network-airplanemode")),
             DockQuickChip.Ethernet => ("", "以太网", "Ethernet", null, () => QuickSystem.OpenSettings("network-ethernet")),
             DockQuickChip.Mic => (Quick.MicMuted ? "" : "", "麦克风", "Microphone", Quick.MicMuted, () => Run(() => { Host.ToggleMicMute(); return Task.FromResult(true); }, "privacy-microphone")),
-            DockQuickChip.Cast => ("", "投屏", "Cast", null, () => QuickSystem.OpenSettings("project")),
-            // Windows keeps night light's state in an undocumented blob: the chip opens its page, as Crest's does when it cannot read it.
-            DockQuickChip.Night => ("", "夜间模式", "Night light", null, () => QuickSystem.OpenSettings("nightlight")),
-            DockQuickChip.Dnd => ("", "勿扰", "Do not disturb", Quick.Dnd, () => Run(() => Task.FromResult(QuickSystem.SetDoNotDisturb(!Quick.Dnd)), "notifications")),
-            DockQuickChip.Access => ("", "辅助功能", "Accessibility", null, () => QuickSystem.OpenSettings("easeofaccess")),
-            DockQuickChip.Hotspot => ("", "移动热点", "Mobile hotspot", Quick.Hotspot, () => Run(() => QuickSystem.SetHotspot(!Quick.Hotspot), "network-mobilehotspot")),
-            DockQuickChip.Captions => ("", "实时字幕", "Live captions", null, () => Run(() => Task.FromResult(StartLiveCaptions()), "easeofaccess-hearing")),
-            DockQuickChip.Nearby => ("", "就近共享", "Nearby sharing", null, () => QuickSystem.OpenSettings("crossdevice")),
-            _ => ("", "投影", "Project", null, QuickSystem.OpenProjection),
+            DockQuickChip.Cast => ("\uEC15", "投屏", "Cast", null, () => QuickSystem.OpenSettings("connectabledevices:devicediscovery")),
+            // Night light's state blob in the CloudStore (QuickSwitches); its page where that is missing.
+            DockQuickChip.Night => ("\uE708", "夜间模式", "Night light", Quick.Night, () => Run(() => Task.FromResult(QuickSwitches.SetNightLight(Quick.Night != true)), "nightlight")),
+            DockQuickChip.Dnd => ("\uE7ED", "勿扰", "Do not disturb", Quick.Dnd, () => Run(() => Task.FromResult(QuickSystem.SetDoNotDisturb(!Quick.Dnd)), "notifications")),
+            DockQuickChip.Access => ("\uE776", "辅助功能", "Accessibility", null, () => Go(QuickPage.Access)),
+            DockQuickChip.Hotspot => ("\uE704", "移动热点", "Mobile hotspot", Quick.Hotspot, () => Run(() => QuickSystem.SetHotspot(!Quick.Hotspot), "network-mobilehotspot")),
+            DockQuickChip.Captions => ("\uED1E", "实时字幕", "Live captions", QuickSwitches.Running("LiveCaptions"), () => Run(() => Task.FromResult(QuickSwitches.SetRunning("LiveCaptions", "LiveCaptions.exe", !QuickSwitches.Running("LiveCaptions"))), "easeofaccess-hearing")),
+            DockQuickChip.Nearby => ("\uE72D", "就近共享", "Nearby sharing", Quick.Nearby, () => Run(() => Task.FromResult(QuickSwitches.SetNearby(!Quick.Nearby)), "crossdevice")),
+            _ => ("\uEBC6", "投影", "Project", null, () => Go(QuickPage.Project)),
         };
         bool lit = on == true && Quick.Read;
         var row = new DockPanel { Margin = new Thickness(10, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, LastChildFill = true };
@@ -319,7 +325,7 @@ internal sealed partial class DockReplacementBar
         row.Children.Add(icon);
         if (n.Connected || _wifiOpen == n.Ssid && _wifiAsk != n.Ssid)
         {
-            var act = n.Connected ? Action(Loc.T("断开连接", "Disconnect"), DisconnectWifi) : Action(Loc.T("连接", "Connect"), () => JoinWifi(n, null));
+            var act = n.Connected ? PillButton(Loc.T("断开连接", "Disconnect"), DisconnectWifi) : PillButton(Loc.T("连接", "Connect"), () => JoinWifi(n, null), primary: true);
             DockPanel.SetDock(act, Dock.Right);
             row.Children.Add(act);
         }
@@ -332,20 +338,13 @@ internal sealed partial class DockReplacementBar
         row.Children.Add(words);
         var head = QuickButton(row, $"{n.Ssid}, {caption}", () => { _wifiOpen = _wifiOpen == n.Ssid ? null : n.Ssid; _wifiAsk = null; Panel.Swap(QuickSize(), QuickView(), quiet: true); });
         if (_wifiAsk != n.Ssid) return head;
-        var box = new PasswordBox { Height = 30, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(40, 0, 8, 0) };
-        AutomationProperties.SetName(box, Loc.T("网络安全密钥", "Network security key"));
-        var join = Action(Loc.T("连接", "Connect"), () => JoinWifi(n, box.Password));
+        var box = QuickPassword(Loc.T("网络安全密钥", "Network security key"));
+        var join = PillButton(Loc.T("连接", "Connect"), () => JoinWifi(n, box.Password), primary: true);
+        join.Margin = new Thickness(8, 0, 0, 0);
         box.KeyDown += (_, e) => { if (e.Key == Key.Enter) JoinWifi(n, box.Password); };
         DockPanel.SetDock(join, Dock.Right);
         box.Loaded += (_, _) => box.Focus();
-        return new StackPanel { Children = { head, new DockPanel { Height = 44, Children = { join, box } } } };
-
-        FrameworkElement Action(string text, Action click)
-        {
-            var b = QuickButton(QuickText(text, 12, FontWeights.SemiBold), text, click);
-            b.Padding = new Thickness(14, 0, 14, 0);
-            return new Border { Background = QuickTile, CornerRadius = new CornerRadius(14), Height = 28, VerticalAlignment = VerticalAlignment.Center, Child = b, ClipToBounds = true };
-        }
+        return new StackPanel { Children = { head, new DockPanel { Height = 44, Margin = new Thickness(40, 0, 6, 0), Children = { join, box } } } };
     }
     private async void JoinWifi(QuickSystem.WifiNetwork n, string? password)
     {
@@ -386,15 +385,102 @@ internal sealed partial class DockReplacementBar
         if (_quickPage == QuickPage.Wifi && Panel.OpenKey == "status") Panel.Swap(QuickSize(), QuickView(), quiet: true);
     }
 
+    private string? _btOpen;
+
     private FrameworkElement BluetoothPage()
     {
         bool on = Quick.Bluetooth == true;
         IEnumerable<FrameworkElement> rows = !on ? [Line(Loc.T("蓝牙已关闭", "Bluetooth is off"))]
             : _btDevices is null ? [Line(Loc.T("正在读取设备…", "Reading devices…"))]
             : _btDevices.Count == 0 ? [Line(Loc.T("没有已配对的设备", "No paired devices"))]
-            : _btDevices.Select(d => QuickListRow(d.Audio ? "" : d.Phone ? "" : "", d.Name,
-                d.Connected ? Loc.T("已连接", "Connected") : null, () => QuickSystem.OpenSettings("bluetooth"), selected: d.Connected));
+            : _btDevices.Select(BluetoothRow);
         return Page("蓝牙", "Bluetooth", RadioSwitch(on, RadioKind.Bluetooth, "bluetooth"), rows, "bluetooth");
+    }
+
+    // A device's row, as the Wi-Fi rows: Disconnect for a connected audio device, Connect for the one clicked. Windows connects other
+    // devices (mice, keyboards) by itself when they wake, so theirs opens Bluetooth settings.
+    private FrameworkElement BluetoothRow(QuickSystem.BluetoothItem d)
+    {
+        string caption = d.Connected ? Loc.T("已连接", "Connected") : Loc.T("已配对", "Paired");
+        var row = new DockPanel { Height = 40, Margin = new Thickness(6, 0, 6, 0) };
+        var icon = QuickGlyph(d.Audio ? "\uE7F6" : d.Phone ? "\uE8EA" : "\uE702", 16, d.Connected ? QuickAccent : QuickInk);
+        icon.Width = 24;
+        DockPanel.SetDock(icon, Dock.Left);
+        row.Children.Add(icon);
+        Button? act = d.Connected && d.Audio ? PillButton(Loc.T("断开连接", "Disconnect"), () => LinkBluetooth(d, false))
+            : _btOpen == d.Id && !d.Connected ? d.Audio ? PillButton(Loc.T("连接", "Connect"), () => LinkBluetooth(d, true), primary: true)
+                : PillButton(Loc.T("设置", "Settings"), () => QuickSystem.OpenSettings("bluetooth"))
+            : null;
+        if (act is not null) { DockPanel.SetDock(act, Dock.Right); row.Children.Add(act); }
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 8, 0) };
+        words.Children.Add(QuickText(d.Name, 13, FontWeights.SemiBold, trim: true));
+        words.Children.Add(QuickText(caption, 11, opacity: 0.6));
+        row.Children.Add(words);
+        return QuickButton(row, $"{d.Name}, {caption}", () => { _btOpen = _btOpen == d.Id ? null : d.Id; Panel.Swap(QuickSize(), QuickView(), quiet: true); });
+    }
+
+    private async void LinkBluetooth(QuickSystem.BluetoothItem d, bool connect)
+    {
+        _quickNote = connect ? Loc.T("正在连接…", "Connecting…") : "";
+        Panel.Swap(QuickSize(), QuickView(), quiet: true);
+        bool done = await Task.Run(() => BluetoothAudioLink.Connect(d.Address, connect));
+        _quickNote = done ? "" : connect ? Loc.T("无法连接，请确认设备已开启", "Couldn't connect; is the device on?") : Loc.T("没有成功", "That didn't work");
+        _btOpen = null;
+        // The link takes a moment to come up or go down.
+        await Task.Delay(connect ? 2500 : 800);
+        LoadBluetooth();
+    }
+
+    // Windows' Project choices, the current one marked, as Win+P.
+    private FrameworkElement ProjectPage()
+    {
+        var current = QuickSwitches.CurrentProjection();
+        (QuickSwitches.Projection To, string Zh, string En)[] choices =
+        [
+            (QuickSwitches.Projection.Internal, "仅电脑屏幕", "PC screen only"), (QuickSwitches.Projection.Clone, "复制", "Duplicate"),
+            (QuickSwitches.Projection.Extend, "扩展", "Extend"), (QuickSwitches.Projection.External, "仅第二屏幕", "Second screen only"),
+        ];
+        var rows = choices.Select(c => QuickListRow(current == c.To ? "\uE73E" : "\uE7F4", Loc.T(c.Zh, c.En), null, () =>
+        {
+            _quickNote = QuickSwitches.SetProjection(c.To) ? "" : Loc.T("没有第二个屏幕", "No second screen");
+            Panel.Swap(QuickSize(), QuickView(), quiet: true);
+        }, selected: current == c.To));
+        return Page("投影", "Project", null, rows, "display");
+    }
+
+    // Windows' accessibility tools, each a switch: on while its program runs (Sticky keys through the system's setting).
+    private FrameworkElement AccessPage()
+    {
+        (string Glyph, string Zh, string En, Func<bool> On, Func<bool, bool> Set)[] tools =
+        [
+            ("\uE71E", "放大镜", "Magnifier", () => QuickSwitches.Running("Magnify"), on => QuickSwitches.SetRunning("Magnify", "magnify.exe", on)),
+            ("\uE7F4", "讲述人", "Narrator", () => QuickSwitches.Running("Narrator"), on => QuickSwitches.SetRunning("Narrator", "narrator.exe", on)),
+            ("\uED1E", "实时字幕", "Live captions", () => QuickSwitches.Running("LiveCaptions"), on => QuickSwitches.SetRunning("LiveCaptions", "LiveCaptions.exe", on)),
+            ("\uE765", "粘滞键", "Sticky keys", QuickSwitches.StickyOn, QuickSwitches.SetSticky),
+        ];
+        var rows = tools.Select(tool =>
+        {
+            bool on = tool.On();
+            var row = new DockPanel { Height = 40, Margin = new Thickness(6, 0, 6, 0) };
+            var icon = QuickGlyph(tool.Glyph, 16, QuickInk);
+            icon.Width = 24;
+            DockPanel.SetDock(icon, Dock.Left);
+            row.Children.Add(icon);
+            var pill = PillButton(on ? Loc.T("开启", "On") : Loc.T("关闭", "Off"), () => { }, primary: on);
+            pill.IsHitTestVisible = false;
+            DockPanel.SetDock(pill, Dock.Right);
+            row.Children.Add(pill);
+            var name = QuickText(Loc.T(tool.Zh, tool.En), 13, FontWeights.SemiBold);
+            name.Margin = new Thickness(10, 0, 8, 0);
+            row.Children.Add(name);
+            return (FrameworkElement)QuickButton(row, Loc.T(tool.Zh, tool.En), async () =>
+            {
+                if (!tool.Set(!on)) QuickSystem.OpenSettings("easeofaccess");
+                await Task.Delay(700);
+                if (_quickPage == QuickPage.Access) Panel.Swap(QuickSize(), QuickView(), quiet: true);
+            }, pressed: on);
+        });
+        return Page("辅助功能", "Accessibility", null, rows, "easeofaccess");
     }
 
     private async void LoadBluetooth()

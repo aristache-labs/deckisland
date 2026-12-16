@@ -131,10 +131,10 @@ internal sealed partial class DockReplacementBar : Border
     {
         "start" => Slot("Windows Start", StartMark()),
         "apps" => SampleApps(),
-        "weather" => Pill("Weather, 54 degrees", Glyph("\uE753", 16 * _widgetFactor), Text("54°", 12 * _widgetFactor)),
+        "weather" => WeatherItem(),
         "tray" => TrayItem(),
         "status" => StatusItem(),
-        "clock" => Slot("Clock, December 16 at 5:18 PM", Clock(), width: (int)Math.Round(16 + 70 * _widgetFactor)),
+        "clock" => ClockItem(),
         "deckisland" => Slot("DeckIsland menu", Text("D", _icon * 0.75)),
         "sys:searchbox" => SearchBox(),
         // Every other widget, tool and Windows button: its icon, until its own face comes with its step.
@@ -174,14 +174,6 @@ internal sealed partial class DockReplacementBar : Border
             windows.Children.Add(pane);
         }
         return windows;
-    }
-
-    private StackPanel Clock()
-    {
-        var clock = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        clock.Children.Add(Text(_settings.ClockSeconds ? "5:18:42 PM" : "5:18 PM", 13 * _widgetFactor));
-        if (_settings.ClockDate) clock.Children.Add(Text("Wed, Dec 16", 11 * _widgetFactor));
-        return clock;
     }
 
     private FrameworkElement Pill(string name, params FrameworkElement[] parts)

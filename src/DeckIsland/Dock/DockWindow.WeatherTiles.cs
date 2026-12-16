@@ -57,7 +57,7 @@ internal sealed partial class DockWindow
         return new WeatherReading(new WeatherPoint(Loc.T("示例地点", "Example location"), 0, 0), 6, 3, true, days) { Hours = hours, WindSpeed = 6 };
     }
 
-    private static (Border Icon, Action<int?, bool> Update) StaticWeatherPicture(double size)
+    internal static (Border Icon, Action<int?, bool> Update) StaticWeatherPicture(double size)
     {
         var host = new Border { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
         string? previous = null;
