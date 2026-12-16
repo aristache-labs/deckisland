@@ -28,6 +28,15 @@ internal static class DockShell
     // Opens Start as the Windows key does.
     public static void OpenStart() { keybd_event(VkLeftWindows, 0, 0, 0); keybd_event(VkLeftWindows, 0, KeyUp, 0); }
 
+    private const byte VkX = 0x58;
+
+    // Windows' power-user menu, as Win+X opens it.
+    public static void OpenPowerMenu()
+    {
+        keybd_event(VkLeftWindows, 0, 0, 0); keybd_event(VkX, 0, 0, 0);
+        keybd_event(VkX, 0, KeyUp, 0); keybd_event(VkLeftWindows, 0, KeyUp, 0);
+    }
+
     // Minimizes every window, or brings them back, as the taskbar's corner does.
     public static void ToggleDesktop()
     {

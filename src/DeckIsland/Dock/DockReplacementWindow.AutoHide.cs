@@ -108,7 +108,7 @@ internal sealed partial class DockReplacementWindow
         bool own = other && ProcessOf(foreground) == Environment.ProcessId;
         bool fromBar = FromBarAtFirst(other ? foreground : IntPtr.Zero, pointer);
         bool sameApp = other && listed is { } app && ProcessOf(app) == ProcessOf(foreground);
-        bool held = DockAutoHide.Held(StartOpen(foreground), DockAutoHide.HoldsOther(other, sameApp, fromBar), own);
+        bool held = BrieflyHeld || DockAutoHide.Held(StartOpen(foreground), DockAutoHide.HoldsOther(other, sameApp, fromBar), own);
         // Its own menus, panels and a drag hold it as Crest's open menus do.
         bool open = Mouse.Captured is not null || PresentationSource.CurrentSources.OfType<HwndSource>()
             .Any(p => p.RootVisual?.GetType().Name == "PopupRoot" && IsWindowVisible(p.Handle));

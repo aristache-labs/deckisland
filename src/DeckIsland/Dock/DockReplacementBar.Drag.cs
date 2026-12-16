@@ -17,6 +17,26 @@ internal sealed partial class DockReplacementBar
     private const double TrashSize = 40, TrashGap = 12;
 
     private readonly Action<DockZones>? _edit;
+
+    // What the live bar does with its items and its empty space (DockReplacementWindow); the preview leaves them unset.
+    public event Action<string, FrameworkElement>? ItemClicked;
+    public event Action<string, FrameworkElement>? ItemMenu;
+    public event Action? EmptyMenu;
+    public event Action? EmptyDoubleClick;
+
+    // A right or double click beside the buttons: not on one of them.
+    private void WatchEmptySpace()
+    {
+        MouseRightButtonUp += (_, e) => { if (_dragging || OnButton(e.OriginalSource)) return; EmptyMenu?.Invoke(); e.Handled = true; };
+        MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2 && !OnButton(e.OriginalSource)) { EmptyDoubleClick?.Invoke(); e.Handled = true; } };
+    }
+
+    private static bool OnButton(object source)
+    {
+        for (var node = source as DependencyObject; node is not null; node = node is Visual ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node))
+            if (node is System.Windows.Controls.Primitives.ButtonBase) return true;
+        return false;
+    }
     private readonly List<(string Id, FrameworkElement Element)> _placed = [];
     private string? _pressed;
     private Point _pressedAt;
@@ -32,7 +52,8 @@ internal sealed partial class DockReplacementBar
         if (_edit is null || id is "apps" or "more") return;
         element.Focusable = true;
         element.FocusVisualStyle = null;
-        element.MouseLeftButtonDown += (_, e) =>
+        // Preview: the button handles the press itself, so the plain events never reach here.
+        element.PreviewMouseLeftButtonDown += (_, e) =>
         {
             _pressed = id;
             _pressedAt = e.GetPosition(_desktop);
@@ -52,15 +73,19 @@ internal sealed partial class DockReplacementBar
             }
             Track(id, at);
         };
-        element.MouseLeftButtonUp += (_, e) =>
+        element.PreviewMouseLeftButtonUp += (_, e) =>
         {
             if (_pressed != id) return;
             var at = e.GetPosition(_desktop);
             bool drop = _dragging && !_cancelled;
             element.ReleaseMouseCapture();
             if (drop) Drop(id, at);
+            bool click = !_dragging && !_cancelled;
             EndDrag();
+            if (click) ItemClicked?.Invoke(id, element);
+            e.Handled = true;
         };
+        element.MouseRightButtonUp += (_, e) => { if (_dragging) return; ItemMenu?.Invoke(id, element); e.Handled = true; };
         element.LostMouseCapture += (_, _) => { if (_dragging && !element.IsMouseCaptured) EndDrag(); };
         element.KeyDown += (_, e) =>
         {

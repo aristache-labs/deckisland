@@ -145,3 +145,7 @@ With Auto-hide on, the bar slides away (or fades, per Hide animation) 300 ms aft
 
 Show on all displays puts a bar on every screen, each with its own reserved strip and auto-hide; off, only the main screen has one. Screens connected, disconnected or changed (resolution, scaling, which is main) are followed at once. As in Crest, only the main screen's bar draws widgets and tool buttons; the others keep Start, the apps, the tray, status, the DeckIsland button and the Windows buttons, except the ones Windows keeps on its main taskbar (Windows widgets, input language, privacy, Recycle Bin, eject, mobile hotspot). Clock on every taskbar adds the clock to the others. Which apps each bar lists (Show apps on) comes with the apps in Step 13.
 
+## Start, the DeckIsland menu and empty space (Step 12)
+
+Start opens Windows' Start; right-clicked, Windows' Win+X menu. The DeckIsland button, a right click on any widget or on the bar beside the buttons opens DeckIsland's menu: Open DeckIsland, Task Manager, Settings…, Add widget…, Start with Windows, Auto-hide and Quit DeckIsland. A double click beside the buttons shows the desktop or opens Task Manager, per Double click on empty space. Each holds an auto-hiding bar up for a moment while Windows' surface comes to the front.
+

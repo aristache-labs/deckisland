@@ -28,6 +28,7 @@ internal sealed partial class DockReplacementBar : Border
         DockFit? was = null, int apps = 3, bool primary = true)
     {
         _primary = primary;
+        WatchEmptySpace();
         _edit = edit;
         _settings = settings;
         _desktop = desktop;

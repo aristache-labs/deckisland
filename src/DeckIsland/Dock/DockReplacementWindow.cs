@@ -144,6 +144,7 @@ internal sealed partial class DockReplacementWindow : Window
         var bar = new DockReplacementBar(Settings, _desktop, _scene, false,
             zones => _app.DockReplacement.Edit(s => s.Zones = zones, fromBar: true), _fit, apps: 0, primary: Primary);
         _fit = bar.Fit;
+        WireActions(bar);
         _desktop.Children.Add(bar);
     }
 
