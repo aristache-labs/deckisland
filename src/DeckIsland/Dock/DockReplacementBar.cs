@@ -26,9 +26,11 @@ internal sealed partial class DockReplacementBar : Border
 
     // `edit`, when given, lets the items be dragged along the bar and onto the trash; it receives the new zones (DockReplacementBar.Drag).
     public DockReplacementBar(DockReplacementSettings settings, Grid desktop, DockPreviewScene scene, bool highContrast, Action<DockZones>? edit = null,
-        DockFit? was = null, int apps = 3, bool primary = true, IReadOnlyList<DockBarApp>? realApps = null, IReadOnlyList<DockBarApp>? perWindow = null, DockBarTray? tray = null)
+        DockFit? was = null, int apps = 3, bool primary = true, IReadOnlyList<DockBarApp>? realApps = null, IReadOnlyList<DockBarApp>? perWindow = null, DockBarTray? tray = null,
+        DockStatusState? status = null)
     {
         _tray = tray;
+        _status = status;
         _realApps = realApps;
         _perWindow = perWindow;
         if (realApps is not null) apps = realApps.Count;
@@ -131,9 +133,7 @@ internal sealed partial class DockReplacementBar : Border
         "apps" => SampleApps(),
         "weather" => Pill("Weather, 54 degrees", Glyph("\uE753", 16 * _widgetFactor), Text("54°", 12 * _widgetFactor)),
         "tray" => TrayItem(),
-        "status" => Pill("System status, 64 percent battery",
-            Glyph("\uE701", _icon * 0.63), Glyph("\uE767", _icon * 0.58),
-            Glyph("\uE83E", _icon * 0.67, Brushes.LightGreen), Text(_settings.BatteryPercentage ? "64%" : "", _icon * 0.5)),
+        "status" => StatusItem(),
         "clock" => Slot("Clock, December 16 at 5:18 PM", Clock(), width: (int)Math.Round(16 + 70 * _widgetFactor)),
         "deckisland" => Slot("DeckIsland menu", Text("D", _icon * 0.75)),
         "sys:searchbox" => SearchBox(),

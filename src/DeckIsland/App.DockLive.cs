@@ -30,6 +30,7 @@ public partial class App
         SyncLiveDocks();
         SyncLiveDockKeys();
         ApplyDockTray();
+        ApplyDockStatus();
     }
 
     private void StopLiveDock()
@@ -37,6 +38,7 @@ public partial class App
         _liveDockKeys?.Dispose(); _liveDockKeys = null;
         foreach (var dock in _liveDocks.ToList()) dock.Close();
         _liveDocks.Clear();
+        ApplyDockStatus();
     }
 
     // Switching "Use the new Dock" swaps the Docks; any other change redraws the bars where they are.
@@ -49,6 +51,7 @@ public partial class App
         SyncLiveDocks();
         SyncLiveDockKeys();
         ApplyDockTray();
+        ApplyDockStatus();
         foreach (var dock in _liveDocks) dock.Apply();
     }
 

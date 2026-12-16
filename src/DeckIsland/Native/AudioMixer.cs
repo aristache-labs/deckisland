@@ -47,11 +47,16 @@ internal static class AudioMixer
                     try
                     {
                         using var process = Process.GetProcessById((int)session.GetProcessID);
-                        key = process.ProcessName;
-                        path = process.MainModule?.FileName;
-                        name = process.MainModule?.FileVersionInfo.FileDescription is { Length: > 0 } described ? described : process.ProcessName;
+                        key = name = process.ProcessName;
+                        // An elevated or protected app's file cannot be read: it keeps its process name.
+                        try
+                        {
+                            path = process.MainModule?.FileName;
+                            if (process.MainModule?.FileVersionInfo.FileDescription is { Length: > 0 } described) name = described;
+                        }
+                        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
                     }
-                    catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { continue; }
+                    catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { continue; }
                 }
                 if (!apps.ContainsKey(key)) apps[key] = new AppVolume(key, name, path, session.SimpleAudioVolume.Volume);
             }

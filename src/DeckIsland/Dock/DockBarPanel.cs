@@ -24,6 +24,7 @@ internal sealed class DockBarPanel
     private readonly ScaleTransform _grow = new();
     private readonly TranslateTransform _nudge = new();
     private (string Key, DockPanelAnchor Anchor)? _open;
+    private FrameworkElement? _from;
     // The press on the item it was open over closes it first (StaysOpen), before that item's click: the click must not open it again.
     private (string Key, DockPanelAnchor Anchor, DateTime At)? _justClosed;
     private static readonly TimeSpan ClickAfterClose = TimeSpan.FromMilliseconds(400);
@@ -74,6 +75,17 @@ internal sealed class DockBarPanel
         Show(key, from, anchor, size, content(), focus);
     }
 
+    /// <summary>The open panel shows <paramref name="content"/> at <paramref name="size"/> instead, over the same item (a Quick Settings page).</summary>
+    /// <param name="quiet">Without the fade: the same view with new values.</param>
+    public void Swap((double W, double H) size, FrameworkElement content, bool quiet = false)
+    {
+        if (_open is not { } open || _from is null || !_popup.IsOpen) return;
+        Show(open.Key, _from, open.Anchor, size, content, focus: false, animate: !quiet);
+    }
+
+    /// <summary>The key of what the panel shows, or null when closed.</summary>
+    public string? OpenKey => _popup.IsOpen ? _open?.Key : null;
+
     public void CloseNow() => _popup.IsOpen = false;
 
     public void Close()
@@ -89,9 +101,10 @@ internal sealed class DockBarPanel
     private DockPanelAnchor Anchor(FrameworkElement from) =>
         from.IsLoaded ? new(from.TranslatePoint(new Point(0, 0), _bar).X, from.ActualWidth) : new(0, 0);
 
-    private void Show(string key, FrameworkElement from, DockPanelAnchor anchor, (double W, double H) want, FrameworkElement content, bool focus)
+    private void Show(string key, FrameworkElement from, DockPanelAnchor anchor, (double W, double H) want, FrameworkElement content, bool focus, bool animate = true)
     {
         if (Window.GetWindow(_bar) is not { } window) return;
+        _from = from;
         var (_, bounds, _, scale) = WindowsHost.WindowScreen(window);
         // The screen and the bar in DIPs on the screen.
         double screenLeft = bounds.Left / scale, screenTop = bounds.Top / scale, screenW = bounds.Width / scale, screenH = bounds.Height / scale;
@@ -116,7 +129,7 @@ internal sealed class DockBarPanel
         bool moving = _popup.IsOpen;
         _open = (key, anchor);
         _popup.IsOpen = true;
-        Animate(moving);
+        if (animate) Animate(moving);
         if (focus) Focus(window);
     }
 

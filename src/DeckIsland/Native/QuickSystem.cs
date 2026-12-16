@@ -80,19 +80,29 @@ internal static class QuickSystem
     }
 
     // Joins a network Windows already knows (or an open one); a new secured network needs its password, given in Settings.
-    public static async Task<bool> ConnectWifi(string ssid)
+    public static async Task<bool> ConnectWifi(string ssid) => await JoinWifi(ssid) == WiFiConnectionStatus.Success;
+
+    /// <summary>Joins <paramref name="ssid"/>, with <paramref name="password"/> for a new secured network; InvalidCredential asks for one.</summary>
+    public static async Task<WiFiConnectionStatus> JoinWifi(string ssid, string? password = null)
     {
-        if (await WifiAdapter() is not { } adapter) return false;
+        if (await WifiAdapter() is not { } adapter) return WiFiConnectionStatus.AccessRevoked;
         try
         {
             var network = adapter.NetworkReport.AvailableNetworks.Where(net => net.Ssid == ssid).OrderByDescending(net => net.SignalBars).FirstOrDefault();
-            if (network is null) return false;
-            var result = await adapter.ConnectAsync(network, WiFiReconnectionKind.Automatic);
-            return result.ConnectionStatus == WiFiConnectionStatus.Success;
+            if (network is null) return WiFiConnectionStatus.NetworkNotAvailable;
+            var result = password is null
+                ? await adapter.ConnectAsync(network, WiFiReconnectionKind.Automatic)
+                : await adapter.ConnectAsync(network, WiFiReconnectionKind.Automatic, new Windows.Security.Credentials.PasswordCredential { Password = password });
+            return result.ConnectionStatus;
         }
-        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or InvalidOperationException) { return false; }
+        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or InvalidOperationException) { return WiFiConnectionStatus.UnspecifiedFailure; }
     }
 
+    public static async Task DisconnectWifi()
+    {
+        if (await WifiAdapter() is { } adapter)
+            try { adapter.Disconnect(); } catch (Exception ex) when (ex is COMException or InvalidOperationException) { }
+    }
     // --- Ethernet ---
 
     public static bool EthernetUp()

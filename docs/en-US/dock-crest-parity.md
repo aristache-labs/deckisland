@@ -269,3 +269,24 @@ Limits:
 - Progress and overlays need the notification area on the bar, as in Crest.
 - Explorer's own taskbar doesn't get them while DeckIsland's tray host runs.
 - Crest also reads the badges Store apps send through Windows' notification database (`wpndatabase.db`). That isn't done.
+
+## Step 20: status and Quick Settings
+
+The rules come from Crest's `statusModel.ts` and `panelModel.ts`, with its test values, in `DockReplacementStatus`. The network, the volume and the battery are read every two seconds while a bar runs, and at once when Windows says the network changed (`App.DockStatus`).
+
+- **Status item**: the network, the volume and the battery in one pill, 70 % of the bar's height, at the tray's icon size, 6 px apart (4 on Tiles, with no pill). A glyph with nothing to say is left out: no battery on a desktop PC, and none while the Battery widget is on the bar. Its name says all three for screen readers.
+- **Glyphs**: Wi-Fi in four steps, off, on but unlinked, the cable, or offline; the speaker muted, low (under 34), mid (under 67) or high; the battery charging, full (90), high (60), medium (30), low, or red under 10 % away from the charger. A charging battery is green, Energy saver yellow.
+- **Styles**: each glyph takes its own style from Settings → Dock: iPhone and Mac, Windows, Icons (Segoe Fluent) or Cells.
+- **Quick Settings** (a click on the item), 400 wide (Crest's is 360; widened so the chips' names fit), in the bar's shared panel:
+  - Wi-Fi and Bluetooth tiles, split as in Windows: the left part switches the radio, the chevron opens its page. A missing radio leaves its tile out.
+  - The volume: the speaker mutes, the slider sets the level, the chevron lists the outputs to choose from, and the mixer button opens each app's volume.
+  - The built-in screen's brightness, through WMI; left out where no screen answers.
+  - Chips, three to a row: Energy saver, Airplane mode, Ethernet (only while a cable carries the internet), Microphone, Cast, Night light, Do not disturb, Accessibility, then Windows' own beyond Crest: Mobile hotspot, Live captions, Nearby sharing and Project.
+  - A footer with what went wrong and More settings.
+- **Pages**: Wi-Fi lists the networks in range, the connected one first; a click opens a row's Connect, or Disconnect for the one in use; a new secured network asks its password in the row, as Crest's. Refresh scans again. Bluetooth lists the paired devices, connected first. The mixer lists the output itself, then each app with a sound session, System sounds included. While the panel is open the status is read every 300 ms, so the volume follows the keys.
+
+Limits:
+
+- Night light and Cast open their Settings pages: Windows has no API for night light's state.
+- A Bluetooth device's row opens Settings instead of connecting it.
+- The status is polled every two seconds rather than told by Windows' events.

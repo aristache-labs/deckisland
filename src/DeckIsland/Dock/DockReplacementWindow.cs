@@ -65,7 +65,8 @@ internal sealed partial class DockReplacementWindow : Window
         Closing += (_, _) => Stop();
         _app.DockTrayChanged += TrayChanged;
         _app.DockDecorChanged += DecorChanged;
-        Closed += (_, _) => { _app.DockTrayChanged -= TrayChanged; _app.DockDecorChanged -= DecorChanged; };
+        _app.DockStatusChanged += StatusChanged;
+        Closed += (_, _) => { _app.DockTrayChanged -= TrayChanged; _app.DockDecorChanged -= DecorChanged; _app.DockStatusChanged -= StatusChanged; };
     }
 
     // The tray's icons changed: the bar draws its tray again, unless an icon is being dragged or the panel shows them.
@@ -82,6 +83,9 @@ internal sealed partial class DockReplacementWindow : Window
     }
 
     private bool _trayStale;
+
+    // The network, volume or battery changed: the status item redraws in place (Step 20).
+    private void StatusChanged() => _bar?.UpdateStatus(_app.DockStatus);
 
     // The tray's icons for the bar, Windows' own volume, network and power icons left out (the bar's status item shows those).
     private DockBarTray? Tray()
@@ -184,7 +188,7 @@ internal sealed partial class DockReplacementWindow : Window
         var was = _desktop.Children.OfType<DockReplacementBar>().FirstOrDefault()?.AppPositions();
         _desktop.Children.Clear();
         var bar = new DockReplacementBar(Settings, _desktop, _scene, false,
-            zones => _app.DockReplacement.Edit(s => s.Zones = zones, fromBar: true), _fit, primary: Primary, realApps: _apps, perWindow: _perWindow, tray: Tray());
+            zones => _app.DockReplacement.Edit(s => s.Zones = zones, fromBar: true), _fit, primary: Primary, realApps: _apps, perWindow: _perWindow, tray: Tray(), status: _app.DockStatus);
         _fit = bar.Fit;
         WireActions(bar);
         WireApps(bar);
