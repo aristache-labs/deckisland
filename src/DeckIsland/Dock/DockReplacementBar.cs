@@ -6,7 +6,7 @@ using DeckIsland.Core;
 
 namespace DeckIsland;
 
-internal sealed class DockReplacementBar : Border
+internal sealed partial class DockReplacementBar : Border
 {
     private static readonly FontFamily Symbols = new("Segoe MDL2 Assets");
     private readonly int _icon;
@@ -21,8 +21,10 @@ internal sealed class DockReplacementBar : Border
     private readonly Brush _ink;
     private readonly Color _tint;
 
-    public DockReplacementBar(DockReplacementSettings settings, Grid desktop, DockPreviewScene scene, bool highContrast)
+    // `edit`, when given, lets the items be dragged along the bar and onto the trash; it receives the new zones (DockReplacementBar.Drag).
+    public DockReplacementBar(DockReplacementSettings settings, Grid desktop, DockPreviewScene scene, bool highContrast, Action<DockZones>? edit = null)
     {
+        _edit = edit;
         _settings = settings;
         _desktop = desktop;
         _scene = scene;
@@ -81,13 +83,14 @@ internal sealed class DockReplacementBar : Border
     private StackPanel Zone(IEnumerable<string> ids, bool padFirst = false, bool padLast = false)
     {
         var zone = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        var items = ids.Select(SampleItem).OfType<FrameworkElement>().ToArray();
-        for (int i = 0; i < items.Length; i++)
+        var drawn = ids.Select(id => (Id: id, Item: SampleItem(id))).Where(x => x.Item is not null).ToArray();
+        for (int i = 0; i < drawn.Length; i++)
         {
-            FrameworkElement item = items[i];
+            FrameworkElement item = drawn[i].Item!;
+
             // In Docked, the outer items extend their hit targets into what would be bar padding.
             int left = padFirst && i == 0 ? DockReplacementLayout.BarPadding : 0;
-            int right = padLast && i == items.Length - 1 ? DockReplacementLayout.BarPadding : 0;
+            int right = padLast && i == drawn.Length - 1 ? DockReplacementLayout.BarPadding : 0;
             if (left + right > 0) item = new Border
             {
                 Height = Height,
@@ -97,6 +100,7 @@ internal sealed class DockReplacementBar : Border
             };
             if (zone.Children.Count > 0) item.Margin = new Thickness(DockReplacementLayout.ItemGap, 0, 0, 0);
             zone.Children.Add(item);
+            Place(drawn[i].Id, item);
         }
         return zone;
     }
@@ -112,7 +116,8 @@ internal sealed class DockReplacementBar : Border
             Glyph("\uE83E", _icon * 0.67, Brushes.LightGreen), Text(_settings.BatteryPercentage ? "64%" : "", _icon * 0.5)),
         "clock" => Slot("Clock, December 16 at 5:18 PM", Clock(), width: (int)Math.Round(16 + 70 * _widgetFactor)),
         "deckisland" => Slot("DeckIsland menu", Text("D", _icon * 0.75)),
-        _ => null,
+        // Every other widget, tool and Windows button: its icon, until its own face comes with its step.
+        _ => Slot(DockItemInfo.Name(id), Glyph(DockItemInfo.Glyph(id), _icon * 0.75)),
     };
 
     private FrameworkElement StartMark() => StartMark(_settings.StartIcon, _icon, _ink);

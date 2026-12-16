@@ -12,9 +12,18 @@ internal static class DockReplacementPreview
 
     public static void Run()
     {
-        // A regular WPF window in its own application lifetime. It owns no settings store or shell services.
+        // A regular WPF window in its own application lifetime. It reads the saved Dock settings but never writes them, and owns no shell services.
         var application = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
-        application.Run(CreateWindow(new DockReplacementSettings()));
+        application.Run(CreateWindow(SavedSettings()));
+    }
+
+    // The Dock settings DeckIsland saved (App: %LOCALAPPDATA%\DeckIsland), read only: the preview's changes are never written.
+    // Crest's defaults when there are none or they cannot be read.
+    private static DockReplacementSettings SavedSettings()
+    {
+        var folder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland");
+        try { return new DockReplacementSettingsStore(folder).Load(); }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { return new(); }
     }
 
     public static void RunSettings(string directory)
@@ -61,7 +70,7 @@ internal static class DockReplacementPreview
         });
         heading.Children.Add(new TextBlock
         {
-            Text = "Resize the preview or adjust the taskbar appearance against a sample desktop.",
+            Text = "Your saved Dock settings on a sample desktop. Changes here are not saved.",
             Margin = new Thickness(0, 6, 0, 0),
         });
 
@@ -91,12 +100,12 @@ internal static class DockReplacementPreview
         };
         weather.Checked += (_, _) =>
         {
-            settings.Zones.Right.Insert(0, "weather");
+            settings.Zones = DockReplacementItems.Add(settings.Zones, "weather", DockZone.Right);
             DrawBar();
         };
         weather.Unchecked += (_, _) =>
         {
-            settings.Zones.Right.Remove("weather");
+            settings.Zones = DockReplacementItems.Remove(settings.Zones, "weather");
             DrawBar();
         };
         controls.Children.Add(weather);
@@ -146,7 +155,11 @@ internal static class DockReplacementPreview
             var scene = lightBackdrop ? lightScene : darkScene;
             desktop.Background = new ImageBrush(scene.Image) { Stretch = Stretch.Fill };
             desktop.Children.Clear();
-            desktop.Children.Add(new DockReplacementBar(settings, desktop, scene, highContrast));
+            desktop.Children.Add(new DockReplacementBar(settings, desktop, scene, highContrast, zones =>
+            {
+                settings.Zones = zones;
+                DrawBar();
+            }));
         }
 
         void AddToggle(string name, Action<bool> change)
