@@ -1,5 +1,7 @@
 # Crest taskbar parity checklist
 
+See the [migration plan](dock-crest-migration-plan.md) for the current roadmap, validation status and agreed scope.
+
 **Baseline** — Local Crest 1.4.4 at `C:\Personal\crest`. The source directory has no Git metadata. DeckIsland was inspected at `58adcc68` on `dev`. Use the recorded source and executable behavior for acceptance. The migration uses C#/WPF and DeckIsland branding. Crest source and bundled assets serve as references for independent implementation.
 
 | Baseline file in Crest | SHA-256 |
