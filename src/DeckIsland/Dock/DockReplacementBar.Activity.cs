@@ -151,7 +151,13 @@ internal sealed partial class DockReplacementBar
             for (int i = 0; i < 3; i++)
             {
                 var slot = new Grid { Width = 16 * K, Height = 16 * K };
-                if (i < apps.Count && Application.Current is App app && App.ScreenTimeIcon(app.Settings, apps[i].Key) is { } icon) slot.Children.Add(new Image { Source = icon });
+                if (i < apps.Count && Application.Current is App app && App.ScreenTimeIcon(app.Settings, apps[i].Key) is { } icon)
+                {
+                    // The icon is 64 px: a high-quality downscale to the slot, on whole pixels, not the default blurry one.
+                    var image = new Image { Source = icon, SnapsToDevicePixels = true, UseLayoutRounding = true };
+                    RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.Fant);
+                    slot.Children.Add(image);
+                }
                 slots.Children.Add(slot);
             }
             row.Children.Add(slots);
@@ -165,13 +171,15 @@ internal sealed partial class DockReplacementBar
     // 24 bars 2 wide at a step of 3, an hour without time a faint dash, the hour now full and the others lighter.
     private FrameworkElement HourBars(IReadOnlyList<int> hours, int now)
     {
-        var canvas = new Canvas { Width = A.HoursWidth, Height = 16, LayoutTransform = new ScaleTransform(K, K), VerticalAlignment = VerticalAlignment.Center };
+        var canvas = new Canvas { Width = A.HoursWidth, Height = 16, LayoutTransform = new ScaleTransform(K, K), VerticalAlignment = VerticalAlignment.Center, SnapsToDevicePixels = true };
+        // Hard edges on whole pixels: antialiased 2-wide bars at a scaled, fractional position blurred into uneven lines.
+        RenderOptions.SetEdgeMode(canvas, EdgeMode.Aliased);
         for (int i = 0; i < 24 && i < hours.Count; i++)
         {
             double h = A.BarHeight(hours[i]);
             canvas.Children.Add(h == 0
                 ? Placed(new Rectangle { Width = 2, Height = 1, Fill = _ink, Opacity = 0.18 }, i * 3, 14)
-                : Placed(new Rectangle { Width = 2, Height = h, RadiusX = 0.5, RadiusY = 0.5, Fill = _ink, Opacity = i == now ? 1 : 0.55 }, i * 3, 15 - h));
+                : Placed(new Rectangle { Width = 2, Height = h, Fill = _ink, Opacity = i == now ? 1 : 0.55 }, i * 3, 15 - h));
         }
         return canvas;
     }

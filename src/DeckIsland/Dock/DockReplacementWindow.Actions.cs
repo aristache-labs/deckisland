@@ -45,6 +45,7 @@ internal sealed partial class DockReplacementWindow
             else if (id == "github") { if (!bar.GithubClick(element)) _app.OpenSettingsPage(SettingsWindow.DockWidgetsPage); }
             else if (id == "wallpaper") bar.WallpaperClick();
             else if (id == "downloads") bar.ToggleShelf(element);
+            else if (id == "screentime") bar.ToggleScreenTime(element);
             else if (id == "keepawake") bar.SetAwake(!DeckIsland.Native.QuickSystem.KeepingAwake);
             else if (id == DockReplacementItems.WindowsPrefix + "searchbox") ToggleSearch(element);
             else if (id == DockReplacementItems.WindowsPrefix + "recent") OpenRecent(element);
