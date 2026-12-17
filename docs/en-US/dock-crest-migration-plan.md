@@ -642,7 +642,7 @@ Version card faces, launch animation and motion fixes are implemented. Validatio
 - [ ] Compare every settings section.
 - [x] Compare every widget variant. (Rendered from both apps; matching after the fixes in the parity doc.)
 - [x] Compare every panel. (Clock, Weather and Quick Settings; the panel takes the bar's colour. Differences in the parity doc.)
-- [ ] Compare every context menu. (Gaps filled for title, to-do, Recycle Bin, hotspot and stopwatch Show laps; Lap/Reset and a few labels still open — see the parity doc. Awaiting your check.)
+- [x] Compare every context menu. (Gaps filled for title, to-do, Recycle Bin, hotspot and stopwatch Show laps; Add widget… and Rename checked by you; Move to folder stays a submenu at your request, where Crest opens a second menu — see the parity doc.)
 - [ ] Compare animations.
 - [ ] Compare item placement.
 - [ ] Compare overflow behavior.
@@ -780,4 +780,4 @@ The migration is complete when:
 | 7 | 32 | Tool integrations |
 | 8 | 33–35 | Final parity, optimization and replacement |
 
-**Pending validation** — Steps 6, 7, 8 and 35.
+**Pending validation** — Steps 33 and 35.
