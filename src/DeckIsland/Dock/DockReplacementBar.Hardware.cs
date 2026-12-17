@@ -106,7 +106,8 @@ internal sealed partial class DockReplacementBar
                 return (row, words);
             case "line" when s.Cpu.OrDefault is { } cpu:
                 var ink2 = Level(H.OfShare(cpu.Usage * 100));
-                row.Children.Add(Dial("C", cpu.Usage * 100));
+                // The ring is only the CPU's mark here: its figure follows the line, as Crest's.
+                row.Children.Add(Dial("C", cpu.Usage * 100, figure: false));
                 row.Children.Add(Line(H.LinePoints([.. s.CpuHistory.TakeLast(H.SparkPoints).Select(v => (double?)(v * 100))], 100), ink2, null));
                 row.Children.Add(Small($"{Math.Round(cpu.Usage * 100)}%", 11, ink2, FontWeights.Medium, 30 * K));
                 foreach (var (letter, share) in parts.Where(p => p.Letter != "C")) row.Children.Add(Dial(letter, share));
@@ -119,6 +120,7 @@ internal sealed partial class DockReplacementBar
                 row.Children.Add(Line(H.LinePoints(down, max), netInk, H.LinePoints(up, max)));
                 row.Children.Add(Small("↓" + Rate(net.DownBytesPerSecond), 11, netInk, FontWeights.Medium));
                 row.Children.Add(Small("↑" + Rate(net.UpBytesPerSecond), 11, _ink, FontWeights.Medium));
+                foreach (var (letter, share) in parts) row.Children.Add(Dial(letter, share));
                 return (row, $"{Loc.T("下载", "Download")} {Rate(net.DownBytesPerSecond)}/s, {Loc.T("上传", "Upload")} {Rate(net.UpBytesPerSecond)}/s");
         }
         if (parts.Count == 0) return (null, null);
@@ -131,7 +133,7 @@ internal sealed partial class DockReplacementBar
         : (bytes / 1e3).ToString("0", CultureInfo.CurrentCulture) + "K";
 
     // A dial: its letter inside a ring filled to the share, the figure after it, in the level's colour.
-    private FrameworkElement Dial(string letter, double share)
+    private FrameworkElement Dial(string letter, double share, bool figure = true)
     {
         var ink = Level(H.OfShare(share));
         double d = 16 * K;
@@ -141,7 +143,7 @@ internal sealed partial class DockReplacementBar
         dial.Children.Add(Small(letter, 7.5, ink, FontWeights.Bold));
         var row = Row(3 * K);
         row.Children.Add(dial);
-        row.Children.Add(Small($"{Math.Round(share)}%", 11, ink, FontWeights.Medium, 28 * K));
+        if (figure) row.Children.Add(Small($"{Math.Round(share)}%", 11, ink, FontWeights.Medium, 28 * K));
         return row;
     }
 
@@ -381,7 +383,10 @@ internal sealed partial class DockReplacementBar
         var row = Row(3 * K);
         row.Children.Add(Line(showCpu ? H.TempPoints(_cpuTemps) : [], Level(level), showGpu ? H.TempPoints(_gpuTemps) : null));
         string Fig(double? v) => v is { } x ? $"{Math.Round(x)}°" : "-";
+        // Each reading is marked by its part's letter, as the dials' are.
+        if (showCpu) row.Children.Add(Small("C", 8, _ink, FontWeights.Bold, 6));
         if (showCpu) row.Children.Add(Small(Fig(cpu), 11, Level(cpu is { } c1 ? H.TempLevel(false, c1) : 0), FontWeights.Medium, 26 * K));
+        if (showGpu) row.Children.Add(Small("G", 8, _ink, FontWeights.Bold, 6));
         if (showGpu) row.Children.Add(Small(Fig(gpu), 11, Level(gpu is { } g1 ? H.TempLevel(true, g1) : 0), FontWeights.Medium, 26 * K));
         return (row, $"CPU {Fig(cpu)}, GPU {Fig(gpu)}");
     }

@@ -637,11 +637,11 @@ Compare each taskbar tool with Crest and confirm it opens and operates correctly
 
 Version card faces, launch animation and motion fixes are implemented. Validation on 2026-12-17 found that the standalone Dock preview crashed on startup and live glass sampled a generated scene; both are fixed (the preview runs, live glass captures the desktop behind the bar). Visual sign-off remains open.
 
-- [ ] Compare every taskbar shape.
+- [x] Compare every taskbar shape. (Floating, Docked, Capsule and Tiles match Crest's; see the parity doc.)
 - [ ] Compare every appearance mode.
 - [ ] Compare every settings section.
-- [ ] Compare every widget variant.
-- [ ] Compare every panel.
+- [x] Compare every widget variant. (Rendered from both apps; matching after the fixes in the parity doc.)
+- [x] Compare every panel. (Clock, Weather and Quick Settings; the panel takes the bar's colour. Differences in the parity doc.)
 - [ ] Compare every context menu.
 - [ ] Compare animations.
 - [ ] Compare item placement.

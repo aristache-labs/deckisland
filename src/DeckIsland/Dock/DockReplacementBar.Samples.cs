@@ -137,7 +137,7 @@ internal sealed partial class DockReplacementBar
         IReadOnlyList<double> Wave(double mid, double swing, double step) => [.. Enumerable.Range(0, 40).Select(i => Math.Max(0, mid + swing * Math.Sin(i * step)))];
         var cores = Enumerable.Range(0, 8).Select(i => new CoreSample(i, 0, default, i, 0.32, Reading<double>.Of(3200), 4800)).ToList();
         const ulong gb = 1UL << 30;
-        var storage = new StorageDrive(0, "NVMe", [new StorageVolume("C:\\", "Windows", 512 * gb, 214 * gb), new StorageVolume("D:\\", "Data", 1024 * gb, 140 * gb), new StorageVolume("E:\\", "Games", 128 * gb, 31 * gb)]);
+        var storage = new StorageDrive(0, "NVMe", [new StorageVolume("C:\\", "Windows", 512 * gb, 214 * gb), new StorageVolume("D:\\", "Data", 2048 * gb, 140 * gb), new StorageVolume("E:\\", "Games", 128 * gb, 31 * gb)]);
         var apps = new ProcessList(
             [new ProcessSample(1, "Code", 96, 1_600_000_000), new ProcessSample(2, "Chrome", 48, 2_100_000_000), new ProcessSample(3, "Spotify", 16, 420_000_000)],
             [new ProcessSample(2, "Chrome", 48, 2_100_000_000), new ProcessSample(1, "Code", 96, 1_600_000_000), new ProcessSample(4, "Teams", 8, 900_000_000)]);

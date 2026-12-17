@@ -32,12 +32,13 @@ internal sealed class DockBarPanel
     public bool IsOpen => _popup.IsOpen;
     public event Action? Closed;
 
-    public DockBarPanel(FrameworkElement bar, bool top, bool highContrast, Action? keysBack = null)
+    // The panel is the bar's own colour (black on the Island background, as Crest's), so the two read as one surface.
+    public DockBarPanel(FrameworkElement bar, bool top, bool highContrast, Color tint, Action? keysBack = null)
     {
         _bar = bar; _top = top; _highContrast = highContrast; _keysBack = keysBack;
         _surface = new Border
         {
-            Background = highContrast ? SystemColors.WindowBrush : new SolidColorBrush(Color.FromArgb(0xF2, 0x1C, 0x1C, 0x1E)),
+            Background = highContrast ? SystemColors.WindowBrush : new SolidColorBrush(Color.FromArgb(0xF2, tint.R, tint.G, tint.B)),
             BorderBrush = highContrast ? SystemColors.WindowTextBrush : new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
             BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(DockReplacementPanels.Radius),
             Padding = new Thickness(DockReplacementPanels.Pad),
