@@ -359,7 +359,18 @@ internal sealed partial class DockReplacementWindow
 
     private void Show(ContextMenu menu, FrameworkElement anchor)
     {
-        menu.PlacementTarget = anchor;
+        // Anchored to the bar window at the button's rect, not to the button: an app whose windows change when the bar takes
+        // focus (Snipping Tool) redraws the bar, and a menu on a removed button jumps to the middle of the screen.
+        if (Window.GetWindow(anchor) is { } bar && anchor.IsDescendantOf(bar))
+        {
+            menu.PlacementTarget = bar;
+            menu.PlacementRectangle = anchor.TransformToAncestor(bar).TransformBounds(new Rect(anchor.RenderSize));
+        }
+        else
+        {
+            menu.PlacementTarget = anchor;
+            menu.PlacementRectangle = Rect.Empty;
+        }
         menu.Placement = Settings.Edge == DockEdge.Top ? PlacementMode.Bottom : PlacementMode.Top;
         DockAppWindows.Focus(_handle);
         menu.IsOpen = true;

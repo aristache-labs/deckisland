@@ -180,6 +180,7 @@ internal sealed partial class DockReplacementWindow
             _menu.Items.Add(item);
         }
         _menu.PlacementTarget = anchor;
+        _menu.PlacementRectangle = Rect.Empty;
         _menu.Placement = Settings.Edge == DockEdge.Top ? PlacementMode.Bottom : PlacementMode.Top;
         DockAppWindows.Focus(_handle);
         _menu.IsOpen = true;

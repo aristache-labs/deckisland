@@ -32,7 +32,7 @@ public sealed partial class SettingsWindow
         rows.Add(DockSwitch(Loc.T("应用菜单中显示结束任务", "End task in the app menu"), d.EndTask, v => d.EndTask = v,
             Loc.T("立即结束应用，不保存。", "Ends the app at once, without saving.")));
         rows.Add(DockChoice(Loc.T("鼠标中键", "Middle click"), d.MiddleClick, v => d.MiddleClick = v, null,
-            m => m switch { DockMiddleClick.NewInstance => Loc.T("新窗口", "New instance"), DockMiddleClick.Close => Loc.T("关闭", "Close"), _ => Loc.T("无", "None") }));
+            m => m switch { DockMiddleClick.NewInstance => Loc.T("新窗口", "New instance"), DockMiddleClick.Close => Loc.T("关闭", "Close"), _ => Loc.T("无", "Nothing") }));
         rows.Add(DockSwitch(Loc.T("显示窗口数量", "Show the number of windows"), d.WindowCount, v => d.WindowCount = v));
         DockCard(rows);
     }

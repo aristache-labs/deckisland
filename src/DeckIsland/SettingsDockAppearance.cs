@@ -69,8 +69,8 @@ public sealed partial class SettingsWindow
     private FrameworkElement DockGlassRow(DockReplacementSettings d)
     {
         var row = (Grid)DockSegment(Loc.T("玻璃", "Glass"), d.Glass, v => d.Glass = v,
-            Loc.T("实时显示栏后面的内容，每秒最多 10 次。开启时，栏不会出现在截图、录屏和屏幕共享中。",
-                "Shows what is behind the taskbar, live, up to 10 times a second. While it is on, the taskbar is left out of screenshots, recordings and screen sharing."),
+            Loc.T("实时显示栏后面的内容，每秒最多 30 次。开启时，栏不会出现在截图、录屏和屏幕共享中。",
+                "Shows what is behind the taskbar, live, up to 30 times a second. While it is on, the taskbar is left out of screenshots, recordings and screen sharing."),
             g => g switch { DockBarGlass.Off => Loc.T("关", "Off"), DockBarGlass.Glass => Loc.T("玻璃", "Glass"), _ => "Liquid Glass +" }, 250, 3, rebuild: true);
         var labels = row.Children.OfType<StackPanel>().First();
         foreach (var note in new[]
