@@ -38,7 +38,8 @@ internal static class QuickSystem
     }
 
     // Null when there is no such radio.
-    public static async Task<bool?> RadioOn(RadioKind kind) => await RadioOf(kind) is { } radio ? radio.State == RadioState.On : null;
+    // A showcase shows both radios on, with its invented networks and devices (Core.Showcase).
+    public static async Task<bool?> RadioOn(RadioKind kind) => Core.Showcase.On ? true : await RadioOf(kind) is { } radio ? radio.State == RadioState.On : null;
 
     public static async Task<bool> SetRadio(RadioKind kind, bool on)
     {
@@ -62,6 +63,7 @@ internal static class QuickSystem
     // The networks in range, the connected one first, then by signal; one entry per name.
     public static async Task<List<WifiNetwork>> WifiNetworks(bool scan)
     {
+        if (Core.Showcase.On) return [.. Core.Showcase.WifiNetworks.Select(n => new WifiNetwork(n.Ssid, n.Secured, n.Bars, n.Ssid == Core.Showcase.Ssid))];
         if (await WifiAdapter() is not { } adapter) return [];
         try
         {
@@ -120,6 +122,7 @@ internal static class QuickSystem
 
     public static async Task<List<BluetoothItem>> BluetoothDevices()
     {
+        if (Core.Showcase.On) return [.. Core.Showcase.Bluetooth.Select((d, i) => new BluetoothItem("showcase:" + i, d.Name, d.Connected, d.Audio, d.Phone))];
         var items = new List<BluetoothItem>();
         try
         {

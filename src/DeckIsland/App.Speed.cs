@@ -31,7 +31,7 @@ public partial class App
     // The status line bridge of Claude Code (QUOTAS 5.2): its settings edit, backup and restore.
     private AgentSpeed.Core.Quota.ClaudeCliBridge? _speedBridge;
     internal AgentSpeed.Core.Quota.ClaudeCliBridge SpeedBridge => _speedBridge ??= Native.StatuslineHelperSetup.Create(
-        System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland"));
+        Core.Showcase.DataFolder);
 
     internal int SpeedFound(string sourceId) => _speedWatcher?.FoundSource(sourceId, sourceId switch
     {
@@ -97,13 +97,13 @@ public partial class App
         EnsureSpeedTraffic();
         // The helper copy stays current while the status line quota is on (the app may have been updated since).
         if (Settings.SpeedClaudeStatusLine) SpeedBridge.EnsureHelper();
-        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland");
+        var folder = Core.Showcase.DataFolder;
         _speedPrices ??= new global::AgentSpeed.Core.Pricing.PriceBook();
         _speedPriceSync ??= new global::AgentSpeed.Core.Network.PriceCatalogSync(Path.Combine(folder, "agent-speed-prices.json"), _speedPrices);
         _speedPriceSync.Load();
         try { _speedEstimator ??= new global::AgentSpeed.Core.Quota.Estimate.QuotaEstimator(folder, _speedPrices, global::AgentSpeed.Core.Quota.QuotaSignIn.Files()); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _speedEstimator = null; }
-        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland", "agent-speed-history.sqlite");
+        var path = Path.Combine(Core.Showcase.DataFolder, "agent-speed-history.sqlite");
         _speedHistory = new HistoryService(SpeedHistoryHub, SpeedHistoryConfiguration(), path, _speedPrices);
         if (_speedEstimator is { } estimator) _speedHistory.EstimateUpdated = estimator.HistoryUpdated;
         SpeedHistoryHub.RefreshHandler = () => _speedHistory?.Refresh();

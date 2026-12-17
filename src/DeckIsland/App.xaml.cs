@@ -96,7 +96,7 @@ public partial class App : Application
         EventManager.RegisterClassHandler(typeof(System.Windows.Controls.ContextMenu), System.Windows.Controls.ContextMenu.OpenedEvent,
             new RoutedEventHandler((sender, _) => PanelTheme.Text((System.Windows.Controls.ContextMenu)sender, ((System.Windows.Controls.ContextMenu)sender).PlacementTarget)));
         Resources[SystemParameters.VerticalScrollBarWidthKey] = 7.0;
-        var suffix = Environment.UserName;
+        var suffix = Showcase.InstanceTag + Environment.UserName;
         var eventName = "Local\\DeckIsland.Settings." + suffix;
         _mutex = new Mutex(true, "Local\\DeckIsland.Instance." + suffix, out var first);
         if (!first)
@@ -107,8 +107,9 @@ public partial class App : Application
         // Without a package id the process names itself for the taskbar; a package (if one is registered) would impose its own logo instead.
         if (!HasPackageIdentity()) SetCurrentProcessExplicitAppUserModelID("DeckIsland.Desktop");
         RecordCrashes();
-        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland");
+        var folder = Core.Showcase.DataFolder;
         Store = new SettingsStore(folder); Settings = Store.Load();
+        if (Showcase.On) SeedShowcase();
         ReturnFromRule(); Profiles.Keep(Settings);
         // Before anything is read: a reading left unanswered when the last run ended stops now (SensorGuard).
         SensorGuard.Start(folder);
@@ -122,7 +123,8 @@ public partial class App : Application
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += SystemThemeChanged;
         // The language a first start takes from Windows is kept, even if the display language changes later.
         if (Store.IsFirstStart) FlushSettings();
-        try
+        // A showcase leaves the user's startup entry alone.
+        if (!Showcase.On) try
         {
             Settings.LaunchAtStartup = StartupRegistration.IsEnabled();
             // When moving from the old EXE to an installed copy, keep an enabled startup entry at the new stable path.
@@ -158,7 +160,8 @@ public partial class App : Application
         Step(Notices.ApplySettings);
         Step(Mail.ApplySettings);
         Step(() => Agenda.Notices = Notices);
-        Step(InitializeScreenTime);
+        // A showcase shows its invented screen time (SeedShowcase) and counts none.
+        if (!Showcase.On) Step(InitializeScreenTime);
         Step(InitializeCalendar);
         Step(InitializeHud);
         Step(InitializeHotkeys);
@@ -197,7 +200,7 @@ public partial class App : Application
     private Action<object>? _recordCrash;
     private void RecordCrashes()
     {
-        var log = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland", "crash.log");
+        var log = Path.Combine(Core.Showcase.DataFolder, "crash.log");
         void Write(object error)
         {
             try

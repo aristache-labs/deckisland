@@ -69,7 +69,7 @@ internal sealed partial class DockReplacementBar
         Quick.Hotspot = QuickSystem.HotspotOn();
         Quick.Night = QuickSwitches.NightLightOn();
         Quick.Nearby = QuickSwitches.NearbyOn();
-        Quick.Brightness = await Task.Run(MonitorBrightness.Read);
+        Quick.Brightness = Showcase.On ? Showcase.Brightness : await Task.Run(MonitorBrightness.Read);
         Quick.Read = true;
         if (Panel.OpenKey == "status") _quickRefresh?.Invoke();
     }

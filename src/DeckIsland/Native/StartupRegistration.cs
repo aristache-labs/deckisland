@@ -15,6 +15,8 @@ internal static class StartupRegistration
     internal static bool IsEnabled(RegistryKey key) => key.GetValue("DeckIsland") is string value && value.Length > 0;
     public static void SetEnabled(bool enabled)
     {
+        // A showcase never touches the user's startup entry.
+        if (Showcase.On) return;
         using var key = Registry.CurrentUser.CreateSubKey(RunKey, true);
         SetEnabled(key, enabled, Environment.ProcessPath);
     }

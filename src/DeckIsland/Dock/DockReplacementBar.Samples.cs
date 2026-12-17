@@ -130,36 +130,12 @@ internal sealed partial class DockReplacementBar
 
     // ---- Sample readings ----
 
-    private static readonly MonitorSnapshot SampleMonitor = MakeMonitor();
+    // Shared with showcase mode (Core.Showcase), which shows the same readings on the live bar.
+    private static readonly MonitorSnapshot SampleMonitor = Showcase.SampleMonitor();
+    private static readonly IReadOnlyList<DeviceBattery> SampleDevices = Showcase.Devices;
 
-    private static MonitorSnapshot MakeMonitor()
-    {
-        IReadOnlyList<double> Wave(double mid, double swing, double step) => [.. Enumerable.Range(0, 40).Select(i => Math.Max(0, mid + swing * Math.Sin(i * step)))];
-        var cores = Enumerable.Range(0, 8).Select(i => new CoreSample(i, 0, default, i, 0.32, Reading<double>.Of(3200), 4800)).ToList();
-        const ulong gb = 1UL << 30;
-        var storage = new StorageDrive(0, "NVMe", [new StorageVolume("C:\\", "Windows", 512 * gb, 214 * gb), new StorageVolume("D:\\", "Data", 2048 * gb, 140 * gb), new StorageVolume("E:\\", "Games", 128 * gb, 31 * gb)]);
-        var apps = new ProcessList(
-            [new ProcessSample(1, "Code", 96, 1_600_000_000), new ProcessSample(2, "Chrome", 48, 2_100_000_000), new ProcessSample(3, "Spotify", 16, 420_000_000)],
-            [new ProcessSample(2, "Chrome", 48, 2_100_000_000), new ProcessSample(1, "Code", 96, 1_600_000_000), new ProcessSample(4, "Teams", 8, 900_000_000)]);
-        return new MonitorSnapshot(DateTimeOffset.Now, 8,
-            Reading<CpuSample>.Of(new CpuSample(cores, Reading<double>.Of(3200)) { Temperature = 54 }),
-            Reading<MemorySample>.Of(new MemorySample(16 * gb, (ulong)(9.6 * gb), 20 * gb, 32 * gb)),
-            Reading<NetworkSample>.Of(new NetworkSample(2.4e6, 3.1e5)),
-            Reading<GpuSample>.Of(new GpuSample(0.18, Reading<ulong>.Of(2 * gb)) { Temperature = 47 }),
-            Reading<ProcessList>.Of(apps))
-        {
-            CpuHistory = Wave(0.32, 0.12, 0.5), DownHistory = Wave(2e6, 1.2e6, 0.7), UpHistory = Wave(3e5, 2e5, 0.9),
-            Storage = [storage],
-            Battery = Reading<BatterySample>.Of(new BatterySample(76, BatteryState.Discharging, 1)),
-        };
-    }
-
-    private static readonly IReadOnlyList<DeviceBattery> SampleDevices =
-    [
-        new("mouse", "MX Master 3S", DeviceKind.Mouse, DeviceSource.Logitech, 64),
-        new("phones", "WH-1000XM5", DeviceKind.Headphones, DeviceSource.Sony, 18),
-        new("keys", "Keyboard", DeviceKind.Keyboard, DeviceSource.Bluetooth, 82),
-    ];
+    // Showcase mode draws the live bar's faces from the same samples where a reading would be private.
+    private bool Invented => _sample || Showcase.On;
 
     private static readonly MediaTrack SampleTrack = new()
     {
@@ -167,20 +143,7 @@ internal sealed partial class DockReplacementBar
         End = TimeSpan.FromSeconds(243), ReportedPosition = TimeSpan.FromSeconds(97), PositionAt = DateTimeOffset.UtcNow,
     };
 
-    private static WeatherReading MakeWeather()
-    {
-        var today = DateOnly.FromDateTime(DateTime.Now);
-        var days = Enumerable.Range(0, 5).Select(i => new WeatherDay(today.AddDays(i), new[] { 2, 1, 61, 3, 0 }[i], 21 + i % 3, 13 + i % 2, 20,
-            Sunrise: today.AddDays(i).ToDateTime(new TimeOnly(6, 42)), Sunset: today.AddDays(i).ToDateTime(new TimeOnly(19, 18)))).ToList();
-        var hour = DateTime.Today.AddHours(DateTime.Now.Hour);
-        return new WeatherReading(new WeatherPoint("Sample", 45.75, 21.23), 18, 2, true, days)
-        {
-            Hours = [.. Enumerable.Range(0, 6).Select(i => new WeatherHour(hour.AddHours(i), 18 + i % 3, new[] { 2, 1, 1, 3, 2, 2 }[i], true, 10))],
-            WindSpeed = 12, WindDirection = 240, FeelsLike = 17, Humidity = 58,
-        };
-    }
-
-    private static readonly WeatherReading SampleWeather = MakeWeather();
+    private static readonly WeatherReading SampleWeather = Showcase.Weather(new WeatherPoint("Sample", 45.75, 21.23));
     private WeatherReading? WeatherReadingNow => _sample ? SampleWeather : Host.CurrentWeather;
 
     private IReadOnlyList<CalendarEvent> EventsNow => _sample

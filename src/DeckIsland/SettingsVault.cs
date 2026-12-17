@@ -11,8 +11,7 @@ namespace DeckIsland;
 
 public partial class App
 {
-    internal VaultStore Vault { get; } = new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland", "vault.dat"));
+    internal VaultStore Vault { get; } = new(Path.Combine(Core.Showcase.DataFolder, "vault.dat"));
 
     private readonly VaultSession _vaultSession = new();
     private DispatcherTimer? _vaultExpiry;

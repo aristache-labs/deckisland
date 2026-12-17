@@ -23,6 +23,8 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        // Showcase mode: its own data folder and invented content, for README captures (Core.Showcase); its watchdog is told too.
+        Core.Showcase.On = args.Contains(Core.Showcase.Switch);
         if (args is [DockReplacementPreview.Switch]) { DockReplacementPreview.Run(); return; }
         if (args is ["--preview-dock-settings", var directory]) { DockReplacementPreview.RunSettings(directory); return; }
         if (args is ["--preview-usage-history", .. var preview]) { UsageHistoryWindow.Preview(preview); return; }
@@ -36,9 +38,9 @@ internal static class Program
         // The elevated instance the enhanced sensors page starts sets up or removes the sensor service and exits.
         if (args is [Native.SensorSetup.ElevatedSwitch, .. var sensors]) { Environment.ExitCode = Native.SensorSetup.RunElevated(sensors); return; }
         // DeckIsland Dock's watchdog: restores the Windows taskbar once the DeckIsland that hid it ends (DockTaskbar).
-        if (args is [Native.DockTaskbar.WatchdogLaunchSwitch, var launchPid]) { Environment.ExitCode = Native.DockTaskbar.LaunchWatchdog(launchPid); return; }
-        if (args is [Native.DockTaskbar.WatchdogSwitch, var watchedPid]) { Environment.ExitCode = Native.DockTaskbar.RunWatchdog(watchedPid); return; }
-        MigrateBrimDeckData();
+        if (args is [Native.DockTaskbar.WatchdogLaunchSwitch, var launchPid, ..]) { Environment.ExitCode = Native.DockTaskbar.LaunchWatchdog(launchPid); return; }
+        if (args is [Native.DockTaskbar.WatchdogSwitch, var watchedPid, ..]) { Environment.ExitCode = Native.DockTaskbar.RunWatchdog(watchedPid); return; }
+        if (!Core.Showcase.On) MigrateBrimDeckData();
         var app = new App();
         app.InitializeComponent();
         app.Run();

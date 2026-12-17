@@ -249,6 +249,19 @@ For how to use it and its settings, see [Clipboard and file transfer](docs/en-US
 - **Panels**: the tray, Quick Settings (Wi-Fi, Bluetooth, volume, brightness and toggles), and the clock with its calendar and notices.
 - **Widgets**: AI usage, Now Playing, weather, world clock, timers and stopwatch, to-do, notes, calendar, CPU and RAM, temperatures, disk, processes, Bluetooth batteries, screen time, GitHub, exchange rate, downloads, wallpapers, keep awake and more, each with several versions and a panel of its own. Tool buttons open the island on their page; Windows buttons open Task View, the desktop, the Recycle Bin, the hotspot and more.
 
+<img src="docs/en-US/images/taskbar-hero.png" width="100%" alt="The DeckIsland taskbar at the bottom of the screen and the island at the top">
+
+<table>
+  <tr><td align="center"><img src="docs/en-US/images/taskbar-magnify.gif" width="100%" alt="Icons growing under the pointer"><br>Magnification · <a href="docs/en-US/images/taskbar-magnify.mp4">MP4</a></td>
+      <td align="center"><img src="docs/en-US/images/taskbar-shapes.gif" width="100%" alt="The bar switching between Floating, Docked, Capsule and Tiles"><br>Shapes · <a href="docs/en-US/images/taskbar-shapes.mp4">MP4</a></td></tr>
+  <tr><td align="center"><img src="docs/en-US/images/taskbar-minimize.gif" width="100%" alt="A window shrinking into its button and growing back"><br>Window animation · <a href="docs/en-US/images/taskbar-minimize.mp4">MP4</a></td>
+      <td align="center"><img src="docs/en-US/images/taskbar-panels.gif" width="100%" alt="Quick Settings, calendar, weather, Now Playing and AI usage panels opening from the bar"><br>Panels · <a href="docs/en-US/images/taskbar-panels.mp4">MP4</a></td></tr>
+</table>
+
+<img src="docs/en-US/images/taskbar-panels.png" width="100%" alt="Taskbar panels: Quick Settings, calendar and notices, weather, Now Playing, AI usage, hardware, GitHub and the tray">
+
+<img src="docs/en-US/images/taskbar-settings.png" width="100%" alt="Taskbar settings: General, Items, Widgets and Appearance">
+
 ### Panel themes
 
 <img src="docs/en-US/images/themes.png" width="100%" alt="The Widgets page in each of the 20 built-in panel themes">

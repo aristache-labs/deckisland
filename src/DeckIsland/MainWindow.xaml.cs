@@ -1348,6 +1348,8 @@ public partial class MainWindow : Window
     }
     private Task<List<ProviderSnapshot>> LoadSnapshotsAsync(DateTime? historyStart, Action<IReadOnlyList<ProviderSnapshot>> progress)
     {
+        // A showcase reads no usage: its invented quotas stand in (Core.Showcase).
+        if (Showcase.On) return Task.FromResult(Showcase.Usage(DateTimeOffset.Now));
         var settings = _app.DataSettings();
         RefreshPrices();
         return Task.Run(() => _app.Usage.RefreshAsync(settings, _app.Lifetime.Token, historyStart, progress));

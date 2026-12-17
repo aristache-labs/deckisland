@@ -200,6 +200,22 @@ internal sealed class MediaSessions : IDisposable
     public string? Pinned => _pinned;
     public event Action? Changed;
 
+    // The showcase song's cover: a drawn sunset gradient, built from pixels so any thread can make it.
+    private static readonly Lazy<BitmapSource> ShowcaseCover = new(() =>
+    {
+        const int size = 256;
+        var pixels = new byte[size * size * 4];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                double t = (x + y) / (2.0 * size - 2);
+                int i = (y * size + x) * 4;
+                pixels[i] = (byte)(120 + 100 * t); pixels[i + 1] = (byte)(70 + 60 * (1 - t)); pixels[i + 2] = (byte)(250 - 90 * t); pixels[i + 3] = 255;
+            }
+        var bitmap = BitmapSource.Create(size, size, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, pixels, size * 4);
+        bitmap.Freeze();
+        return bitmap;
+    });
     public MediaSessions(Dispatcher dispatcher)
     {
         _dispatcher = dispatcher;
@@ -447,6 +463,8 @@ internal sealed class MediaSessions : IDisposable
                 string? connectionError = routes.FirstOrDefault(r => r.Id == current?.Id)?.Connection?.Error;
                 // The end of a restart changes nothing else once the player is back, yet the entries it disabled must return.
                 bool restarting = RestartingNetease;
+                // A showcase plays its invented song over whatever really plays (Core.Showcase).
+                if (Showcase.On) { current = Showcase.Track(DateTimeOffset.UtcNow); tracks = [current]; cover = ShowcaseCover.Value; }
                 bool changed = Error != connectionError || !Tracks.SequenceEqual(tracks) || Current != current || Cover != cover || _announcedPin != _pinned || _announcedRestarting != restarting;
                 _announcedPin = _pinned; _announcedRestarting = restarting;
                 Tracks = tracks; Current = current; Cover = cover;

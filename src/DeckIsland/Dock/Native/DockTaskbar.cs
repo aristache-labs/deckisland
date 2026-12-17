@@ -42,7 +42,7 @@ internal static class DockTaskbar
     [DllImport("user32.dll")] private static extern bool UnhookWinEvent(IntPtr hook);
     [DllImport("user32.dll")] private static extern IntPtr GetShellWindow();
 
-    private static string StatePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland", DockTaskbarState.FileName);
+    private static string StatePath => Path.Combine(Core.Showcase.DataFolder, DockTaskbarState.FileName);
     private static readonly object Gate = new();
     private static bool _completeActive, _watchdogStarted;
     private static IntPtr _showHook;
@@ -151,7 +151,10 @@ internal static class DockTaskbar
         if (Environment.ProcessPath is not { } exe) return false;
         try
         {
-            Process.Start(new ProcessStartInfo(exe) { ArgumentList = { mode, pid }, UseShellExecute = false, CreateNoWindow = true })?.Dispose();
+            var start = new ProcessStartInfo(exe) { ArgumentList = { mode, pid }, UseShellExecute = false, CreateNoWindow = true };
+            // A showcase's watchdog restores from the showcase's own state file.
+            if (Core.Showcase.On) start.ArgumentList.Add(Core.Showcase.Switch);
+            Process.Start(start)?.Dispose();
             return true;
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException) { return false; }

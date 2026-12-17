@@ -21,7 +21,7 @@ internal static class DockReplacementPreview
     // Crest's defaults when there are none or they cannot be read.
     private static DockReplacementSettings SavedSettings()
     {
-        var folder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland");
+        var folder = Core.Showcase.DataFolder;
         try { return new DockReplacementSettingsStore(folder).Load(); }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { return new(); }
     }

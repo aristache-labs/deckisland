@@ -177,6 +177,19 @@ DeckIsland 平时位于屏幕顶部中央，提供刘海（默认）、胶囊和
 - **面板**：托盘、快速设置（Wi-Fi、蓝牙、音量、亮度和开关），以及带日历和通知的时钟。
 - **小组件**：AI 用量、正在播放、天气、世界时钟、计时器和秒表、待办、便签、日历、CPU 和内存、温度、磁盘、进程、蓝牙电量、屏幕使用时间、GitHub、汇率、下载、壁纸、保持唤醒等，每个都有多种样式和自己的面板。工具按钮可打开灵动岛对应页面；Windows 按钮可打开任务视图、桌面、回收站、热点等。
 
+<img src="docs/en-US/images/taskbar-hero.png" width="100%" alt="The DeckIsland taskbar at the bottom of the screen and the island at the top">
+
+<table>
+  <tr><td align="center"><img src="docs/en-US/images/taskbar-magnify.gif" width="100%" alt="Icons growing under the pointer"><br>放大 · <a href="docs/en-US/images/taskbar-magnify.mp4">MP4</a></td>
+      <td align="center"><img src="docs/en-US/images/taskbar-shapes.gif" width="100%" alt="The bar switching between Floating, Docked, Capsule and Tiles"><br>形状 · <a href="docs/en-US/images/taskbar-shapes.mp4">MP4</a></td></tr>
+  <tr><td align="center"><img src="docs/en-US/images/taskbar-minimize.gif" width="100%" alt="A window shrinking into its button and growing back"><br>窗口动画 · <a href="docs/en-US/images/taskbar-minimize.mp4">MP4</a></td>
+      <td align="center"><img src="docs/en-US/images/taskbar-panels.gif" width="100%" alt="Quick Settings, calendar, weather, Now Playing and AI usage panels opening from the bar"><br>面板 · <a href="docs/en-US/images/taskbar-panels.mp4">MP4</a></td></tr>
+</table>
+
+<img src="docs/en-US/images/taskbar-panels.png" width="100%" alt="Taskbar panels: Quick Settings, calendar and notices, weather, Now Playing, AI usage, hardware, GitHub and the tray">
+
+<img src="docs/en-US/images/taskbar-settings.png" width="100%" alt="Taskbar settings: General, Items, Widgets and Appearance">
+
 ### 面板主题
 
 <img src="docs/zh-CN/images/themes.png" width="100%" alt="小组件页在全部 20 个内置面板主题下的样子">

@@ -64,12 +64,14 @@ public partial class App
 
     private static DockSoundState? ReadSound()
     {
+        if (Showcase.On) return new DockSoundState(Showcase.Volume, false);
         try { return new DockSoundState((int)Math.Round(AudioMixer.Level() * 100), AudioMixer.Muted()); }
         catch (Exception ex) when (ex is COMException or InvalidOperationException or NullReferenceException) { return null; }
     }
 
     private static async Task<DockNetState> ReadNetwork()
     {
+        if (Showcase.On) return new DockNetState(DockNetKind.Wireless, true, 4, Showcase.Ssid);
         bool? wifi = await QuickSystem.RadioOn(RadioKind.WiFi);
         try
         {

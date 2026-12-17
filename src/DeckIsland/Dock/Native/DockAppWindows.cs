@@ -58,7 +58,8 @@ internal static partial class DockAppWindows
             if (exe.Length == 0) continue;
             (exe, var appId) = WindowApp(window, pid, exe);
             string key = (appId is null ? exe : AppsFolder + appId).ToLowerInvariant();
-            found.Add(new DockWindowInfo(window, key, exe, Title(window), IsIconic(window), z, appId));
+            // A showcase names a window by its program, so no document or page title shows.
+            found.Add(new DockWindowInfo(window, key, exe, Core.Showcase.On ? Core.Showcase.WindowTitle(exe) : Title(window), IsIconic(window), z, appId));
         }
         return found;
     }
