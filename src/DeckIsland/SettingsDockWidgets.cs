@@ -64,6 +64,11 @@ public partial class SettingsWindow
                     Height = 44, CornerRadius = new CornerRadius(10), Background = UI.Brush("#1C1C1E"), Padding = new Thickness(12, 0, 12, 0),
                     Margin = new Thickness(30, 0, 0, 12), HorizontalAlignment = HorizontalAlignment.Left, Child = sample,
                 });
+            if (id == "unread")
+                foreach (var app in UnreadChoices(d))
+                    block.Children.Add(DockSwitch(app.Name, app.On, on => d.UnreadApps = UnreadPick(d.UnreadApps, app.Id, on),
+                        app.First ? Loc.T("最多三个。通知中心里还在的通知会被计数。", "Up to three. What is still in the notification centre counts.") : null, rebuild: true,
+                        enabled: app.On || d.UnreadApps.Count < MaxUnread));
             if (id == "clock")
                 block.Children.Add(DockSwitch(Loc.T("时钟显示秒数", "Show seconds"), d.ClockSeconds, v => d.ClockSeconds = v,
                     Loc.T("仅数字时钟。", "The digital clock only.")));
@@ -114,6 +119,25 @@ public partial class SettingsWindow
         row.Children.Add(action);
         return row;
     }
+
+    private const int MaxUnread = 3;
+    private const string WhatsAppId = "5319275a.whatsappdesktop_cv1g1gvanyjgm!app";
+
+    // The apps the Unread widget can count: WhatsApp first, then the apps the notification centre has shown, then picks no longer among
+    // them (by their id), once each (Crest's unreadChoices).
+    private List<(string Id, string Name, bool On, bool First)> UnreadChoices(DockReplacementSettings d)
+    {
+        var seen = new Dictionary<string, string>();
+        foreach (var n in _app.Notices.Hub.Notices)
+            if (n.AppId is { Length: > 0 } id && n.AppName.Trim() is { Length: > 0 } name) seen.TryAdd(id.ToLowerInvariant(), name.Trim());
+        var list = new List<(string, string)> { (WhatsAppId, seen.GetValueOrDefault(WhatsAppId, "WhatsApp")) };
+        list.AddRange(seen.Where(p => p.Key != WhatsAppId).OrderBy(p => p.Value, StringComparer.CurrentCultureIgnoreCase).Select(p => (p.Key, p.Value)));
+        list.AddRange(d.UnreadApps.Where(id => id != WhatsAppId && !seen.ContainsKey(id)).Select(id => (id, id)));
+        return [.. list.Select((app, i) => (app.Item1, app.Item2, d.UnreadApps.Contains(app.Item1), i == 0))];
+    }
+
+    private static List<string> UnreadPick(List<string> picks, string id, bool on)
+        => on ? picks.Where(x => x != id).Append(id).Take(MaxUnread).ToList() : picks.Where(x => x != id).ToList();
 
     // A widget's versions as a radio group: a card each, the saved one ringed in the accent; a click or the arrows pick.
     private FrameworkElement DockVersions(DockReplacementSettings d, string id)

@@ -21,6 +21,8 @@ internal sealed partial class DockReplacementBar
     private static DateTime? _awakeUntil;
     private static DispatcherTimer? _awakeTimer;
     private static EventHandler? _awakeEnd;
+    // The duration picked (minutes), null for until turned off; the menu checks it.
+    private static int? _awakeMinutes;
     private Brush Hex(string hex) { try { var b = (Brush)new BrushConverter().ConvertFromString(hex)!; b.Freeze(); return b; } catch (FormatException) { return _ink; } }
 
     private FrameworkElement ProductivityWidget(string id) => id switch
@@ -250,6 +252,7 @@ internal sealed partial class DockReplacementBar
     {
         _awakeTimer?.Stop();
         _awakeUntil = on && minutes is { } m ? DateTime.Now.AddMinutes(m) : null;
+        _awakeMinutes = on ? minutes : null;
         QuickSystem.SetKeepAwake(on);
         if (_awakeUntil is { } end)
         {
@@ -268,10 +271,9 @@ internal sealed partial class DockReplacementBar
     public (string Header, Action? Click)[] AwakeRows()
     {
         bool on = QuickSystem.KeepingAwake;
-        int? current = _awakeUntil is null ? null : (int)Math.Round((_awakeUntil.Value - DateTime.Now).TotalMinutes);
         string Mark(bool check, string text) => check ? "✓ " + text : text;
-        var rows = P.AwakeMinutes.Select(m => (Mark(false, m < 60 ? Loc.T($"{m} 分钟", $"{m} min") : Loc.T($"{m / 60} 小时", $"{m / 60} h")), (Action?)(() => SetAwake(true, m)))).ToList();
-        rows.Add((Mark(on && current is null, Loc.T("直到关闭", "Until turned off")), () => SetAwake(true)));
+        var rows = P.AwakeMinutes.Select(m => (Mark(on && _awakeMinutes == m, m < 60 ? Loc.T($"{m} 分钟", $"{m} min") : Loc.T($"{m / 60} 小时", $"{m / 60} h")), (Action?)(() => SetAwake(true, m)))).ToList();
+        rows.Add((Mark(on && _awakeMinutes is null, Loc.T("直到关闭", "Until turned off")), () => SetAwake(true)));
         if (on) rows.Add((Loc.T("关", "Off"), () => SetAwake(false)));
         return [.. rows];
     }
