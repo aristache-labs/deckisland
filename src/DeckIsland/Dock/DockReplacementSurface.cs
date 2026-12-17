@@ -16,6 +16,8 @@ internal sealed class DockPreviewScene
     private byte[]? _frame;
     private int _width, _height;
     public bool Live { get; }
+    // Where the bar's surface last sat in the window, so a bar drawn again starts its glass from there.
+    public Point Origin { get; set; }
     public bool Ready => !Live || _frame is not null;
     public event Action? Changed;
 
@@ -117,6 +119,30 @@ internal sealed class DockReplacementSurface(
 {
     private (int, int, double, double, double, DockBarGlass, DockBarShape, DockEdge, int, int) _mapKey;
     private double[]? _readX, _readY, _rim;
+    // Where the surface sits in the desktop, read after layout: inside OnRender, during the first arrange, the parents' offsets
+    // are not set yet and TranslatePoint answers (0, 0), so the glass read the strip above the bar.
+    // Starts where the last bar's surface was: a bar drawn again sits in the same place, so its first frame is right too.
+    private Point _origin = scene.Origin;
+    private bool _wired;
+
+    protected override void OnVisualParentChanged(DependencyObject oldParent)
+    {
+        base.OnVisualParentChanged(oldParent);
+        if (_wired) return;
+        _wired = true;
+        // Only while on screen: a bar that is drawn again drops its old surface, which must stop listening.
+        Loaded += (_, _) => LayoutUpdated += FollowOrigin;
+        Unloaded += (_, _) => LayoutUpdated -= FollowOrigin;
+    }
+
+    private void FollowOrigin(object? sender, EventArgs e)
+    {
+        if (!IsVisible || !IsDescendantOf(desktop)) return;
+        var origin = TranslatePoint(new Point(), desktop);
+        if (origin == _origin) return;
+        _origin = scene.Origin = origin;
+        InvalidateVisual();
+    }
 
     protected override void OnRender(DrawingContext dc)
     {
@@ -132,7 +158,7 @@ internal sealed class DockReplacementSurface(
         }
 
         bool refractive = glass == DockBarGlass.LiquidGlassPlus;
-        var origin = TranslatePoint(new Point(), desktop);
+        var origin = _origin;
         int width = Math.Min(720, (int)Math.Ceiling(bounds.Width));
         int height = (int)Math.Ceiling(bounds.Height);
         var pixels = new byte[width * height * 4];
