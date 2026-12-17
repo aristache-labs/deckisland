@@ -379,16 +379,32 @@ internal sealed partial class DockReplacementBar
         double? cpu = s?.Cpu.OrDefault?.Temperature, gpu = s?.Gpu.OrDefault?.Temperature;
         bool showCpu = cpu is not null || _cpuTemps.Any(v => v is not null), showGpu = gpu is not null || _gpuTemps.Any(v => v is not null);
         if (!showCpu && !showGpu) return (null, null);
-        int level = Math.Max(cpu is { } c ? H.TempLevel(false, c) : 0, gpu is { } g ? H.TempLevel(true, g) : 0);
-        var row = Row(3 * K);
-        row.Children.Add(Line(showCpu ? H.TempPoints(_cpuTemps) : [], Level(level), showGpu ? H.TempPoints(_gpuTemps) : null));
+        var row = Row(10 * K);
         string Fig(double? v) => v is { } x ? $"{Math.Round(x)}°" : "-";
-        // Each reading is marked by its part's letter, as the dials' are.
-        if (showCpu) row.Children.Add(Small("C", 8, _ink, FontWeights.Bold, 6));
-        if (showCpu) row.Children.Add(Small(Fig(cpu), 11, Level(cpu is { } c1 ? H.TempLevel(false, c1) : 0), FontWeights.Medium, 26 * K));
-        if (showGpu) row.Children.Add(Small("G", 8, _ink, FontWeights.Bold, 6));
-        if (showGpu) row.Children.Add(Small(Fig(gpu), 11, Level(gpu is { } g1 ? H.TempLevel(true, g1) : 0), FontWeights.Medium, 26 * K));
+        // Each reading is a thermometer and its figure, the part told by the order (CPU, then GPU) and the words; the thermometer warms with the reading.
+        void Reading(double? value, bool isGpu)
+        {
+            int level = value is { } v ? H.TempLevel(isGpu, v) : 0;
+            var mark = Thermometer(level == 0 ? Orange : Level(level));
+            var figure = Small(Fig(value), 14, Level(level), FontWeights.SemiBold);
+            row.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { mark, figure } });
+        }
+        if (showCpu) Reading(cpu, false);
+        if (showGpu) Reading(gpu, true);
         return (row, $"CPU {Fig(cpu)}, GPU {Fig(gpu)}");
+    }
+
+    private static readonly Brush Orange = UI.Brush("#FF8A3D");
+
+    // A thermometer: the stem outlined, the bulb and the mercury filled.
+    private FrameworkElement Thermometer(Brush ink)
+    {
+        var grid = new Grid { Width = 11 * K, Height = 17 * K, Margin = new Thickness(0, 0, 3 * K, 0), VerticalAlignment = VerticalAlignment.Center };
+        grid.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse("M5.5,1 A2,2 0 0 1 7.5,3 V10.4 A4,4 0 1 1 3.5,10.4 V3 A2,2 0 0 1 5.5,1 Z"), Stroke = ink, StrokeThickness = 1.4,
+            Stretch = Stretch.Fill, Width = 11 * K, Height = 17 * K });
+        grid.Children.Add(new System.Windows.Shapes.Ellipse { Width = 5.5 * K, Height = 5.5 * K, Fill = ink, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 2.2 * K) });
+        grid.Children.Add(new System.Windows.Shapes.Rectangle { Width = 1.6 * K, Height = 7 * K, Fill = ink, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 5 * K) });
+        return grid;
     }
 
     // ---- Device batteries ----

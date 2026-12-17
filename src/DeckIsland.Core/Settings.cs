@@ -553,6 +553,9 @@ public sealed class DeckSettings
     public string ClockCustomColor { get; set; } = ClockColors.DefaultCustom;
     public List<string> ClockGradient { get; set; } = [.. ClockColors.Sunset];
     public List<string> WorldClocks { get; set; } = [];
+    // The cities of the taskbar's Clocks panel and world widget: its own list, any number (the island keeps three in WorldClocks). Null until
+    // the panel changes it: it shows WorldClocks until then.
+    public List<string>? DockWorldCities { get; set; }
     public string CountdownTitle { get; set; } = "";
     public string CountdownDate { get; set; } = "";
     public List<TodoItem> TodoItems { get; set; } = [];
@@ -1371,6 +1374,7 @@ public sealed class DeckSettings
         copy.SensorIgnoredApps = [.. SensorIgnoredApps ?? []];
         copy.ClockGradient = [.. ClockGradient ?? [.. ClockColors.Sunset]];
         copy.WorldClocks = [.. WorldClocks ?? []];
+        copy.DockWorldCities = DockWorldCities is null ? null : [.. DockWorldCities];
         copy.TodoItems = [.. TodoItems ?? []];
         copy.ScreenTimeApps = new Dictionary<string, int>(ScreenTimeApps ?? [], StringComparer.OrdinalIgnoreCase);
         copy.ScreenTimeHours = [.. ScreenTimeHours ?? []];

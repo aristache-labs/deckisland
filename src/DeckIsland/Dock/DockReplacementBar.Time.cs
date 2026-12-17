@@ -23,9 +23,9 @@ internal sealed partial class DockReplacementBar
     private static bool IsTime(string id) => id is "progress" or "date" or "world" or "timer" or "stopwatch";
     private static bool H12 => CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('h');
     private static string Cap(string s) => s.Length == 0 ? s : char.ToUpper(s[0], CultureInfo.CurrentCulture) + s[1..];
-    private IReadOnlyList<TimeZoneInfo> Zones => _sample ? [.. SampleCities.Select(c => c.Zone)] : [.. Host.Settings.WorldClocks.Select(WorldClocks.Zone).OfType<TimeZoneInfo>()];
+    private IReadOnlyList<TimeZoneInfo> Zones => _sample ? [.. SampleCities.Select(c => c.Zone)] : [.. DockWorldList.Select(WorldClocks.Zone).OfType<TimeZoneInfo>()];
     private IReadOnlyList<(string City, TimeZoneInfo Zone)> Cities => _sample ? SampleCities :
-        [.. Host.Settings.WorldClocks.Select(c => (City: c, Zone: WorldClocks.Zone(c))).Where(c => c.Zone is not null).Select(c => (c.City, c.Zone!))];
+        [.. DockWorldList.Select(c => (City: c, Zone: WorldClocks.Zone(c))).Where(c => c.Zone is not null).Select(c => (c.City, c.Zone!))];
 
     // A widget redrawn at each minute (each second for the timer and the stopwatch), and on a weather or module change.
     private FrameworkElement TimeItem(string id, Func<(FrameworkElement? Body, string? Words)> face, bool seconds = false, Action<bool>? present = null)

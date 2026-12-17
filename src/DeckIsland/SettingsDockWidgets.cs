@@ -118,8 +118,8 @@ public partial class SettingsWindow
     // A widget's versions as a radio group: a card each, the saved one ringed in the accent; a click or the arrows pick.
     private FrameworkElement DockVersions(DockReplacementSettings d, string id)
     {
-        var choices = G.Choices(id, zones: _app.Settings.WorldClocks.Count > 0);
-        int chosen = G.Chosen(id, d.WidgetVariants, d.ClockDate, zones: _app.Settings.WorldClocks.Count > 0);
+        var choices = G.Choices(id, zones: (_app.Settings.DockWorldCities ?? _app.Settings.WorldClocks).Count > 0);
+        int chosen = G.Chosen(id, d.WidgetVariants, d.ClockDate, zones: (_app.Settings.DockWorldCities ?? _app.Settings.WorldClocks).Count > 0);
         var group = new WrapPanel { Margin = new Thickness(28, 0, 0, 12) };
         AutomationProperties.SetName(group, Loc.T($"{DockItemInfo.Name(id)}版本", $"{DockItemInfo.Name(id)} version"));
         void Pick(int i) => DockEdit(s =>
