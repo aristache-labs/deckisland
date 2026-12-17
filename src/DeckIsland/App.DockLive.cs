@@ -1,5 +1,7 @@
+using System.Runtime.CompilerServices;
 using DeckIsland.Core;
 using DeckIsland.Native;
+using ManagedShell.WindowsTray;
 
 namespace DeckIsland;
 
@@ -45,16 +47,26 @@ public partial class App
     {
         if (Exiting) return;
         if (_liveDocks.Count == 0) return;
-        // The shell ignores the strip a bar window asks for again once it gave it up (Auto-hide turned off): new windows take it.
         bool reserves = DockReplacementWindow.Reserves(DockReplacement.Settings);
-        if (reserves && _liveDocksReserved == false) { foreach (var dock in _liveDocks) dock.Close(); _liveDocks.Clear(); }
+        bool restoring = reserves && _liveDocksReserved == false;
+        if (restoring) { foreach (var dock in _liveDocks) dock.Close(); _liveDocks.Clear(); }
         _liveDocksReserved = reserves;
-        SyncLiveDocks();
+        // Explorer's Shell_TrayWnd must be first while the replacement AppBars register their strips.
+        var tray = restoring && DockTray is not null ? _trayService : null;
+        if (tray is not null) Suspend(tray);
+        try { SyncLiveDocks(); }
+        finally { if (tray is not null) Resume(tray); }
         SyncLiveDockKeys();
         ApplyDockTray();
         ApplyDockStatus();
         foreach (var dock in _liveDocks) dock.Apply();
     }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method)]
+    private static extern void Suspend(TrayService tray);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method)]
+    private static extern void Resume(TrayService tray);
 
     // Settings → Dock's warnings, read as the page is drawn.
     internal bool DockSlideBlocked => _liveDocks.Any(d => d.SlideBlocked);
