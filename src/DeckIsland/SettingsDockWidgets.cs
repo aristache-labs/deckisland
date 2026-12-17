@@ -51,6 +51,13 @@ public partial class SettingsWindow
             var block = new StackPanel();
             block.Children.Add(DockWidgetRow(d, id, null));
             if (G.HasVersions(id)) block.Children.Add(DockVersions(d, id));
+            // A widget with one look shows it once, on the bar's surface, with a sample.
+            else if (VersionSample(id, null) is { } sample)
+                block.Children.Add(new Border
+                {
+                    Height = 44, CornerRadius = new CornerRadius(10), Background = UI.Brush("#1C1C1E"), Padding = new Thickness(12, 0, 12, 0),
+                    Margin = new Thickness(30, 0, 0, 12), HorizontalAlignment = HorizontalAlignment.Left, Child = sample,
+                });
             if (id == "clock")
                 block.Children.Add(DockSwitch(Loc.T("时钟显示秒数", "Show seconds"), d.ClockSeconds, v => d.ClockSeconds = v,
                     Loc.T("仅数字时钟。", "The digital clock only.")));
@@ -154,6 +161,7 @@ public partial class SettingsWindow
     {
         "github" when variant == "overview" => DockGithubFaces.Overview(1240, 3, 18, Brushes.White, 1),
         "github" => DockGithubFaces.Today(7, 2, Brushes.White, 1, false),
+        "currency" => DockCurrencyFace.Build(DeckIsland.Core.DockReplacementCurrency.RateText(1.18354m, System.Globalization.CultureInfo.CurrentCulture), "GBP", "EUR", Brushes.White, 1),
         _ => null,
     } is { } face ? face.Also(f => { f.HorizontalAlignment = HorizontalAlignment.Center; f.VerticalAlignment = VerticalAlignment.Center; }) : null;
 

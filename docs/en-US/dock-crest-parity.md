@@ -373,3 +373,10 @@ Limits:
 - Settings → Dock → Widgets → GitHub holds the username and the overview's repository (a pasted github.com address works). Without a username the widget shows its icon dimmed and a click opens those settings; with one, a click opens the profile (or the repository).
 - Its two version cards on the Widgets page show a sample face (7 today; 1.2k stars, 3 pull requests, 18 issues), and the Overview draws GitHub's own star, pull request and issue glyphs.
 - DeckIsland differences: no token, so the page and the public API's hourly limit are all it uses. A page or API that can't be read leaves the icon dimmed, with the reason in its label. The page is parsed with DeckIsland's own code.
+
+## Step 31: Exchange rate (Crypto, Revenue and Cloudflare left out by request)
+
+- One unit's rate over its pair ("1.1835" over "GBP/EUR"), with five significant figures and as wide as its widest figures, so a new rate moves nothing.
+- The pair is the island's Converter's (its two currencies, else the base currency and USD), and the rates are DeckIsland's own, read once a day and again when the base changes. A click opens the Converter, where the pair is chosen.
+- Settings → Dock → Widgets shows its face with a sample under the widget, as Crest's page does.
+- DeckIsland differences: the rates come from DeckIsland's existing source (daily), not Crest's. Without rates yet the widget shows its icon dimmed.
