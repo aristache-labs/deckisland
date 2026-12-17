@@ -33,9 +33,9 @@ internal sealed partial class DockReplacementBar
         void Build() => host.Content = WorldBody(PanelTheme.Main);
         var tick = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
         // The times move on; not while a city is being searched for (the box would lose what is typed).
-        tick.Tick += (_, _) => { if (!_worldAdding) Build(); };
+        tick.Tick += (_, _) => { if (!_worldAdding) { if (_worldUpdate is { } update) update(); else Build(); } };
         host.Loaded += (_, _) => { tick.Start(); _worldRebuild = Build; };
-        host.Unloaded += (_, _) => { tick.Stop(); _worldRebuild = null; };
+        host.Unloaded += (_, _) => { tick.Stop(); _worldRebuild = null; _worldUpdate = null; };
         Build();
         return host;
     }
@@ -93,36 +93,79 @@ internal sealed partial class DockReplacementBar
         return $"UTC{(o < TimeSpan.Zero ? "-" : "+")}{Math.Abs(o.Hours)}{(o.Minutes != 0 ? ":" + Math.Abs(o.Minutes).ToString("00") : "")}";
     }
 
+    // The times move in place (the slider is being dragged, and a rebuild would drop it): every row and the slider's note read _worldShift.
+    private Action? _worldUpdate;
+
     private FrameworkElement WorldList(List<(string Name, string Sub, TimeZoneInfo Zone, bool Here)> places, PanelLook look)
     {
         var grid = new Grid();
         grid.RowDefinitions.Add(new RowDefinition());
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(34) });
         var list = new StackPanel();
-        var shift = TimeSpan.FromMinutes(_worldShift);
+        var updates = new List<Action>();
         for (int i = 0; i < places.Count; i++)
         {
             var (name, sub, zone, here) = places[i];
             int at = i;
-            var wall = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone) + shift;
-            bool day = wall.Hour is >= 6 and < 19;
             var row = new Grid { Height = 44 };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
             row.ColumnDefinitions.Add(new ColumnDefinition());
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
-            var sky = new TextBlock { Text = day ? "\uE706" : "\uE708", FontFamily = Symbols, FontSize = 16, Foreground = UI.Brush(day ? "#FFB020" : "#7C6CF2"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(76) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
+            var (picture, setPicture) = DockShared.StaticWeatherPicture(20);
+            var glyph = new TextBlock { FontFamily = Symbols, FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var degrees = UI.Centered("", 10.5, look.Tertiary);
+            var sky = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Children = { picture, glyph, degrees } };
             var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             var n = UI.Centered(name, 14, look.Primary, FontWeights.SemiBold); n.HorizontalAlignment = HorizontalAlignment.Left;
-            var s = UI.Centered(sub, 11.5, look.Tertiary); s.HorizontalAlignment = HorizontalAlignment.Left; s.TextTrimming = TextTrimming.CharacterEllipsis;
-            names.Children.Add(n); names.Children.Add(s);
+            var s2 = UI.Centered(sub, 11.5, look.Tertiary); s2.HorizontalAlignment = HorizontalAlignment.Left; s2.TextTrimming = TextTrimming.CharacterEllipsis;
+            names.Children.Add(n); names.Children.Add(s2);
             Grid.SetColumn(names, 1);
-            var diff = here ? null : UI.Centered(WorldDiff(zone), 11.5, look.Tertiary);
-            if (diff is not null) { diff.Margin = new Thickness(0, 0, 10, 0); Grid.SetColumn(diff, 2); row.Children.Add(diff); }
-            var time = UI.Centered(wall.ToString("t", CultureInfo.CurrentCulture), 16, _worldShift != 0 ? "#4C9AFF" : look.Primary, FontWeights.SemiBold);
-            time.HorizontalAlignment = HorizontalAlignment.Right; time.Margin = new Thickness(0, 0, 8, 0);
-            Grid.SetColumn(time, 3);
-            row.Children.Add(sky); row.Children.Add(names); row.Children.Add(time);
+            var dayWord = UI.Centered("", 11.5, look.Tertiary); dayWord.HorizontalAlignment = HorizontalAlignment.Left; Grid.SetColumn(dayWord, 2);
+            var diff = UI.Centered(here ? "" : WorldDiff(zone), 11.5, look.Tertiary); diff.HorizontalAlignment = HorizontalAlignment.Right; diff.Margin = new Thickness(0, 0, 8, 0); Grid.SetColumn(diff, 3);
+            var time = UI.Centered("", 16, look.Primary, FontWeights.SemiBold); time.HorizontalAlignment = HorizontalAlignment.Right; time.Margin = new Thickness(0, 0, 8, 0); Grid.SetColumn(time, 4);
+            row.Children.Add(sky); row.Children.Add(names); row.Children.Add(dayWord); row.Children.Add(diff); row.Children.Add(time);
+            updates.Add(() =>
+            {
+                var wall = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone) + TimeSpan.FromMinutes(_worldShift);
+                bool day = wall.Hour is >= 6 and < 19;
+                var reading = WorldReading(name, here);
+                if (reading is { } r)
+                {
+                    // The picture of the weather there; its temperature is the one now (the slider moves the clock, not the weather).
+                    setPicture(r.Code, _worldShift == 0 ? r.Daylight : day);
+                    picture.Visibility = Visibility.Visible; glyph.Visibility = Visibility.Collapsed;
+                    degrees.Text = DockReplacementWeather.Temp(r.Temperature, (Application.Current as App)?.Settings.Weather.Temperature ?? TemperatureUnit.Celsius);
+                }
+                else
+                {
+                    picture.Visibility = Visibility.Collapsed; glyph.Visibility = Visibility.Visible; degrees.Text = "";
+                    glyph.Text = day ? "\uE706" : "\uE708"; glyph.Foreground = UI.Brush(day ? "#FFB020" : "#7C6CF2");
+                }
+                time.Text = wall.ToString("t", CultureInfo.CurrentCulture);
+                time.Foreground = UI.Brush(_worldShift != 0 ? "#4C9AFF" : look.Primary);
+                var here0 = DateTime.Now.Date;
+                dayWord.Text = wall.Date > here0 ? Loc.T("明天", "tomorrow") : wall.Date < here0 ? Loc.T("昨天", "yesterday") : "";
+            });
+            // Up, down and delete over the day and the difference while the pointer is on a city (not on Here).
+            if (!here)
+            {
+                void Shift(int by) => WorldSettings(c =>
+                {
+                    int i = c.IndexOf(name), j = i + by;
+                    if (i < 0 || j < 0 || j >= c.Count) return;
+                    (c[i], c[j]) = (c[j], c[i]);
+                    _worldChosen = at + by;
+                });
+                var tools = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 8, 0) };
+                tools.Children.Add(GithubKey("\uE70E", Loc.T("上移", "Move up"), look, () => Shift(-1)));
+                tools.Children.Add(GithubKey("\uE70D", Loc.T("下移", "Move down"), look, () => Shift(1)));
+                tools.Children.Add(GithubKey("\uE711", Loc.T("移除", "Remove"), look, () => { WorldSettings(c => c.Remove(name)); _worldChosen = 0; }));
+                Grid.SetColumn(tools, 2); Grid.SetColumnSpan(tools, 2); row.Children.Add(tools);
+                row.MouseEnter += (_, _) => { tools.Visibility = Visibility.Visible; dayWord.Visibility = diff.Visibility = Visibility.Collapsed; };
+                row.MouseLeave += (_, _) => { tools.Visibility = Visibility.Collapsed; dayWord.Visibility = diff.Visibility = Visibility.Visible; };
+            }
             var card = new Border { Child = row, CornerRadius = new CornerRadius(10), Background = at == _worldChosen ? UI.Brush("#1FFFFFFF") : Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand };
             card.MouseLeftButtonUp += (_, _) => { _worldChosen = at; WorldRefresh(); };
             card.MouseRightButtonUp += (_, e) =>
@@ -136,22 +179,23 @@ internal sealed partial class DockReplacementBar
             list.Children.Add(card);
         }
         grid.Children.Add(list);
-        var slider = WorldSlider(look);
+        var slider = WorldSlider(look, out var noteUpdate);
         Grid.SetRow(slider, 1); grid.Children.Add(slider);
+        _worldUpdate = () => { foreach (var u in updates) u(); noteUpdate(); };
+        _worldUpdate();
         return grid;
     }
 
     private static string WorldDiff(TimeZoneInfo zone)
     {
         var d = zone.GetUtcOffset(DateTime.UtcNow) - TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow);
-        if (d == TimeSpan.Zero) return "";
         string sign = d < TimeSpan.Zero ? "-" : "+";
         d = d.Duration();
         return $"{sign}{(d.Minutes == 0 ? $"{(int)d.TotalHours} h" : $"{(int)d.TotalHours} h {d.Minutes} min")}";
     }
 
-    // The slider under the list: the middle is now; a step is half an hour, twelve hours each way.
-    private FrameworkElement WorldSlider(PanelLook look)
+    // The slider under the list: the middle is now; a step is half an hour, twelve hours each way. Moving it changes only the times (_worldUpdate).
+    private FrameworkElement WorldSlider(PanelLook look, out Action noteUpdate)
     {
         var row = new Grid { Margin = new Thickness(2, 0, 0, 0) };
         row.ColumnDefinitions.Add(new ColumnDefinition());
@@ -161,33 +205,39 @@ internal sealed partial class DockReplacementBar
         var fill = new Border { Height = 3, CornerRadius = new CornerRadius(2), Background = UI.Brush(look.Secondary), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
         var thumb = new Ellipse { Width = 14, Height = 14, Fill = Brushes.White, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
         track.Children.Add(rail); track.Children.Add(fill); track.Children.Add(thumb);
-        double Fraction() => (_worldShift + 720) / 1440d;
         void Place()
         {
-            double room = Math.Max(0, track.ActualWidth - 14);
-            thumb.Margin = new Thickness(room * Fraction(), 0, 0, 0);
-            fill.Width = 7 + room * Fraction();
+            double room = Math.Max(0, track.ActualWidth - 14), f = (_worldShift + 720) / 1440d;
+            thumb.Margin = new Thickness(room * f, 0, 0, 0);
+            fill.Width = 7 + room * f;
         }
         track.SizeChanged += (_, _) => Place();
         track.Loaded += (_, _) => Place();
+
+        var note = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        var noteText = UI.Centered("", 12, look.Secondary);
+        var reset = GithubKey("\uE777", Loc.T("回到现在", "Back to now"), look, () => { _worldShift = 0; Place(); _worldUpdate?.Invoke(); });
+        note.Children.Add(noteText); note.Children.Add(reset);
+        noteUpdate = () =>
+        {
+            noteText.Text = _worldShift == 0 ? Loc.T("现在", "Now") : $"{(_worldShift < 0 ? "-" : "+")}{Math.Abs(_worldShift) / 60} h{(Math.Abs(_worldShift) % 60 != 0 ? $" {Math.Abs(_worldShift) % 60} min" : "")}";
+            reset.Visibility = _worldShift == 0 ? Visibility.Collapsed : Visibility.Visible;
+            Place();
+        };
+
         void Move(System.Windows.Input.MouseEventArgs e)
         {
             double f = Math.Clamp((e.GetPosition(track).X - 7) / Math.Max(1, track.ActualWidth - 14), 0, 1);
             int value = (int)(Math.Round((f * 1440 - 720) / WorldStep) * WorldStep);
             if (Math.Abs(value) < WorldStep) value = 0;
             if (value == _worldShift) return;
-            _worldShift = value; Place(); WorldRefresh();
+            _worldShift = value; _worldUpdate?.Invoke();
         }
         bool down = false;
-        track.MouseLeftButtonDown += (_, e) => { down = true; track.CaptureMouse(); Move(e); };
+        track.MouseLeftButtonDown += (_, e) => { down = true; track.CaptureMouse(); Move(e); e.Handled = true; };
         track.MouseMove += (_, e) => { if (down) Move(e); };
         track.MouseLeftButtonUp += (_, _) => { down = false; track.ReleaseMouseCapture(); };
         row.Children.Add(track);
-
-        var note = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        string text = _worldShift == 0 ? Loc.T("现在", "Now") : $"{(_worldShift < 0 ? "-" : "+")}{Math.Abs(_worldShift) / 60} h{(Math.Abs(_worldShift) % 60 != 0 ? $" {Math.Abs(_worldShift) % 60} min" : "")}";
-        note.Children.Add(UI.Centered(text, 12, look.Secondary));
-        if (_worldShift != 0) { var reset = GithubKey("\uE777", Loc.T("回到现在", "Back to now"), look, () => { _worldShift = 0; WorldRefresh(); }); note.Children.Add(reset); }
         Grid.SetColumn(note, 1); row.Children.Add(note);
         return row;
     }
@@ -247,7 +297,8 @@ internal sealed partial class DockReplacementBar
         head.Children.Add(new TextBlock { Text = "\uE81D", FontFamily = Symbols, FontSize = 11, Foreground = UI.Brush(look.Tertiary), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
         head.Children.Add(UI.Centered(place.Here ? (Host.CurrentWeather?.Place?.Name ?? place.Name) : place.Name, 14, look.Primary, FontWeights.SemiBold));
         stack.Children.Add(head);
-        string Time(DateTime utc) => utc.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
+        string Time(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(utc, place.Zone).ToString("t", CultureInfo.CurrentCulture);
+        var point = WorldReading(place.Name, place.Here)?.Place;
         FrameworkElement Pair(string label, string value)
         {
             var p = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
@@ -255,7 +306,7 @@ internal sealed partial class DockReplacementBar
             p.Children.Add(UI.Centered(value, 13, look.Primary, FontWeights.SemiBold).Also(t => t.HorizontalAlignment = HorizontalAlignment.Left));
             return p;
         }
-        if (place.Here && Host.CurrentWeather?.Place is { } at && SunMoon.Sun(DateOnly.FromDateTime(DateTime.Now), at.Latitude, at.Longitude) is { } sun)
+        if (point is { } at && SunMoon.Sun(DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, place.Zone)), at.Latitude, at.Longitude) is { } sun)
         {
             var two = new Grid { Margin = new Thickness(0) };
             two.ColumnDefinitions.Add(new ColumnDefinition()); two.ColumnDefinitions.Add(new ColumnDefinition());

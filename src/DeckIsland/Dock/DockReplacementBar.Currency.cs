@@ -36,8 +36,6 @@ internal sealed partial class DockReplacementBar
         return (DockCurrencyFace.Build(text, from, to, _ink, K), $"1 {from} = {text} {to}");
     }
 
-    /// <summary>The island's Converter, where the pair is chosen.</summary>
-    public void CurrencyClick() => Host.Deck?.OpenFromHotkey(DeckPage.Converter, byKey: false);
 }
 
 internal static class DockCurrencyFace
