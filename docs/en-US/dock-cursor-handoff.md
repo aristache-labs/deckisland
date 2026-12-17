@@ -22,24 +22,23 @@ You are continuing a migration in `C:\Personal\deckisland` (C#/WPF, branch `dev`
 
 ## State
 - Steps 1-32 are validated by the user (Step 30 is GitHub only, Step 31 is Exchange rate only; the other widgets of those steps were dropped at the user's request).
-- Step 33 (visual parity review) is partly done and NOT validated. Done and recorded in the docs: the four bar shapes, every widget face (68 compared), the clock, Weather and Quick Settings panels, live glass (off the UI thread, at least 30 fps while the picture changes, about 4 looks a second when still, no redraw when unchanged), the preview crash fix, panels taking the bar's colour.
+- Step 33 (visual parity review) is NOT validated. All six review items (context menus, settings sections, appearance modes, animations, overflow, accessibility and localization) were compared in code and their fixes are recorded in `dock-crest-parity.md`, "Step 33: Parity review fixes". Also done: the four bar shapes, every widget face, the clock, Weather and Quick Settings panels, live glass, the preview crash fix, panels taking the bar's colour, Crest's springs for magnify, auto-hide, panels, genie and reorder, and the panel switch animation.
 - Step 34 (performance and reliability) was skipped at the user's request.
-- Step 35 (remove the legacy Dock) is implemented and awaiting validation. Steps 6, 7 and 8 are validated.
-- Everything above is uncommitted in the working tree.
+- Step 35 (remove the legacy Dock) is implemented and awaiting validation.
+- Everything above is committed on `dev`.
 
 ## Still to do (Step 33)
-Compare with Crest and fix or record, in this order:
-1. Context menus (the bar's right-click, the menus of apps, widgets, tray icons, Start, the "D" menu).
-2. Settings sections: Settings -> Dock -> General, Items, Widgets, Apps and windows, Appearance, against Crest's Taskbar settings.
-3. Appearance modes: backgrounds, transparency, Glass, Liquid Glass +, Start icons, running-app marks.
-4. Animations: hover, magnification, reorder, auto-hide, panel open and close, the genie animations.
-5. Overflow and fitting behaviour with many items or a narrow bar.
-6. Accessibility (keyboard, names, high contrast, reduced motion) and localization (long labels, Chinese strings).
+1. Compare on screen, side by side with Crest: settings sections, appearance modes, animations, overflow and fitting. They were compared in code only.
+2. Walk the bar and its panels with a screen reader; check long Chinese labels on a narrow bar.
+3. Widgets: keyboard labels, contrast, long translations and stable widths while values refresh.
+4. Fix or record what those checks find, then ask the user to sign off Step 33.
 
 Known differences accepted for now, which can be revisited:
 - Quick Settings draws volume and brightness as a track with a thumb, where Crest draws filled pills with the value beside them; Crest's toggles say "On"/"Off", DeckIsland's do not.
 - Screen Time uses a stopwatch icon and "4 h 45 min" (Crest: hourglass, "3h 05m"); Top apps uses a list icon (Crest: window icon).
 - Tool buttons open the island on that page, not a panel anchored over the bar (Step 32); only 13 of Crest's 30 tools have an island page.
+- Frames per second does nothing (the bar runs at 30 fps); the plain Glass veil is fixed rather than worked out from the theme; where Liquid Glass + cannot run, DeckIsland draws plain Glass where Crest hides the Glass row.
+- Weather's "High and low" version goes beyond Crest.
 
 Other open items: Step 35 left the old Dock's Core rules in place (Import reads them) and has no release notes file; the Windows and media test suites were not run after Step 35.
 

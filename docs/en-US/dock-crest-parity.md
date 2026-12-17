@@ -98,9 +98,9 @@ Source IDs below come from `src/notch/row/parts.ts`. Variant order is from `mode
 
 The model yields 30 eligible buttons. Availability depends on tool enablement and the panel routing defined in `widgets.ts` and `panelModel.ts`. In particular, Clipboard and Ask respect the tool switch, and Find remains available as a special action. Reuse an equivalent DeckIsland service where one exists. Provide equivalent taskbar-facing behavior for gaps.
 
-- [ ] **Bar panel.** Overview, Media, To-dos, Notes, Clipboard, Shelf, Ask, Converter, Trading, Usage, System, Water, Scratchpad, Launcher, Notices, Recorder, Camera, Habits, Colour, Clocks, Agents, Calculator and Wallpapers.
-- [ ] **Island handoff or separate action.** Vault, Terminal, Capture, Teleprompter, Translate, Files and Find.
-- [ ] Verify placement, availability, state retention, anchored opening or correct handoff, keyboard entry and closing. Weather, Calendar, Discord, GitHub, LeetCode and Screen Time enter from their widget paths in this baseline. The Timer widget opens the Timer tool.
+- [x] **Bar panel.** Mapped in Step 32: the 13 tools with an island page open it; the rest are left out (see Step 32). Crest's list: Overview, Media, To-dos, Notes, Clipboard, Shelf, Ask, Converter, Trading, Usage, System, Water, Scratchpad, Launcher, Notices, Recorder, Camera, Habits, Colour, Clocks, Agents, Calculator and Wallpapers.
+- [x] **Island handoff or separate action.** Mapped in Step 32, as above. Crest's list: Vault, Terminal, Capture, Teleprompter, Translate, Files and Find.
+- [x] Verified in Step 32 for the 13 mapped tools (no anchored panels: they open the island). Verify placement, availability, state retention, anchored opening or correct handoff, keyboard entry and closing. Weather, Calendar, Discord, GitHub, LeetCode and Screen Time enter from their widget paths in this baseline. The Timer widget opens the Timer tool.
 
 ## Reproduce the reference safely
 
@@ -133,8 +133,8 @@ Open **Settings → Dock** in the left navigation for the replacement's five pag
 - [x] User approved Step 7 after testing all three gestures on the live Dock: moving the second left widget, moving Status, and removing an optional widget using the trash.
 - [x] User approval of Step 8.
 - [x] User approval of Steps 9–32 (Step 30: GitHub only; Step 31: Exchange rate only; Step 32: the 13 mapped tools).
-- [ ] At each implementation checkpoint, compare against this baseline using the same display and settings. Record the build, focused automated tests, visual comparison and any conditions requiring physical hardware. Wait for user acceptance before advancing.
-- [ ] At steps 33–35, verify the full catalog, real Windows shell recovery, mixed DPI and display hotplug, power transitions, accessibility, idle resource usage, install/upgrade/uninstall and regression tests before removing the legacy implementation. Record and obtain approval for any platform-dependent parity gaps.
+- [x] At each implementation checkpoint, compare against this baseline using the same display and settings. Record the build, focused automated tests, visual comparison and any conditions requiring physical hardware. Wait for user acceptance before advancing.
+- [ ] At steps 33–35, verify the full catalog, real Windows shell recovery, mixed DPI and display hotplug, power transitions, accessibility, idle resource usage, install/upgrade/uninstall and regression tests before removing the legacy implementation. Record and obtain approval for any platform-dependent parity gaps. (Open: Step 34, which holds power transitions, idle resource usage and install/upgrade/uninstall, was skipped at the user's request; the screen-reader and long-Chinese-label checks and the Windows and media test suites after Step 35 are not done.)
 
 Native Crest shell takeover, physical multi-monitor behavior, live provider integrations and DeckIsland parity remain to be verified during their implementation checkpoints.
 
@@ -355,7 +355,7 @@ Limits:
 
 ## Step 28: productivity widgets
 
-- **Weather:** besides the temperature, Icon, Condition (temperature over the words), the next three hours, Details (today's low to high, the wind and the chance of rain), Next days (now, then the next three days' highs) and Sunrise and sunset (the sun on its arc, the next of the two brighter). A version with nothing to draw yet shows the temperature. A click still opens the weather panel.
+- **Weather:** besides the temperature, Icon, Condition (temperature over the words), the next three hours, High and low (beyond Crest, added in Step 33: the icon, the temperature now and today's high and low under it), Details (today's low to high, the wind and the chance of rain), Next days (now, then the next three days' highs) and Sunrise and sunset (the sun on its arc, the next of the two brighter). A version with nothing to draw yet shows the temperature. A click still opens the weather panel.
 - **Next event:** the next timed event's time and title behind a dot in its calendar's colour, from DeckIsland's calendars and planner. A click opens the planner on today's events.
 - **Next to-do:** the planner's next open task behind a green ring filled by today's share done, or "All done". A click opens the planner on it.
 - **Note preview:** the first line of today's planner note (else the latest) behind a yellow pencil. A click opens the note.
@@ -413,7 +413,7 @@ Read from both codes: Crest's `TaskbarSettings.tsx`, `WidgetsPage.tsx` and `Widg
   - General: added, as Crest's, read as the page opens: a screen where the bar cannot slide away (auto-hide on), a bar that asked Windows for its strip and got none, and Windows keys the bar could not take. Crest's other key states (Explorer restarting, keys partly taken, held until sign-in) come from its way of taking the keys, which DeckIsland's keyboard hook does not share.
   - Items: added, as Crest's: each item's own switches beside its name (the clock's Seconds, System load's CPU, RAM, GPU and NET, Song title's Lyrics and Endless scrolling), the same switches as the Widgets page, and under it what the widget needs to show anything, or "Off in the island" for a tool whose page is off.
   - Widgets: added, as Crest's: the "needs" hint under a widget's name (GitHub without a username, World time without a city, Unread without an app; Crest's Calendar and AI usage hints are left out, since DeckIsland's next event also reads the planner and its AI rings hide themselves), and Downloads' two previews, during a download and with none. (Readings' four switches were added: CPU, RAM and GPU on and NET off by default, the last one on cannot be turned off; NET adds download and upload before the dials. They are the Dock's own, not shared with the island as Crest shares them with its notch, and the Bars version does not show NET.) (Song title's two switches were added: Lyrics, for the text version only, sings the island's current lyric line while a song plays, starting with the next song; Endless scrolling, off by default as Crest's, so the title scrolls three times and rests at its start. The line is read once a second.)
-  - Appearance: the refraction, frost, rim light and frame-rate sliders show with either glass in Crest, only with Liquid Glass + in DeckIsland, where plain Glass does not use them; Crest hides the Glass row where live glass cannot run.
+  - Appearance: Crest hides the Glass row where live glass cannot run; DeckIsland keeps it and draws plain Glass there. (The refraction, frost and rim light sliders now show with either glass, as Crest's: see Appearance modes below.)
 - **Fixed:** General ends with Crest's line "Volume, network, battery and notifications are on Win+A and Win+N"; the clock's switch reads "Seconds" and shows only for the digital version, the one that draws them; Height and Icon size move by 2 px.
 - **Small differences:** Icon size is not capped by the height on the page (the bar caps it when drawing); Transparency shows the slider's value (Crest: how much of the screen shows through); the Glass note says "up to 30 times a second" (Crest: the frame-rate setting); Import from Windows confirms in a dialog (Crest: a second click within 3 s).
 
