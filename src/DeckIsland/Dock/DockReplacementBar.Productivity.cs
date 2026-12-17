@@ -87,6 +87,17 @@ internal sealed partial class DockReplacementBar
                 }
                 return (row, string.Join(", ", hours.Select(h => $"{h.Time:t} {Deg(h.Temperature)}")));
             }
+            case "range" when today is not null:
+            {
+                var (big, setBig) = Picture(30);
+                setBig(r.Code, r.Daylight);
+                row.Children.Add(big);
+                var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                column.Children.Add(Line(Deg(r.Temperature), 18, 1, FontWeights.Bold));
+                column.Children.Add(Line(Loc.T($"高 {Deg(today.High)} 低 {Deg(today.Low)}", $"H {Deg(today.High)} L {Deg(today.Low)}"), 10, 0.6));
+                row.Children.Add(column);
+                return (row, $"{words}, {Deg(today.High)} / {Deg(today.Low)}");
+            }
             case "details" when today is not null:
             {
                 row.Children.Add(icon);

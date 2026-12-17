@@ -259,7 +259,7 @@ internal sealed partial class DockReplacementWindow : Window
         _bar = bar;
         _trayStale = false;
         // Icons that changed while the tray panel was open come in once it closes.
-        bar.Panel.Closed += () => { if (_trayStale && ReferenceEquals(_bar, bar)) Dispatcher.BeginInvoke(Redraw); };
+        bar.Panel.Closed += () => { if (_trayStale && !bar.Panel.IsOpen && ReferenceEquals(_bar, bar)) Dispatcher.BeginInvoke(Redraw); };
         if (was is not null) bar.SlideFrom(was);
     }
 
