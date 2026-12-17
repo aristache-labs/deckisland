@@ -43,7 +43,7 @@ internal sealed partial class DockReplacementBar
         if (shown.Flashing)
         {
             var glow = new Border { Background = Attention, CornerRadius = new CornerRadius(size / 4), Margin = new Thickness(-size / 6) };
-            glow.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.35, TimeSpan.FromMilliseconds(700)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
+            glow.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.35, TimeSpan.FromMilliseconds(700)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(3) });
             face.Children.Add(glow);
         }
         face.Children.Add(shown.FolderApps is { } inside ? FolderFace(inside, size)

@@ -38,16 +38,22 @@ internal sealed partial class DockReplacementBar
         MusicEqualizer? equalizer = null;
         string built = "";
         double[] levels = new double[4];
+        // What the panel is built from; the player's other reports (its position, every second or two) only move the bar, as the
+        // island's music page does, so the progress and the equalizer are not started over.
+        string Built() => Host.Media?.Current is { } t
+            ? $"{PlayerKey()}|{t.Id}|{t.SongKey}|{t.Title}|{t.Artist}|{t.State}|{t.HasTimeline}|{t.CanSeek}|{t.CanPrevious}|{t.CanNext}|{t.CanShuffle}|{t.Shuffle}|{t.CanRepeat}|{t.Repeat}|{t.Source}|{Host.Media?.Cover?.GetHashCode()}"
+            : PlayerKey();
         void Build()
         {
-            built = PlayerKey();
+            built = Built();
             (host.Content, update, equalizer) = PlayerBody(look);
             var track = Host.Media?.Current;
             bool colours = track is not null && PlayerSettings.MusicBackground == MusicCardBackground.AlbumColours;
             if (colours) backdrop.SetColors(MusicBackdrop.Palette(Host.Media?.Cover as BitmapSource));
             backdrop.Visibility = colours ? Visibility.Visible : Visibility.Collapsed;
         }
-        tick.Tick += (_, _) => { if (built != PlayerKey()) Build(); else update?.Invoke(); };
+        void Refresh() { if (built != Built()) Build(); else update?.Invoke(); }
+        tick.Tick += (_, _) => Refresh();
         frames.Tick += (_, _) =>
         {
             if (equalizer is null) return;
@@ -55,7 +61,7 @@ internal sealed partial class DockReplacementBar
             bool playing = media?.Current?.State == MediaState.Playing;
             if (media is not null && media.FlowLevels(levels, EqualizerMode.Flow)) equalizer.Show(levels, playing); else equalizer.Tick(media?.Peak() ?? 0, playing);
         };
-        void Changed() => host.Dispatcher.BeginInvoke(Build, DispatcherPriority.Background);
+        void Changed() => host.Dispatcher.BeginInvoke(Refresh, DispatcherPriority.Background);
         host.Loaded += (_, _) =>
         {
             Host.MediaChanged += Changed; Host.PresentMedia(host, true, false);

@@ -55,8 +55,24 @@ public partial class SettingsWindow
         foreach (var id in DockReplacementItems.Widgets.Where(id => G.Matches(id, DockItemInfo.Name(id), _widgetQuery, Loc.T)))
         {
             var block = new StackPanel();
-            block.Children.Add(DockWidgetRow(d, id, null));
+            block.Children.Add(DockWidgetRow(d, id, WidgetNeeds(d, id)));
             if (G.HasVersions(id)) block.Children.Add(DockVersions(d, id));
+            // Downloads shows itself during a download and with none, as Crest's: between downloads the bar draws its dimmed icon.
+            else if (id == "downloads" && VersionSample(id, null) is { } during)
+            {
+                var pair = new WrapPanel { Margin = new Thickness(30, 0, 0, 12) };
+                var idle = new TextBlock { Text = DockItemInfo.Glyph(id), FontFamily = DockSymbols, FontSize = 18, Foreground = Brushes.White, Opacity = DockReplacementWindowsButtons.Dim, VerticalAlignment = VerticalAlignment.Center };
+                foreach (var (face, caption) in new[] { (during, Loc.T("下载时", "During a download")), ((FrameworkElement)idle, Loc.T("没有下载", "No download")) })
+                {
+                    var label = TextLine(caption, 11.5, TextSecondary); label.HorizontalAlignment = HorizontalAlignment.Center; label.Margin = new Thickness(0, 4, 0, 0);
+                    pair.Children.Add(new StackPanel
+                    {
+                        Margin = new Thickness(0, 0, 12, 0),
+                        Children = { new Border { Height = 44, MinWidth = 56, CornerRadius = new CornerRadius(10), Background = UI.Brush("#1C1C1E"), Padding = new Thickness(12, 0, 12, 0), Child = face }, label },
+                    });
+                }
+                block.Children.Add(pair);
+            }
             // A widget with one look shows it once, on the bar's surface, with a sample.
             else if (VersionSample(id, null) is { } sample)
                 block.Children.Add(new Border
@@ -74,6 +90,27 @@ public partial class SettingsWindow
                     Math.Max(0, Array.FindIndex(DockWallpapers.Feeds, f => f.Code == wall.Feed)), i => DockWallpapers.Save(DockWallpapers.State with { Feed = DockWallpapers.Feeds[i].Code })), null));
                 block.Children.Add(Row(Loc.T("图库分类", "Category"), ProfileCombo(Loc.T("图库分类", "Category"), [.. DockWallpapers.Categories.Select(c => Loc.T(c.Zh, c.En))],
                     Math.Max(0, Array.FindIndex(DockWallpapers.Categories, c => c.Code == wall.Category)), i => DockWallpapers.Save(DockWallpapers.State with { Category = DockWallpapers.Categories[i].Code })), null));
+            }
+            if (id == "readings")
+            {
+                int on = new[] { d.ReadCpu, d.ReadRam, d.ReadGpu, d.ReadNet }.Count(x => x);
+                // As Crest's: the last reading on cannot be turned off.
+                foreach (var (name, value, set, first) in new (string, bool, Action<bool>, bool)[]
+                {
+                    ("CPU", d.ReadCpu, v => d.ReadCpu = v, true), ("RAM", d.ReadRam, v => d.ReadRam = v, false),
+                    ("GPU", d.ReadGpu, v => d.ReadGpu = v, false), ("NET", d.ReadNet, v => d.ReadNet = v, false),
+                })
+                    block.Children.Add(DockSwitch(name, value, set, first ? Loc.T("系统负载显示的读数。", "The readings System load shows.") : null,
+                        rebuild: true, enabled: !value || on > 1));
+            }
+            if (id == "title")
+            {
+                // As Crest's: Lyrics only for the scrolling line, the version that sings.
+                if (G.VariantOf(d.WidgetVariants, "title") == "text")
+                    block.Children.Add(DockSwitch(Loc.T("歌词", "Lyrics"), d.TitleLyrics, v => d.TitleLyrics = v,
+                        Loc.T("播放时显示当前歌词行。从下一首歌开始。", "Shows the line being sung while a song plays. Starts with the next song.")));
+                block.Children.Add(DockSwitch(Loc.T("无限滚动", "Endless scrolling"), d.TitleLoop, v => d.TitleLoop = v,
+                    Loc.T("关闭时，标题滚动三圈后停在开头。", "Off, the title scrolls three times, then rests at its start.")));
             }
             if (id == "unread")
                 foreach (var app in UnreadChoices(d))
@@ -130,6 +167,38 @@ public partial class SettingsWindow
         row.Children.Add(action);
         return row;
     }
+
+    // A widget's own switches, as Crest's WidgetOptions: the Widgets page draws them as rows, Items beside the item's name.
+    private static List<(string Name, bool Value, Action<bool> Set, bool Enabled)> WidgetToggles(DockReplacementSettings d, string id)
+    {
+        switch (id)
+        {
+            case "clock" when G.VariantOf(d.WidgetVariants, "clock") == "digital":
+                return [(Loc.T("秒", "Seconds"), d.ClockSeconds, v => d.ClockSeconds = v, true)];
+            case "readings":
+                // The last reading on cannot be turned off.
+                int on = new[] { d.ReadCpu, d.ReadRam, d.ReadGpu, d.ReadNet }.Count(x => x);
+                return [("CPU", d.ReadCpu, v => d.ReadCpu = v, !d.ReadCpu || on > 1), ("RAM", d.ReadRam, v => d.ReadRam = v, !d.ReadRam || on > 1),
+                    ("GPU", d.ReadGpu, v => d.ReadGpu = v, !d.ReadGpu || on > 1), ("NET", d.ReadNet, v => d.ReadNet = v, !d.ReadNet || on > 1)];
+            case "title":
+                var list = new List<(string, bool, Action<bool>, bool)>();
+                // Lyrics only for the scrolling line, the version that sings.
+                if (G.VariantOf(d.WidgetVariants, "title") == "text") list.Add((Loc.T("歌词", "Lyrics"), d.TitleLyrics, v => d.TitleLyrics = v, true));
+                list.Add((Loc.T("无限滚动", "Endless scrolling"), d.TitleLoop, v => d.TitleLoop = v, true));
+                return list;
+            default:
+                return [];
+        }
+    }
+
+    // What a widget shows nothing without, as Crest's widgetNeeds; null when it has it.
+    private string? WidgetNeeds(DockReplacementSettings d, string id) => id switch
+    {
+        "github" when d.GithubUser.Trim().Length == 0 => Loc.T("需要你的 GitHub 用户名", "Needs your GitHub username"),
+        "world" when (_app.Settings.DockWorldCities ?? _app.Settings.WorldClocks).Count == 0 => Loc.T("需要在“时钟”中添加城市", "Needs a city in Clock settings"),
+        "unread" when d.UnreadApps.Count == 0 => Loc.T("未选择应用", "No app chosen"),
+        _ => null,
+    };
 
     private const int MaxUnread = 3;
     private const string WhatsAppId = "5319275a.whatsappdesktop_cv1g1gvanyjgm!app";

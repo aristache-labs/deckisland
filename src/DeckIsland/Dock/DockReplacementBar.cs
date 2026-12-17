@@ -67,7 +67,7 @@ internal sealed partial class DockReplacementBar : Border
         Margin = new Thickness(sideGap, top ? edgeGap : 0, sideGap, top ? 0 : edgeGap);
         VerticalAlignment = top ? VerticalAlignment.Top : VerticalAlignment.Bottom;
         ToolTip = _glass != settings.Glass
-            ? _glass == DockBarGlass.Off ? "Glass is off while transparency effects are unavailable." : "Using standard glass on this device."
+            ? _glass == DockBarGlass.Off ? Loc.T("透明效果不可用时，玻璃关闭。", "Glass is off while transparency effects are unavailable.") : Loc.T("此设备使用标准玻璃。", "Using standard glass on this device.")
             : null;
         if (settings.Shape == DockBarShape.Capsule)
         {

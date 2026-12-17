@@ -123,6 +123,7 @@ internal sealed partial class DockReplacementBar
             for (int i = 1; i < apps.Children.Count; i++)
                 ((FrameworkElement)apps.Children[i]).Margin = new Thickness(DockReplacementLayout.ItemGap, 0, 0, 0);
         Magnify(apps, width + (_tiles ? DockReplacementLayout.ItemGap : 0));
+        PressAndLift(apps);
         return apps;
     }
 

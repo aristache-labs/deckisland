@@ -90,7 +90,7 @@ internal sealed partial class DockReplacementBar
                 double center = face.TranslatePoint(new Point(face.ActualWidth / 2, 0), apps).X;
                 double scale = DockReplacementMotion.Scale(e.GetPosition(apps).X - center, pitch);
                 face.RenderTransformOrigin = new Point(0.5, origin);
-                if (face.RenderTransform is not ScaleTransform grow) face.RenderTransform = grow = new ScaleTransform();
+                var grow = FaceMotion(face).Grow;
                 grow.BeginAnimation(ScaleTransform.ScaleXProperty, null);
                 grow.BeginAnimation(ScaleTransform.ScaleYProperty, null);
                 grow.ScaleX = grow.ScaleY = scale;
@@ -99,12 +99,43 @@ internal sealed partial class DockReplacementBar
         apps.MouseLeave += (_, _) =>
         {
             foreach (var face in Faces())
-                if (face.RenderTransform is ScaleTransform grow)
+                if (FaceMotion(face).Grow is var grow)
                 {
                     grow.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1, Settle));
                     grow.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1, Settle));
                 }
         };
+    }
+
+    // An app icon's own moves, one group so they add up: the press shrink, the lift and magnification's growth.
+    private static (ScaleTransform Press, TranslateTransform Lift, ScaleTransform Grow) FaceMotion(FrameworkElement face)
+    {
+        if (face.RenderTransform is TransformGroup { Children: [ScaleTransform press, TranslateTransform lift, ScaleTransform grow] }) return (press, lift, grow);
+        var parts = (new ScaleTransform(), new TranslateTransform(), new ScaleTransform());
+        face.RenderTransform = new TransformGroup { Children = { parts.Item1, parts.Item2, parts.Item3 } };
+        return parts;
+    }
+
+    // As Crest's: a pressed icon shrinks to 94 % in 140 ms; with Magnification off, the icon under the pointer lifts 2 px off the edge.
+    private void PressAndLift(StackPanel apps)
+    {
+        if (ReducedMotion) return;
+        double lift = _settings.Edge == DockEdge.Top ? 2 : -2;
+        foreach (var button in apps.Children.OfType<FrameworkElement>().Select(ButtonOf).OfType<Button>())
+        {
+            if (button.Content is not FrameworkElement face) continue;
+            var (press, up, _) = FaceMotion(face);
+            void Press(double to) { Ease(press, ScaleTransform.ScaleXProperty, to, 140); Ease(press, ScaleTransform.ScaleYProperty, to, 140); }
+            button.PreviewMouseLeftButtonDown += (_, _) => Press(0.94);
+            button.PreviewMouseLeftButtonUp += (_, _) => Press(1);
+            button.MouseLeave += (_, _) => Press(1);
+            if (_settings.Magnification) continue;
+            button.MouseEnter += (_, _) => Ease(up, TranslateTransform.YProperty, lift, 260);
+            button.MouseLeave += (_, _) => Ease(up, TranslateTransform.YProperty, 0, 260);
+        }
+
+        static void Ease(Animatable target, DependencyProperty property, double to, int ms) =>
+            target.BeginAnimation(property, new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms)) { EasingFunction = new BackEase { Amplitude = 0.3, EasingMode = EasingMode.EaseOut } });
     }
 
     // While a pinned app is dragged: the place under its middle half, and after FolderRest there the drop makes a folder.

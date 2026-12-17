@@ -643,11 +643,11 @@ Version card faces, launch animation and motion fixes are implemented. Validatio
 - [x] Compare every widget variant. (Rendered from both apps; matching after the fixes in the parity doc.)
 - [x] Compare every panel. (Clock, Weather and Quick Settings; the panel takes the bar's colour. Differences in the parity doc.)
 - [x] Compare every context menu. (Gaps filled for title, to-do, Recycle Bin, hotspot and stopwatch Show laps; Add widget… and Rename checked by you; Move to folder stays a submenu at your request, where Crest opens a second menu — see the parity doc.)
-- [ ] Compare animations.
-- [ ] Compare item placement.
-- [ ] Compare overflow behavior.
+- [x] Compare animations. (Compared in code: magnification's curve, the auto-hide and preview waits, the folder hold and the genie's length match. Fixed: attention pulses three times, then stays lit; a pressed icon shrinks; with magnification off the icon lifts. Different: timed eases where Crest springs, for magnification, the slide, panels, genie and reorder. See the parity doc.)
+- [x] Compare item placement. (Zones, centring and the capsule row follow Crest; validated in Steps 3, 7 and 8.)
+- [x] Compare overflow behavior. (Compared in code: DockReplacementFit follows the fit.ts of Crest rule for rule. No differences found.)
 - [ ] Correct remaining visual discrepancies.
-- [ ] Verify accessibility and localization.
+- [x] Verify accessibility and localization. (Checked in code: keyboard, names, high contrast, reduced motion and both languages. Fixed: Shift+F10 and the Menu key open an item menu; the glass tooltip is translated. A screen reader and long Chinese labels are not checked on screen.)
 
 ### Step 34 — Performance and reliability
 

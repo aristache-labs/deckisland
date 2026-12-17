@@ -65,6 +65,15 @@ public sealed class DockReplacementSettings
     public bool WindowsKeys { get; set; }
     public DockEmptySpaceAction EmptySpaceDoubleClick { get; set; } = DockEmptySpaceAction.None;
     public bool SearchGlow { get; set; } = true;
+    /// <summary>The Hardware widget's readings, as Crest's: CPU, RAM and GPU on, the network off; at least one stays on.</summary>
+    public bool ReadCpu { get; set; } = true;
+    public bool ReadRam { get; set; } = true;
+    public bool ReadGpu { get; set; } = true;
+    public bool ReadNet { get; set; }
+    /// <summary>Song title, as Crest's: the text version sings the lyric line while a song plays; the title scrolls without end
+    /// (off: three laps, then it rests at its start).</summary>
+    public bool TitleLyrics { get; set; }
+    public bool TitleLoop { get; set; }
     public List<DockPin>? Pins { get; set; }
     public List<DockPin>? WindowsPins { get; set; }
     public List<DockAppFolder> Folders { get; set; } = [];

@@ -412,7 +412,7 @@ Read from both codes: Crest's `TaskbarSettings.tsx`, `WidgetsPage.tsx` and `Widg
 - **Missing in DeckIsland:**
   - General: Crest's warnings (a screen where the bar cannot slide away; a docked bar that cannot reserve its strip; the Windows keys' state).
   - Items: Crest shows each item's own switches on its row (clock seconds, Readings' CPU/RAM/GPU/NET, Song title's lyrics and endless scrolling) and what a widget needs to show anything.
-  - Widgets: that "needs" hint under each widget's name; Readings' four switches and Song title's two (DeckIsland has neither anywhere in Settings → Dock); Downloads' two previews (during a download, and none).
+  - Widgets: added, as Crest's: the "needs" hint under a widget's name (GitHub without a username, World time without a city, Unread without an app; Crest's Calendar and AI usage hints are left out, since DeckIsland's next event also reads the planner and its AI rings hide themselves), and Downloads' two previews, during a download and with none. (Readings' four switches were added: CPU, RAM and GPU on and NET off by default, the last one on cannot be turned off; NET adds download and upload before the dials. They are the Dock's own, not shared with the island as Crest shares them with its notch, and the Bars version does not show NET.) (Song title's two switches were added: Lyrics, for the text version only, sings the island's current lyric line while a song plays, starting with the next song; Endless scrolling, off by default as Crest's, so the title scrolls three times and rests at its start. The line is read once a second.)
   - Appearance: the refraction, frost, rim light and frame-rate sliders show with either glass in Crest, only with Liquid Glass + in DeckIsland, where plain Glass does not use them; Crest hides the Glass row where live glass cannot run.
 - **Fixed:** General ends with Crest's line "Volume, network, battery and notifications are on Win+A and Win+N"; the clock's switch reads "Seconds" and shows only for the digital version, the one that draws them; Height and Icon size move by 2 px.
 - **Small differences:** Icon size is not capped by the height on the page (the bar caps it when drawing); Transparency shows the slider's value (Crest: how much of the screen shows through); the Glass note says "up to 30 times a second" (Crest: the frame-rate setting); Import from Windows confirms in a dialog (Crest: a second click within 3 s).
@@ -432,6 +432,34 @@ Read from both codes: Crest's `look.ts`, `itemLook.ts`, `BarGlass.tsx` and `them
   - **Frames per second does nothing:** the live bar runs at 30 fps whatever it says (the user's choice in Step 33), and about 4 a second while the picture is still.
   - **Glass veil:** DeckIsland's plain Glass goes from 0.80 to 0.52 opaque with the transparency; Crest's goes from the theme's veil (0.78 on dark themes) to a clearest veil the theme works out to keep its text readable.
   - Where Liquid Glass + cannot run, DeckIsland draws plain Glass; Crest hides the Glass row there.
+
+### Animations compared (Step 33 item 4)
+
+Read from both codes: Crest's `design/motion.ts`, `autoHide.ts`, `window/Item.tsx`, `window/BarPanel.tsx`, `window/TaskbarWindow.tsx` and `genie/motion.rs`, and DeckIsland's `DockReplacementMotion`, `DockReplacementBar.Motion`, `DockBarPanel` and `DockReplacementWindow.AutoHide`. Crest animates with springs; DeckIsland with timed WPF eases. Not yet checked side by side on screen.
+
+- **Same:** magnification's curve (1.5x under the pointer, about 1.33 one place away, 1 from two and a half places, grown from the bar's edge); the 300 ms wait before the bar slides away and its 2 px edge strip; the 400 ms rest before previews; the half-second hold that makes a folder; the genie's 420 ms; Windows' "Animation effects" off turns every animation off.
+- **Different:**
+  - **Fixed at the user's request, checked by the user on the live bar:** an app asking for attention pulses three times and then stays lit, as Crest's (DeckIsland still pulses a glow behind the icon where Crest pulses its mark); a pressed app icon shrinks to 94 % in 140 ms; with Magnification off, the icon under the pointer lifts 2 px off the edge.
+  - **Magnification:** Crest's icons follow the pointer through a spring (0.24 s); DeckIsland's jump to their size on every move and settle back in 180 ms.
+  - **Auto-hide slide:** Crest springs (0.24 s, a small bounce); DeckIsland eases out in 160 ms.
+  - **Panels:** Crest opens with a lively spring (0.42 s, bounce 0.24), closes in 0.32 s and morphs from one panel to the next in 0.36 s; DeckIsland fades and grows from 96 % in 180 ms, closes in 120 ms and cross-fades between panels.
+  - **Genie:** Crest's restore and launch overshoot a little (bounce 0.12); DeckIsland's do not.
+  - **Reorder:** Crest's apps spring to their places (0.24 s); DeckIsland's slide in 180 ms.
+
+### Overflow and fitting compared (Step 33 item 5)
+
+Read from both codes: Crest's `fit.ts` (`fitBar`, `splitApps`) and `model.ts`, and DeckIsland's `DockReplacementFit` and `DockReplacementBar.Fit`. Not yet checked side by side on screen.
+
+- **Same, rule for rule:** titled buttons while they fit ("When full" and "Never"), then full size, then narrow (the icon at 5/6 plus 10), then the last apps behind "…"; the app in front and those asking for attention keep the last places shown; when even one app and "…" do not fit, the tray's kept icons go behind ^ first, then the side widgets with the least room to the bar's end, then the centre's last first, never the clock, with the ⋯ button in the first hidden one's place; nothing makes room enough, only as much hides as pays; coming back takes 24 px more than going (FIT_MARGIN), so nothing flickers. The room is the bar's width less its gaps and 8 px of padding, as Crest's.
+- **No differences found.** Validated by the user in Step 8.
+
+### Accessibility and localization compared (Step 33 item 6)
+
+Read from DeckIsland's `DockReplacementBar*` against Crest's keyboard and menu rules. Not checked with a screen reader or in Chinese on screen.
+
+- **Same:** the arrows, Home and End move along the bar without wrapping; Enter or Space clicks; Esc gives the keyboard back; Win+number, Win+T and Win+B (Step 17). Every bar button carries its name for screen readers, and progress and overlays are read with the app's name (Step 19). High contrast draws the bar opaque in system colours; Windows' "Animation effects" off stops every animation. The bar's words come in Chinese and English.
+- **Fixed, checked by the user on the live bar:** Shift+F10 or the Menu key opens the focused item's menu, as Crest's (before, only a right click did); the bar's tooltip when glass is not available is now translated.
+- **Not checked:** a screen reader walking the bar and its panels, and long Chinese labels on a narrow bar.
 
 ## Step 35: The previous Dock removed
 

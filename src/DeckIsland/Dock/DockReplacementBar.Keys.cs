@@ -27,6 +27,13 @@ internal sealed partial class DockReplacementBar
             if (e.Key == Key.Escape && !_dragging && !_appDragging) { KeysDone?.Invoke(); e.Handled = true; return; }
             var buttons = Buttons();
             int at = buttons.FindIndex(b => b.IsKeyboardFocusWithin);
+            // Shift+F10 or the Menu key opens the focused item's menu, as Crest's: the same path as a right click on it.
+            if (at >= 0 && (e.Key == Key.Apps || (e.Key == Key.System && e.SystemKey == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift)))
+            {
+                buttons[at].RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Right) { RoutedEvent = MouseRightButtonUpEvent });
+                e.Handled = true;
+                return;
+            }
             if (DockReplacementMotion.BarArrow(e.Key.ToString(), at, buttons.Count) is { } to) { buttons[to].Focus(); e.Handled = true; }
         };
     }

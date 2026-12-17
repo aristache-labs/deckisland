@@ -113,6 +113,8 @@ internal sealed partial class DockReplacementBar
         if (TrackNow is not { } track || string.IsNullOrWhiteSpace(track.Title) && string.IsNullOrWhiteSpace(track.Artist)) return (null, null, "");
         string v = Variant("title"), caption = M.TrackCaption(track.Title, track.Artist);
         bool playing = track.State == MediaState.Playing;
+        // Lyrics on: the text version sings the line now while the song plays, as Crest's; the title otherwise.
+        if (v == "text" && playing && !_sample && _settings.TitleLyrics && Host.Deck.DockLyric(track) is { Length: > 0 } sung) caption = sung;
         double? share = track.HasTimeline ? M.PlayedShare(track.Position(DateTimeOffset.Now), track.Duration) : null;
         string key = $"{v}|{caption}|{playing}|{CoverNow?.GetHashCode()}|{(v is "disc" or "track" ? Math.Round((share ?? 0) * 200) : 0)}";
         string words = playing ? caption : Loc.T($"{caption}，已暂停", $"{caption}, paused");
@@ -176,7 +178,7 @@ internal sealed partial class DockReplacementBar
 
     private FrameworkElement Marquee(string text, double width, bool playing)
     {
-        var marquee = new MusicMarquee { Text = text, FontSize = 12 * K, Foreground = _ink, CenterWhenFits = false, Width = width * K, Height = 16 * K, IsHitTestVisible = false };
+        var marquee = new MusicMarquee { Text = text, FontSize = 12 * K, Foreground = _ink, CenterWhenFits = false, Width = width * K, Height = 16 * K, IsHitTestVisible = false, Laps = !_settings.TitleLoop };
         marquee.SetScrolling(playing && !ReducedMotion);
         return marquee;
     }

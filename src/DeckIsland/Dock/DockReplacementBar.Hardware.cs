@@ -85,7 +85,8 @@ internal sealed partial class DockReplacementBar
     {
         var parts = new List<(string Letter, double? Share)>
         {
-            ("C", s.Cpu.OrDefault?.Usage), ("M", s.Memory.OrDefault?.UsedFraction), ("G", s.Gpu.OrDefault?.Usage),
+            ("C", _settings.ReadCpu ? s.Cpu.OrDefault?.Usage : null), ("M", _settings.ReadRam ? s.Memory.OrDefault?.UsedFraction : null),
+            ("G", _settings.ReadGpu ? s.Gpu.OrDefault?.Usage : null),
         }.Where(p => p.Share is not null).Select(p => (p.Letter, Share: p.Share!.Value * 100)).ToList();
         string words = string.Join(", ", parts.Select(p => $"{Long(p.Letter)} {Math.Round(p.Share)}%"));
         var row = Row(6);
@@ -123,7 +124,15 @@ internal sealed partial class DockReplacementBar
                 foreach (var (letter, share) in parts) row.Children.Add(Dial(letter, share));
                 return (row, $"{Loc.T("下载", "Download")} {Rate(net.DownBytesPerSecond)}/s, {Loc.T("上传", "Upload")} {Rate(net.UpBytesPerSecond)}/s");
         }
-        if (parts.Count == 0) return (null, null);
+        // NET on: download and upload as readings before the dials, as Crest's.
+        bool showNet = _settings.ReadNet && s.Network.OrDefault is not null;
+        if (parts.Count == 0 && !showNet) return (null, null);
+        if (showNet && s.Network.OrDefault is { } rates)
+        {
+            row.Children.Add(Small("↓" + Rate(rates.DownBytesPerSecond), 11, _ink, FontWeights.Medium));
+            row.Children.Add(Small("↑" + Rate(rates.UpBytesPerSecond), 11, _ink, FontWeights.Medium));
+            words = string.Join(", ", new[] { $"{Loc.T("下载", "Download")} {Rate(rates.DownBytesPerSecond)}/s, {Loc.T("上传", "Upload")} {Rate(rates.UpBytesPerSecond)}/s", words }.Where(w => w.Length > 0));
+        }
         foreach (var (letter, share) in parts) row.Children.Add(Dial(letter, share));
         return (row, words);
     }
