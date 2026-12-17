@@ -47,8 +47,9 @@ internal sealed partial class DockReplacementBar
         var grid = new Grid { VerticalAlignment = VerticalAlignment.Center };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        if (DockAppWindows.AppIdIcon(_focusedAppId, 32) is { } icon)
-            grid.Children.Add(new Image { Source = icon, Width = 20 * K, Height = 20 * K, Margin = new Thickness(0, 0, 8 * K, 0), VerticalAlignment = VerticalAlignment.Center });
+        if (DockAppWindows.AppIdIcon(_focusedAppId, 96) is { } icon)
+            grid.Children.Add(new Image { Source = icon, Width = 24 * K, Height = 24 * K, SnapsToDevicePixels = true, Margin = new Thickness(0, 0, 8 * K, 0), VerticalAlignment = VerticalAlignment.Center });
+        if (grid.Children.Count > 0 && grid.Children[0] is Image img) RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
         var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(column, 1);
         grid.Children.Add(column);
@@ -68,15 +69,15 @@ internal sealed partial class DockReplacementBar
     // "Session (2h)  ▬▬▬  62%"
     private FrameworkElement QuotaBar(string label, double used)
     {
-        double width = 48 * K, height = 4 * K;
+        double width = 60 * K, height = 5 * K;
         var ink = Level(H.OfShare(used));
         var bar = new Grid { Width = width, Height = height, VerticalAlignment = VerticalAlignment.Center };
         bar.Children.Add(new Border { Background = _ink, Opacity = 0.2, CornerRadius = new CornerRadius(height / 2) });
         bar.Children.Add(new Border { Background = ink, Width = Math.Max(height, width * Math.Clamp(used, 0, 100) / 100), HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(height / 2) });
         var row = Row(6 * K);
-        row.Children.Add(Small(label, 9, _ink, null, 74 * K));
+        row.Children.Add(Small(label, 11, _ink, null, 92 * K));
         row.Children.Add(bar);
-        row.Children.Add(Small($"{Math.Round(used)}%", 9, ink, FontWeights.Medium, 24 * K));
+        row.Children.Add(Small($"{Math.Round(used)}%", 11, ink, FontWeights.Medium, 32 * K));
         return row;
     }
 
