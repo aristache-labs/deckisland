@@ -16,7 +16,7 @@ namespace DeckIsland;
 // MusicProgress); the progress only shows, it does not seek.
 internal sealed partial class DockReplacementBar
 {
-    private const double PlayerWidth = 440, PlayerHeight = 170;
+    private const double PlayerWidth = 480, PlayerHeight = 170;
 
     private void ToggleNowPlaying(FrameworkElement from)
     {
@@ -83,8 +83,9 @@ internal sealed partial class DockReplacementBar
 
         // "Now Playing" and the background switch.
         var heading = UI.Centered(Loc.T("正在播放", "Now Playing"), 15, look.Primary, FontWeights.SemiBold);
-        heading.HorizontalAlignment = HorizontalAlignment.Left;
-        Place(heading, 0);
+        var header = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+        header.Children.Add(heading);
+        Place(header, 0);
         if (track is null)
         {
             var empty = UI.Centered(Loc.T("没有正在播放的媒体", "Nothing is playing"), 14, look.Secondary);
@@ -99,7 +100,6 @@ internal sealed partial class DockReplacementBar
         var song = new Grid { Margin = new Thickness(0, 10, 0, 0) };
         song.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         song.ColumnDefinitions.Add(new ColumnDefinition());
-        song.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var cover = MusicVisuals.Cover(art, 52, 10, outlined: true, look: look);
         cover.Margin = new Thickness(0, 0, 14, 0);
         song.Children.Add(cover);
@@ -112,10 +112,10 @@ internal sealed partial class DockReplacementBar
         Grid.SetColumn(titles, 1); song.Children.Add(titles);
         var equalizer = new MusicEqualizer
         {
-            Bars = Math.Max(1, settings.MusicEqualizerBars), BarWidth = 2.5, Width = 18, Height = 14, Color = accent,
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 2, 0),
+            Bars = Math.Max(1, settings.MusicEqualizerBars), BarWidth = 3.5, Width = 44, Height = 20, Color = accent,
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0),
         };
-        Grid.SetColumn(equalizer, 2); song.Children.Add(equalizer);
+        header.Children.Add(equalizer);
         Place(song, 1);
 
         // The progress, in the style the settings choose, between its times.
@@ -168,10 +168,15 @@ internal sealed partial class DockReplacementBar
 
         // The player (its list of sources) at the left, the transport in the middle, the volume, the pin and the fold at the right.
         var bottom = new Grid { VerticalAlignment = VerticalAlignment.Bottom };
-        bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) });
         bottom.ColumnDefinitions.Add(new ColumnDefinition());
-        bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) });
-        if (track.Source.Length > 0) bottom.Children.Add(SourceButton(track, look));
+        bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        bottom.ColumnDefinitions.Add(new ColumnDefinition());
+        if (track.Source.Length > 0)
+        {
+            var name = UI.Centered(track.Source, 12, look.Tertiary);
+            name.HorizontalAlignment = HorizontalAlignment.Left; name.TextTrimming = TextTrimming.CharacterEllipsis; name.Margin = new Thickness(0, 0, 8, 0);
+            bottom.Children.Add(name);
+        }
         var controls = new StackPanel { Orientation = Orientation.Horizontal };
         var media = Host.Media;
         string On(bool on) => on ? look.Primary : look.Tertiary;
@@ -191,12 +196,12 @@ internal sealed partial class DockReplacementBar
             controls.Children.Add(PlayerKey("repeat", 15, track.CanRepeat, UI.Brush(On(track.Repeat != MediaRepeat.None)), () => media?.CommandAsync(track.Id, MediaCommand.Repeat), look));
         controls.HorizontalAlignment = HorizontalAlignment.Center;
         Grid.SetColumn(controls, 1); bottom.Children.Add(controls);
-        var tools = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Center };
         if (settings.MusicPlayerVolume && track.Source.Length > 0)
         {
             string source = track.Source;
             var volume = new MusicVolumeBar(ColorOf(accent), ColorOf(UI.Brush(look.Hex("track"))), ColorOf(UI.Brush(look.Secondary)))
-                { VerticalAlignment = VerticalAlignment.Center, Width = 56, Margin = new Thickness(0, 0, 4, 0) };
+                { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(8, 0, 0, 0) };
             float? level = PlayerVolume.Read(source);
             volume.Available = level is not null; volume.Level = level ?? 0;
             volume.Changed += value => PlayerVolume.Set(source, (float)value);
@@ -204,10 +209,6 @@ internal sealed partial class DockReplacementBar
             var refresh = update;
             update = () => { refresh?.Invoke(); if (PlayerVolume.Read(source) is { } now) { volume.Available = true; volume.Level = now; } };
         }
-        bool pinned = media?.Pinned == track.Id;
-        tools.Children.Add(SmallKey(PinIcon(UI.Brush(pinned ? look.Primary : look.Tertiary)), pinned ? Loc.T("取消固定此来源", "Unpin this player") : Loc.T("固定此来源", "Pin this player"),
-            () => media?.Pin(pinned ? null : track.Id)));
-        tools.Children.Add(SmallKey(new TextBlock { Text = "\uE70D", FontFamily = Symbols, FontSize = 11, Foreground = UI.Brush(look.Tertiary) }, Loc.T("收起", "Close"), () => Panel.Close()));
         Grid.SetColumn(tools, 2); bottom.Children.Add(tools);
         Place(bottom, 3);
         return (root, update, equalizer);
@@ -219,7 +220,7 @@ internal sealed partial class DockReplacementBar
         bool colours = settings.MusicBackground == MusicCardBackground.AlbumColours;
         var glyph = new TextBlock
         {
-            Text = "", FontFamily = Symbols, FontSize = 13, Foreground = UI.Brush(colours ? look.Primary : look.Secondary),
+            Text = "", FontFamily = Symbols, FontSize = 13, Foreground = UI.Brush(colours ? look.Primary : look.Secondary),
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         };
         var face = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Background = colours ? UI.Brush("#26FFFFFF") : Brushes.Transparent, Child = glyph };
@@ -236,54 +237,6 @@ internal sealed partial class DockReplacementBar
             edited.MusicBackground = colours ? MusicCardBackground.Plain : MusicCardBackground.AlbumColours;
             Host.UpdateSettingsFor(Host.Deck!.Profile, edited);
         };
-        return button;
-    }
-
-    // The player's name with a chevron: a menu of the players that play, one of which is kept (pinned).
-    private FrameworkElement SourceButton(MediaTrack track, PanelLook look)
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        var name = UI.Centered(track.Source, 12, look.Tertiary); name.TextTrimming = TextTrimming.CharacterEllipsis; name.MaxWidth = 64;
-        row.Children.Add(name);
-        row.Children.Add(new TextBlock { Text = "\uE70E", FontFamily = Symbols, FontSize = 9, Foreground = UI.Brush(look.Tertiary), Margin = new Thickness(4, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center });
-        var button = new Button
-        {
-            Content = row, HorizontalAlignment = HorizontalAlignment.Left, Height = 28, Padding = new Thickness(0), Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0), Cursor = System.Windows.Input.Cursors.Hand, Template = PlayerKeyTemplate(),
-        };
-        System.Windows.Automation.AutomationProperties.SetName(button, Loc.T("播放来源", "Player"));
-        button.Click += (_, _) =>
-        {
-            if (Host.Media is not { } media) return;
-            var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Top };
-            foreach (var other in media.Tracks)
-            {
-                var item = new MenuItem { Header = string.IsNullOrEmpty(other.Source) ? other.Title : other.Source, IsChecked = other.Id == track.Id, IsCheckable = false };
-                item.Click += (_, _) => media.Pin(other.Id);
-                menu.Items.Add(item);
-            }
-            menu.IsOpen = true;
-        };
-        return button;
-    }
-
-    private static FrameworkElement PinIcon(Brush ink)
-    {
-        var canvas = new Canvas { Width = 16, Height = 16 };
-        canvas.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse("M9.6,1.6 L14.4,6.4 L12.2,7.3 L9.3,10.2 L9.7,12.8 L8.4,14.1 L1.9,7.6 L3.2,6.3 L5.8,6.7 L8.7,3.8 Z"), Fill = ink, Stroke = ink, StrokeThickness = 1.5, StrokeLineJoin = PenLineJoin.Round });
-        canvas.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse("M5.1,10.9 L1.6,14.4"), Stroke = ink, StrokeThickness = 1.5, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
-        return new Viewbox { Width = 13, Height = 13, Child = canvas };
-    }
-
-    private FrameworkElement SmallKey(UIElement icon, string name, Action click)
-    {
-        var button = new Button
-        {
-            Content = icon, Width = 26, Height = 28, Padding = new Thickness(0), Background = Brushes.Transparent, BorderThickness = new Thickness(0),
-            Cursor = System.Windows.Input.Cursors.Hand, Template = PlayerKeyTemplate(), ToolTip = name,
-        };
-        System.Windows.Automation.AutomationProperties.SetName(button, name);
-        button.Click += (_, _) => click();
         return button;
     }
 
