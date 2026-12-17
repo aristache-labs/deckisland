@@ -225,7 +225,8 @@ internal sealed partial class DockReplacementBar
         var row = Row(6 * K);
         var pencil = MediaGlyph("", 14 * K); pencil.Foreground = _highContrast ? _ink : Yellow;
         row.Children.Add(pencil);
-        var text = Line(line, 12); text.MaxWidth = P.TextMax * K; text.TextTrimming = TextTrimming.CharacterEllipsis;
+        // One short line: the first words of the note, cut with an ellipsis; the panel holds the rest.
+        var text = Line(line, 12); text.TextWrapping = TextWrapping.NoWrap; text.MaxWidth = 110 * K; text.TextTrimming = TextTrimming.CharacterEllipsis;
         row.Children.Add(text);
         return (row, line);
     }

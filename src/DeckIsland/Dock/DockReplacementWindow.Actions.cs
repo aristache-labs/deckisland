@@ -27,6 +27,8 @@ internal sealed partial class DockReplacementWindow
             else if (id == "tray") bar.ToggleTray();
             else if (id == "status") bar.ToggleQuick();
             else if (id == "clock") bar.ClockClick();
+            else if (id is "progress" or "date") bar.ToggleClock(element);
+            else if (id == "world") bar.ToggleWorld(element);
             else if (id == "weather") bar.ToggleWeather();
             else if (id == "rings") bar.ToggleUsage(element);
             else if (id is "readings" or "disk" or "processes" or "temps" or "battery") bar.ToggleHardware(element);

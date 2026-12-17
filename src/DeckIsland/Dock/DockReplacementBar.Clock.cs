@@ -64,9 +64,10 @@ internal sealed partial class DockReplacementBar
 
     // --- The panel ---
 
-    public void ToggleClock()
+    // Over the clock, or over the widget that opens it too (time progress, the date).
+    public void ToggleClock(FrameworkElement? from = null)
     {
-        if (_clockButton is not null) OpenClockPanel("clock", _clockButton, calendarOnly: false);
+        if ((from ?? _clockButton) is { } anchor) OpenClockPanel("clock", anchor, calendarOnly: false);
     }
 
     // The next-event widget's panel: the clock's calendar with the day's events at the right, without the notices.
