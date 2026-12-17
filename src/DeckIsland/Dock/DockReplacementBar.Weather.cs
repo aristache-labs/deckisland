@@ -53,8 +53,9 @@ internal sealed partial class DockReplacementBar
 
     public void ToggleWeather()
     {
-        if (_weatherButton is null) return;
-        Panel.Toggle("weather", _weatherButton, DockReplacementWeather.Size, WeatherView, focus: _weatherButton.IsKeyboardFocused);
+        // The Time and weather clock has no weather widget of its own: its weather half opens the panel over the clock.
+        if ((_weatherButton ?? _clockButton) is not { } from) return;
+        Panel.Toggle("weather", from, DockReplacementWeather.Size, WeatherView, focus: from.IsKeyboardFocused);
     }
 
     private FrameworkElement WeatherView()

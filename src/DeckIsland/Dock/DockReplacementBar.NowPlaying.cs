@@ -110,12 +110,6 @@ internal sealed partial class DockReplacementBar
         artist.HorizontalAlignment = HorizontalAlignment.Left; artist.TextTrimming = TextTrimming.CharacterEllipsis; artist.Margin = new Thickness(0, 2, 0, 0);
         titles.Children.Add(title); titles.Children.Add(artist);
         Grid.SetColumn(titles, 1); song.Children.Add(titles);
-        var equalizer = new MusicEqualizer
-        {
-            Bars = Math.Max(1, settings.MusicEqualizerBars), BarWidth = 3.5, Width = 44, Height = 20, Color = accent,
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0),
-        };
-        header.Children.Add(equalizer);
         Place(song, 1);
 
         // The progress, in the style the settings choose, between its times.
@@ -211,7 +205,7 @@ internal sealed partial class DockReplacementBar
         }
         Grid.SetColumn(tools, 2); bottom.Children.Add(tools);
         Place(bottom, 3);
-        return (root, update, equalizer);
+        return (root, update, null);
     }
 
     // The round picture button at the card's corner: the cover's colours behind the card, or the plain surface.

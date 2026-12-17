@@ -15,8 +15,11 @@ public partial class MainWindow
         var sensors = MonitorSensors();
         var plan = ExpandedLayout.For(ExpandedMonitor.Shown(Settings.ExpandedReadings), width - MonitorView.CardChromeWidth, height - MonitorView.CardChromeHeight,
             new ExpandedContent(sensors.Drives, sensors.Power), null, Settings.MonitorMain, null);
-        var view = new MonitorView(plan, MonitorThemeColors.For(Settings, Look), Settings.MonitorMain, Settings.MonitorSort, Settings.MonitorProcessView,
-            SwitchMonitorMain, SortProcesses, hold => { if (_app.Monitor is { } sampler) sampler.HoldProcesses = hold; }, SwitchMonitorGpu,
+        MonitorView? view = null;
+        // The sort is applied to the island's own pages by SortProcesses; this page is not one of them, so it takes the new sort here.
+        void Sort(ProcessSort sort) { SortProcesses(sort); view?.SetSort(sort); }
+        view = new MonitorView(plan, MonitorThemeColors.For(Settings, Look), Settings.MonitorMain, Settings.MonitorSort, Settings.MonitorProcessView,
+            SwitchMonitorMain, Sort, hold => { if (_app.Monitor is { } sampler) sampler.HoldProcesses = hold; }, SwitchMonitorGpu,
             Settings.MonitorTemperatures, sensors.Small, PowerBlockFor(false), MonitorMessage(plan), Settings.CoreDisplay, ShowAnchoredMenu,
             [.. ExpandedMonitor.Normalize(Settings.ExpandedReadings).Select(reading => reading.Item)], Settings.ExpandedUnderList)
         { Width = width, Height = height };

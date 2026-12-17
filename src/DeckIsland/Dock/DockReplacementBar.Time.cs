@@ -33,6 +33,7 @@ internal sealed partial class DockReplacementBar
         var host = new ContentControl { VerticalAlignment = VerticalAlignment.Center, Focusable = false };
         var border = new Border { Padding = new Thickness(8, 0, 8, 0), Height = Height, Child = host, Background = Brushes.Transparent };
         var button = PreviewButton(DockItemInfo.Name(id), border);
+        if (id == "clock") button.PreviewMouseLeftButtonDown += (_, _) => _weatherHit = false;
         void Draw()
         {
             var (body, words) = face();
@@ -75,6 +76,14 @@ internal sealed partial class DockReplacementBar
             "weather" => TimeItem("clock", () => (ClockWeatherFace(), Words()), present: WeatherWanted()),
             _ => null,
         };
+    }
+
+    // A press on the Time and weather clock's weather half: its click opens the weather, the rest of the clock opens the calendar.
+    private bool _weatherHit;
+    public void ClockClick()
+    {
+        bool weather = _weatherHit; _weatherHit = false;
+        if (weather && Variant("clock") == "weather") ToggleWeather(); else ToggleClock();
     }
 
     private Action<bool> WeatherWanted() { var key = new object(); return on => Host.PresentWeather(key, on); }
@@ -190,7 +199,8 @@ internal sealed partial class DockReplacementBar
     private FrameworkElement WeatherSlot()
     {
         var row = Row(4 * K);
-        row.Width = 56 * K;
+        row.Width = 56 * K; row.Background = Brushes.Transparent;
+        row.PreviewMouseLeftButtonDown += (_, _) => _weatherHit = true;
         if (WeatherReadingNow is not { } r) { row.Children.Add(MediaGlyph("", 15 * K, 0.35)); return row; }
         var (icon, setIcon) = DockShared.StaticWeatherPicture(18 * K);
         setIcon(r.Code, r.Daylight);

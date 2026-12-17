@@ -26,7 +26,7 @@ internal sealed partial class DockReplacementWindow
             else if (id == "deckisland") OpenMenu(element);
             else if (id == "tray") bar.ToggleTray();
             else if (id == "status") bar.ToggleQuick();
-            else if (id == "clock") bar.ToggleClock();
+            else if (id == "clock") bar.ClockClick();
             else if (id == "weather") bar.ToggleWeather();
             else if (id == "rings") bar.ToggleUsage(element);
             else if (id is "readings" or "disk" or "processes" or "temps") bar.ToggleHardware(element);

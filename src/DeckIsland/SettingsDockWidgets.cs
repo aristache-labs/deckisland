@@ -134,7 +134,7 @@ public partial class SettingsWindow
             var surface = new Border
             {
                 Height = 44, MinWidth = 72, CornerRadius = new CornerRadius(10), Background = UI.Brush("#1C1C1E"), Padding = new Thickness(14, 0, 14, 0),
-                Child = VersionSample(id, choices[i].Variant) ?? new TextBlock { Text = DockItemInfo.Glyph(id), FontFamily = DockSymbols, FontSize = 18, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                Child = VersionSample(id, choices[i].Variant, choices[i].Date != false) ?? new TextBlock { Text = DockItemInfo.Glyph(id), FontFamily = DockSymbols, FontSize = 18, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             };
             if (surface.Child is not TextBlock) { surface.MinWidth = 0; surface.Padding = new Thickness(12, 0, 12, 0); }
             var caption = TextLine(label, 11.5, at == chosen ? TextPrimary : TextSecondary);
@@ -163,12 +163,12 @@ public partial class SettingsWindow
     }
 
     // A version's face with a sample, as Crest's Widgets page draws it; null where the card still shows the widget's icon.
-    private static FrameworkElement? VersionSample(string id, string? variant) => id switch
+    private static FrameworkElement? VersionSample(string id, string? variant, bool date = true) => id switch
     {
         "github" when variant == "overview" => DockGithubFaces.Overview(1240, 3, 18, Brushes.White, 1),
         "github" => DockGithubFaces.Today(7, 2, Brushes.White, 1, false),
         "currency" => DockCurrencyFace.Build(DeckIsland.Core.DockReplacementCurrency.RateText(1.18354m, System.Globalization.CultureInfo.CurrentCulture), "GBP", "EUR", Brushes.White, 1),
-        _ => DockReplacementBar.SampleFace(id, variant),
+        _ => DockReplacementBar.SampleFace(id, variant, date),
     } is { } face ? face.Also(f => { f.HorizontalAlignment = HorizontalAlignment.Center; f.VerticalAlignment = VerticalAlignment.Center; }) : null;
 
     // A text row saved on Enter or on leaving it, as `clean` makes it; null from `clean` keeps the saved text and says it is not valid.
