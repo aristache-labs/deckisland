@@ -28,8 +28,10 @@ internal sealed partial class DockReplacementWindow
             else if (id == "status") bar.ToggleQuick();
             else if (id == "clock") bar.ToggleClock();
             else if (id == "weather") bar.ToggleWeather();
-            else if (id == DockReplacementItems.WindowsPrefix + "search") { HoldBriefly(); DockShell.OpenSearch(); }
             else if (id == DockReplacementItems.WindowsPrefix + "searchbox") ToggleSearch(element);
+            else if (id == DockReplacementItems.WindowsPrefix + "recent") OpenRecent(element);
+            else if (id == DockReplacementItems.WindowsPrefix + "eject") OpenEject(bar, element);
+            else if (id.StartsWith(DockReplacementItems.WindowsPrefix, StringComparison.Ordinal)) { HoldBriefly(); bar.WindowsClick(id[DockReplacementItems.WindowsPrefix.Length..], element); }
         };
         bar.ItemMenu += (id, element) =>
         {
@@ -103,6 +105,45 @@ internal sealed partial class DockReplacementWindow
         try { StartupRegistration.SetEnabled(on); }
         catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException) { return; }
         var copy = _app.Settings.Copy(); copy.LaunchAtStartup = on; _app.UpdateSettings(copy);
+    }
+
+    // A menu of rows over a button (Recently opened, Eject): one disabled row says why there is none.
+    private void OpenRows(FrameworkElement anchor, IReadOnlyList<(string Label, Action Click)> rows, string none)
+    {
+        _menu ??= DockMenus.Create();
+        _menu.Items.Clear();
+        if (rows.Count == 0) _menu.Items.Add(new MenuItem { Header = none, IsEnabled = false });
+        foreach (var (label, click) in rows)
+        {
+            var item = new MenuItem { Header = label };
+            item.Click += (_, _) => click();
+            _menu.Items.Add(item);
+        }
+        _menu.PlacementTarget = anchor;
+        _menu.Placement = Settings.Edge == DockEdge.Top ? PlacementMode.Bottom : PlacementMode.Top;
+        DockAppWindows.Focus(_handle);
+        _menu.IsOpen = true;
+    }
+
+    // The files and folders Windows recorded as opened last, newest first; a row opens it as Explorer would.
+    private void OpenRecent(FrameworkElement anchor)
+    {
+        var recent = WindowsButtons.Recent(DockReplacementWindowsButtons.RecentRows);
+        OpenRows(anchor, recent is null ? [] : [.. recent.Select(r => (r.Title, (Action)(() => WindowsButtons.Open(r.Path))))],
+            recent is null ? Loc.T("Windows 未记录最近打开的项目", "Windows keeps no list of opened items") : Loc.T("最近没有打开任何内容", "Nothing opened recently"));
+    }
+
+    // The drives that plug in, one row each; a row ejects it and says how it went over the button. A click on the button alone
+    // never ejects anything.
+    private void OpenEject(DockReplacementBar bar, FrameworkElement anchor)
+    {
+        OpenRows(anchor, [.. WindowsButtons.Removables().Select(d => (d.Name, (Action)(async () =>
+        {
+            bar.Say(anchor, Loc.T("正在弹出…", "Ejecting…"));
+            bool ok = await WindowsButtons.Eject(d.Letter);
+            bar.Say(anchor, ok ? Loc.T($"可以安全移除 {d.Name}", $"{d.Name} can be removed") : Loc.T($"{d.Name} 仍在使用中", $"{d.Name} is still in use"));
+            bar.RereadWindows("eject");
+        })))], Loc.T("没有 USB 驱动器", "No USB drive"));
     }
 
     private DockReplacementSearchPanel? _search;

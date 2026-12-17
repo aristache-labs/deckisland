@@ -304,3 +304,10 @@ Limits:
 - The bar's weather item is Crest's temperature face: the condition's icon and the temperature. Its other faces (icon, condition, hours, details, next days, sun) come with the Weather widget, Step 28.
 - At the user's request the panel follows the island's expanded weather page instead of Crest's 640 × 284 one: 760 × 340, the island's animated sky and icon on the left card with feels like, humidity, wind and precipitation, the next eight hours at the top right and the island's day rows under them. Before that, as Crest's: now over a sky like it (the place, the icon and temperature, the condition, feels-like and today's range, wind with its arrow, humidity, today's rain, sunrise and sunset), the next eight hours, and seven days with each day's low to high on the week's scale, coloured from cold to heat, and the rain.
 - DeckIsland differences: the readings, place and units are DeckIsland's own (Settings → Weather); the place opens those settings, as Crest's bar does. Crest's rain map is the notch's only and is left out.
+
+## Step 23: Windows buttons
+
+- All 16 of Crest's Windows buttons work. Search, Task view, Windows widgets, input language and the notification centre press Windows' own shortcuts (Win+S, Win+Tab, Win+W, Win+Space, Win+N), as Crest does. The On-Screen Keyboard starts osk.exe. Show desktop is Crest's narrow sliver.
+- Buttons that show Windows' state read it when they appear and when the pointer comes over them, at most every 2 s, as Crest's do. The input language reads every second, privacy every 2 s and the Recycle Bin every 5 s while on the bar. The hotspot reads every minute while it is on.
+- The Recycle Bin opens Crest's 340 × 272 confirmation. Recently opened and Eject open menus over the button. Eject never ejects at a single click, and it reports the result over the button.
+- DeckIsland differences: Do Not Disturb switches itself where Crest opens its settings, matching the Quick Settings chip. Recently opened lists the Recent folder's shortcuts by name, without icons. The input language shows the input method only by language, without reading the IME's own name.

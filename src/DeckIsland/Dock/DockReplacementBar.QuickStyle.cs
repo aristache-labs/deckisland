@@ -16,9 +16,10 @@ internal sealed partial class DockReplacementBar
 
     private ControlTemplate? _pillTemplate, _pillPrimary;
 
-    private ControlTemplate PillTemplate(bool primary)
+    private ControlTemplate PillTemplate(bool primary, Color? tint = null)
     {
-        string rest = primary ? Hex(AccentColor) : "#24FFFFFF", hover = primary ? Hex(Lighter(AccentColor)) : "#33FFFFFF", press = primary ? Hex(AccentColor) : "#1AFFFFFF";
+        var accent = tint ?? AccentColor;
+        string rest = primary ? Hex(accent) : "#24FFFFFF", hover = primary ? Hex(Lighter(accent)) : "#33FFFFFF", press = primary ? Hex(accent) : "#1AFFFFFF";
         if (_highContrast) (rest, hover, press) = ("Transparent", Hex(SystemColors.HighlightColor), Hex(SystemColors.HighlightColor));
         return (ControlTemplate)XamlReader.Parse($"""
             <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="Button">
@@ -38,9 +39,10 @@ internal sealed partial class DockReplacementBar
     private static Color Lighter(Color c) => Color.FromRgb((byte)Math.Min(255, c.R + 24), (byte)Math.Min(255, c.G + 24), (byte)Math.Min(255, c.B + 24));
 
     /// <summary>A pill button: quiet, or <paramref name="primary"/> in the accent for the one action a row asks for.</summary>
-    private Button PillButton(string text, Action click, bool primary = false)
+    private Button PillButton(string text, Action click, bool primary = false, Color? tint = null)
     {
-        var template = primary ? _pillPrimary ??= PillTemplate(true) : _pillTemplate ??= PillTemplate(false);
+        if (tint is not null) primary = true;
+        var template = tint is not null ? PillTemplate(true, tint) : primary ? _pillPrimary ??= PillTemplate(true) : _pillTemplate ??= PillTemplate(false);
         var button = new Button
         {
             Template = template, Height = 28, VerticalAlignment = VerticalAlignment.Center, Cursor = System.Windows.Input.Cursors.Hand,

@@ -66,6 +66,7 @@ internal static class DockItemInfo
         "downloads" => "", "todo" => "", "note" => "", "bluetooth" => "", "unread" => "", "wallpaper" => "",
         "sys:search" => "", "sys:taskview" => "", "sys:desktop" => "", "sys:recycle" => "", "sys:keyboard" => "",
         "sys:notifications" => "", "sys:theme" => "", "sys:eject" => "", "sys:hotspot" => "", "sys:searchbox" => "",
+        "sys:widgets" => "", "sys:input" => "", "sys:privacy" => "", "sys:dnd" => "", "sys:recent" => "", "sys:deskicons" => "",
         _ when id.StartsWith(DockReplacementItems.ToolPrefix, StringComparison.Ordinal) => "",
         _ when id.StartsWith(DockReplacementItems.WindowsPrefix, StringComparison.Ordinal) => "",
         _ => "",
