@@ -139,18 +139,19 @@ internal sealed partial class DockReplacementBar
     {
         var (apps, hours) = Today();
         int total = ScreenTime.Total(apps);
-        string text = A.ShortDuration(TimeSpan.FromSeconds(total));
-        var row = Row(4 * K);
-        var glass = MediaGlyph("", 15 * K); glass.Foreground = _highContrast ? _ink : Purple;
+        // The island's own figure and hourglass, a size up from the first cut: the widget read small beside Crest's.
+        string text = ScreenTime.Duration(total);
+        var row = Row(5 * K);
+        var glass = MonitorIcons.Icon("hourglass", Math.Round(18 * K), _highContrast ? _ink : Purple); glass.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(glass);
-        row.Children.Add(Line(text, 12));
+        row.Children.Add(Line(text, 14));
         string v = Variant("screentime");
         if (v == "apps")
         {
             var slots = Row(4 * K); slots.Margin = new Thickness(4 * K, 0, 0, 0);
             for (int i = 0; i < 3; i++)
             {
-                var slot = new Grid { Width = 16 * K, Height = 16 * K };
+                var slot = new Grid { Width = 20 * K, Height = 20 * K };
                 if (i < apps.Count && Application.Current is App app && App.ScreenTimeIcon(app.Settings, apps[i].Key) is { } icon)
                 {
                     // The icon is 64 px: a high-quality downscale to the slot, on whole pixels, not the default blurry one.
@@ -162,7 +163,7 @@ internal sealed partial class DockReplacementBar
             }
             row.Children.Add(slots);
         }
-        else if (v == "hourly") { var bars = HourBars(hours, DateTime.Now.Hour); bars.Margin = new Thickness(4 * K, 0, 0, 0); row.Children.Add(bars); }
+        else if (v == "hourly") { var bars = HourBars(hours, DateTime.Now.Hour); bars.Margin = new Thickness(6 * K, 0, 0, 0); row.Children.Add(bars); }
         string said = Loc.T($"今天的屏幕使用时间：{text}", $"Screen Time today: {text}");
         if (v == "apps") said += ", " + string.Join(", ", apps.Take(3).Select(a => $"{a.Key} {A.ShortDuration(TimeSpan.FromSeconds(a.Value))}"));
         return (row, said);
@@ -171,7 +172,7 @@ internal sealed partial class DockReplacementBar
     // 24 bars 2 wide at a step of 3, an hour without time a faint dash, the hour now full and the others lighter.
     private FrameworkElement HourBars(IReadOnlyList<int> hours, int now)
     {
-        var canvas = new Canvas { Width = A.HoursWidth, Height = 16, LayoutTransform = new ScaleTransform(K, K), VerticalAlignment = VerticalAlignment.Center, SnapsToDevicePixels = true };
+        var canvas = new Canvas { Width = A.HoursWidth, Height = 16, LayoutTransform = new ScaleTransform(K * 1.3, K * 1.3), VerticalAlignment = VerticalAlignment.Center, SnapsToDevicePixels = true };
         // Hard edges on whole pixels: antialiased 2-wide bars at a scaled, fractional position blurred into uneven lines.
         RenderOptions.SetEdgeMode(canvas, EdgeMode.Aliased);
         for (int i = 0; i < 24 && i < hours.Count; i++)
