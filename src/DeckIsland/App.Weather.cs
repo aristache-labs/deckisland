@@ -89,6 +89,14 @@ public partial class App
 
     private async Task RefreshWeather(bool automatic, WeatherCity? city, CancellationToken token)
     {
+        // A showcase neither locates the PC nor asks the network: its invented city's weather stands in.
+        if (Showcase.On)
+        {
+            CurrentWeather = Showcase.Weather(Showcase.Place);
+            WeatherStale = WeatherNeedsLocation = WeatherLoading = false;
+            NotifyWeather();
+            return;
+        }
         WeatherLoading = true;
         WeatherNeedsLocation = false;
         NotifyWeather();
@@ -136,7 +144,7 @@ public partial class App
     private void UpdateWeatherAlerts()
     {
         var city = Settings.WeatherCities.ElementAtOrDefault(Settings.WeatherSelected);
-        bool enabled = !Exiting && Settings.WeatherEnabled && Settings.NoticesEnabled
+        bool enabled = !Exiting && !Showcase.On && Settings.WeatherEnabled && Settings.NoticesEnabled
             && (city is not null || Settings.Weather.UseLocation) && (Settings.Weather.Warnings || Settings.Weather.RainAlerts);
         (City?, bool, bool, bool)? key = enabled ? (city, Settings.Weather.UseLocation, Settings.Weather.Warnings, Settings.Weather.RainAlerts) : null;
         if (_weatherAlertKey == key) return;

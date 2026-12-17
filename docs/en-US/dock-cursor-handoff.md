@@ -22,16 +22,13 @@ You are continuing a migration in `C:\Personal\deckisland` (C#/WPF, branch `dev`
 
 ## State
 - Steps 1-32 are validated by the user (Step 30 is GitHub only, Step 31 is Exchange rate only; the other widgets of those steps were dropped at the user's request).
-- Step 33 (visual parity review) is NOT validated. All six review items (context menus, settings sections, appearance modes, animations, overflow, accessibility and localization) were compared in code and their fixes are recorded in `dock-crest-parity.md`, "Step 33: Parity review fixes". Also done: the four bar shapes, every widget face, the clock, Weather and Quick Settings panels, live glass, the preview crash fix, panels taking the bar's colour, Crest's springs for magnify, auto-hide, panels, genie and reorder, and the panel switch animation.
+- Step 33 (visual parity review) was signed off by the user on 2026-12-17. All six review items (context menus, settings sections, appearance modes, animations, overflow, accessibility and localization) were compared in code and their fixes are recorded in `dock-crest-parity.md`, "Step 33: Parity review fixes". Also done: the four bar shapes, every widget face, the clock, Weather and Quick Settings panels, live glass, the preview crash fix, panels taking the bar's colour, Crest's springs for magnify, auto-hide, panels, genie and reorder, and the panel switch animation.
 - Step 34 (performance and reliability) was skipped at the user's request.
 - Step 35 (remove the legacy Dock) is implemented and awaiting validation.
-- Everything above is committed on `dev`.
+- Not yet committed: the language redraw fix (`App.xaml.cs`), Explorer asked to exit cleanly rather than killed (`DockTaskbar.cs`), and these docs.
 
-## Still to do (Step 33)
-1. Compare on screen with Crest: the Transparency and glass looks (the bar is left out of captures while glass is on). Settings, the other appearance modes, animations (on the user's live checks) and overflow (Step 8) are done.
-2. Walk the bar and its panels with a screen reader; check long Chinese labels on a narrow bar.
-3. Widgets: keyboard labels, contrast, long translations and stable widths while values refresh.
-4. Fix or record what those checks find, then ask the user to sign off Step 33.
+## Still to do
+1. Step 35: the user's full walkthrough with DeckIsland as the main taskbar, then sign-off.
 
 Known differences accepted for now, which can be revisited:
 - Quick Settings draws volume and brightness as a track with a thumb, where Crest draws filled pills with the value beside them; Crest's toggles say "On"/"Off", DeckIsland's do not.
@@ -39,7 +36,7 @@ Known differences accepted for now, which can be revisited:
 - Frames per second does nothing (the bar runs at 30 fps); the plain Glass veil is fixed rather than worked out from the theme; where Liquid Glass + cannot run, DeckIsland draws plain Glass where Crest hides the Glass row.
 - Weather's "High and low" version goes beyond Crest.
 
-Other open items: Step 35 left the old Dock's Core rules in place (Import reads them) and has no release notes file; the Windows and media test suites were not run after Step 35.
+Other open items: none from Step 35. The old Dock's Core rules and its Import were removed on 2026-12-17; release notes go in `.changeset/` (Prepare-Release.ps1).
 
 ## How to check things
 - Build: `dotnet build src/DeckIsland/DeckIsland.csproj -c Release` (Release is much smoother than Debug).

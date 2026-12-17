@@ -155,7 +155,8 @@ internal sealed partial class NoticeCenter : IDisposable
         var settings = Settings;
         _enabled = settings.NoticesEnabled;
         // DeckIsland's command line reaches it whenever it runs; with notices off only its notices are refused (HandlePipeAsync).
-        if (_pipe is null) { _pipe = new NoticePipeServer(HandlePipeAsync) { Failed = Log }; _pipe.Start(); }
+        // A showcase opens no pipe, so the user's own DeckIsland keeps every sender's notices.
+        if (_pipe is null && !Showcase.On) { _pipe = new NoticePipeServer(HandlePipeAsync) { Failed = Log }; _pipe.Start(); }
         Hub.Retention = TimeSpan.FromHours(settings.NoticeHistoryHours);
         Hub.MaxCount = NoticeHub.DefaultMaxCount;
         UseHistoryFolder(settings);
@@ -177,7 +178,9 @@ internal sealed partial class NoticeCenter : IDisposable
         var silent = _app.Decks.Where(deck => !deck.ShowsNewNotices).Select(deck => deck.NoticeLane).ToHashSet(StringComparer.Ordinal);
         if (silent.Count > 0) Apply(Attention.Remove(item => item.IsNotice && silent.Contains(item.Lane), DateTimeOffset.UtcNow));
         LoadHistory();
-        _windows.Start();
+        // A showcase reads no Windows notifications: it lists its invented ones (Core.Showcase).
+        if (Showcase.On) foreach (var input in Showcase.Notices(DateTimeOffset.Now)) Receive(input);
+        else _windows.Start();
         // step 13: the WSL bridge starts here for settings.NoticeWslDistros. The chat readers (WeChat, DingTalk, Feishu, the
         // taskbar flash source) are not ported.
         _maintenance.Start();
@@ -1100,7 +1103,7 @@ internal sealed partial class NoticeCenter : IDisposable
     {
         try
         {
-            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland", "notices.log");
+            var path = Path.Combine(Core.Showcase.DataFolder, "notices.log");
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             if (File.Exists(path) && new FileInfo(path).Length > 256 * 1024) File.Move(path, path + ".old", true);
             File.AppendAllText(path, $"[{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss zzz}] {ApplicationVersion.Current} {entry}");

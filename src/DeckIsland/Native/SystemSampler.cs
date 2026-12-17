@@ -309,7 +309,7 @@ internal sealed class SystemSampler : IDisposable
     private void Publish(MonitorSnapshot snapshot) => _dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
     {
         if (_disposed || !_wanted) return;
-        Latest = WithGpu(snapshot, Volatile.Read(ref _autoGpu), out _);
+        Latest = Showcase.Monitor(WithGpu(snapshot, Volatile.Read(ref _autoGpu), out _));
         Updated?.Invoke(Latest);
     });
 
@@ -557,7 +557,7 @@ internal sealed class SystemSampler : IDisposable
     public void ShowGpuChoice()
     {
         if (_disposed || Latest is not { } latest) return;
-        Latest = WithGpu(latest, Volatile.Read(ref _autoGpu), out _);
+        Latest = Showcase.Monitor(WithGpu(latest, Volatile.Read(ref _autoGpu), out _));
         Updated?.Invoke(Latest);
     }
     private static void Remember(Queue<double> history, double? usage)

@@ -11,7 +11,7 @@ namespace DeckIsland;
 // versions kept them in the install folder when it could be written to; a file left there is moved over once.
 internal static class NoticeStorage
 {
-    public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland", "notices");
+    public static string Folder => Path.Combine(Core.Showcase.DataFolder, "notices");
 
     public static string InstallFolder => Path.Combine(AppContext.BaseDirectory, "notices");
 

@@ -23,7 +23,7 @@ internal static class DockWallpapers
     private static string KeyFile => Path.Combine(Folder, "pixabay.key");
     private static string? _key;
     private static readonly HttpClient Http = Client();
-    private static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland", "wallpapers");
+    private static readonly string Folder = Path.Combine(Core.Showcase.DataFolder, "wallpapers");
     private static string StateFile => Path.Combine(Folder, "wallpaper.json");
     private static WallState? _state;
     private static DispatcherTimer? _timer;

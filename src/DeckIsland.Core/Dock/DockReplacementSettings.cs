@@ -17,9 +17,8 @@ public sealed record DockZones(List<string> Left, List<string> Center, List<stri
 public sealed record DockStatusIcons(DockStatusStyle Network, DockStatusStyle Sound, DockStatusStyle Battery);
 // A folder on the bar: its apps by pin path, in the folder's order; the apps stay in Pins, which a folder only names (Crest's folderModel).
 public sealed record DockAppFolder(string Id, string Name, List<string> Apps);
-public sealed record DockImportedProfile(string Id, string Name, DockZones Zones, Dictionary<string, string> Variants);
 
-// Separate from the legacy DockSettings contract. DeckSettings.DockEnabled will remain the master switch.
+// The Dock's settings (dock-replacement.json); DeckSettings.DockEnabled is the master switch.
 public sealed class DockReplacementSettings
 {
     public const int CurrentSchemaVersion = 1;
@@ -85,7 +84,6 @@ public sealed class DockReplacementSettings
     public List<DockPin>? Pins { get; set; }
     public List<DockPin>? WindowsPins { get; set; }
     public List<DockAppFolder> Folders { get; set; } = [];
-    public List<DockImportedProfile> ImportedProfiles { get; set; } = [];
     public List<string> TrayShown { get; set; } = [];
     public List<string> TrayHidden { get; set; } = [];
     public Dictionary<string, string> WidgetVariants { get; set; } = [];

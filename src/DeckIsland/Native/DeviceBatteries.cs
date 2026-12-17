@@ -65,7 +65,8 @@ internal sealed class DeviceBatteries : IDisposable
     }
 
     // Every device read now, hidden ones included; empty while nothing runs.
-    public IReadOnlyList<DeviceBattery> All => _roster.All;
+    // A showcase lists invented devices (Showcase.Devices).
+    public IReadOnlyList<DeviceBattery> All => Showcase.On ? Showcase.Devices : _roster.All;
     // Whether the sources have run long enough to have listed what is connected (the page says "no devices" only then).
     public bool Settled { get; private set; }
     public DeviceDemand Demand => _running;

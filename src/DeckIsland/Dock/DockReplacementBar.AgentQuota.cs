@@ -31,7 +31,7 @@ internal sealed partial class DockReplacementBar
         long front = DockAppWindows.Foreground;
         var open = windows.Select(w => (w.Handle, w.AppId, Provider: ProviderOf(w.AppId))).Where(w => w.Provider is not null).ToList();
         if (open.FirstOrDefault(w => w.Handle == front) is { Provider: { } now } hit) (_focusedAgent, _focusedAppId) = (now, hit.AppId);
-        else if (_focusedAgent is not { } last || !open.Any(w => w.Provider == last)) (_focusedAgent, _focusedAppId) = open.Count > 0 ? (open[0].Provider, open[0].AppId) : (null, null);
+        else if (_focusedAgent is not { } last || !open.Any(w => w.Provider == last)) (_focusedAgent, _focusedAppId) = open.Count > 0 ? (open[0].Provider, open[0].AppId) : Showcase.On ? (ProviderId.Claude, null) : (null, null);
         return _focusedAgent;
     }
 

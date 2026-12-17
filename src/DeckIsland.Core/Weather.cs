@@ -53,6 +53,8 @@ public static class Weather
 
     public static async Task<IReadOnlyList<WeatherCity>> Search(string query, bool chinese, CancellationToken token)
     {
+        // A showcase asks no service (Showcase): every city is found, at the invented city's place.
+        if (Showcase.On) return [new WeatherCity(query, null, null, Showcase.Place.Latitude, Showcase.Place.Longitude)];
         string url = $"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(query)}&count=10&language={(chinese ? "zh" : "en")}";
         var response = await Http.GetFromJsonAsync<JsonElement>(url, token).ConfigureAwait(false);
         if (Field(response, "results") is not { ValueKind: JsonValueKind.Array } results) return [];
@@ -64,6 +66,7 @@ public static class Weather
 
     public static async Task<WeatherReading?> Fetch(WeatherPoint place, CancellationToken token)
     {
+        if (Showcase.On) return Showcase.Weather(place);
         string coordinates = FormattableString.Invariant($"latitude={place.Latitude}&longitude={place.Longitude}");
         string url = $"https://api.open-meteo.com/v1/forecast?{coordinates}&timezone=auto&forecast_days={ForecastDays}&forecast_hours=24" +
             "&current=temperature_2m,weather_code,is_day,apparent_temperature,wind_speed_10m,wind_direction_10m,relative_humidity_2m" +

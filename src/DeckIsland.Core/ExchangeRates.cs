@@ -97,7 +97,8 @@ public sealed class ExchangeRates : IDisposable
             _lastAttempt = now; _lastAttemptBase = baseCode;
             try
             {
-                var rates = ParseRates(await GetAsync(RatesSource, cancellation).ConfigureAwait(false), baseCode);
+                // A showcase fetches nothing: invented rates in the source's format stand in (Showcase).
+                var rates = ParseRates(Showcase.On ? Showcase.RatesJson(DateOnly.FromDateTime(now.LocalDateTime)) : await GetAsync(RatesSource, cancellation).ConfigureAwait(false), baseCode);
                 if (rates.Count == 0) throw new InvalidDataException();
                 var names = NamesFor(rates.Select(rate => rate.Code).Append(baseCode));
                 var updated = _now();

@@ -22,7 +22,7 @@ public partial class App
         if (_speedTraffic is not null) return;
         try
         {
-            var path = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland", "agent-speed-history.sqlite");
+            var path = System.IO.Path.Combine(Core.Showcase.DataFolder, "agent-speed-history.sqlite");
             _speedTraffic = TrafficMonitor.CreateForWindows(SpeedTrafficHub, path, TrafficLog);
             _speedTraffic.Start(true);
             _speedTraffic.SetDetailDemand(true);
@@ -38,7 +38,7 @@ public partial class App
     {
         try
         {
-            System.IO.File.AppendAllText(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland", "traffic-helper.log"),
+            System.IO.File.AppendAllText(System.IO.Path.Combine(Core.Showcase.DataFolder, "traffic-helper.log"),
                 DateTime.Now.ToString("HH:mm:ss ") + line + Environment.NewLine);
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { }

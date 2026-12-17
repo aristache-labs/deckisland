@@ -117,6 +117,8 @@ internal static class WindowsButtons
     /// <summary>The recent items, newest first; null while Windows keeps no list ("Show recently opened items" off).</summary>
     public static List<(string Title, string Path)>? Recent(int count)
     {
+        // A showcase lists none of the user's files.
+        if (Core.Showcase.On) return [];
         using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"))
             if (key?.GetValue("Start_TrackDocs") is 0) return null;
         try

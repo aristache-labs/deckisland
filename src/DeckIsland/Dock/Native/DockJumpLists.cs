@@ -24,6 +24,8 @@ internal static partial class DockJumpLists
     // Every section the app's jump list holds; empty when it has none or it cannot be read.
     public static List<Section> For(DockApp app)
     {
+        // A jump list holds the user's recent files: a showcase shows none.
+        if (Core.Showcase.On) return [];
         Section? fallback = null;
         foreach (var appId in AppIds(app))
         {

@@ -31,6 +31,14 @@ internal static class DockGithub
         bool calendar = Calendar is not { } c || c.User != user || DateTime.UtcNow - c.At > G.CalendarEvery;
         bool counts = overview && (Overview is not { } o || o.Scope != scope || DateTime.UtcNow - o.At > G.OverviewEvery);
         if (!calendar && !counts) return;
+        // A showcase reads nothing from GitHub: an invented year and counts stand in (Core.Showcase).
+        if (Showcase.On)
+        {
+            if (calendar) Calendar = (user, Showcase.Contributions(DateOnly.FromDateTime(DateTime.Today)), DateTime.UtcNow);
+            if (counts) Overview = (scope, 128, 3, 7, DateTime.UtcNow);
+            Changed?.Invoke();
+            return;
+        }
         _reading = true;
         _ = Task.Run(async () =>
         {

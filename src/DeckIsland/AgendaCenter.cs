@@ -250,6 +250,8 @@ internal sealed class AgendaCenter : IDisposable
         catch (Exception) { read = new(AgendaReadState.Unavailable, new()); }
         finally { _loading = false; }
         if (_disposed) return;
+        // A showcase starts each run from its invented day (Core.Showcase).
+        if (Showcase.On && read.Writable) read = read with { Data = Showcase.Agenda(DateTime.Now) };
         ReadState = read.State;
         if (read.KeptAs is not null) KeptAs = read.KeptAs;
         if (read.Writable)

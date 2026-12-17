@@ -5,11 +5,8 @@ namespace DeckIsland;
 
 // DeckIsland Dock, the taskbar replacement after Crest's taskbar (App.DockLive.cs runs its bars). Its settings are their own
 // (DockReplacementSession), edited in Settings → Dock; the island's settings hold only the on/off switch (DeckSettings.DockEnabled).
-// The previous Dock's dock.json is still read, only for Settings → Dock → Items → Import from the previous Dock.
 public partial class App
 {
-    private DockSettingsStore? _dockStore;
-    private DockSettings? _dockSettings;
     private DockReplacementSession? _dockReplacement;
     internal DockReplacementSession DockReplacement => _dockReplacement ??= new(Store.DirectoryPath);
     private bool _dockCrashGuard;
@@ -32,9 +29,6 @@ public partial class App
     private bool DockWantsCalendar => BarWants("calendar");
     internal bool DockWantsMedia => BarWants("title") || BarWants("equalizer");
     internal bool DockWantsMonitor => BarWants("readings") || BarWants("disk") || BarWants("processes") || BarWants("battery") || BarWants("temps") || BarWants("cpuram");
-
-    /// <summary>The previous Dock's settings (dock.json), read the first time Import asks for them.</summary>
-    internal DockSettings DockSettings => _dockSettings ??= (_dockStore ??= new DockSettingsStore(Store.DirectoryPath)).Load();
 
     // Follows DeckSettings.DockEnabled. Switched off (and at every start with it off), the taskbar is given back, a state file
     // left by a run that never restored included.
@@ -59,13 +53,11 @@ public partial class App
         ApplyDockTray();
     }
 
-    // A short notice on the island (the screen time summary), quiet during the quiet hours the previous Dock's settings hold.
+    // A short notice on the island (the screen time summary), with a tone.
     internal void DockAlert(string key, string text, string? body)
     {
-        var settings = DockSettings;
-        if (settings.QuietHours && DockSmart.Quiet(DateTime.Now, settings.QuietFrom, settings.QuietTo)) return;
         ShowHud(new HudMessage(key, HudIcon.Notice, text, Body: body, Hold: TimeSpan.FromSeconds(6)));
-        if (settings.AlertSound) System.Media.SystemSounds.Asterisk.Play();
+        System.Media.SystemSounds.Asterisk.Play();
     }
 
     // The Dock's own panic key (Ctrl+Alt+Shift+Q): switches it off as the island's settings would.

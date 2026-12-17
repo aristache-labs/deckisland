@@ -21,7 +21,7 @@ internal static class DockReplacementPreview
     // Crest's defaults when there are none or they cannot be read.
     private static DockReplacementSettings SavedSettings()
     {
-        var folder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland");
+        var folder = Core.Showcase.DataFolder;
         try { return new DockReplacementSettingsStore(folder).Load(); }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { return new(); }
     }
@@ -48,7 +48,7 @@ internal static class DockReplacementPreview
         window.SetResourceReference(Control.BackgroundProperty, "SettingsSurface");
         window.SetResourceReference(Control.ForegroundProperty, "SettingsTextPrimary");
         // Use the same editor and settings styles in this isolated WPF application.
-        var editor = new DockReplacementEditor(session, () => new DockSettingsStore(directory).Load(), null,
+        var editor = new DockReplacementEditor(session, null,
             () => MessageBox.Show(window, "Restore replacement Dock defaults?", window.Title,
                 MessageBoxButton.OKCancel) == MessageBoxResult.OK);
         window.Content = new ScrollViewer { Content = editor, Padding = new Thickness(24), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };

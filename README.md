@@ -63,6 +63,7 @@ DeckIsland continues [BrimDeck](https://github.com/MoFeng2223/BrimDeck) by MoFen
     - [Device batteries](#device-batteries)
     - [Clipboard and file transfer](#clipboard-and-file-transfer)
     - [Weather, widgets and mini apps](#weather-widgets-and-mini-apps)
+    - [Taskbar](#taskbar)
     - [Panel themes](#panel-themes)
     - [More settings](#more-settings)
   - [Architecture overview](#architecture-overview)
@@ -238,6 +239,28 @@ For how to use it and its settings, see [Clipboard and file transfer](docs/en-US
 - **Widgets** shows a configurable grid for glanceable information, including weather, system readings, device batteries, AI quotas, the week, to-dos, notes and screen time. To-do, note and day widgets open straight into the planner. Its center bell opens Events and to-dos.
 - **Mini apps** include Scratchpad, a unit and currency converter, Terminal, a color tool and screenshot or video capture. The bundled Timers module provides Pomodoro, Countdown and Stopwatch.
 - **Modules** can add pages, widgets, commands, notifications and collapsed readouts. Manage installed modules, permissions and shortcuts in Settings › Modules.
+
+### Taskbar
+
+- **Replaces the Windows taskbar**: turn on Settings › Dock and DeckIsland draws its own taskbar on every screen (or only the main one), and gives Windows' taskbar back as it was when you turn it off or quit. With two or more screens, Explorer restarts once the first time so the other screens' Windows taskbars give up their space.
+- **Looks**: Docked, Floating, Capsule or Tiles; the Island or theme background, transparency, Glass or Liquid Glass +; dot, large dot or line marks; height and icon size; a Windows, DeckIsland or other Start icon.
+- **Apps**: pinned apps and folders, one button per app or per window, window previews, jump lists, progress and badges, drag to reorder, middle-click for a new window, apps from every virtual desktop or only the current one.
+- **Behaviour**: auto-hide (it also steps aside for Windows Search), magnification, launch and minimize animations, and the arrow keys, Win+number, Win+T and Win+B.
+- **Panels**: the tray, Quick Settings (Wi-Fi, Bluetooth, volume, brightness and toggles), and the clock with its calendar and notices.
+- **Widgets**: AI usage, Now Playing, weather, world clock, timers and stopwatch, to-do, notes, calendar, CPU and RAM, temperatures, disk, processes, Bluetooth batteries, screen time, GitHub, exchange rate, downloads, wallpapers, keep awake and more, each with several versions and a panel of its own. Tool buttons open the island on their page; Windows buttons open Task View, the desktop, the Recycle Bin, the hotspot and more.
+
+<img src="docs/en-US/images/taskbar-hero.png" width="100%" alt="The DeckIsland taskbar at the bottom of the screen and the island at the top">
+
+<table>
+  <tr><td align="center"><img src="docs/en-US/images/taskbar-magnify.gif" width="100%" alt="Icons growing under the pointer"><br>Magnification · <a href="docs/en-US/images/taskbar-magnify.mp4">MP4</a></td>
+      <td align="center"><img src="docs/en-US/images/taskbar-shapes.gif" width="100%" alt="The bar switching between Floating, Docked, Capsule and Tiles"><br>Shapes · <a href="docs/en-US/images/taskbar-shapes.mp4">MP4</a></td></tr>
+  <tr><td align="center"><img src="docs/en-US/images/taskbar-minimize.gif" width="100%" alt="A window shrinking into its button and growing back"><br>Window animation · <a href="docs/en-US/images/taskbar-minimize.mp4">MP4</a></td>
+      <td align="center"><img src="docs/en-US/images/taskbar-panels.gif" width="100%" alt="Quick Settings, calendar, weather, Now Playing and AI usage panels opening from the bar"><br>Panels · <a href="docs/en-US/images/taskbar-panels.mp4">MP4</a></td></tr>
+</table>
+
+<img src="docs/en-US/images/taskbar-panels.png" width="100%" alt="Taskbar panels: Quick Settings, calendar and notices, weather, Now Playing, AI usage, hardware, GitHub and the tray">
+
+<img src="docs/en-US/images/taskbar-settings.png" width="100%" alt="Taskbar settings: General, Items, Widgets and Appearance">
 
 ### Panel themes
 

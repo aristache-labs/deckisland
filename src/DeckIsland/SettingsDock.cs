@@ -8,7 +8,7 @@ using DeckIsland.Core;
 namespace DeckIsland;
 
 // DeckIsland Dock's page. The switch is an island setting (DeckSettings.DockEnabled); everything else on the page is the dock's
-// own, kept in dock.json (App.DockSettings, App.UpdateDockSettings), never in DeckSettings. Every setting has an info tip.
+// own, kept in dock-replacement.json (App.DockReplacement), never in DeckSettings. Every setting has an info tip.
 public sealed partial class SettingsWindow
 {
     // DockSettingsPage is the General page (it holds the switch); the other sections follow the last fixed page.

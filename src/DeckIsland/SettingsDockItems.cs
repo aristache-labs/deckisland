@@ -36,7 +36,6 @@ public sealed partial class SettingsWindow
             rows.Add(DockNote(Loc.T("胶囊", "Capsule"), Loc.T("胶囊形状会把三个区域在中间排成一行：左、中、右。这里的区域保持不变。",
                 "As a capsule, the taskbar lines the three areas up in the middle: left, center, right. The areas here stay as they are.")));
         DockCard(rows);
-        DockImportCard(d);
     }
 
     private FrameworkElement DockZoneHeader(DockZones zones, DockZone zone, int count)
@@ -233,24 +232,5 @@ public sealed partial class SettingsWindow
         AutomationProperties.SetName(button, name);
         button.Click += (_, _) => action();
         return button;
-    }
-
-    private void DockImportCard(DockReplacementSettings d)
-    {
-        var import = new List<FrameworkElement>
-        {
-            Row(Loc.T("以前的 Dock 配置", "Previous Dock configuration"), ActionButton(Loc.T("导入", "Import"),
-                () => DockEdit(settings => DockReplacementImport.Import(settings, _app.DockSettings), rebuild: true)),
-                DockCaption(Loc.T("从之前的 Dock 导入固定应用和布局。", "Imports pins and layouts from the previous Dock."))),
-        };
-        if (d.ImportedProfiles.Count > 0)
-        {
-            int chosen = 0;
-            import.Add(Row(Loc.T("已导入的布局", "Imported layout"),
-                ProfileCombo(Loc.T("已导入的布局", "Imported layout"), d.ImportedProfiles.Select(p => p.Name).ToList(), 0, i => chosen = i)));
-            import.Add(Row(Loc.T("应用布局", "Apply layout"), ActionButton(Loc.T("应用", "Apply"),
-                () => DockEdit(settings => DockReplacementImport.ApplyProfile(settings, settings.ImportedProfiles[Math.Min(chosen, settings.ImportedProfiles.Count - 1)]), rebuild: true))));
-        }
-        DockCard(import);
     }
 }

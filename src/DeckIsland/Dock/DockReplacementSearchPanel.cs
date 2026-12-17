@@ -17,7 +17,7 @@ namespace DeckIsland;
 internal sealed class DockReplacementSearchPanel : Window
 {
     private const double PanelWidth = 560, RowHeight = 40;
-    private static readonly string RecentPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland", "dock-search-recent.json");
+    private static readonly string RecentPath = Path.Combine(Core.Showcase.DataFolder, "dock-search-recent.json");
     private readonly App _app;
     private readonly bool _top;
     private readonly TextBox _box = new() { FontSize = 15, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Foreground = UI.Brush("#F2F2F4"), CaretBrush = UI.Brush("#F2F2F4"), Padding = new Thickness(4, 8, 4, 8) };

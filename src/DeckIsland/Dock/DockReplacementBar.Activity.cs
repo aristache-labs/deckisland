@@ -47,7 +47,7 @@ internal sealed partial class DockReplacementBar
 
     private (FrameworkElement?, string?) DownloadsFace()
     {
-        var list = _sample ? [("", "video.mp4", 412_000_000L)] : DesktopActivity.Downloading();
+        var list = Invented ? [("", "video.mp4", 412_000_000L)] : DesktopActivity.Downloading();
         long bytes = list.Sum(d => d.Bytes);
         var now = DateTime.Now;
         if (list.Count == 0) { _downloadedBefore = 0; _downloadSpeed = 0; return (null, null); }
@@ -66,7 +66,7 @@ internal sealed partial class DockReplacementBar
 
     private List<(string Id, string Name, int Count)> UnreadApps()
     {
-        if (_sample) return [("5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App", "WhatsApp", 3), ("MSTeams_8wekyb3d8bbwe!MSTeams", "Teams", 1)];
+        if (Invented) return [("5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App", "WhatsApp", 3), ("MSTeams_8wekyb3d8bbwe!MSTeams", "Teams", 1)];
         var unviewed = Host.Notices.Hub.Notices.Where(n => !n.Viewed).ToList();
         return [.. _settings.UnreadApps.Select(id =>
         {

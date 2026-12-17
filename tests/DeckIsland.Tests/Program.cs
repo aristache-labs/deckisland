@@ -34,6 +34,7 @@ if (args is ["--dock-replacement"])
         DockReplacementGithubTests.Run(Check);
         DockReplacementCurrencyTests.Run(Check);
         DockReplacementToolsTests.Run(Check);
+        ShowcaseTests.Run(Check);
     Console.WriteLine($"Passed {passed} replacement Dock checks.");
     return;
 }
@@ -131,7 +132,6 @@ try
     AgentSpeedParityTests.Run(Check);
     AntigravityUsageTests.Run(root, Check);
     WorldClocksTests.Run(Check);
-    DockSettingsTests.Run(root, Check);
     DockReplacementSettingsTests.Run(Check);
     DockReplacementFitTests.Run(Check);
     DockAutoHideTests.Run(Check);
@@ -156,13 +156,13 @@ try
         DockReplacementGithubTests.Run(Check);
         DockReplacementCurrencyTests.Run(Check);
         DockReplacementToolsTests.Run(Check);
+        ShowcaseTests.Run(Check);
     TrayIconTintTests.Run(Check);
-    QuickTogglesTests.Run(Check);
     WorldZonesTests.Run(Check);
     ScreenTimeExtrasTests.Run(Check);
-    DockSettingsTests.Geometry(Check);
-    DockSettingsTests.Apps(root, Check);
-    DockSettingsTests.Smart(Check);
+    DockCoreTests.Geometry(Check);
+    DockCoreTests.Apps(Check);
+    DockCoreTests.Smart(Check);
     await ToolTabsTests.Run(root, Check);
     CountdownTests.Run(Check);
     TodosTests.Run(Check);
