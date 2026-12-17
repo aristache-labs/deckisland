@@ -471,6 +471,10 @@ Read from DeckIsland's `DockReplacementBar*` against Crest's keyboard and menu r
 
 As Crest's taskbar/search.rs: Windows' search panel (SearchHost's window) reaches into the bar's strip, so a bar it covers steps aside 80 ms after it shows, Auto-hide on or off and the pointer included, and comes back at once when it goes. Start, the same window on recent builds, is told apart by Windows' launcher state and keeps the bar up. Heard from window events (shown, uncloaked, hidden, cloaked), so nothing is polled while the panel is closed.
 
+### A second screen's Windows taskbar keeping its strip (fixed, beyond Crest)
+
+Explorer's taskbars on other screens read auto-hide only when they are made. With auto-hide off before the Dock turned it on, the hidden taskbar on a second screen kept its 48 px, so that screen lost the bar's strip and 48 px more. When the Dock turns auto-hide on and there is a second screen's taskbar, it now restarts Explorer once, before any bar opens: the taskbar and desktop blink, and open File Explorer windows close. Measured on the user's two screens: 92 px kept before, the bar's own strip after.
+
 ### File Explorer windows (fixed, checked by the user on the live bar)
 
 Right-click → File Explorer, middle click and the other "new window" paths launched File Explorer's pinned shortcut, which opens no new window. File Explorer is now started as explorer.exe, which always opens one.

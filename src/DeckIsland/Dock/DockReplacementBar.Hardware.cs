@@ -389,19 +389,25 @@ internal sealed partial class DockReplacementBar
         var ring = _highContrast ? _ink : heat is null ? track : heat >= 85 ? Red : heat >= 70 ? TempWarm : Green;
         var accent = _highContrast ? _ink : AccentBrush();
 
-        // Fit inside the bar: LumaBar's 48 px face is taller than DeckIsland's typical bar height.
-        double gauge = Math.Min(36 * K, Math.Max(22, Height - 6));
-        var face = Row(8 * K);
+        // Stay under the pill: about 72% of the bar, and never a 34px gauge.
+        double room = Math.Max(18, Height * 0.72);
+        double gauge = Math.Min(room, 26 * K);
+        var face = Row(6 * K);
         face.Children.Add(TempGauge(heat, degrees, "CPU", ring, track, muted, gauge));
-        var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Width = 100 * K };
+        var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         column.Children.Add(UsageRow("CPU", cpu, accent, muted, track));
         var ramRow = UsageRow("RAM", ram, accent, muted, track);
-        ramRow.Margin = new Thickness(0, 3 * K, 0, 0);
+        ramRow.Margin = new Thickness(0, 2, 0, 0);
         column.Children.Add(ramRow);
         face.Children.Add(column);
 
+        var fit = new Viewbox
+        {
+            Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly,
+            MaxHeight = room, VerticalAlignment = VerticalAlignment.Center, Child = face,
+        };
         string Fig(double? v) => v is { } x ? $"{Math.Round(x)}%" : "–";
-        return (face, $"CPU {degrees}, {Fig(cpu)}, RAM {Fig(ram)}");
+        return (fit, $"CPU {degrees}, {Fig(cpu)}, RAM {Fig(ram)}");
     }
 
     // Horseshoe gauge: 270° open at the bottom, filled from 30 °C to 100 °C; size follows the bar.
@@ -413,8 +419,8 @@ internal sealed partial class DockReplacementBar
         gauge.Children.Add(GaugeArc(size, thickness, 1, trackInk));
         if (share > 0) gauge.Children.Add(GaugeArc(size, thickness, share, ink));
         var mid = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-        mid.Children.Add(Small(label, 11, _ink, FontWeights.SemiBold));
-        var cap = Small(caption, 8, muted, FontWeights.SemiBold);
+        mid.Children.Add(Small(label, 10, _ink, FontWeights.SemiBold));
+        var cap = Small(caption, 7.5, muted, FontWeights.SemiBold);
         cap.Margin = new Thickness(0, 1, 0, 0);
         mid.Children.Add(cap);
         gauge.Children.Add(mid);
@@ -444,16 +450,18 @@ internal sealed partial class DockReplacementBar
     private FrameworkElement UsageRow(string name, double? percent, Brush fill, Brush muted, Brush track)
     {
         var row = Row(6 * K);
-        var label = Small(name, 10, muted, FontWeights.SemiBold, 22 * K);
+        var label = Small(name, 9, muted, FontWeights.SemiBold);
+        label.TextWrapping = TextWrapping.NoWrap;
         label.TextAlignment = TextAlignment.Left;
         row.Children.Add(label);
         double share = percent is { } p ? Math.Clamp(Math.Max(2, p), 0, 100) / 100.0 : 0;
-        double barW = 40 * K;
+        double barW = 32 * K;
         var meter = new Grid { Width = barW, Height = 3 * K, VerticalAlignment = VerticalAlignment.Center };
         meter.Children.Add(new Border { CornerRadius = new CornerRadius(1.5 * K), Background = track });
         meter.Children.Add(new Border { CornerRadius = new CornerRadius(1.5 * K), Background = fill, Width = share * barW, HorizontalAlignment = HorizontalAlignment.Left });
         row.Children.Add(meter);
-        var value = Small(percent is { } v ? $"{Math.Round(v)}%" : "–", 11, _ink, FontWeights.SemiBold, 28 * K);
+        var value = Small(percent is { } v ? $"{Math.Round(v)}%" : "–", 10, _ink, FontWeights.SemiBold, 28 * K);
+        value.TextWrapping = TextWrapping.NoWrap;
         value.TextAlignment = TextAlignment.Right;
         row.Children.Add(value);
         return row;

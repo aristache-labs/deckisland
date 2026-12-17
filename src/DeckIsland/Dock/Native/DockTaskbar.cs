@@ -40,6 +40,7 @@ internal static class DockTaskbar
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] private static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr module, WinEventProc callback, uint process, uint thread, uint flags);
     [DllImport("user32.dll")] private static extern bool UnhookWinEvent(IntPtr hook);
+    [DllImport("user32.dll")] private static extern IntPtr GetShellWindow();
 
     private static string StatePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckIsland", DockTaskbarState.FileName);
     private static readonly object Gate = new();
@@ -70,6 +71,8 @@ internal static class DockTaskbar
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
         StartWatchdog();
         SetFlags(original | AbsAutoHide);
+        // Explorer's taskbars on other screens read auto-hide only when they are made: turned on now, they keep their strip.
+        if ((original & AbsAutoHide) == 0 && Taskbars().Any(w => ClassIs(w, "Shell_SecondaryTrayWnd"))) RestartExplorer();
         if (!complete) return;
         // Explorer may show the taskbar again just after the auto-hide switch, so the hook keeps hiding it, and the result is
         // judged a moment later rather than at once.
@@ -77,11 +80,14 @@ internal static class DockTaskbar
         lock (Gate) _completeActive = true;
         HookShows();
         var check = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        // Judged three times, 2 s apart: an Explorer just restarted shows its taskbars again while it starts.
+        int tries = 0;
         check.Tick += (_, _) =>
         {
-            check.Stop();
             bool active; lock (Gate) active = _completeActive;
-            if (!active || HideTaskbars()) return;
+            if (!active || HideTaskbars()) { check.Stop(); return; }
+            if (++tries < 3) return;
+            check.Stop();
             lock (Gate) _completeActive = false;
             ShowTaskbars(); CompleteFailed = true;
         };
@@ -161,6 +167,32 @@ internal static class DockTaskbar
             if (active && objectId == 0 && IsTaskbar(window)) ShowWindow(window, SwHide);
         };
         _showHook = SetWinEventHook(EventObjectShow, EventObjectShow, IntPtr.Zero, _showCallback, 0, 0, WinEventOutOfContext);
+    }
+
+    // Ends the shell's Explorer and waits (at most 10 s) until a new one has its taskbars again, starting it if Windows does not.
+    // Done before any bar exists, so none has to register again.
+    private static void RestartExplorer()
+    {
+        var shell = GetShellWindow();
+        if (shell == IntPtr.Zero) return;
+        GetWindowThreadProcessId(shell, out int id);
+        try { using var old = Process.GetProcessById(id); old.Kill(); old.WaitForExit(5000); }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return; }
+        var until = DateTime.UtcNow.AddSeconds(10);
+        bool started = false;
+        while (DateTime.UtcNow < until)
+        {
+            Thread.Sleep(250);
+            // Found, Explorer is still starting and shows its taskbars again for a few seconds: hidden only after.
+            if (Taskbars().Any(w => ClassIs(w, "Shell_SecondaryTrayWnd")) && Taskbars().Any(w => ClassIs(w, "Shell_TrayWnd"))) { Thread.Sleep(3000); return; }
+            // Windows starts the shell again by itself; if it has not after 3 s, it is started here.
+            if (!started && until - DateTime.UtcNow < TimeSpan.FromSeconds(7) && GetShellWindow() == IntPtr.Zero)
+            {
+                started = true;
+                try { Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = true })?.Dispose(); }
+                catch (System.ComponentModel.Win32Exception) { return; }
+            }
+        }
     }
 
     private static AppBarData Data() => new() { Size = Marshal.SizeOf<AppBarData>(), Window = Taskbars().FirstOrDefault(window => ClassIs(window, "Shell_TrayWnd")) };
