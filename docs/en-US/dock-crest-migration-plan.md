@@ -638,7 +638,7 @@ Compare each taskbar tool with Crest and confirm it opens and operates correctly
 Version card faces, launch animation and motion fixes are implemented. Validation on 2026-12-17 found that the standalone Dock preview crashed on startup and live glass sampled a generated scene; both are fixed (the preview runs, live glass captures the desktop behind the bar). Visual sign-off remains open.
 
 - [x] Compare every taskbar shape. (Floating, Docked, Capsule and Tiles match Crest's; see the parity doc.)
-- [ ] Compare every appearance mode.
+- [x] Compare every appearance mode. (Compared in code: corners, backgrounds, transparency, marks and Start icons match. Fixed: plain Glass now uses Refraction, Frost and Rim light, as Crest's. Different: Frames per second does nothing, the bar runs at 30 fps; the glass veil is fixed rather than worked out from the theme. See the parity doc.)
 - [x] Compare every settings section. (Compared in code; every Crest setting is there. Fixed: the Win+A and Win+N line on General, the clock's "Seconds" switch only for the digital clock, Height and Icon size in 2 px steps. Still missing: Crest's General warnings, Readings' and Song title's switches, the "needs" hints, the Downloads previews — see the parity doc.)
 - [x] Compare every widget variant. (Rendered from both apps; matching after the fixes in the parity doc.)
 - [x] Compare every panel. (Clock, Weather and Quick Settings; the panel takes the bar's colour. Differences in the parity doc.)

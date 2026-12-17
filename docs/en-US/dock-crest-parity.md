@@ -417,6 +417,22 @@ Read from both codes: Crest's `TaskbarSettings.tsx`, `WidgetsPage.tsx` and `Widg
 - **Fixed:** General ends with Crest's line "Volume, network, battery and notifications are on Win+A and Win+N"; the clock's switch reads "Seconds" and shows only for the digital version, the one that draws them; Height and Icon size move by 2 px.
 - **Small differences:** Icon size is not capped by the height on the page (the bar caps it when drawing); Transparency shows the slider's value (Crest: how much of the screen shows through); the Glass note says "up to 30 times a second" (Crest: the frame-rate setting); Import from Windows confirms in a dialog (Crest: a second click within 3 s).
 
+### Appearance modes compared (Step 33 item 3)
+
+Read from both codes: Crest's `look.ts`, `itemLook.ts`, `BarGlass.tsx` and `themes.ts`, and DeckIsland's `DockReplacementAppearance`, `DockReplacementBar` and `DockReplacementSurface`. Not yet checked side by side on screen.
+
+- **Same:**
+  - The corners: Docked square, Floating and Tiles 12, Capsule round. Under Liquid Glass +, Floating and Capsule are pills and tiles 0.45 of the height round.
+  - The Island background is black with white ink; Theme takes the theme's surface and text. Liquid Glass + is always black and white.
+  - Without glass, the surface is 1 - transparency. High contrast, or Windows' transparency off, keeps it opaque in system colours.
+  - The open-app marks match Crest's three sizes: Dot 3 x 3 (16 x 3 in front), Large dot 6 x 6 (18 x 4), Line 8 x 3 (16 x 3).
+  - The six Start icons, with DeckIsland's mark in Crest's place.
+- **Different:**
+  - **Fixed at the user's request:** plain Glass now reads Refraction, Frost and Rim light, as Crest's does: its edge bends (6 px at 100 %, where Liquid Glass + bends 14), Frost sets its blur and Rim light its edge. The sliders show with either glass. At the defaults (Frost 0) plain Glass is now clear in the middle, as Crest's; raise Frost for the old full blur.
+  - **Frames per second does nothing:** the live bar runs at 30 fps whatever it says (the user's choice in Step 33), and about 4 a second while the picture is still.
+  - **Glass veil:** DeckIsland's plain Glass goes from 0.80 to 0.52 opaque with the transparency; Crest's goes from the theme's veil (0.78 on dark themes) to a clearest veil the theme works out to keep its text readable.
+  - Where Liquid Glass + cannot run, DeckIsland draws plain Glass; Crest hides the Glass row there.
+
 ## Step 35: The previous Dock removed
 
 - **Turn on the dock** now runs this Dock; the "Use the new Dock" switch and the "Current Dock settings" pages are gone.

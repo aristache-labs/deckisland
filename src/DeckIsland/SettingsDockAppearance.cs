@@ -48,6 +48,9 @@ public sealed partial class SettingsWindow
             rows.Add(DockSwitch(Loc.T("岛的工具栏也使用", "The island's tool bar too"), d.GlassOnIslandToolbar, v => d.GlassOnIslandToolbar = v,
                 Loc.T("岛的 Glass 开启时，展开的岛的工具栏也使用 Liquid Glass +，没有弹跳效果；此时岛展开时不会出现在截图、录屏和屏幕共享中。",
                     "The open island's tool bar takes Liquid Glass + too, without the bouncy drop, when the island's Glass is on; while the island is then open, it is left out of screenshots, recordings and screen sharing.")));
+        }
+        if (d.Glass != DockBarGlass.Off)
+        {
             rows.Add(Row(Loc.T("折射、磨砂和边缘高光也适用于岛", "Refraction, Frost and Rim light also apply to the island"), new TextBlock()));
             rows.Add(DockSliderRow(Loc.T("折射", "Refraction"), Loc.T("边缘弯折后面内容的强度", "How strongly the edge bends what is behind"), d.GlassRefraction, 0, 200, 1, " %", v => d.GlassRefraction = v));
             rows.Add(DockSliderRow(Loc.T("磨砂", "Frost"), Loc.T("中间背景的模糊程度", "How much the background blurs in the middle"), d.GlassFrost, 0, 200, 1, " %", v => d.GlassFrost = v));

@@ -162,14 +162,15 @@ internal sealed class DockReplacementSurface(
         int width = Math.Min(720, (int)Math.Ceiling(bounds.Width));
         int height = (int)Math.Ceiling(bounds.Height);
         var pixels = new byte[width * height * 4];
-        double frost = refractive ? Math.Clamp(settings.GlassFrost / 160.0, 0, 1) : 1;
+        // Both looks read the three sliders, as Crest's; plain Glass bends less (Crest: 6 against Liquid Glass +'s lens).
+        double frost = Math.Clamp(settings.GlassFrost / 160.0, 0, 1);
         // Where each pixel reads the desktop and how bright its rim is depend only on the bar's size and look, so they are worked
         // out once, not on every captured frame.
         var key = (width, height, bounds.Width, origin.X, origin.Y, glass, settings.Shape, settings.Edge, settings.GlassRefraction, settings.GlassRim);
         if (_mapKey != key)
         {
-            double lens = refractive ? 14 * Math.Clamp(settings.GlassRefraction / 100.0, 0, 2) : 0;
-            double rim = refractive ? 0.22 * Math.Clamp(settings.GlassRim / 100.0, 0, 2) : 0;
+            double lens = (refractive ? 14 : 6) * Math.Clamp(settings.GlassRefraction / 100.0, 0, 2);
+            double rim = 0.22 * Math.Clamp(settings.GlassRim / 100.0, 0, 2);
             _readX = new double[width * height]; _readY = new double[width * height]; _rim = new double[width * height];
             for (int y = 0; y < height; y++)
             for (int x = 0; x < width; x++)
