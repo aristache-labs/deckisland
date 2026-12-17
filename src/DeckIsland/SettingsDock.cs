@@ -121,8 +121,8 @@ public sealed partial class SettingsWindow
         {
             rows.Add(DockSwitch(Loc.T("始终隐藏", "Always hide"), d.AlwaysHide, v => d.AlwaysHide = v,
                 Loc.T("栏一直隐藏，直到指针碰到屏幕边缘。", "The bar stays hidden until the pointer touches its screen edge.")));
-            rows.Add(DockChoice(Loc.T("隐藏动画", "Hide animation"), d.HideMotion, v => d.HideMotion = v,
-                Loc.T("栏隐藏和回来的方式。", "How the bar goes away and comes back."), m => m.ToString()));
+            rows.Add(DockSegment(Loc.T("隐藏和显示", "Hide and show"), d.HideMotion, v => d.HideMotion = v, null,
+                m => m == DockHideMotion.Slide ? Loc.T("滑动", "Slide") : Loc.T("滑动并淡入淡出", "Slide and fade"), 240, 2));
             if (d.Displays == DockDisplays.All)
                 rows.Add(DockSwitch(Loc.T("只在当前屏幕自动隐藏", "Auto-hide on the active screen only"), d.AutoHideOnlyOnActiveScreen, v => d.AutoHideOnlyOnActiveScreen = v,
                     Loc.T("只有当前使用的屏幕上的栏会隐藏。", "Only the bar on the screen you are using hides.")));

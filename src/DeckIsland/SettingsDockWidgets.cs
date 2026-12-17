@@ -143,8 +143,19 @@ public partial class SettingsWindow
             if (n.AppId is { Length: > 0 } id && n.AppName.Trim() is { Length: > 0 } name) seen.TryAdd(id.ToLowerInvariant(), name.Trim());
         var list = new List<(string, string)> { (WhatsAppId, seen.GetValueOrDefault(WhatsAppId, "WhatsApp")) };
         list.AddRange(seen.Where(p => p.Key != WhatsAppId).OrderBy(p => p.Value, StringComparer.CurrentCultureIgnoreCase).Select(p => (p.Key, p.Value)));
-        list.AddRange(d.UnreadApps.Where(id => id != WhatsAppId && !seen.ContainsKey(id)).Select(id => (id, id)));
+        list.AddRange(d.UnreadApps.Where(id => id != WhatsAppId && !seen.ContainsKey(id)).Select(id => (id, ReadableAppId(id))));
         return [.. list.Select((app, i) => (app.Item1, app.Item2, d.UnreadApps.Contains(app.Item1), i == 0))];
+    }
+
+    // A picked app with no notice left to name it: "pkg_hash!microsoft.outlookforwindows" reads "Outlookforwindows". shortcut: no real display-name lookup, add one if names matter.
+    private static string ReadableAppId(string id)
+    {
+        var app = id[(id.LastIndexOf('!') + 1)..];
+        if (app.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) app = app[..^4];
+        app = app[(app.LastIndexOf('.') + 1)..];
+        int hash = app.IndexOf('_');
+        if (hash > 0) app = app[..hash];
+        return app.Length == 0 ? id : char.ToUpperInvariant(app[0]) + app[1..];
     }
 
     private static List<string> UnreadPick(List<string> picks, string id, bool on)
