@@ -117,6 +117,18 @@ internal sealed partial class DockReplacementBar
         var button = ButtonOf(element)!;
         button.Tag = TrayMark;
         button.ToolTip = string.IsNullOrWhiteSpace(info.Tip) ? null : info.Tip;
+        // A picture or tip that changes on its own (Task Manager's graph, a VPN's traffic, every second) updates here, not by drawing the bar again.
+        void Changed(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(NotifyIcon.Icon)) image.Source = Inked(icon.Icon);
+            else if (e.PropertyName == nameof(NotifyIcon.Title) && !string.IsNullOrWhiteSpace(icon.Title))
+            {
+                button.ToolTip = icon.Title;
+                System.Windows.Automation.AutomationProperties.SetName(button, icon.Title);
+            }
+        }
+        button.Loaded += (_, _) => { icon.PropertyChanged -= Changed; icon.PropertyChanged += Changed; };
+        button.Unloaded += (_, _) => icon.PropertyChanged -= Changed;
         uint DoubleClick() => DockShared.GetDoubleClickTime();
         void Send(MouseButton which)
         {

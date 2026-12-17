@@ -125,10 +125,15 @@ internal sealed partial class DockReplacementWindow : Window
             if (_bar?.Panel.IsOpen != true) Dispatcher.InvokeAsync(async () => { await Task.Delay(500); TrayChanged(); });
             return;
         }
+        // Only icons coming, going or moving draw the bar again: a picture or tip changing updates its own button.
+        string signature = string.Join(";", Tray()?.Icons.Select(i => i.Info.Key) ?? []);
+        if (signature == _traySignature) return;
+        _traySignature = signature;
         Redraw();
     }
 
     private bool _trayStale;
+    private string? _traySignature;
 
     // The network, volume or battery changed: the status item redraws in place (Step 20).
     private void StatusChanged() => _bar?.UpdateStatus(_app.DockStatus);
