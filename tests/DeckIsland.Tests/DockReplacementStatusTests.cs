@@ -1,0 +1,42 @@
+using DeckIsland.Core;
+
+// Crest's statusModel.test.ts and panelModel.test.ts cases.
+
+internal static class DockReplacementStatusTests
+{
+    public static void Run(Action<string, bool> check)
+    {
+        void Is(string name, bool ok) => check("Dock status: " + name, ok);
+        static string T(string zh, string en) => en;
+
+        Is("bars", DockReplacementStatus.BarsGlyph(null) == DockNetGlyph.Wifi3 && DockReplacementStatus.BarsGlyph(4) == DockNetGlyph.Wifi3
+            && DockReplacementStatus.BarsGlyph(3) == DockNetGlyph.Wifi2 && DockReplacementStatus.BarsGlyph(1) == DockNetGlyph.Wifi1 && DockReplacementStatus.BarsGlyph(0) == DockNetGlyph.Wifi0);
+        Is("net glyph", DockReplacementStatus.NetGlyph(new(DockNetKind.Wired, true, null, null)) == DockNetGlyph.Wired
+            && DockReplacementStatus.NetGlyph(new(DockNetKind.None, null, null, null)) == DockNetGlyph.Offline
+            && DockReplacementStatus.NetGlyph(new(DockNetKind.None, true, null, null)) == DockNetGlyph.WifiUnlinked
+            && DockReplacementStatus.NetGlyph(new(DockNetKind.None, false, null, null)) == DockNetGlyph.WifiOff);
+        Is("cells", DockReplacementStatus.WifiBars(DockNetGlyph.Wifi0) == 1 && DockReplacementStatus.WifiBars(DockNetGlyph.Wifi3) == 4 && DockReplacementStatus.WifiBars(DockNetGlyph.WifiOff) == 0);
+        Is("wifi tile", DockReplacementStatus.WifiTile(false, null).En == "Off"
+            && DockReplacementStatus.WifiTile(true, new(DockNetKind.Wireless, true, 4, "Home")).Ssid == "Home"
+            && DockReplacementStatus.WifiTile(true, new(DockNetKind.Wired, true, null, null)).En == "On"
+            && DockReplacementStatus.WifiTile(true, null).En == "Not connected");
+        Is("sound", DockReplacementStatus.SoundGlyph(null) is null && DockReplacementStatus.SoundGlyph(new(50, true)) == DockSoundGlyph.Muted
+            && DockReplacementStatus.SoundGlyph(new(0, false)) == DockSoundGlyph.Muted && DockReplacementStatus.SoundGlyph(new(33, false)) == DockSoundGlyph.Low
+            && DockReplacementStatus.SoundGlyph(new(34, false)) == DockSoundGlyph.Mid && DockReplacementStatus.SoundGlyph(new(67, false)) == DockSoundGlyph.High);
+        Is("battery", DockReplacementStatus.BatteryGlyph(new(false, 50, false, true, false)) is null
+            && DockReplacementStatus.BatteryGlyph(new(true, 5, true, true, false)) == DockBatteryGlyph.Charging
+            && DockReplacementStatus.BatteryGlyph(new(true, null, false, false, false)) == DockBatteryGlyph.High
+            && DockReplacementStatus.BatteryGlyph(new(true, 90, false, false, false)) == DockBatteryGlyph.Full
+            && DockReplacementStatus.BatteryGlyph(new(true, 30, false, false, false)) == DockBatteryGlyph.Medium
+            && DockReplacementStatus.BatteryGlyph(new(true, 9, false, false, false)) == DockBatteryGlyph.Warning
+            && DockReplacementStatus.BatteryGlyph(new(true, 9, false, true, false)) == DockBatteryGlyph.Low);
+        Is("name", DockReplacementStatus.Name(new(new(true, 64, true, true, false), new(DockNetKind.Wireless, true, 4, "Home"), new(30, false)), T)
+            == "Wi-Fi: Home, Volume 30%, Battery 64%, charging" && DockReplacementStatus.Name(new(null, null, null), T) == "Status");
+        Is("pill", DockReplacementStatus.Pill(44) == (30, 10) && DockReplacementStatus.GlyphGap(true) == 6 && DockReplacementStatus.GlyphGap(false) == 4);
+        Is("chips", DockReplacementStatus.Chips(false, true).Count == 11 && DockReplacementStatus.Chips(true, false).Contains(DockQuickChip.Ethernet)
+            && !DockReplacementStatus.Chips(true, false).Contains(DockQuickChip.Mic));
+        Is("quick size", DockReplacementStatus.QuickSize(true, true, 0, 7) == (400, 24 + 56 + 40 + 40 + 136 + 32 + 40)
+            && DockReplacementStatus.QuickSize(false, false, 0, 6).H == 24 + 40 + 88 + 32 + 20);
+        Is("page size", DockReplacementStatus.PageSize(0).H == 24 + 32 + 10 + 40 + 10 + 32 && DockReplacementStatus.PageSize(20).H == 24 + 32 + 10 + 240 + 10 + 32);
+    }
+}

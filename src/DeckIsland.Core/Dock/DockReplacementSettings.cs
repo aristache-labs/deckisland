@@ -1,0 +1,99 @@
+namespace DeckIsland.Core;
+
+public enum DockBarShape { Docked, Floating, Capsule, Tiles }
+public enum DockHideMotion { Slide, Fade }
+public enum DockMagnifyFeel { Snappy, Smooth, Bouncy }
+public enum DockWindowAnimation { Off, Genie }
+public enum DockBarBackground { Island, Theme }
+public enum DockBarGlass { Off, Glass, LiquidGlassPlus }
+public enum DockAppCombining { Always, WhenFull, Never }
+public enum DockMiddleClick { NewInstance, Close, None }
+public enum DockAppsOn { OwnMonitor, MainAndOwnMonitor, AllMonitors }
+public enum DockStatusStyle { Apple, Windows, Icons, Cells }
+public enum DockStartIcon { Windows, DeckIsland, Dots, Rocket, Sparkle, Star }
+public enum DockEmptySpaceAction { None, ShowDesktop, TaskManager }
+
+public sealed record DockZones(List<string> Left, List<string> Center, List<string> Right);
+public sealed record DockStatusIcons(DockStatusStyle Network, DockStatusStyle Sound, DockStatusStyle Battery);
+// A folder on the bar: its apps by pin path, in the folder's order; the apps stay in Pins, which a folder only names (Crest's folderModel).
+public sealed record DockAppFolder(string Id, string Name, List<string> Apps);
+public sealed record DockImportedProfile(string Id, string Name, DockZones Zones, Dictionary<string, string> Variants);
+
+// Separate from the legacy DockSettings contract. DeckSettings.DockEnabled will remain the master switch.
+public sealed class DockReplacementSettings
+{
+    public const int CurrentSchemaVersion = 1;
+    public int SchemaVersion { get; init; } = CurrentSchemaVersion;
+    public DockEdge Edge { get; set; } = DockEdge.Bottom;
+    public DockBarShape Shape { get; set; } = DockBarShape.Floating;
+    public int Height { get; set; } = 44;
+    public int IconSize { get; set; } = 24;
+    public int WidgetScale { get; set; } = 100;
+    public DockZones Zones { get; set; } = new([], ["start", "apps"], ["weather", "tray", "status", "clock", "deckisland"]);
+    // Temporary, until the legacy Dock is removed (Step 35): with the Dock on, true runs this Dock instead of the legacy one.
+    public bool Live { get; set; }
+    public bool AutoHide { get; set; }
+    public bool AlwaysHide { get; set; }
+    public bool AutoHideOnlyOnActiveScreen { get; set; }
+    public DockHideMotion HideMotion { get; set; } = DockHideMotion.Slide;
+    public DockWindowAnimation WindowAnimation { get; set; } = DockWindowAnimation.Off;
+    public bool Magnification { get; set; } = true;
+    /// <summary>Another item's panel opened while one is open: the open one fades out and the new one springs in; off, it switches at once.</summary>
+    public bool PanelGlide { get; set; } = true;
+    /// <summary>Magnification: the icon under the pointer in percent (Crest's 150), the neighbours on each side that grow with it,
+    /// and the spring the icons follow with (Snappy is Crest's).</summary>
+    public int MagnifySize { get; set; } = DockReplacementMotion.DefaultMagnifySize;
+    public int MagnifyReach { get; set; } = DockReplacementMotion.DefaultMagnifyReach;
+    public DockMagnifyFeel MagnifyFeel { get; set; }
+    public DockBarBackground Background { get; set; } = DockBarBackground.Island;
+    public int Transparency { get; set; }
+    public DockBarGlass Glass { get; set; } = DockBarGlass.Off;
+    public bool GlassOnIslandToolbar { get; set; }
+    public int GlassRefraction { get; set; } = 80;
+    public int GlassFrost { get; set; }
+    public int GlassRim { get; set; } = 100;
+    public int GlassFps { get; set; } = 10;
+    public bool KeepRoom { get; set; }
+    public DockStartIcon StartIcon { get; set; } = DockStartIcon.Windows;
+    public DockIndicator Indicator { get; set; } = DockIndicator.Dot;
+    public DockAppCombining Combine { get; set; } = DockAppCombining.Always;
+    public bool WindowCount { get; set; }
+    public bool Flashing { get; set; } = true;
+    public DockMiddleClick MiddleClick { get; set; } = DockMiddleClick.NewInstance;
+    public bool EndTask { get; set; }
+    public bool WheelVolume { get; set; }
+    public bool BatteryPercentage { get; set; } = true;
+    public DockStatusIcons StatusIcons { get; set; } = new(DockStatusStyle.Apple, DockStatusStyle.Apple, DockStatusStyle.Apple);
+    public bool ClockDate { get; set; } = true;
+    public bool ClockSeconds { get; set; }
+    public bool ClockOnAllBars { get; set; }
+    public DockDisplays Displays { get; set; } = DockDisplays.All;
+    public DockAppsOn AppsOn { get; set; } = DockAppsOn.OwnMonitor;
+    public bool AllVirtualDesktops { get; set; }
+    public bool WindowsKeys { get; set; }
+    public DockEmptySpaceAction EmptySpaceDoubleClick { get; set; } = DockEmptySpaceAction.None;
+    public bool SearchGlow { get; set; } = true;
+    /// <summary>The Hardware widget's readings, as Crest's: CPU, RAM and GPU on, the network off; at least one stays on.</summary>
+    public bool ReadCpu { get; set; } = true;
+    public bool ReadRam { get; set; } = true;
+    public bool ReadGpu { get; set; } = true;
+    public bool ReadNet { get; set; }
+    /// <summary>Song title, as Crest's: the text version sings the lyric line while a song plays; the title scrolls without end
+    /// (off: three laps, then it rests at its start).</summary>
+    public bool TitleLyrics { get; set; }
+    public bool TitleLoop { get; set; }
+    public List<DockPin>? Pins { get; set; }
+    public List<DockPin>? WindowsPins { get; set; }
+    public List<DockAppFolder> Folders { get; set; } = [];
+    public List<DockImportedProfile> ImportedProfiles { get; set; } = [];
+    public List<string> TrayShown { get; set; } = [];
+    public List<string> TrayHidden { get; set; } = [];
+    public Dictionary<string, string> WidgetVariants { get; set; } = [];
+    public string Coin { get; set; } = "BTC";
+    public string Stock { get; set; } = "AAPL";
+    public string MarketRange { get; set; } = "1d";
+    public List<string> UnreadApps { get; set; } = ["5319275a.whatsappdesktop_cv1g1gvanyjgm!app"];
+    /// <summary>The GitHub widget's login, and the repository its Overview counts ("owner/name"; empty: all the login's own).</summary>
+    public string GithubUser { get; set; } = "";
+    public string GithubRepo { get; set; } = "";
+}

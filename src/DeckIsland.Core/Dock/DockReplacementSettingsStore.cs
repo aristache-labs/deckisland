@@ -1,0 +1,52 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace DeckIsland.Core;
+
+public sealed class DockReplacementSettingsStore(string directory)
+{
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    public string FilePath => Path.Combine(directory, "dock-replacement.json");
+
+    public DockReplacementSettings Load()
+    {
+        if (!File.Exists(FilePath)) return new();
+        return Read();
+    }
+
+    public void Save(DockReplacementSettings settings)
+    {
+        // A newer or unreadable file stays available for recovery.
+        if (File.Exists(FilePath)) Read();
+        Directory.CreateDirectory(directory);
+        string temporary = FilePath + ".tmp";
+        File.WriteAllText(temporary, JsonSerializer.Serialize(settings, Options));
+        File.Move(temporary, FilePath, overwrite: true);
+    }
+
+    private DockReplacementSettings Read()
+    {
+        var saved = JsonSerializer.Deserialize<DockReplacementSettings>(File.ReadAllText(FilePath), Options)
+            ?? throw new JsonException("Dock settings are empty.");
+        if (saved.SchemaVersion != DockReplacementSettings.CurrentSchemaVersion)
+            throw new JsonException("This version of DeckIsland cannot read the saved Dock settings.");
+
+        saved.Height = Math.Clamp(saved.Height, DockReplacementLayout.MinHeight, DockReplacementLayout.MaxHeight);
+        saved.IconSize = Math.Clamp(saved.IconSize, DockReplacementLayout.MinIconSize, DockReplacementLayout.MaxIconSize);
+        saved.WidgetScale = Math.Clamp(saved.WidgetScale, DockReplacementLayout.MinWidgetScale, DockReplacementLayout.MaxWidgetScale);
+        saved.Transparency = Math.Clamp(saved.Transparency, 0, 100);
+        saved.GlassRefraction = Math.Clamp(saved.GlassRefraction, 0, 200);
+        saved.GlassFrost = Math.Clamp(saved.GlassFrost, 0, 200);
+        saved.GlassRim = Math.Clamp(saved.GlassRim, 0, 200);
+        saved.GlassFps = Math.Clamp(saved.GlassFps, 10, 30);
+        if (saved.Zones?.Left is null || saved.Zones.Center is null || saved.Zones.Right is null ||
+            saved.ImportedProfiles is null || saved.WidgetVariants is null || saved.StatusIcons is null)
+            throw new JsonException("The saved Dock configuration is incomplete.");
+        return saved;
+    }
+}

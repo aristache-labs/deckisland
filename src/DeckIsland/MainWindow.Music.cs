@@ -388,7 +388,13 @@ public partial class MainWindow
     }
     // The expanded page and the compact text choose lyrics independently; either one is enough to look them up.
     private bool CompactLyrics => Settings.ShowsMusic(Settings.Style) && Settings.MusicText == CompactMusicText.Lyrics;
-    private bool NeedsLyrics => Settings.MusicPage && Settings.LyricsEnabled || CompactLyrics;
+    private bool NeedsLyrics => Settings.MusicPage && Settings.LyricsEnabled || CompactLyrics || DockTitleLyrics;
+    // The Dock's Song title singing (its text version with Lyrics on). shortcut: read when the song changes, so turning it on starts
+    // with the next song; follow the Dock's settings if that matters.
+    private bool DockTitleLyrics => Settings.DockEnabled && Application.Current is App { DockReplacement.Settings: { TitleLyrics: true } d }
+        && DockReplacementItems.OnBar(d.Zones, "title") && DockReplacementWidgetGallery.VariantOf(d.WidgetVariants, "title") == "text";
+    /// <summary>The lyric line sung now, for the Dock's Song title; empty without one.</summary>
+    internal string DockLyric(MediaTrack track) => CurrentLyrics(track).Current;
     // While the song is paused the collapsed title or lyric, the cover, or both give way (DeckSettings.MusicPausedHide); the state
     // change builds the row again.
     private bool PausedHides(PausedMusicHide part) => _mediaTrack?.State == MediaState.Paused && (Settings.MusicPausedHide == part || Settings.MusicPausedHide == PausedMusicHide.Both);
@@ -1576,7 +1582,7 @@ public partial class MainWindow
     }
     // One ring per application (QuotaRing.For), in the chosen style with the application's chosen quotas, every quota in the
     // tooltip, and the application's letter inside when the setting asks for it, so the rings are told apart by more than their color.
-    private (IReadOnlyList<double?> Shares, string Color, string Tip, string Letter, bool Stale)[] QuotaRings(IReadOnlyList<AppEntry> apps) => apps.Select(entry =>
+    internal (IReadOnlyList<double?> Shares, string Color, string Tip, string Letter, bool Stale)[] QuotaRings(IReadOnlyList<AppEntry> apps) => apps.Select(entry =>
     {
         var snapshot = DashboardUsage.Quota(entry, Snapshots);
         var ring = QuotaRing.For(snapshot, entry, Settings.QuotaRingStyle, Settings.QuotaRingRemaining);

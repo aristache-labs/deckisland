@@ -23,6 +23,8 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        if (args is [DockReplacementPreview.Switch]) { DockReplacementPreview.Run(); return; }
+        if (args is ["--preview-dock-settings", var directory]) { DockReplacementPreview.RunSettings(directory); return; }
         if (args is ["--preview-usage-history", .. var preview]) { UsageHistoryWindow.Preview(preview); return; }
         // A newer portable version started to replace this folder's files; it does that and exits without opening the app.
         if (Core.PortableUpdate.TryRun(args, out var exitCode)) { Environment.ExitCode = exitCode; return; }

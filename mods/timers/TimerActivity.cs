@@ -12,10 +12,24 @@ namespace DeckIsland.Timers;
 
 internal sealed class TimerActivity(TimerWorkspace workspace) : IModuleActivity
 {
-    // A running timer takes the deck's row. A paused one is a small chip in it (TimerPausedPart); a waiting or finished one lets go once the finish moment has passed.
-    private bool OnDeck => workspace.Timer.Status == TimerStatus.Running
+    // Running takes the deck's row. Paused stays Active (so the Dock bar keeps the same session) but Passive, and the paused chip
+    // (TimerPausedPart) sits beside the row. Waiting or finished lets go once the finish moment has passed.
+    private bool OnDeck => workspace.Timer.Status is TimerStatus.Running or TimerStatus.Paused
         || workspace.Timer.Status is TimerStatus.Waiting or TimerStatus.Completed && Environment.TickCount64 < workspace.CompletedUntil;
-    public ActivityState State => new(OnDeck, workspace.Timer.Progress, workspace.Timer.Mode == TimerMode.Stopwatch, TimerVisuals.Accent(workspace.Timer), workspace.Completion);
+    public ActivityState State
+    {
+        get
+        {
+            var t = workspace.Timer;
+            bool stopwatch = t.Mode == TimerMode.Stopwatch;
+            return new(OnDeck, t.Progress, stopwatch, TimerVisuals.Accent(t), workspace.Completion)
+            {
+                Passive = t.Status == TimerStatus.Paused,
+                Seconds = stopwatch ? t.ElapsedSeconds : t.RemainingSeconds,
+                Laps = t.Laps.Count,
+            };
+        }
+    }
     public event Action? Changed { add => workspace.Changed += value; remove => workspace.Changed -= value; }
     public IModuleView CreateView(ModuleViewContext context, ActivityViewKind kind) => new TimerActivityView(workspace, context, kind);
 }

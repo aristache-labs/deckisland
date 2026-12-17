@@ -32,6 +32,7 @@ internal static partial class DockAppWindows
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint window);
     [DllImport("user32.dll")] private static extern bool BringWindowToTop(nint window);
     [DllImport("user32.dll")] private static extern bool ShowWindow(nint window, int command);
+    [DllImport("user32.dll")] private static extern void SwitchToThisWindow(nint window, bool altTab);
     [DllImport("user32.dll")] private static extern bool PostMessage(nint window, uint message, nint wParam, nint lParam);
     [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint attach, uint to, bool on);
     [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
@@ -40,7 +41,8 @@ internal static partial class DockAppWindows
     public static long Foreground => GetForegroundWindow();
 
     // Every window the Windows taskbar would show a button for, top first.
-    public static List<DockWindowInfo> Collect()
+    // With allDesktops, also the windows of the other virtual desktops, which Windows cloaks.
+    public static List<DockWindowInfo> Collect(bool allDesktops = false)
     {
         var all = new List<nint>();
         EnumWindows((window, _) => { all.Add(window); return true; }, 0);
@@ -49,7 +51,7 @@ internal static partial class DockAppWindows
         for (int z = 0; z < all.Count; z++)
         {
             var window = all[z];
-            if (!IsTaskbarWindow(window)) continue;
+            if (!IsTaskbarWindow(window, allDesktops)) continue;
             GetWindowThreadProcessId(window, out var pid);
             if (pid == own) continue;
             var exe = AppIdentity.ImagePath((int)pid);
@@ -61,12 +63,12 @@ internal static partial class DockAppWindows
         return found;
     }
 
-    private static bool IsTaskbarWindow(nint window)
+    private static bool IsTaskbarWindow(nint window, bool allDesktops)
     {
         if (!IsWindowVisible(window)) return false;
         long ex = GetWindowLongPtr(window, GwlExStyle);
         if ((ex & ExAppWindow) == 0 && ((ex & (ExToolWindow | ExNoActivate)) != 0 || GetWindow(window, GwOwner) != 0)) return false;
-        if (DwmGetWindowAttribute(window, DwmCloaked, out int cloaked, sizeof(int)) == 0 && cloaked != 0) return false;
+        if (DwmGetWindowAttribute(window, DwmCloaked, out int cloaked, sizeof(int)) == 0 && cloaked != 0 && !(allDesktops && ProcessWindows.OnOtherDesktop(window))) return false;
         if (GetWindowTextLength(window) == 0) return false;
         return ClassName(window) is not ("Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd");
     }
@@ -173,13 +175,22 @@ internal static partial class DockAppWindows
     {
         switch (click.Kind)
         {
-            case DockClickKind.Launch: Launch(app.Launch); break;
-            case DockClickKind.Minimize: ShowWindow((nint)click.Handle, SwMinimize); break;
+            case DockClickKind.Launch: Launch(app); break;
+            case DockClickKind.Minimize:
+                // An app run as administrator refuses ShowWindow from DeckIsland; it still takes its own minimize command.
+                if (!ShowWindow((nint)click.Handle, SwMinimize) && !IsIconic((nint)click.Handle)) PostMessage((nint)click.Handle, WmSysCommand, ScMinimize, 0);
+                break;
             case DockClickKind.Focus: Focus((nint)click.Handle); break;
         }
     }
 
     // Starts the app (a shortcut, an exe or a shell path); false when Windows could not.
+    // A new window of the app. File Explorer's pin (a shell link) and its app ID only bring up an open window, so it is started as
+    // explorer.exe, which always opens a new one.
+    public static bool Launch(DockApp app) =>
+        Launch(app.Key.EndsWith(@"\explorer.exe", StringComparison.OrdinalIgnoreCase) || app.Launch.EndsWith("Microsoft.Windows.Explorer", StringComparison.OrdinalIgnoreCase)
+            ? "explorer.exe" : app.Launch);
+
     public static bool Launch(string path)
     {
         try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose(); return true; }
@@ -189,6 +200,8 @@ internal static partial class DockAppWindows
     public static void Focus(nint window)
     {
         if (IsIconic(window)) ShowWindow(window, SwRestore);
+        // An app run as administrator refuses ShowWindow from DeckIsland (access denied); the Alt+Tab switch still brings it back.
+        if (IsIconic(window)) { SwitchToThisWindow(window, true); return; }
         if (SetForegroundWindow(window)) return;
         // Windows refused: borrow the foreground thread's input state, as the taskbar may.
         uint foreground = GetWindowThreadProcessId(GetForegroundWindow(), out _), me = GetCurrentThreadId();
@@ -196,6 +209,9 @@ internal static partial class DockAppWindows
         BringWindowToTop(window); SetForegroundWindow(window);
         if (attached) AttachThreadInput(me, foreground, false);
     }
+
+    private const uint WmSysCommand = 0x0112;
+    private const nint ScMinimize = 0xF020;
 
     public static void Close(nint window) => PostMessage(window, WmClose, 0, 0);
 

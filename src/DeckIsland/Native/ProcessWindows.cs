@@ -38,7 +38,7 @@ internal static class ProcessWindows
 
     // The system hides (cloaks) the windows of the desktops not shown; it cloaks windows for other reasons too, such as a
     // suspended app's frame, and those have no desktop to switch to.
-    private static bool OnOtherDesktop(nint handle)
+    internal static bool OnOtherDesktop(nint handle)
     {
         try
         {

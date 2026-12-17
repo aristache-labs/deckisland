@@ -773,6 +773,16 @@ internal sealed partial class NoticeCenter : IDisposable
         Hub.Clear();
     }
 
+    // The Dock's clock panel: deleting or clearing there removes the notification from Windows' center too, as Windows' own panel.
+    // Windows' notification log changes under the reader then, so it starts over from a baseline (seen, not received again).
+    public void RemoveEverywhere(Notice? one)
+    {
+        if (one is null) Clear(); else Delete(one);
+        uint? id = one is null ? null : one.Origin == NoticeOrigin.Windows ? ToastActivation.NotificationId(one.InstanceKey, one.AppId) : null;
+        if (one is not null && id is null) return;
+        if (WindowsNoticeSource.RemoveFromCenter(id)) _windows.Refresh(baseline: true);
+    }
+
     public enum WindowsSyncStatus { Done, Off, NoAccess, Failed }
 
     // The sync button of the notices page: the notices read from Windows' notification center are made to match what it holds

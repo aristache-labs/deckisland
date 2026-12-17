@@ -16,7 +16,7 @@ public partial class App
     private IReadOnlyList<string> _sensorCameraApps = [], _sensorMicrophoneApps = [], _sensorScreenApps = [];
     private bool _unattributedCameraStream;
 
-    private static IEnumerable<string> LiveApps(string capability)
+    internal static IEnumerable<string> LiveApps(string capability)
     {
         using var root = Registry.CurrentUser.OpenSubKey(ConsentRoot + capability);
         if (root is null) yield break;

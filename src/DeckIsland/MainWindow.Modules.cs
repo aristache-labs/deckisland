@@ -40,7 +40,7 @@ public partial class MainWindow
     // A passive activity offers only a reading (a compact part in BrimDeck's row, which DeckIsland does not place yet); a running
     // task takes the row.
     internal bool ModuleActivityTakesRow => ModuleActivityPresented && !ActivityState.Passive;
-    private ModuleViewContext ModuleContext => new(this, OpenModulePage, _app.OpenModuleSettings, ShowModuleActivity);
+    internal ModuleViewContext ModuleContext => new(this, OpenModulePage, _app.OpenModuleSettings, ShowModuleActivity);
 
     private readonly Dictionary<string, (Contribution<IModuleCompactPart> Entry, ModuleViewHost View)> _compactContributions = [];
 

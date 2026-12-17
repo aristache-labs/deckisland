@@ -162,8 +162,12 @@ public partial class App
         foreach (var deck in Decks) deck.ShowCalendarNotice(due);
     }
 
+    // The bar's clock panel follows the calendar while it is open.
+    internal event Action? CalendarUpdated;
+
     private void CalendarChanged()
     {
+        CalendarUpdated?.Invoke();
         CalendarNoticeStep();
         foreach (var deck in Decks) deck.CalendarChanged(page: true);
     }

@@ -26,11 +26,15 @@ internal static class PlayerVolume
             using var device = devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
             var sessions = device.AudioSessionManager.Sessions;
             string wanted = new([.. source.ToLowerInvariant().Where(char.IsLetterOrDigit)]);
+            // Apple Music makes its sound from its library agent, whose name says nothing of the player's.
+            if (wanted.Contains("applemusic", StringComparison.Ordinal)) wanted += "amplibraryagent";
+            int self = Environment.ProcessId;
             var active = new List<AudioSessionControl>();
             for (int i = 0; i < sessions.Count; i++)
             {
                 var session = sessions[i];
-                if (session.IsSystemSoundsSession) continue;
+                // DeckIsland's own session (the equalizer's capture) is never the player.
+                if (session.IsSystemSoundsSession || session.GetProcessID == self) continue;
                 if (session.State == AudioSessionState.AudioSessionStateActive) active.Add(session);
                 string name = ProcessName(session);
                 if (name.Length >= 3 && wanted.Contains(name, StringComparison.Ordinal)) found.Add(session.SimpleAudioVolume);

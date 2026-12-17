@@ -29,8 +29,11 @@ internal static class ScreenShots
     public static void Exclude(Window window, bool on)
     {
         nint handle = new WindowInteropHelper(window).Handle;
-        if (handle != 0) SetWindowDisplayAffinity(handle, on ? ExcludeFromCapture : 0);
+        if (handle != 0) SetWindowDisplayAffinity(handle, on || window is DockReplacementWindow { SamplesDesktop: true } ? ExcludeFromCapture : 0);
     }
+
+    [DllImport("user32")] private static extern bool GetWindowDisplayAffinity(nint window, out uint affinity);
+    internal static bool IsExcluded(nint handle) => GetWindowDisplayAffinity(handle, out uint affinity) && affinity == ExcludeFromCapture;
 
     // Leaves DeckIsland out for the duration of a capture.
     public static IDisposable Hold(Func<bool> always)

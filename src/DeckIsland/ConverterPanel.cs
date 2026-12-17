@@ -24,7 +24,8 @@ public partial class MainWindow
         Action changed = () => Dispatcher.BeginInvoke(() =>
         {
             _ratesVersion++;
-            if (CurrentPage == DeckPage.Converter && Settings.ConverterPage) RenderConverter();
+            if (DockConverterRefresh is { } dock) dock();
+            else if (CurrentPage == DeckPage.Converter && Settings.ConverterPage) RenderConverter();
         });
         _app.Rates.Changed += changed;
         Closed += (_, _) => _app.Rates.Changed -= changed;
@@ -95,6 +96,15 @@ public partial class MainWindow
 
     private void BuildConverter()
     {
+        var body = BuildConverterBody(dock: false);
+        ConverterContent.Children.Add(new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, VerticalAlignment = VerticalAlignment.Top,
+            Child = new Border { Width = Math.Max(300, ContentCanvas.Width - PanelHeader.For(32, 18).Side * 2), Child = body } });
+        UpdateConversion();
+    }
+
+    // The page's two sides, the mode switch and the rates' note. dock: for the taskbar's panel, whose box does not take the island's keyboard.
+    private Grid BuildConverterBody(bool dock)
+    {
         var s = Shared;
         bool currency = s.ConverterMode == ConverterMode.Currency;
         var (from, to) = ConverterPair();
@@ -108,7 +118,7 @@ public partial class MainWindow
             VerticalContentAlignment = VerticalAlignment.Center, FocusVisualStyle = null, Height = ConverterValueHeight
         };
         AutomationProperties.SetName(_converterAmount, Loc.T("数量", "Amount"));
-        TakeKeyboardOnClick(_converterAmount);
+        if (!dock) TakeKeyboardOnClick(_converterAmount);
         _converterAmount.TextChanged += (_, _) => { _app.ChangeShared(settings => settings.ConverterAmount = _converterAmount.Text.Length <= 40 ? _converterAmount.Text : settings.ConverterAmount); UpdateConversion(); };
         _converterResult = WeatherText("", 18);
         _converterResult.FontWeight = FontWeights.SemiBold;
@@ -153,9 +163,7 @@ public partial class MainWindow
         Grid.SetRow(footer, 1);
         body.Children.Add(cards); body.Children.Add(footer);
         _converterBody = body;
-        ConverterContent.Children.Add(new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, VerticalAlignment = VerticalAlignment.Top,
-            Child = new Border { Width = Math.Max(300, ContentCanvas.Width - PanelHeader.For(32, 18).Side * 2), Child = body } });
-        UpdateConversion();
+        return body;
     }
 
     private const double ConverterValueHeight = 28;
@@ -203,7 +211,7 @@ public partial class MainWindow
             {
                 if (on) return;
                 _app.ChangeShared(settings => settings.ConverterMode = mode);
-                RenderConverter();
+                ShowConverter();
             });
             StylePanelSegment(button, on);
             return button;
@@ -304,7 +312,7 @@ public partial class MainWindow
             ShowAnchoredMenu(anchor, [.. units.Select(unit => (unit.Label, unit.Id == current))], index =>
             {
                 _app.ChangeShared(settings => { if (fromSide) settings.ConverterUnitFrom = units[index].Id; else settings.ConverterUnitTo = units[index].Id; });
-                RenderConverter();
+                ShowConverter();
             });
             return;
         }
@@ -313,7 +321,7 @@ public partial class MainWindow
         ShowAnchoredMenu(anchor, [.. codes.Select(code => (CurrencyLabel(code), code == current))], index =>
         {
             _app.ChangeShared(settings => { if (fromSide) settings.ConverterCurrencyFrom = codes[index]; else settings.ConverterCurrencyTo = codes[index]; });
-            RenderConverter();
+            ShowConverter();
         });
     }
 
@@ -325,7 +333,7 @@ public partial class MainWindow
         {
             // Another category's units mean nothing here: the new one opens on its own pair.
             _app.ChangeShared(settings => { settings.ConverterUnitCategory = categories[index]; settings.ConverterUnitFrom = ""; settings.ConverterUnitTo = ""; });
-            RenderConverter();
+            ShowConverter();
         });
     }
 
@@ -337,6 +345,9 @@ public partial class MainWindow
             if (settings.ConverterMode == ConverterMode.Units) { settings.ConverterUnitFrom = to; settings.ConverterUnitTo = from; }
             else { settings.ConverterCurrencyFrom = to; settings.ConverterCurrencyTo = from; }
         });
-        RenderConverter();
+        ShowConverter();
     }
+
+    // The page that is on screen shows the change: the taskbar's panel when that is open (MainWindow.DockConverter.cs), else the island's.
+    private void ShowConverter() { if (DockConverterRefresh is { } dock) dock(); else RenderConverter(); }
 }

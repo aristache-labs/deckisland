@@ -443,6 +443,7 @@ public sealed class WindowsHost : IDisposable
     // (ScreenPolicy.WhatChanged) and clears it.
     private ScreenContext? _taken;
     public static IntPtr PrimaryMonitor() => MonitorFromPoint(new POINT(), 1);
+    public static IntPtr MonitorOf(IntPtr window) => MonitorFromWindow(window, 2);
     public static (Rect Bounds, Rect Work, double Scale) PrimaryScreen() => Screen(PrimaryMonitor());
     // Null when the handle no longer names a connected monitor.
     public static (Rect Bounds, Rect Work, double Scale)? MonitorScreen(IntPtr monitor)
