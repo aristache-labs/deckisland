@@ -450,9 +450,11 @@ internal sealed partial class DockReplacementBar
     private FrameworkElement UsageRow(string name, double? percent, Brush fill, Brush muted, Brush track)
     {
         var row = Row(6 * K);
-        var label = Small(name, 9, muted, FontWeights.SemiBold);
+        // Same slot widths on every row, so CPU and RAM share one left edge, one bar, and one percent column.
+        var label = Small(name, 9, muted, FontWeights.SemiBold, 26 * K);
         label.TextWrapping = TextWrapping.NoWrap;
         label.TextAlignment = TextAlignment.Left;
+        label.HorizontalAlignment = HorizontalAlignment.Left;
         row.Children.Add(label);
         double share = percent is { } p ? Math.Clamp(Math.Max(2, p), 0, 100) / 100.0 : 0;
         double barW = 32 * K;
@@ -463,6 +465,7 @@ internal sealed partial class DockReplacementBar
         var value = Small(percent is { } v ? $"{Math.Round(v)}%" : "–", 10, _ink, FontWeights.SemiBold, 28 * K);
         value.TextWrapping = TextWrapping.NoWrap;
         value.TextAlignment = TextAlignment.Right;
+        value.HorizontalAlignment = HorizontalAlignment.Right;
         row.Children.Add(value);
         return row;
     }
