@@ -28,6 +28,7 @@ internal sealed partial class DockReplacementWindow
             else if (id == "status") bar.ToggleQuick();
             else if (id == "clock") bar.ToggleClock();
             else if (id == "weather") bar.ToggleWeather();
+            else if (id is "title" or "mic") bar.MediaClick(id);
             else if (id == DockReplacementItems.WindowsPrefix + "searchbox") ToggleSearch(element);
             else if (id == DockReplacementItems.WindowsPrefix + "recent") OpenRecent(element);
             else if (id == DockReplacementItems.WindowsPrefix + "eject") OpenEject(bar, element);

@@ -37,6 +37,9 @@ public partial class App
         if (Exiting) return;
         ApplyMonitorDemand(false);
         UpdateDeviceDemand();
+        StartMedia();
+        // The AI rings read the usage as a panel that shows quotas does (QuotaWantedAnywhere).
+        if (_dataKey != DataKey() && Deck is not null) { _dataKey = DataKey(); _ = Deck.RefreshAutomaticallyAsync(queueIfBusy: true); }
     }
     internal bool BarWants(string widget) => _barWidgets.Values.Any(set => set.Contains(widget));
     private bool DockWantsCalendar => _docks.Count > 0 && DockSettings.Widgets.Any(w =>
@@ -75,7 +78,7 @@ public partial class App
 
     // The system monitor is read while a dock shows a CPU or RAM widget (App.ApplyMonitorDemand).
     // Media sessions are kept while a dock shows Now Playing (App.StartMedia); weather is read while it shows Weather.
-    internal bool DockWantsMedia => _docks.Count > 0 && DockSettings.Widgets.Any(w => w.Kind == DockWidgetKind.NowPlaying);
+    internal bool DockWantsMedia => _docks.Count > 0 && DockSettings.Widgets.Any(w => w.Kind == DockWidgetKind.NowPlaying) || BarWants("title") || BarWants("equalizer");
     // Sunset dark mode needs the weather's place for the sun's times.
     private bool DockWantsWeather => _docks.Count > 0 && (DockSettings.SunsetDarkMode || DockSettings.Widgets.Any(w =>
         DockWidgets.IsWeather(w.Kind) || w.Kind is DockWidgetKind.Today or DockWidgetKind.ClockWeather or DockWidgetKind.SevenDays));

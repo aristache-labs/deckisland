@@ -138,6 +138,7 @@ internal sealed partial class DockReplacementBar : Border
         "deckisland" => Slot("DeckIsland menu", Text("D", _icon * 0.75)),
         "sys:searchbox" => SearchBox(),
         _ when IsHardware(id) => HardwareItem(id),
+        _ when IsMedia(id) => MediaItem(id),
         _ when id.StartsWith(DockReplacementItems.WindowsPrefix, StringComparison.Ordinal) => WindowsButton(id[DockReplacementItems.WindowsPrefix.Length..]),
         // Every other widget, tool and Windows button: its icon, until its own face comes with its step.
         _ => Slot(DockItemInfo.Name(id), Glyph(DockItemInfo.Glyph(id), _icon * 0.75)),

@@ -52,7 +52,7 @@ public partial class App : Application
     internal ClipboardSyncService ClipboardSync { get; private set; } = null!;
     // A window being dragged by its title bar or edge; the panels do not open on it (see MainWindow.TrackPointer).
     internal WindowDrags WindowDrags { get; private set; } = null!;
-    private readonly HashSet<MainWindow> _presentingMedia = [], _presentingSystemAudio = [];
+    private readonly HashSet<object> _presentingMedia = [], _presentingSystemAudio = [];
     // The system monitor page's readings, shared by every panel; created when a panel first shows the page.
     internal SystemSampler? Monitor { get; private set; }
     internal event Action<MonitorSnapshot>? MonitorUpdated;
@@ -489,7 +489,7 @@ public partial class App : Application
     private void RaiseMediaChanged() { PublishModuleMedia(); MediaChanged?.Invoke(); }
     // Audio levels are read while any panel shows music: the player's while it shows a song's bars, the whole system's while
     // it shows collapsed bars at all times and no song plays.
-    internal void PresentMedia(MainWindow deck, bool active, bool system)
+    internal void PresentMedia(object deck, bool active, bool system)
     {
         if (active) _presentingMedia.Add(deck); else _presentingMedia.Remove(deck);
         if (system) _presentingSystemAudio.Add(deck); else _presentingSystemAudio.Remove(deck);

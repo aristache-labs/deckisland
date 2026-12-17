@@ -328,3 +328,12 @@ Limits:
 - **Device batteries:** the lowest device with its icon and percentage, or up to four as rings, red at 20 % or less.
 - The readings are DeckIsland's own system sampler and device batteries, read only while one of these widgets is on a bar. With nothing to show, a widget draws its icon dimmed, as Crest's does.
 - DeckIsland differences: Temperatures' Fans version shows its dimmed icon, because DeckIsland reads no fan speeds. Device batteries lists every device DeckIsland reads (Bluetooth, HID, controllers) except phones. The gallery's cards still show icons, not live faces.
+
+## Step 26: AI and media widgets
+
+- **AI usage:** a ring per app, the island's own quota rings (nested for several limits, the app's colour and letter), dimmed when the reading is from a previous run.
+- **Song title:** the scrolling line (text), the play key over the title and artist (play), the cover with previous, play and next keys (cover), the disc's ring of what has played (disc), and the scrolling caption over its progress line with next (track). Each version keeps its width whatever the song, and a click lands on the key under the pointer.
+- **Equalizer:** four bars moving with the song's sound, DeckIsland's own meter, at 30 frames a second while it plays; still with reduced motion.
+- **Microphone:** the microphone alone, or with the sound beside it; a click mutes the one under the pointer.
+- The song, the sound and the usage are read only while one of these widgets is on a bar. With nothing to show, a widget draws its icon dimmed.
+- DeckIsland differences: a click on the text version or away from a key does nothing yet; the glyphs swap without Crest's spring; the gallery's cards still show icons.
