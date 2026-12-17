@@ -38,6 +38,8 @@ public sealed class DockReplacementSettings
     public DockHideMotion HideMotion { get; set; } = DockHideMotion.Slide;
     public DockWindowAnimation WindowAnimation { get; set; } = DockWindowAnimation.Off;
     public bool Magnification { get; set; } = true;
+    /// <summary>Another item's panel opened while one is open: the open one fades out and the new one springs in; off, it switches at once.</summary>
+    public bool PanelGlide { get; set; } = true;
     /// <summary>Magnification: the icon under the pointer in percent (Crest's 150), the neighbours on each side that grow with it,
     /// and the spring the icons follow with (Snappy is Crest's).</summary>
     public int MagnifySize { get; set; } = DockReplacementMotion.DefaultMagnifySize;
