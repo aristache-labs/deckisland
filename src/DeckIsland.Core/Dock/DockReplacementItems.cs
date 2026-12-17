@@ -9,10 +9,10 @@ public static class DockReplacementItems
     public const string ToolPrefix = "tool:", WindowsPrefix = "sys:";
 
     // Crest's PART_IDS, in its order (the Add widget menu's order), without Discord, LeetCode, Script parts, Crypto, Revenue and
-    // Cloudflare, left out at the user's request.
+    // Cloudflare and Equalizer, left out at the user's request.
     public static readonly IReadOnlyList<string> Widgets =
     [
-        "timer", "rings", "title", "readings", "equalizer", "clock", "github", "calendar", "downloads",
+        "timer", "rings", "title", "readings", "clock", "github", "calendar", "downloads",
         "weather", "disk", "processes", "battery", "mic", "stopwatch", "todo", "note", "progress", "date", "world", "currency",
         "temps", "bluetooth", "keepawake", "unread", "screentime", "timeline", "wallpaper",
     ];

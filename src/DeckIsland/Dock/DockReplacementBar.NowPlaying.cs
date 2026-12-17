@@ -86,12 +86,19 @@ internal sealed partial class DockReplacementBar
         var header = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
         header.Children.Add(heading);
         Place(header, 0);
+        MusicEqualizer? equalizer = null;
         if (track is null)
         {
             var empty = UI.Centered(Loc.T("没有正在播放的媒体", "Nothing is playing"), 14, look.Secondary);
             Grid.SetRowSpan(empty, 3); Place(empty, 1);
             return (root, null, null);
         }
+        equalizer = new MusicEqualizer
+        {
+            Bars = Math.Max(1, settings.MusicEqualizerBars), BarWidth = 3.5, Width = 44, Height = 20, Color = accent,
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0),
+        };
+        header.Children.Add(equalizer);
         var palette = BackgroundSwitch(settings, look);
         palette.HorizontalAlignment = HorizontalAlignment.Right;
         Place(palette, 0);
@@ -205,7 +212,7 @@ internal sealed partial class DockReplacementBar
         }
         Grid.SetColumn(tools, 2); bottom.Children.Add(tools);
         Place(bottom, 3);
-        return (root, update, null);
+        return (root, update, equalizer);
     }
 
     // The round picture button at the card's corner: the cover's colours behind the card, or the plain surface.
