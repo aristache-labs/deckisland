@@ -411,6 +411,12 @@ internal sealed partial class DockReplacementBar
 
     private (FrameworkElement?, string?) BluetoothFace()
     {
+        // The island's own collapsed part: a ring with the icon and the figure for each device, as in its notch.
+        if (!_sample && Host.Deck is { } deck)
+        {
+            var (strip, words) = deck.DockDeviceStrip(K);
+            return strip is null ? (null, null) : (strip, words);
+        }
         var all = _sample ? SampleDevices : Host.Devices?.All ?? [];
         var devices = all.Where(d => d.Kind != DeviceKind.Phone)
             .Select(d => new DockBtBattery(d.Key, d.Name, true, d.Percent, d.Kind is DeviceKind.Headphones or DeviceKind.Earbuds or DeviceKind.Speaker)).ToList();

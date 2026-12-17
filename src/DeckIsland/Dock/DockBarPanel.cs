@@ -143,7 +143,7 @@ internal sealed class DockBarPanel
         _from = from;
         // The AI usage and Now Playing panels are solid; the others keep the bar's slight see-through.
         if (!_highContrast && _surface.Background is SolidColorBrush tint)
-            _surface.Background = new SolidColorBrush(Color.FromArgb(key is "usage" or "nowplaying" or "hardware" or "shelf" or "github" or "todo" or "note" or "world" or "converter" ? (byte)0xFF : (byte)0xF2, tint.Color.R, tint.Color.G, tint.Color.B));
+            _surface.Background = new SolidColorBrush(Color.FromArgb(key is "usage" or "nowplaying" or "hardware" or "shelf" or "github" or "todo" or "note" or "world" or "converter" or "devices" ? (byte)0xFF : (byte)0xF2, tint.Color.R, tint.Color.G, tint.Color.B));
         var (_, bounds, _, scale) = WindowsHost.WindowScreen(window);
         // The screen and the bar in DIPs on the screen.
         double screenLeft = bounds.Left / scale, screenTop = bounds.Top / scale, screenW = bounds.Width / scale, screenH = bounds.Height / scale;
