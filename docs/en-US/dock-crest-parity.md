@@ -129,7 +129,9 @@ Open **Settings → Dock** in the left navigation for the replacement's five pag
 - [x] User approval of Step 3.
 - [x] User approval of Step 4.
 - [x] User approval of Step 5.
-- [ ] User approval of Step 6.
+- [x] User approval of Step 6.
+- [x] User approved Step 7 after testing all three gestures on the live Dock: moving the second left widget, moving Status, and removing an optional widget using the trash.
+- [x] User approval of Step 8.
 - [ ] At each implementation checkpoint, compare against this baseline using the same display and settings. Record the build, focused automated tests, visual comparison and any conditions requiring physical hardware. Wait for user acceptance before advancing.
 - [ ] At steps 33–35, verify the full catalog, real Windows shell recovery, mixed DPI and display hotplug, power transitions, accessibility, idle resource usage, install/upgrade/uninstall and regression tests before removing the legacy implementation. Record and obtain approval for any platform-dependent parity gaps.
 
@@ -391,6 +393,8 @@ Limits:
 - DeckIsland differences: the tool opens in the island, not in a panel anchored over the bar. The 17 Crest tools DeckIsland has no page for are not offered: Notes, Shelf, Ask, Portfolio, Water, Launcher, Recorder, Camera, Habits, Clocks, Prompter, Agents, Calc, Wallpapers, Translate, Files and Find on screen. A saved button for one of them stays hidden.
 
 ## Step 33: Parity review fixes
+
+**Validation on 2026-12-17: two blockers found and fixed; visual sign-off stays open.** The standalone Dock preview crashed because the bar cast its WPF Application to DeckIsland.App; it now draws sample faces without it and stays up. Live glass sampled a generated scene; the live window now captures the real desktop behind the bar (monitor-local, at the glass frame rate, the bar itself excluded from capture) and falls back to no glass until a frame arrives. Checked: the four shapes render at Crest's geometry (Docked 1200 wide at the edge, Floating and Tiles 4 px in, Capsule centred), a layered window moved over a red then blue backdrop is sampled as red then blue, and all 456 Dock checks pass. Live glass is captured off the UI thread, never slower than 30 fps while the picture behind the bar changes (a deliberate step above Crest's 10 fps default, confirmed smooth and light by the user), and about 4 looks a second with no redraw while it is still. Still open: side-by-side comparison of widget faces, panels, menus and overflow with Crest, and accessibility and localization.
 
 - **Version cards:** every built widget's cards on Settings → Dock → Widgets draw the version's face with sample readings, as Crest's page does. Clock and date faces use the time now, Wallpaper your desktop picture, AI rings your cached quotas. Still icons: Temperatures → Fans (no fan readings), Timer and Stopwatch (the Timers module's own view).
 - **Launch animation:** see Step 17.

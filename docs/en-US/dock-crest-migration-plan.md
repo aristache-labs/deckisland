@@ -1,6 +1,6 @@
 # DeckIsland Dock — Complete Crest Taskbar Migration
 
-> **Status:** Steps 1–5 are completed and validated by you. Step 6 is implemented and waiting for your validation; the widget gallery and widget-specific settings are tracked across Steps 24–31. Steps 7 and 8 are implemented and waiting for your validation. Steps 9–32 are completed and validated by you (Step 30: GitHub only; Step 31: Exchange rate only). Step 33 (version card faces, launch animation, motion gaps) is implemented and left unvalidated at your request. Step 34 is skipped at your request. Step 35 is implemented and waiting for your validation.
+> **Status:** Steps 1–5 are completed and validated by you. Step 6 is validated; the widget gallery and widget-specific settings are tracked across Steps 24–31. Steps 7 and 8 are validated. Steps 9–32 are completed and validated by you (Step 30: GitHub only; Step 31: Exchange rate only). Step 33 (version card faces, launch animation, motion gaps) was reviewed and remains open after a Dock preview crash and a live glass discrepancy. Step 34 is skipped at your request. Step 35 is implemented and waiting for your validation.
 
 ## 1. Objective
 
@@ -635,7 +635,7 @@ Compare each taskbar tool with Crest and confirm it opens and operates correctly
 
 ### Step 33 — Visual parity fixes and review
 
-Version card faces, launch animation and motion fixes are implemented. The broader review remains unvalidated at the user’s request.
+Version card faces, launch animation and motion fixes are implemented. Validation on 2026-12-17 found that the standalone Dock preview crashed on startup and live glass sampled a generated scene; both are fixed (the preview runs, live glass captures the desktop behind the bar). Visual sign-off remains open.
 
 - [ ] Compare every taskbar shape.
 - [ ] Compare every appearance mode.

@@ -42,7 +42,53 @@ internal sealed partial class DockReplacementWindow : Window
 
     private readonly App _app;
     private readonly Grid _desktop = new();
-    private readonly DockPreviewScene _scene = new(false);
+    private readonly DockPreviewScene _scene = new();
+    private readonly DispatcherTimer _glassTimer = new(DispatcherPriority.Background);
+    internal bool SamplesDesktop => Settings.Glass != DockBarGlass.Off && PanelTheme.GlassAvailable && !SystemParameters.HighContrast;
+
+    private void CaptureGlass()
+    {
+        if (!SamplesDesktop || _reveal <= 0 || _fullscreen || !IsVisible || _desktop.ActualWidth <= 0 || _desktop.ActualHeight <= 0 ||
+            !ScreenShots.IsExcluded(_handle))
+        {
+            _scene.SetFrame(null);
+            return;
+        }
+        var from = _desktop.PointToScreen(new Point());
+        var to = _desktop.PointToScreen(new Point(_desktop.ActualWidth, _desktop.ActualHeight));
+        int width = (int)Math.Round(to.X - from.X), height = (int)Math.Round(to.Y - from.Y);
+        if (width <= 0 || height <= 0) { _scene.SetFrame(null); return; }
+        // Reading the screen takes about 16 ms: done off the UI thread, one at a time, so the bar never waits for it.
+        if (Interlocked.Exchange(ref _grabbing, 1) == 1) return;
+        int x = (int)Math.Round(from.X), y = (int)Math.Round(from.Y);
+        double shrink = Math.Max(1, width / 960.0);
+        Task.Run(() =>
+        {
+            var frame = GlassCapture.Grab(x, y, width, height, shrink);
+            Dispatcher.BeginInvoke(() =>
+            {
+                Volatile.Write(ref _grabbing, 0);
+                if (!SamplesDesktop) return;
+                // Still desktop: after a moment, look only a few times a second and draw nothing; movement brings the fast rate back.
+                _stillFrames = _scene.SetFrame(frame) ? 0 : _stillFrames + 1;
+                var wait = TimeSpan.FromSeconds(1.0 / (_stillFrames >= StillAfter ? StillFps : Math.Clamp(Settings.GlassFps, MinGlassFps, 30)));
+                if (_glassTimer.Interval != wait) _glassTimer.Interval = wait;
+            }, DispatcherPriority.Render);
+        });
+    }
+
+    private int _grabbing, _stillFrames;
+    private const int StillAfter = 15, StillFps = 4;
+    // Crest's range is 10-30; below 30 the glass steps visibly behind a moving window, so the bar never samples slower than that.
+    private const int MinGlassFps = 30;
+
+    private void ConfigureGlass()
+    {
+        _app.ApplyCaptureExclusion();
+        _glassTimer.Interval = TimeSpan.FromSeconds(1.0 / Math.Clamp(Settings.GlassFps, MinGlassFps, 30));
+        _glassTimer.IsEnabled = Settings.Glass != DockBarGlass.Off;
+        if (!_glassTimer.IsEnabled) _scene.SetFrame(null);
+    }
     private IntPtr _handle;
     private uint _callbackMessage, _taskbarCreated;
     private bool _registered, _reserved, _fullscreen;
@@ -109,6 +155,8 @@ internal sealed partial class DockReplacementWindow : Window
         _taskbarCreated = RegisterWindowMessage("TaskbarCreated");
         ClaimPanicKey();
         Place();
+        _glassTimer.Tick += (_, _) => CaptureGlass();
+        ConfigureGlass();
         StartApps();
     }
 
@@ -121,6 +169,7 @@ internal sealed partial class DockReplacementWindow : Window
     private void Stop()
     {
         _hideWatch.Stop();
+        _glassTimer.Stop();
         StopApps();
         _preview?.Close();
         if (_handle == IntPtr.Zero) return;
@@ -136,6 +185,7 @@ internal sealed partial class DockReplacementWindow : Window
     // After a settings change: the strip is asked for again and the bar drawn again.
     public void Apply()
     {
+        ConfigureGlass();
         Place();
         // The pins or "Show apps on" may have changed: the apps are read again, and the bar drawn again either way.
         _appSignature = "";

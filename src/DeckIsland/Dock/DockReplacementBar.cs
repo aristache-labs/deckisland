@@ -97,7 +97,13 @@ internal sealed partial class DockReplacementBar : Border
     private Grid Surface(FrameworkElement content, double radius)
     {
         var host = new Grid();
-        host.Children.Add(new DockReplacementSurface(_settings, _desktop, _scene, _glass, _transparencyAllowed, _tint, radius));
+        var surface = new DockReplacementSurface(_settings, _desktop, _scene, _glass, _transparencyAllowed, _tint, radius);
+        if (_scene.Live)
+        {
+            surface.Loaded += (_, _) => _scene.Changed += surface.InvalidateVisual;
+            surface.Unloaded += (_, _) => _scene.Changed -= surface.InvalidateVisual;
+        }
+        host.Children.Add(surface);
         host.Children.Add(content);
         return host;
     }
@@ -131,6 +137,8 @@ internal sealed partial class DockReplacementBar : Border
     {
         "start" => Slot("Windows Start", StartMark()),
         "apps" => SampleApps(),
+        _ when Application.Current is not App && DockReplacementItems.Widgets.Contains(id) =>
+            Pill(DockItemInfo.Name(id), SampleFace(id, Variant(id)) ?? Glyph(DockItemInfo.Glyph(id), _icon * .75)),
         "weather" => WeatherItem(),
         "tray" => TrayItem(),
         "status" => StatusItem(),

@@ -195,7 +195,7 @@ internal sealed partial class DockReplacementBar
         var (icon, setIcon) = DockShared.StaticWeatherPicture(18 * K);
         setIcon(r.Code, r.Daylight);
         row.Children.Add(icon);
-        row.Children.Add(Line(DockReplacementWeather.Temp(r.Temperature, Host.Settings.Weather.Temperature), 13, 1, FontWeights.SemiBold));
+        row.Children.Add(Line(DockReplacementWeather.Temp(r.Temperature, (Application.Current as App)?.Settings.Weather.Temperature ?? TemperatureUnit.Celsius), 13, 1, FontWeights.SemiBold));
         return row;
     }
 

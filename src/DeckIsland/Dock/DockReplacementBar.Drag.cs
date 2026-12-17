@@ -13,7 +13,7 @@ internal sealed partial class DockReplacementBar
 {
     private static readonly Brush Accent = new SolidColorBrush(Color.FromRgb(0x0A, 0x84, 0xFF));
     // Crest arms the trash once the pointer has rested on it, so a drag that only passes over it takes nothing.
-    private static readonly TimeSpan TrashArmDelay = TimeSpan.FromMilliseconds(350);
+    private static readonly TimeSpan TrashArmDelay = TimeSpan.FromMilliseconds(300);
     private const double TrashSize = 40, TrashGap = 12;
 
     private readonly Action<DockZones>? _edit;
@@ -58,14 +58,14 @@ internal sealed partial class DockReplacementBar
         // Preview: the button handles the press itself, so the plain events never reach here.
         element.PreviewMouseLeftButtonDown += (_, e) =>
         {
-            if (OnTrayIcon(e.OriginalSource)) return;
+            if (id == "tray" && OnTrayIcon(e.OriginalSource)) return;
             _pressed = id;
             _pressedAt = e.GetPosition(_desktop);
             _cancelled = false;
             element.CaptureMouse();
             e.Handled = true;
         };
-        element.MouseMove += (_, e) =>
+        element.PreviewMouseMove += (_, e) =>
         {
             if (_pressed != id || !element.IsMouseCaptured) return;
             var at = e.GetPosition(_desktop);
@@ -82,15 +82,15 @@ internal sealed partial class DockReplacementBar
             if (_pressed != id) return;
             var at = e.GetPosition(_desktop);
             bool drop = _dragging && !_cancelled;
-            element.ReleaseMouseCapture();
-            if (drop) Drop(id, at);
+            if (drop) CommitDrop(id, at);
             bool click = !_dragging && !_cancelled;
             EndDrag();
+            element.ReleaseMouseCapture();
             if (click) ItemClicked?.Invoke(id, element);
             e.Handled = true;
         };
         element.MouseRightButtonUp += (_, e) => { if (_dragging || OnTrayIcon(e.OriginalSource)) return; ItemMenu?.Invoke(id, element); e.Handled = true; };
-        element.LostMouseCapture += (_, _) => { if (_dragging && !element.IsMouseCaptured) EndDrag(); };
+        element.LostMouseCapture += (_, _) => { if (_pressed == id && !element.IsMouseCaptured) EndDrag(); };
         element.KeyDown += (_, e) =>
         {
             if (e.Key != Key.Escape || !_dragging) return;
@@ -159,7 +159,7 @@ internal sealed partial class DockReplacementBar
         Canvas.SetTop(_line, bar.Top + (bar.Height - _icon) / 2);
     }
 
-    private void Drop(string id, Point at)
+    private void CommitDrop(string id, Point at)
     {
         if (_edit is not { } edit) return;
         var zones = _settings.Zones;

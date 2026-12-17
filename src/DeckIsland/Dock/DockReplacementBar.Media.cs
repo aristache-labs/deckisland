@@ -102,8 +102,8 @@ internal sealed partial class DockReplacementBar
 
     private (FrameworkElement?, string?, string) RingsFace()
     {
-        if (Host.Deck is not { } deck) return (null, null, "");
-        var rings = deck.QuotaRings(Host.DataSettings().EnabledApps);
+        if (Application.Current is not App { Deck: { } deck } app) return (null, null, "");
+        var rings = deck.QuotaRings(app.DataSettings().EnabledApps);
         if (rings.Length == 0) return (null, null, "");
         var row = Row(6 * K);
         foreach (var ring in rings)

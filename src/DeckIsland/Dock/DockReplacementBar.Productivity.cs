@@ -50,7 +50,7 @@ internal sealed partial class DockReplacementBar
     }
 
     private (FrameworkElement Icon, Action<int?, bool> Set) Picture(double size) => DockShared.StaticWeatherPicture(size * K);
-    private string Deg(double? t) => t is { } x ? DockReplacementWeather.Temp(x, Host.Settings.Weather.Temperature) : "–";
+    private string Deg(double? t) => t is { } x ? DockReplacementWeather.Temp(x, (Application.Current as App)?.Settings.Weather.Temperature ?? TemperatureUnit.Celsius) : "–";
 
     private (FrameworkElement?, string?) WeatherFace(string v)
     {
@@ -93,7 +93,7 @@ internal sealed partial class DockReplacementBar
                 top.Children.Add(Line($"{Deg(today.Low)}…{Deg(today.High)}", 10.5, 0.6));
                 column.Children.Add(top);
                 var bottom = Row(4 * K);
-                bottom.Children.Add(Line(WeatherText.Wind(r.WindSpeed, null, r.WindDirection, null, Host.Settings.Weather.Wind), 10.5, 0.6));
+                bottom.Children.Add(Line(WeatherText.Wind(r.WindSpeed, null, r.WindDirection, null, (Application.Current as App)?.Settings.Weather.Wind ?? WindUnit.Kmh) ?? "", 10.5, 0.6));
                 bottom.Children.Add(MediaGlyph("", 9 * K, 0.6));
                 bottom.Children.Add(Line($"{Math.Round(today.PrecipitationProbability ?? 0)}%", 10.5, 0.6));
                 column.Children.Add(bottom);
@@ -157,8 +157,8 @@ internal sealed partial class DockReplacementBar
     {
         var now = DateTime.Now;
         if (EventsNow.FirstOrDefault(e => !e.AllDay && e.Start > now) is not { } next) return (null, null);
-        var sources = Host.Settings.CalendarSources.ToDictionary(s => s.Id);
-        string color = sources.TryGetValue(next.Source, out var source) ? source.Color : CalendarFeed.Palette[0];
+        var sources = (Application.Current as App)?.Settings.CalendarSources.ToDictionary(s => s.Id);
+        string color = sources?.TryGetValue(next.Source, out var source) == true ? source.Color : CalendarFeed.Palette[0];
         string time = next.Start.Date == now.Date ? Short(next.Start) : next.Start.ToString("ddd ", CultureInfo.CurrentCulture) + Short(next.Start);
         string caption = P.EventCaption(next.Start, next.Title, time);
         var row = Row(6 * K);

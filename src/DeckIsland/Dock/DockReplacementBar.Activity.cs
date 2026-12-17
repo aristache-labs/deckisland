@@ -151,7 +151,7 @@ internal sealed partial class DockReplacementBar
             for (int i = 0; i < 3; i++)
             {
                 var slot = new Grid { Width = 16 * K, Height = 16 * K };
-                if (i < apps.Count && App.ScreenTimeIcon(Host.Settings, apps[i].Key) is { } icon) slot.Children.Add(new Image { Source = icon });
+                if (i < apps.Count && Application.Current is App app && App.ScreenTimeIcon(app.Settings, apps[i].Key) is { } icon) slot.Children.Add(new Image { Source = icon });
                 slots.Children.Add(slot);
             }
             row.Children.Add(slots);
@@ -203,11 +203,11 @@ internal sealed partial class DockReplacementBar
             canvas.Children.Add(Placed(new Rectangle { Width = Math.Max(1, x1 - x0 - 1), Height = bh, Fill = _highContrast ? _ink : Purple, Opacity = 0.55 }, x0, h - bh));
         }
         // The calendar's timed events in their colours, across the top.
-        var sources = Host.Settings.CalendarSources.ToDictionary(s => s.Id);
+        var sources = (Application.Current as App)?.Settings.CalendarSources.ToDictionary(s => s.Id);
         var events = EventsNow.Where(e => !e.AllDay && e.Start < to && e.End > from).ToList();
         foreach (var e in events)
             foreach (var (x, bw) in A.Blocks([(e.Start, e.End)], from, to, w))
-                canvas.Children.Add(Placed(new Rectangle { Width = bw, Height = 4, RadiusX = 1, RadiusY = 1, Fill = Hex(sources.TryGetValue(e.Source, out var src) ? src.Color : CalendarFeed.Palette[0]) }, x, 2));
+                canvas.Children.Add(Placed(new Rectangle { Width = bw, Height = 4, RadiusX = 1, RadiusY = 1, Fill = Hex(sources?.TryGetValue(e.Source, out var src) == true ? src.Color : CalendarFeed.Palette[0]) }, x, 2));
         // The line at the time now.
         double at = A.XOf(now, from, to, w);
         canvas.Children.Add(Placed(new Rectangle { Width = 1.5, Height = h, Fill = Red }, Math.Clamp(at - 0.75, 0, w - 1.5), 0));

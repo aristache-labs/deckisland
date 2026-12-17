@@ -24,6 +24,8 @@ internal sealed partial class DockReplacementBar
     /// <summary>The fit this bar was drawn with; pass it back as <c>was</c> the next time, so a few pixels never move items in and out.</summary>
     public DockFit Fit => _fit;
 
+    private bool ToolShown(string id) => Application.Current is not App app || DockReplacementTools.Shown(id, app.Settings);
+
     private FrameworkElement Made(string id)
     {
         if (!_made.TryGetValue(id, out var item)) _made[id] = item = (id == "more" ? MoreButton() : SampleItem(id)) ?? new Border();
@@ -43,7 +45,7 @@ internal sealed partial class DockReplacementBar
         DockZone? apps = zones.Left.Contains("apps") ? DockZone.Left : zones.Center.Contains("apps") ? DockZone.Center : zones.Right.Contains("apps") ? DockZone.Right : null;
         // Not laid out yet: everything at full size, until the desktop's first size arrives and draws the bar again.
         if (width <= 0) return new DockFit(DockFitMode.Full, apps is null ? 0 : _appCount, false, [], false, 0);
-        List<DockFitEntry> Entries(IEnumerable<string> ids) => ids.Where(id => id != "apps" && DockReplacementItems.ShowsOn(id, _primary, s.ClockOnAllBars) && DockReplacementTools.Shown(id, Host.Settings)).Select(id =>
+        List<DockFitEntry> Entries(IEnumerable<string> ids) => ids.Where(id => id != "apps" && DockReplacementItems.ShowsOn(id, _primary, s.ClockOnAllBars) && ToolShown(id)).Select(id =>
         {
             var item = Made(id);
             item.Measure(new Size(double.PositiveInfinity, Height));
@@ -66,7 +68,7 @@ internal sealed partial class DockReplacementBar
 
     // The zone as drawn: hidden widgets gone, the button that shows them in the first one's place.
     private IEnumerable<string> Shown(IEnumerable<string> ids) => ids
-        .Where(id => DockReplacementItems.ShowsOn(id, _primary, _settings.ClockOnAllBars) && DockReplacementTools.Shown(id, Host.Settings))
+        .Where(id => DockReplacementItems.ShowsOn(id, _primary, _settings.ClockOnAllBars) && ToolShown(id))
         .Select(id => _fit.Hide.Count > 0 && id == _fit.Hide[0] ? "more" : id)
         .Where(id => !_fit.Hide.Contains(id));
 
