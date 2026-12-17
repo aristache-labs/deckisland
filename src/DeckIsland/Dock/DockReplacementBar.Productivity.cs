@@ -196,13 +196,6 @@ internal sealed partial class DockReplacementBar
         return (row, $"{nextText ?? Loc.T("全部完成", "All done")}, {Loc.T($"已完成 {done}/{count}", $"{done} of {count} done")}");
     }
 
-    /// <summary>The next open to-do, done at a click on its ring (Crest's ring checks it off); elsewhere the planner opens on it.</summary>
-    public void TodoClick(FrameworkElement element)
-    {
-        var next = NextTodo();
-        Host.Agenda.Reveal(DateOnly.FromDateTime(DateTime.Now), AgendaView.Todos, next?.Id, element);
-    }
-
     /// <summary>Next to-do's menu row: Done, disabled while there is none (Crest's TodoRow).</summary>
     public (string Header, Action? Click)[] TodoRows()
     {

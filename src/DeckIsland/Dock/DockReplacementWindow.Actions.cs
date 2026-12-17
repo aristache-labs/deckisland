@@ -33,7 +33,7 @@ internal sealed partial class DockReplacementWindow
             else if (id is "title" or "mic") bar.MediaClick(id);
             else if (id == "stopwatch") bar.StopwatchClick();
             else if (id == "timer") bar.TimerClick();
-            else if (id == "todo") bar.TodoClick(element);
+            else if (id == "todo") bar.ToggleTodos(element);
             else if (id == "calendar") bar.ToggleCalendar(element);
             else if (id == "note") bar.OpenPlanner(id, element);
             else if (id == "unread") { HoldBriefly(); bar.UnreadClick(); }
