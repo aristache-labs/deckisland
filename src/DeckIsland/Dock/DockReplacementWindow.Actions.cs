@@ -16,13 +16,21 @@ internal sealed partial class DockReplacementWindow
     private ContextMenu? _menu;
 
     private void HoldBriefly() => _heldUntil = DateTime.UtcNow + DockAutoHide.BriefHold;
+
+    // Start, Win+X and the Windows buttons are Windows-key presses sent to the window in front. One run as administrator (Task
+    // Manager) has Windows drop them, so the bar, just clicked and so allowed to, takes the front first; Start then takes it over.
+    private void TakeKeys()
+    {
+        if (PasteInput.HasMoreRights(GetForegroundWindow())) SetForegroundWindow(_handle);
+    }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
     private bool BrieflyHeld => DateTime.UtcNow < _heldUntil;
 
     private void WireActions(DockReplacementBar bar)
     {
         bar.ItemClicked += (id, element) =>
         {
-            if (id == "start") { HoldBriefly(); DockShell.OpenStart(); }
+            if (id == "start") { HoldBriefly(); TakeKeys(); DockShell.OpenStart(); }
             else if (id == "deckisland") OpenMenu(element);
             else if (id == "tray") bar.ToggleTray();
             else if (id == "status") bar.ToggleQuick();
@@ -55,11 +63,11 @@ internal sealed partial class DockReplacementWindow
             else if (id == DockReplacementItems.WindowsPrefix + "searchbox") ToggleSearch(element);
             else if (id == DockReplacementItems.WindowsPrefix + "recent") OpenRecent(element);
             else if (id == DockReplacementItems.WindowsPrefix + "eject") OpenEject(bar, element);
-            else if (id.StartsWith(DockReplacementItems.WindowsPrefix, StringComparison.Ordinal)) { HoldBriefly(); bar.WindowsClick(id[DockReplacementItems.WindowsPrefix.Length..], element); }
+            else if (id.StartsWith(DockReplacementItems.WindowsPrefix, StringComparison.Ordinal)) { HoldBriefly(); TakeKeys(); bar.WindowsClick(id[DockReplacementItems.WindowsPrefix.Length..], element); }
         };
         bar.ItemMenu += (id, element) =>
         {
-            if (id == "start") { HoldBriefly(); DockShell.OpenPowerMenu(); }
+            if (id == "start") { HoldBriefly(); TakeKeys(); DockShell.OpenPowerMenu(); }
             // Widget and Windows-button rows over DeckIsland's, as Crest's WidgetMenu / RecycleMenu / HotspotMenu.
             else if (id == "title") OpenMenu(null, (Loc.T("打开正在播放", "Open Now Playing"), () => _app.Deck.TogglePageFromDock(DeckPage.Music)));
             else if (id == "todo") OpenMenu(null, bar.TodoRows());
