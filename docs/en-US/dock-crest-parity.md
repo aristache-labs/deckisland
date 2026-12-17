@@ -380,3 +380,10 @@ Limits:
 - The pair is the island's Converter's (its two currencies, else the base currency and USD), and the rates are DeckIsland's own, read once a day and again when the base changes. A click opens the Converter, where the pair is chosen.
 - Settings → Dock → Widgets shows its face with a sample under the widget, as Crest's page does.
 - DeckIsland differences: the rates come from DeckIsland's existing source (daily), not Crest's. Without rates yet the widget shows its icon dimmed.
+
+## Step 32: Tool buttons
+
+- 13 of Crest's tools open an island page: Overview (Widgets), Now Playing (Music), To-dos (Calendar), Clipboard, Converter, AI Usage, Hardware (Monitor), Vault, Code scratchpad, Terminal, Notices, Capture and Colour.
+- A button shows on the bar, and Settings → Dock → Items → Add tool and the bar's search offer it, only while its island page is switched on, as Crest needs the tool switched on in its notch. Switching a page off hides its button at once.
+- A click opens the island on the tool's page. While the island is open on another page it switches to that page; while it shows that page, the click closes it.
+- DeckIsland differences: the tool opens in the island, not in a panel anchored over the bar. The 17 Crest tools DeckIsland has no page for are not offered: Notes, Shelf, Ask, Portfolio, Water, Launcher, Recorder, Camera, Habits, Clocks, Prompter, Agents, Calc, Wallpapers, Translate, Files and Find on screen. A saved button for one of them stays hidden.

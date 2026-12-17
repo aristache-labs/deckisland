@@ -133,7 +133,7 @@ internal static class DockReplacementSettingsTests
         check("Dock add menus offer only items off the bar",
             !DockReplacementItems.AddableWidgets(zones).Contains("weather") && DockReplacementItems.AddableWidgets(zones).Contains("timer") &&
             DockReplacementItems.AddableWidgets(DockReplacementItems.Remove(zones, "tray")).Contains("tray") &&
-            !DockReplacementItems.AddableTools(DockReplacementItems.Add(zones, "tool:ask", DockZone.Left)).Contains("tool:ask") &&
+            !DockReplacementItems.AddableTools(DockReplacementItems.Add(zones, "tool:vault", DockZone.Left)).Contains("tool:vault") &&
             DockReplacementItems.AddableWindowsButtons(zones).Count == 16);
     }
 

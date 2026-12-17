@@ -16,12 +16,12 @@ public static class DockReplacementItems
         "temps", "bluetooth", "keepawake", "unread", "screentime", "timeline", "wallpaper", "revenue", "cloudflare",
     ];
 
-    // Crest's TOOL_BUTTONS: its tools but those a widget already opens, then Find on screen.
+    // Crest's TOOL_BUTTONS, in its order, kept to those with an island page (DockReplacementTools.Page). Left out, with nothing to open:
+    // notes, shelf (the clipboard page is it), ask, trading, water, launcher, recorder, camera, habits, clocks, teleprompter, agents,
+    // calc, wallpapers, translate, files and find.
     public static readonly IReadOnlyList<string> Tools =
     [
-        "overview", "media", "todos", "notes", "clipboard", "shelf", "ask", "convert", "trading", "usage", "system", "vault", "water",
-        "scratchpad", "terminal", "launcher", "notices", "capture", "recorder", "camera", "habits", "colour", "clocks", "teleprompter",
-        "agents", "calc", "wallpapers", "translate", "files", "find",
+        "overview", "media", "todos", "clipboard", "convert", "usage", "system", "vault", "scratchpad", "terminal", "notices", "capture", "colour",
     ];
 
     // Crest's SYS_IDS, the Windows buttons.
@@ -68,8 +68,9 @@ public static class DockReplacementItems
     public static IReadOnlyList<string> AddableWidgets(DockZones zones) =>
         [.. Widgets.Concat(Extras).Where(id => !OnBar(zones, id))];
 
-    public static IReadOnlyList<string> AddableTools(DockZones zones) =>
-        [.. Tools.Select(id => ToolPrefix + id).Where(id => !OnBar(zones, id))];
+    // Add tool offers the tools off the bar whose page can open (`shown`, DockReplacementTools.Shown); every one without it.
+    public static IReadOnlyList<string> AddableTools(DockZones zones, Func<string, bool>? shown = null) =>
+        [.. Tools.Select(id => ToolPrefix + id).Where(id => !OnBar(zones, id) && (shown?.Invoke(id) ?? true))];
 
     public static IReadOnlyList<string> AddableWindowsButtons(DockZones zones) =>
         [.. WindowsButtons.Select(id => WindowsPrefix + id).Where(id => !OnBar(zones, id))];

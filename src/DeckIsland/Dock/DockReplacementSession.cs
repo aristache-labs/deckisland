@@ -36,6 +36,9 @@ internal sealed class DockReplacementSession
         if (fromBar) EditedOnBar?.Invoke();
     }
 
+    /// <summary>Draws the bars again without an edit, after something they read outside these settings changed.</summary>
+    public void Redraw() => Changed?.Invoke();
+
     public void Reset()
     {
         Settings = new();

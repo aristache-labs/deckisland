@@ -39,6 +39,15 @@ public partial class MainWindow
         try { Open(byKey); } finally { _hotkeyPage = null; }
     }
 
+    // A tool button on the new Dock: opens the panel on its page, shows the page while the panel is open on another, and closes the
+    // panel while that page shows, as Crest's tool panel toggles.
+    internal void TogglePageFromDock(DeckPage page)
+    {
+        if (!_expanded) OpenFromHotkey(page, byKey: false);
+        else if (CurrentPage == page) SetExpanded(false);
+        else SelectPage(page);
+    }
+
     private DeckPage? _hotkeyPage;
 
     private void Open(bool byKey)

@@ -117,7 +117,7 @@ internal sealed class DockReplacementSearchPanel : Window
             hits.AddRange(DockReplacementSearch.SettingHits(text, T));
             var zones = _app.DockReplacement.Settings.Zones;
             var onBar = zones.Left.Concat(zones.Center).Concat(zones.Right).ToHashSet();
-            hits.AddRange(DockReplacementSearch.WidgetHits(text, DockReplacementItems.Widgets.Select(id => (id, WidgetName(id, true), WidgetName(id, false))), onBar, T));
+            hits.AddRange(DockReplacementSearch.WidgetHits(text, DockReplacementItems.Widgets.Concat(DockReplacementItems.Tools.Select(tool => DockReplacementItems.ToolPrefix + tool).Where(id => DockReplacementTools.Shown(id, _app.Settings))).Select(id => (id, WidgetName(id, true), WidgetName(id, false))), onBar, T));
             hits.AddRange(DockReplacementSearch.FileHits(_files, text));
             if (CommandHit(text) is { } command) hits.Add(command);
             hits.Add(DockReplacementSearch.SettingsSearch(text, T));

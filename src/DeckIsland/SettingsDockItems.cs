@@ -51,7 +51,7 @@ public sealed partial class SettingsWindow
 
         var adds = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         AddMenu(Loc.T("添加小组件", "Add widget"), DockReplacementItems.AddableWidgets(zones));
-        AddMenu(Loc.T("添加工具", "Add tool"), DockReplacementItems.AddableTools(zones));
+        AddMenu(Loc.T("添加工具", "Add tool"), DockReplacementItems.AddableTools(zones, id => DockReplacementTools.Shown(id, _app.Settings)));
         AddMenu(Loc.T("添加 Windows 按钮", "Add Windows button"), DockReplacementItems.AddableWindowsButtons(zones));
         Grid.SetColumn(adds, 1);
         row.Children.Add(adds);
