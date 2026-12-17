@@ -340,4 +340,8 @@ internal sealed partial class DockReplacementBar
         }
         return TimeItem(id, () => (Face(), stopwatch ? Loc.T("秒表正在运行", "Stopwatch running") : Loc.T("计时器正在运行", "Timer running")), seconds: true);
     }
+
+    /// <summary>Stopwatch menu: Show laps opens the Timers module (Crest's Show laps). Lap and Reset need module commands the Dock does not have yet.</summary>
+    public (string Header, Action? Click)[] StopwatchRows() =>
+        [(Loc.T("显示分段", "Show laps"), () => Host.Deck?.OpenModulePageFromSettings("timers:timers"))];
 }

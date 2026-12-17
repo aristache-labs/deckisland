@@ -46,11 +46,17 @@ internal sealed partial class DockReplacementWindow
         bar.ItemMenu += (id, element) =>
         {
             if (id == "start") { HoldBriefly(); DockShell.OpenPowerMenu(); }
-            // The clock's and the date's menu opens Weather first, the keyboard's way to what their weather opens (Crest's WidgetMenu).
+            // Widget and Windows-button rows over DeckIsland's, as Crest's WidgetMenu / RecycleMenu / HotspotMenu.
+            else if (id == "title") OpenMenu(null, (Loc.T("打开正在播放", "Open Now Playing"), () => _app.Deck.TogglePageFromDock(DeckPage.Music)));
+            else if (id == "todo") OpenMenu(null, bar.TodoRows());
+            else if (id == "stopwatch") OpenMenu(null, bar.StopwatchRows());
             else if (id == "keepawake") OpenMenu(null, bar.AwakeRows());
             else if (id == "unread") OpenMenu(null, bar.UnreadRows());
             else if (id == "wallpaper") OpenMenu(null, bar.WallpaperRows());
             else if (id is "clock" or "date" && bar.HasWeather) OpenMenu(null, (Loc.T("打开天气", "Open Weather"), bar.ToggleWeather));
+            else if (id == DockReplacementItems.WindowsPrefix + "recycle") OpenRecycleMenu(bar, element);
+            else if (id == DockReplacementItems.WindowsPrefix + "hotspot")
+                OpenMenu(null, (Loc.T("热点设置", "Hotspot settings"), () => { HoldBriefly(); QuickSystem.OpenSettings("network-mobilehotspot"); }));
             else OpenMenu(null);
         };
         bar.EmptyMenu += () => OpenMenu(null);
@@ -66,8 +72,8 @@ internal sealed partial class DockReplacementWindow
 
     // DeckIsland's menu, over the button it came from or the pointer: the island, Task Manager, the Dock's settings and items,
     // Start with Windows and Auto-hide (ticked as they are now) and Quit.
-    // `first`: a widget's own rows over the bar's (Crest's WidgetMenu), "✓ " before a checked one.
-    private void OpenMenu(FrameworkElement? anchor, params (string Header, Action Click)[] first)
+    // `first`: a widget's own rows over the bar's (Crest's WidgetMenu), "✓ " before a checked one; null Click disables the row.
+    private void OpenMenu(FrameworkElement? anchor, params (string Header, Action? Click)[] first)
     {
         _menu ??= DockMenus.Create();
         var menu = _menu;
@@ -75,8 +81,8 @@ internal sealed partial class DockReplacementWindow
         foreach (var row in first)
         {
             bool check = row.Header.StartsWith("✓ ", StringComparison.Ordinal);
-            var item = new MenuItem { Header = check ? row.Header[2..] : row.Header, IsCheckable = check, IsChecked = check };
-            item.Click += (_, _) => row.Click();
+            var item = new MenuItem { Header = check ? row.Header[2..] : row.Header, IsCheckable = check, IsChecked = check, IsEnabled = row.Click is not null };
+            if (row.Click is { } click) item.Click += (_, _) => click();
             menu.Items.Add(item);
         }
         if (first.Length > 0) menu.Items.Add(new Separator());
@@ -100,6 +106,21 @@ internal sealed partial class DockReplacementWindow
         // The bar never takes focus; the menu needs it, or a click elsewhere would not close it.
         DockAppWindows.Focus(_handle);
         menu.IsOpen = true;
+    }
+
+    // The Recycle Bin's menu only (Crest's RecycleMenu): Open, and Empty while it holds anything (opens the confirmation panel).
+    private void OpenRecycleMenu(DockReplacementBar bar, FrameworkElement anchor)
+    {
+        long items = WindowsButtons.RecycleBin()?.Items ?? 0;
+        _menu ??= DockMenus.Create();
+        _menu.Items.Clear();
+        var open = new MenuItem { Header = Loc.T("打开", "Open") };
+        open.Click += (_, _) => { HoldBriefly(); DockShell.OpenRecycleBin(); };
+        _menu.Items.Add(open);
+        var empty = new MenuItem { Header = Loc.T("清空回收站", "Empty Recycle Bin"), IsEnabled = items > 0 };
+        empty.Click += (_, _) => bar.WindowsClick("recycle", anchor);
+        _menu.Items.Add(empty);
+        Show(_menu, anchor);
     }
 
     // A menu drawn as the legacy Dock's (DockMenu.xaml), dark as the bar's ink is light.

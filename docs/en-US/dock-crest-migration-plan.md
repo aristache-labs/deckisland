@@ -642,7 +642,7 @@ Version card faces, launch animation and motion fixes are implemented. Validatio
 - [ ] Compare every settings section.
 - [x] Compare every widget variant. (Rendered from both apps; matching after the fixes in the parity doc.)
 - [x] Compare every panel. (Clock, Weather and Quick Settings; the panel takes the bar's colour. Differences in the parity doc.)
-- [ ] Compare every context menu.
+- [ ] Compare every context menu. (Gaps filled for title, to-do, Recycle Bin, hotspot and stopwatch Show laps; Lap/Reset and a few labels still open — see the parity doc. Awaiting your check.)
 - [ ] Compare animations.
 - [ ] Compare item placement.
 - [ ] Compare overflow behavior.

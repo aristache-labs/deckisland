@@ -199,9 +199,19 @@ internal sealed partial class DockReplacementBar
     /// <summary>The next open to-do, done at a click on its ring (Crest's ring checks it off); elsewhere the planner opens on it.</summary>
     public void TodoClick(FrameworkElement element)
     {
-        var next = Host.Agenda.Book.Todos.Where(t => !t.Done).OrderBy(t => t.Due ?? t.Day ?? DateOnly.MaxValue).ThenBy(t => t.Created).FirstOrDefault();
+        var next = NextTodo();
         Host.Agenda.Reveal(DateOnly.FromDateTime(DateTime.Now), AgendaView.Todos, next?.Id, element);
     }
+
+    /// <summary>Next to-do's menu row: Done, disabled while there is none (Crest's TodoRow).</summary>
+    public (string Header, Action? Click)[] TodoRows()
+    {
+        var next = NextTodo();
+        return [(Loc.T("完成", "Done"), next is null ? null : () => Host.Agenda.Book.SetDone(next.Id, true, DateTime.Now))];
+    }
+
+    private AgendaTodo? NextTodo() =>
+        Host.Agenda.Book.Todos.Where(t => !t.Done).OrderBy(t => t.Due ?? t.Day ?? DateOnly.MaxValue).ThenBy(t => t.Created).FirstOrDefault();
 
     /// <summary>The planner on today's note or events, as the island's calendar page shows them.</summary>
     public void OpenPlanner(string id, FrameworkElement element) =>
@@ -257,12 +267,12 @@ internal sealed partial class DockReplacementBar
     }
 
     /// <summary>Keep awake's menu rows: its durations, Until turned off, then Off while it is on.</summary>
-    public (string Header, Action Click)[] AwakeRows()
+    public (string Header, Action? Click)[] AwakeRows()
     {
         bool on = QuickSystem.KeepingAwake;
         int? current = _awakeUntil is null ? null : (int)Math.Round((_awakeUntil.Value - DateTime.Now).TotalMinutes);
         string Mark(bool check, string text) => check ? "✓ " + text : text;
-        var rows = P.AwakeMinutes.Select(m => (Mark(false, m < 60 ? Loc.T($"{m} 分钟", $"{m} min") : Loc.T($"{m / 60} 小时", $"{m / 60} h")), (Action)(() => SetAwake(true, m)))).ToList();
+        var rows = P.AwakeMinutes.Select(m => (Mark(false, m < 60 ? Loc.T($"{m} 分钟", $"{m} min") : Loc.T($"{m / 60} 小时", $"{m / 60} h")), (Action?)(() => SetAwake(true, m)))).ToList();
         rows.Add((Mark(on && current is null, Loc.T("直到关闭", "Until turned off")), () => SetAwake(true)));
         if (on) rows.Add((Loc.T("关", "Off"), () => SetAwake(false)));
         return [.. rows];
