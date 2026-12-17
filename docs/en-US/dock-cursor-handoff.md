@@ -29,8 +29,8 @@ You are continuing a migration in `C:\Personal\deckisland` (C#/WPF, branch `dev`
 
 ## Still to do (Step 33)
 1. Compare on screen with Crest: the Transparency and glass looks (the bar is left out of captures while glass is on). Settings, the other appearance modes, animations (on the user's live checks) and overflow (Step 8) are done.
-2. Walk the bar and its panels with a screen reader; check long Chinese labels on a narrow bar.
-3. Widgets: keyboard labels, contrast, long translations and stable widths while values refresh.
+2. Walk the bar and its panels with Narrator by ear (names, Chinese drawing and widths were checked on 2026-12-17).
+3. Widgets: contrast per theme.
 4. Fix or record what those checks find, then ask the user to sign off Step 33.
 
 Known differences accepted for now, which can be revisited:
@@ -39,7 +39,7 @@ Known differences accepted for now, which can be revisited:
 - Frames per second does nothing (the bar runs at 30 fps); the plain Glass veil is fixed rather than worked out from the theme; where Liquid Glass + cannot run, DeckIsland draws plain Glass where Crest hides the Glass row.
 - Weather's "High and low" version goes beyond Crest.
 
-Other open items: Step 35 left the old Dock's Core rules in place (Import reads them) and has no release notes file; the Windows and media test suites were not run after Step 35.
+Other open items: Step 35 left the old Dock's Core rules in place (Import reads them) and has no release notes file.
 
 ## How to check things
 - Build: `dotnet build src/DeckIsland/DeckIsland.csproj -c Release` (Release is much smoother than Debug).

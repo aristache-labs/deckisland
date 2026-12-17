@@ -647,7 +647,7 @@ Version card faces, launch animation and motion fixes are implemented. Validatio
 - [x] Compare item placement. (Zones, centring and the capsule row follow Crest; validated in Steps 3, 7 and 8.)
 - [x] Compare overflow behavior. (Compared in code: DockReplacementFit follows the fit.ts of Crest rule for rule. No differences found.)
 - [ ] Correct remaining visual discrepancies. (Done one at a time and checked by you: the settings gaps above; the Now Playing panel that started over every second and the player volume at 0 for Apple Music; the bar's strip with Auto-hide; File Explorer windows from the bar. Springs as Crest's for panels (open, close, switch), the auto-hide slide, magnify, the genie's restore and reorder; magnify's size, reach and feel added at your request. Settings compared side by side on screen on 2026-12-17, nine version names fixed. Appearance modes compared on screen too, except Transparency and glass. Animations closed on your live checks and overflow on Step 8's; Transparency and glass are not compared on screen.)
-- [x] Verify accessibility and localization. (Checked in code: keyboard, names, high contrast, reduced motion and both languages. Fixed: Shift+F10 and the Menu key open an item menu; the glass tooltip is translated. A screen reader and long Chinese labels are not checked on screen.)
+- [x] Verify accessibility and localization. (Checked in code: keyboard, names, high contrast, reduced motion and both languages. Fixed: Shift+F10 and the Menu key open an item menu; the glass tooltip is translated. Names read through UI Automation and the bar drawn in Chinese on 2026-12-17; a language change now redraws the bars. A screen reader by ear is not checked.)
 
 ### Step 34 — Performance and reliability
 
@@ -679,7 +679,7 @@ Skipped at the user’s request. The checklist below is retained for reference.
 - [x] Preserve reusable services. (Moved to DockShared.)
 - [x] Preserve configuration import.
 - [x] Preserve recovery functionality.
-- [x] Complete regression testing. (The full DeckIsland.Tests suite; the Windows and media suites not run.)
+- [x] Complete regression testing. (The full DeckIsland.Tests suite; the Windows suite, 540 checks, and the media suite, 91, passed on 2026-12-17.)
 - [ ] Update documentation and release notes. (The parity doc is updated; there is no release notes file in the repository.)
 
 **Your validation**

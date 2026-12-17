@@ -171,12 +171,21 @@ internal static class DockTaskbar
 
     // Ends the shell's Explorer and waits (at most 10 s) until a new one has its taskbars again, starting it if Windows does not.
     // Done before any bar exists, so none has to register again.
+    private const uint WmExitExplorer = 0x0400 + 436;
+
     private static void RestartExplorer()
     {
         var shell = GetShellWindow();
         if (shell == IntPtr.Zero) return;
         GetWindowThreadProcessId(shell, out int id);
-        try { using var old = Process.GetProcessById(id); old.Kill(); old.WaitForExit(5000); }
+        // Asked to exit (the tray's "Exit Explorer" command), Explorer saves the auto-hide switch first; killed, it comes back without it.
+        var tray = Taskbars().FirstOrDefault(window => ClassIs(window, "Shell_TrayWnd"));
+        try
+        {
+            using var old = Process.GetProcessById(id);
+            if (tray != IntPtr.Zero) PostMessage(tray, WmExitExplorer, 0, 0);
+            if (!old.WaitForExit(5000)) { old.Kill(); old.WaitForExit(5000); }
+        }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return; }
         var until = DateTime.UtcNow.AddSeconds(10);
         bool started = false;

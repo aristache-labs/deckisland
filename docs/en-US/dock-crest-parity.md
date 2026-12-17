@@ -134,7 +134,7 @@ Open **Settings → Dock** in the left navigation for the replacement's five pag
 - [x] User approval of Step 8.
 - [x] User approval of Steps 9–32 (Step 30: GitHub only; Step 31: Exchange rate only; Step 32: the 13 mapped tools).
 - [x] At each implementation checkpoint, compare against this baseline using the same display and settings. Record the build, focused automated tests, visual comparison and any conditions requiring physical hardware. Wait for user acceptance before advancing.
-- [ ] At steps 33–35, verify the full catalog, real Windows shell recovery, mixed DPI and display hotplug, power transitions, accessibility, idle resource usage, install/upgrade/uninstall and regression tests before removing the legacy implementation. Record and obtain approval for any platform-dependent parity gaps. (Open: Step 34, which holds power transitions, idle resource usage and install/upgrade/uninstall, was skipped at the user's request; the screen-reader and long-Chinese-label checks and the Windows and media test suites after Step 35 are not done.)
+- [ ] At steps 33–35, verify the full catalog, real Windows shell recovery, mixed DPI and display hotplug, power transitions, accessibility, idle resource usage, install/upgrade/uninstall and regression tests before removing the legacy implementation. Record and obtain approval for any platform-dependent parity gaps. (Open: Step 34, which holds power transitions, idle resource usage and install/upgrade/uninstall, was skipped at the user's request; a screen reader walking the bar is not done; the Windows (540) and media (91) suites passed on 2026-12-17.)
 
 Native Crest shell takeover, physical multi-monitor behavior, live provider integrations and DeckIsland parity remain to be verified during their implementation checkpoints.
 
@@ -459,7 +459,8 @@ Read from DeckIsland's `DockReplacementBar*` against Crest's keyboard and menu r
 
 - **Same:** the arrows, Home and End move along the bar without wrapping; Enter or Space clicks; Esc gives the keyboard back; Win+number, Win+T and Win+B (Step 17). Every bar button carries its name for screen readers, and progress and overlays are read with the app's name (Step 19). High contrast draws the bar opaque in system colours; Windows' "Animation effects" off stops every animation. The bar's words come in Chinese and English.
 - **Fixed, checked by the user on the live bar:** Shift+F10 or the Menu key opens the focused item's menu, as Crest's (before, only a right click did); the bar's tooltip when glass is not available is now translated.
-- **Not checked:** a screen reader walking the bar and its panels, and long Chinese labels on a narrow bar.
+- **Checked on 2026-12-17:** every bar button's UI Automation name, in English and Chinese (the clock follows Windows' format); the bar drawn in Chinese, with no label cut or overlapping. Fixed: a change of language left the bars in the old one until DeckIsland restarted; they are now drawn again. The AI usage rows keep fixed label and percentage widths, and the clock, readings and media times use tabular figures.
+- **Not checked:** a screen reader walking the bar and its panels by ear, and contrast measured per theme.
 
 ### Auto-hide and the bar's strip (fixed, checked by the user on the live bar)
 
@@ -473,7 +474,7 @@ As Crest's taskbar/search.rs: Windows' search panel (SearchHost's window) reache
 
 ### A second screen's Windows taskbar keeping its strip (fixed, beyond Crest)
 
-Explorer's taskbars on other screens read auto-hide only when they are made. With auto-hide off before the Dock turned it on, the hidden taskbar on a second screen kept its 48 px, so that screen lost the bar's strip and 48 px more. When the Dock turns auto-hide on and there is a second screen's taskbar, it now restarts Explorer once, before any bar opens: the taskbar and desktop blink, and open File Explorer windows close. Measured on the user's two screens: 92 px kept before, the bar's own strip after.
+Explorer's taskbars on other screens read auto-hide only when they are made. With auto-hide off before the Dock turned it on, the hidden taskbar on a second screen kept its 48 px, so that screen lost the bar's strip and 48 px more. When the Dock turns auto-hide on and there is a second screen's taskbar, it now restarts Explorer once, before any bar opens: the taskbar and desktop blink, and open File Explorer windows close. Measured on the user's two screens: 92 px kept before, the bar's own strip after. Explorer is asked to exit (its tray's Exit Explorer command) rather than killed: it saves auto-hide only on a clean exit, so a killed Explorer came back with auto-hide off and both screens kept Windows' strip (seen on 2026-12-17; checked again after the change: 1142 and 1034 px, the bars' strips only). It is killed only if it has not exited after 5 s.
 
 ### File Explorer windows (fixed, checked by the user on the live bar)
 

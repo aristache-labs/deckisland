@@ -326,7 +326,8 @@ public partial class App : Application
         UpdateDeviceDemand();
         // Statuses and notes are worded when the data is read, so a new language reads the data again.
         bool languageChanged = Loc.Normalize(settings.Language) != Loc.Language;
-        if (languageChanged) UseLanguage();
+        // The bars word themselves as they are drawn, so a new language draws them again.
+        if (languageChanged) { UseLanguage(); foreach (var dock in _liveDocks) dock.Apply(); }
         // A theme the user changed ends every module's temporary accent: the user always has the last word.
         if (themeChanged) { ModuleAccents.Clear(); PanelTheme.AccentOverride = ModuleAccents.Current; }
         PanelTheme.Use(settings);
