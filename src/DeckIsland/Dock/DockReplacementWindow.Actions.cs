@@ -29,6 +29,12 @@ internal sealed partial class DockReplacementWindow
             else if (id == "clock") bar.ToggleClock();
             else if (id == "weather") bar.ToggleWeather();
             else if (id is "title" or "mic") bar.MediaClick(id);
+            else if (id == "todo") bar.TodoClick(element);
+            else if (id is "note" or "calendar") bar.OpenPlanner(id, element);
+            else if (id == "unread") { HoldBriefly(); bar.UnreadClick(); }
+            else if (id == "wallpaper") bar.WallpaperClick();
+            else if (id == "downloads") DockReplacementBar.OpenDownloads();
+            else if (id == "keepawake") bar.SetAwake(!DeckIsland.Native.QuickSystem.KeepingAwake);
             else if (id == DockReplacementItems.WindowsPrefix + "searchbox") ToggleSearch(element);
             else if (id == DockReplacementItems.WindowsPrefix + "recent") OpenRecent(element);
             else if (id == DockReplacementItems.WindowsPrefix + "eject") OpenEject(bar, element);
@@ -38,6 +44,9 @@ internal sealed partial class DockReplacementWindow
         {
             if (id == "start") { HoldBriefly(); DockShell.OpenPowerMenu(); }
             // The clock's and the date's menu opens Weather first, the keyboard's way to what their weather opens (Crest's WidgetMenu).
+            else if (id == "keepawake") OpenMenu(null, bar.AwakeRows());
+            else if (id == "unread") OpenMenu(null, bar.UnreadRows());
+            else if (id == "wallpaper") OpenMenu(null, bar.WallpaperRows());
             else if (id is "clock" or "date" && bar.HasWeather) OpenMenu(null, (Loc.T("打开天气", "Open Weather"), bar.ToggleWeather));
             else OpenMenu(null);
         };
@@ -54,18 +63,20 @@ internal sealed partial class DockReplacementWindow
 
     // DeckIsland's menu, over the button it came from or the pointer: the island, Task Manager, the Dock's settings and items,
     // Start with Windows and Auto-hide (ticked as they are now) and Quit.
-    private void OpenMenu(FrameworkElement? anchor, (string Header, Action Click)? first = null)
+    // `first`: a widget's own rows over the bar's (Crest's WidgetMenu), "✓ " before a checked one.
+    private void OpenMenu(FrameworkElement? anchor, params (string Header, Action Click)[] first)
     {
         _menu ??= DockMenus.Create();
         var menu = _menu;
         menu.Items.Clear();
-        if (first is { } row)
+        foreach (var row in first)
         {
-            var item = new MenuItem { Header = row.Header };
+            bool check = row.Header.StartsWith("✓ ", StringComparison.Ordinal);
+            var item = new MenuItem { Header = check ? row.Header[2..] : row.Header, IsCheckable = check, IsChecked = check };
             item.Click += (_, _) => row.Click();
             menu.Items.Add(item);
-            menu.Items.Add(new Separator());
         }
+        if (first.Length > 0) menu.Items.Add(new Separator());
         void Add(string header, Action action, bool? check = null)
         {
             var item = new MenuItem { Header = header };

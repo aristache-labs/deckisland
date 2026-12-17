@@ -18,6 +18,7 @@ internal sealed partial class DockReplacementBar
 
     private FrameworkElement WeatherItem()
     {
+        if (WeatherVersion() is { } version) return version;
         var (icon, setIcon) = DockWindow.StaticWeatherPicture(20 * _widgetFactor);
         var temp = Text("–", 14 * _widgetFactor);
         temp.FontWeight = FontWeights.SemiBold;

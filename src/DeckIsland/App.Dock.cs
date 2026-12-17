@@ -43,7 +43,7 @@ public partial class App
     }
     internal bool BarWants(string widget) => _barWidgets.Values.Any(set => set.Contains(widget));
     private bool DockWantsCalendar => _docks.Count > 0 && DockSettings.Widgets.Any(w =>
-        w.Kind is DockWidgetKind.Calendar or DockWidgetKind.Date or DockWidgetKind.Today or DockWidgetKind.NextEvent);
+        w.Kind is DockWidgetKind.Calendar or DockWidgetKind.Date or DockWidgetKind.Today or DockWidgetKind.NextEvent) || BarWants("calendar");
 
     // Read from dock.json the first time the dock or its settings need them.
     internal DockSettings DockSettings

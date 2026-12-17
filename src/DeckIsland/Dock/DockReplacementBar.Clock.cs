@@ -22,6 +22,7 @@ internal sealed partial class DockReplacementBar
 
     private FrameworkElement ClockItem()
     {
+        if (ClockVersion() is { } version) return version;
         var culture = CultureInfo.CurrentCulture;
         double timeSize = 13 * _widgetFactor, dateSize = 11 * _widgetFactor;
         var time = Text("", timeSize);

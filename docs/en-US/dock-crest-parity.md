@@ -337,3 +337,31 @@ Limits:
 - **Microphone:** the microphone alone, or with the sound beside it; a click mutes the one under the pointer.
 - The song, the sound and the usage are read only while one of these widgets is on a bar. With nothing to show, a widget draws its icon dimmed.
 - DeckIsland differences: a click on the text version or away from a key does nothing yet; the glyphs swap without Crest's spring; the gallery's cards still show icons.
+
+## Step 27: time widgets
+
+- **Clock:** besides the digital clock, Analog (a dial with four marks), Two time zones (the time here over the first world clock's difference and time; offered once Settings → Clock has a city), Flip (four cards with a seam), Segment (seven segments with their unlit ghosts) and Time and weather. A click on any version opens the clock panel.
+- **Time progress:** the day, the month or the year by name and the percent gone, over a bar. It never rounds up to 100 % before the end.
+- **Date:** the weekday over the date (full), a calendar sheet with the month in red over the day (sheet), or this week from the language's first day with today on a tile and the weather now (week).
+- **World time:** the first city's time with its name and difference (world), or up to three cities each with a small dial (cities). The cities are Settings → Clock's world clocks; without one it shows its icon dimmed.
+- **Timer and Stopwatch:** shown while the Timers module runs one. The countdown and the stopwatch show the module's own compact view; the Timer's ring version empties counter-clockwise in the timer's colour.
+- Every face is as wide as the widest it can write and ticks with the minute (the timer and stopwatch with the second) only while on a bar.
+- DeckIsland differences: the flip cards change without Crest's turn; the stopwatch shows no lap count, as the module doesn't publish it; the gallery's cards still show icons.
+
+## Step 28: productivity widgets
+
+- **Weather:** besides the temperature, Icon, Condition (temperature over the words), the next three hours, Details (today's low to high, the wind and the chance of rain), Next days (now, then the next three days' highs) and Sunrise and sunset (the sun on its arc, the next of the two brighter). A version with nothing to draw yet shows the temperature. A click still opens the weather panel.
+- **Next event:** the next timed event's time and title behind a dot in its calendar's colour, from DeckIsland's calendars and planner. A click opens the planner on today's events.
+- **Next to-do:** the planner's next open task behind a green ring filled by today's share done, or "All done". A click opens the planner on it.
+- **Note preview:** the first line of today's planner note (else the latest) behind a yellow pencil. A click opens the note.
+- **Keep awake:** the cup while on, with the time left in its Time left version. A click turns it on until turned off, or off; its menu offers 30 min, 1 h, 2 h, Until turned off and Off.
+- DeckIsland differences: to-dos have no projects, so the ring counts today's list (open tasks and those done today). Notes are the planner's day notes. A click on the to-do's ring opens it rather than checking it off. The gallery's cards still show icons.
+
+## Step 29: activity widgets
+
+- **Downloads:** while files are still coming into the Downloads folder (a browser's .crdownload, .part, .partial, .download or .opdownload names), a download icon with their size so far and speed, the count first for several; the names in its label. A click opens the Downloads folder.
+- **Unread:** the picked apps' notices DeckIsland has not shown yet, as one icon with the total (Badge) or each app with its own pill (Each app), 99+ past 99. A click opens the app under the pointer, or the one with the most waiting; its menu opens each app or Windows' notification centre.
+- **Screen Time:** today's total behind the hourglass, with the first three apps' icons (Apps) or the 24 hours as bars, the hour now full (Hourly). DeckIsland counts Screen Time while the widget is on a bar.
+- **Day timeline:** the whole day or from 2 hours ago to 6 ahead: daylight at the Weather's place, Screen Time per hour, the calendar's timed events in their colours, and a red line at the time now.
+- **Wallpaper:** the desktop's picture, or with previous and next keys that step Windows' slideshow; its menu has Next and Previous wallpaper. Without a slideshow, or a click on the picture, it opens Windows' Background settings.
+- DeckIsland differences: Downloads reads the folder's partial files, not each browser's own list, so downloads saved elsewhere are not seen. Unread counts DeckIsland's own unviewed notices, not Windows' notification centre. The timeline shows no focus rounds (the Timers module keeps no log the bar can read). The gallery's cards still show icons.

@@ -28,6 +28,9 @@ if (args is ["--dock-replacement"])
         DockReplacementWidgetGalleryTests.Run(Check);
         DockReplacementHardwareTests.Run(Check);
         DockReplacementMediaTests.Run(Check);
+        DockReplacementTimeTests.Run(Check);
+        DockReplacementProductivityTests.Run(Check);
+        DockReplacementActivityTests.Run(Check);
     Console.WriteLine($"Passed {passed} replacement Dock checks.");
     return;
 }
@@ -144,6 +147,9 @@ try
         DockReplacementWidgetGalleryTests.Run(Check);
         DockReplacementHardwareTests.Run(Check);
         DockReplacementMediaTests.Run(Check);
+        DockReplacementTimeTests.Run(Check);
+        DockReplacementProductivityTests.Run(Check);
+        DockReplacementActivityTests.Run(Check);
     TrayIconTintTests.Run(Check);
     QuickTogglesTests.Run(Check);
     WorldZonesTests.Run(Check);
