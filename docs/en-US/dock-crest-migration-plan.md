@@ -565,7 +565,7 @@ The inspected Crest implementation defines 34 widget categories.
 | Step | Group | Widgets |
 |---|---|---|
 | **25** | Hardware and system | Readings, Disk, Processes, Battery, Temperatures, Bluetooth |
-| **26** | AI and media | AI rings, Now Playing, Equalizer, Microphone |
+| **26** | AI and media | AI rings, Now Playing, Microphone (Equalizer left out at your request) |
 | **27** | Time | Clock, Timer, Stopwatch, Time progress, Date, World time |
 | **28** | Productivity | Weather, Calendar, To-do, Note preview, Keep awake |
 | **29** | Activity | Downloads, Unread, Screen Time, Day timeline, Wallpaper |
@@ -646,7 +646,7 @@ Version card faces, launch animation and motion fixes are implemented. Validatio
 - [x] Compare animations. (Compared in code: magnification's curve, the auto-hide and preview waits, the folder hold and the genie's length match. Fixed: attention pulses three times, then stays lit; a pressed icon shrinks; with magnification off the icon lifts. Different: timed eases where Crest springs, for magnification, the slide, panels, genie and reorder. See the parity doc.)
 - [x] Compare item placement. (Zones, centring and the capsule row follow Crest; validated in Steps 3, 7 and 8.)
 - [x] Compare overflow behavior. (Compared in code: DockReplacementFit follows the fit.ts of Crest rule for rule. No differences found.)
-- [ ] Correct remaining visual discrepancies. (Done one at a time and checked by you: the settings gaps above; the Now Playing panel that started over every second and the player volume at 0 for Apple Music; the bar's strip with Auto-hide; File Explorer windows from the bar. Springs as Crest's for panels (open, close, switch), the auto-hide slide, magnify, the genie's restore and reorder; magnify's size, reach and feel added at your request. Still to do: compare settings, appearance modes, animations and overflow side by side on screen, as they were compared in code only.)
+- [ ] Correct remaining visual discrepancies. (Done one at a time and checked by you: the settings gaps above; the Now Playing panel that started over every second and the player volume at 0 for Apple Music; the bar's strip with Auto-hide; File Explorer windows from the bar. Springs as Crest's for panels (open, close, switch), the auto-hide slide, magnify, the genie's restore and reorder; magnify's size, reach and feel added at your request. Settings compared side by side on screen on 2026-12-17, nine version names fixed. Still to do: appearance modes, animations and overflow side by side on screen, as they were compared in code only.)
 - [x] Verify accessibility and localization. (Checked in code: keyboard, names, high contrast, reduced motion and both languages. Fixed: Shift+F10 and the Menu key open an item menu; the glass tooltip is translated. A screen reader and long Chinese labels are not checked on screen.)
 
 ### Step 34 — Performance and reliability

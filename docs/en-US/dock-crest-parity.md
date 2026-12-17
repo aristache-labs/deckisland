@@ -64,7 +64,7 @@ Source IDs below come from `src/notch/row/parts.ts`. Variant order is from `mode
 | [x] | bluetooth | lowest, devices, opens Bluetooth page | Radio controls, add device batteries |
 | [x] | rings | AI quota rings | DeckIsland provider data and Agent Speed guidance |
 | [x] | title | text, play, cover, disc, track | Now Playing, add faces and options |
-| [x] | equalizer | Animated media levels | Media integration, add renderer |
+| [ ] | equalizer | Left out at your request: animated media levels (its face is built, but it is not offered) | Media integration, add renderer |
 | [x] | mic | mic, both, click to mute | Quick toggles, add face and state |
 | [x] | clock | digital, analog, zones, flip, segment, weather | Existing clock faces, adapt options |
 | [x] | timer | countdown, ring | Timers module |
@@ -405,7 +405,7 @@ Limits:
 
 ### Settings sections compared (Step 33 item 2)
 
-Read from both codes: Crest's `TaskbarSettings.tsx`, `WidgetsPage.tsx` and `WidgetRows.tsx`, and DeckIsland's `SettingsDock*.cs`. Not yet checked side by side on screen.
+Read from both codes: Crest's `TaskbarSettings.tsx`, `WidgetsPage.tsx` and `WidgetRows.tsx`, and DeckIsland's `SettingsDock*.cs`. Checked side by side on screen on 2026-12-17 (Crest's settings demo against DeckIsland's pages): the rows, their order and their dependencies match on all five pages. Fixed then: nine version names now read as Crest's (Title line, Cover and controls, CPU line, Network line, Segment display, Icon and conditions, Needle, Each app on its own, Whole day). Different on screen: General has DeckIsland's descriptions under Show on all displays, Show apps on, Clock on every taskbar and Show flashing on apps, where Crest has none, and its Animate switching panels switch; Items draws an item's switches under its name where Crest draws them at the row's end, and Start's icon there is a plain mark where Crest's is the Windows logo; Widgets shows an icon before each widget's name and has no Equalizer (left out at your request); Search or open says "Apps, files, sums and settings" (no AI). Crest's demo hides the Glass row, as it does where live glass cannot run, so the glass rows were not compared on screen.
 
 - **Same:** every setting of General, Items, Apps and windows and Appearance is there, in Crest's order and with its dependencies: Always hide, Hide and show and the active-screen switch only with Auto-hide; Show apps on and Clock on every taskbar only with all displays; Keep room only off Docked; the island tool bar switch only with Liquid Glass +; the Capsule note on Items.
 - **DeckIsland extras (kept):** Restore defaults on General; Import from the previous Dock on Items; a Remove button on each Items row; a search over the Widgets page; Wallpaper's Pixabay key and collection, GitHub's username and repository.

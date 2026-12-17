@@ -28,14 +28,13 @@ You are continuing a migration in `C:\Personal\deckisland` (C#/WPF, branch `dev`
 - Everything above is committed on `dev`.
 
 ## Still to do (Step 33)
-1. Compare on screen, side by side with Crest: settings sections, appearance modes, animations, overflow and fitting. They were compared in code only.
+1. Compare on screen, side by side with Crest: appearance modes, animations, overflow and fitting. They were compared in code only. (Settings sections were compared on screen on 2026-12-17.)
 2. Walk the bar and its panels with a screen reader; check long Chinese labels on a narrow bar.
 3. Widgets: keyboard labels, contrast, long translations and stable widths while values refresh.
 4. Fix or record what those checks find, then ask the user to sign off Step 33.
 
 Known differences accepted for now, which can be revisited:
 - Quick Settings draws volume and brightness as a track with a thumb, where Crest draws filled pills with the value beside them; Crest's toggles say "On"/"Off", DeckIsland's do not.
-- Screen Time uses a stopwatch icon and "4 h 45 min" (Crest: hourglass, "3h 05m"); Top apps uses a list icon (Crest: window icon).
 - Tool buttons open the island on that page, not a panel anchored over the bar (Step 32); only 13 of Crest's 30 tools have an island page.
 - Frames per second does nothing (the bar runs at 30 fps); the plain Glass veil is fixed rather than worked out from the theme; where Liquid Glass + cannot run, DeckIsland draws plain Glass where Crest hides the Glass row.
 - Weather's "High and low" version goes beyond Crest.

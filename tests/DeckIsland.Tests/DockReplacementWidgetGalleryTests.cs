@@ -28,7 +28,7 @@ internal static class DockReplacementWidgetGalleryTests
 
         check("Dock gallery: arrow keys wrap", G.Step("Right", 2, 3) == 0 && G.Step("Left", 0, 3) == 2 && G.Step("Home", 2, 3) == 0
             && G.Step("End", 0, 3) == 2 && G.Step("A", 0, 3) is null);
-        check("Dock gallery: search", G.Matches("battery", "Battery", "", T) && G.Matches("battery", "Battery", "gauge", T)
+        check("Dock gallery: search", G.Matches("battery", "Battery", "", T) && G.Matches("battery", "Battery", "needle", T)
             && G.Matches("battery", "Battery", "BATT", T) && !G.Matches("battery", "Battery", "weather", T));
         check("Dock gallery: labels", G.Label(new("digital", false), T) == "Time only" && G.Label(new("sun"), T) == "Sunrise and sunset"
             && G.Variants.Values.SelectMany(v => v).All(v => G.Label(new(v), T) != v || v is "mrr" or "workers"));
