@@ -238,15 +238,17 @@ public partial class MainWindow
 
     // ---- The full-content view ----
     private List<Guid> DetailList(ShelfSide side) => side == ShelfSide.Clipboard ? VisibleClips().Select(c => c.Id).ToList() : VisibleFiles().Select(f => f.Id).ToList();
-    private void OpenDetail(ShelfSide side, Guid id) { CloseMenu(); _shelfDetail = (side, id); RenderShelf(); }
-    private void CloseDetail() { _shelfDetail = null; RenderShelf(); }
+    private void OpenDetail(ShelfSide side, Guid id) { CloseMenu(); _shelfDetail = (side, id); ShowShelf(); }
+    private void CloseDetail() { _shelfDetail = null; ShowShelf(); }
+    // The page that is on screen shows the change: the taskbar's panel when that is open (MainWindow.DockShelf.cs), else the island's.
+    private void ShowShelf() { if (DockShelfRefresh is { } dock) dock(); else RenderShelf(); }
     private void StepDetail(int step)
     {
         if (_shelfDetail is not { } detail) return;
         var list = DetailList(detail.Side);
         int at = list.IndexOf(detail.Id) + step;
         if (at < 0 || at >= list.Count) return;
-        _shelfDetail = (detail.Side, list[at]); RenderShelf();
+        _shelfDetail = (detail.Side, list[at]); ShowShelf();
     }
     private string DetailKind(ShelfSide side, Guid id)
     {

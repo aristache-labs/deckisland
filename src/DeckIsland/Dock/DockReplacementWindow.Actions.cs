@@ -29,7 +29,7 @@ internal sealed partial class DockReplacementWindow
             else if (id == "clock") bar.ClockClick();
             else if (id == "weather") bar.ToggleWeather();
             else if (id == "rings") bar.ToggleUsage(element);
-            else if (id is "readings" or "disk" or "processes" or "temps") bar.ToggleHardware(element);
+            else if (id is "readings" or "disk" or "processes" or "temps" or "battery") bar.ToggleHardware(element);
             else if (id is "title" or "mic") bar.MediaClick(id);
             else if (id == "stopwatch") bar.StopwatchClick();
             else if (id == "timer") bar.TimerClick();
@@ -41,7 +41,7 @@ internal sealed partial class DockReplacementWindow
             else if (DockReplacementTools.PageOf(id) is { } page) _app.Deck.TogglePageFromDock(page);
             else if (id == "github") { if (!bar.GithubClick(element)) _app.OpenSettingsPage(SettingsWindow.DockWidgetsPage); }
             else if (id == "wallpaper") bar.WallpaperClick();
-            else if (id == "downloads") DockReplacementBar.OpenDownloads();
+            else if (id == "downloads") bar.ToggleShelf(element);
             else if (id == "keepawake") bar.SetAwake(!DeckIsland.Native.QuickSystem.KeepingAwake);
             else if (id == DockReplacementItems.WindowsPrefix + "searchbox") ToggleSearch(element);
             else if (id == DockReplacementItems.WindowsPrefix + "recent") OpenRecent(element);
@@ -58,6 +58,7 @@ internal sealed partial class DockReplacementWindow
             else if (id == "keepawake") OpenMenu(null, bar.AwakeRows());
             else if (id == "unread") OpenMenu(null, bar.UnreadRows());
             else if (id == "wallpaper") OpenMenu(null, bar.WallpaperRows());
+            else if (id == "downloads") OpenMenu(null, (Loc.T("打开下载文件夹", "Open Downloads folder"), DockReplacementBar.OpenDownloads));
             else if (id is "clock" or "date" && bar.HasWeather) OpenMenu(null, (Loc.T("打开天气", "Open Weather"), bar.ToggleWeather));
             else if (id == DockReplacementItems.WindowsPrefix + "recycle") OpenRecycleMenu(bar, element);
             else if (id == DockReplacementItems.WindowsPrefix + "hotspot")
