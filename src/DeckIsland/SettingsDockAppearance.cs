@@ -35,8 +35,8 @@ public sealed partial class SettingsWindow
         rows.Add(DockSwitch(Loc.T("指针下的图标放大", "Magnify icons under the pointer"), d.Magnification, v => d.Magnification = v,
             Loc.T("关闭后，图标只会轻微抬起，与系统关闭动画时一样。", "When off, the icons only lift a little, as when the system turns animations off.")));
         rows.Add(DockStartIcons(d));
-        rows.Add(DockSliderRow(Loc.T("高度", "Height"), null, d.Height, DockReplacementLayout.MinHeight, DockReplacementLayout.MaxHeight, 1, " px", v => d.Height = v));
-        rows.Add(DockSliderRow(Loc.T("图标大小", "Icon size"), null, d.IconSize, DockReplacementLayout.MinIconSize, DockReplacementLayout.MaxIconSize, 1, " px", v => d.IconSize = v));
+        rows.Add(DockSliderRow(Loc.T("高度", "Height"), null, d.Height, DockReplacementLayout.MinHeight, DockReplacementLayout.MaxHeight, 2, " px", v => d.Height = v));
+        rows.Add(DockSliderRow(Loc.T("图标大小", "Icon size"), null, d.IconSize, DockReplacementLayout.MinIconSize, DockReplacementLayout.MaxIconSize, 2, " px", v => d.IconSize = v));
         rows.Add(DockSliderRow(Loc.T("小组件大小", "Widget size"), null, d.WidgetScale, DockReplacementLayout.MinWidgetScale, DockReplacementLayout.MaxWidgetScale, 5, " %", v => d.WidgetScale = v));
         rows.Add(DockSegment(Loc.T("背景", "Background"), d.Background, v => d.Background = v,
             Loc.T("岛：与收起的岛相同。主题：主题的背景色。", "Island: like the closed island. Theme: the theme's background colour."),

@@ -164,6 +164,7 @@ public sealed partial class SettingsWindow
             DockEmptySpaceAction.TaskManager => Loc.T("任务管理器", "Task Manager"),
             _ => Loc.T("无", "Nothing"),
         }));
+        rows.Add(Row(Loc.T("使用 Win+A 和 Win+N 可打开音量、网络、电池和通知。", "Volume, network, battery and notifications are on Win+A and Win+N."), new TextBlock()));
         DockCard(rows);
         Group(ActionButton(Loc.T("恢复默认", "Restore defaults"), () =>
         {

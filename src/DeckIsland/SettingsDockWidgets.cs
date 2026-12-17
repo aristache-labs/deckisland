@@ -80,9 +80,9 @@ public partial class SettingsWindow
                     block.Children.Add(DockSwitch(app.Name, app.On, on => d.UnreadApps = UnreadPick(d.UnreadApps, app.Id, on),
                         app.First ? Loc.T("最多三个。通知中心里还在的通知会被计数。", "Up to three. What is still in the notification centre counts.") : null, rebuild: true,
                         enabled: app.On || d.UnreadApps.Count < MaxUnread));
-            if (id == "clock")
-                block.Children.Add(DockSwitch(Loc.T("时钟显示秒数", "Show seconds"), d.ClockSeconds, v => d.ClockSeconds = v,
-                    Loc.T("仅数字时钟。", "The digital clock only.")));
+            // As Crest's: only for the version that draws seconds.
+            if (id == "clock" && G.VariantOf(d.WidgetVariants, "clock") == "digital")
+                block.Children.Add(DockSwitch(Loc.T("秒", "Seconds"), d.ClockSeconds, v => d.ClockSeconds = v));
             if (id == "github")
             {
                 block.Children.Add(DockField(Loc.T("用户名", "Username"), d.GithubUser, "octocat", v => DeckIsland.Core.DockReplacementGithub.ValidUser(v) || v.Length == 0 ? v : null,

@@ -639,7 +639,7 @@ Version card faces, launch animation and motion fixes are implemented. Validatio
 
 - [x] Compare every taskbar shape. (Floating, Docked, Capsule and Tiles match Crest's; see the parity doc.)
 - [ ] Compare every appearance mode.
-- [ ] Compare every settings section.
+- [x] Compare every settings section. (Compared in code; every Crest setting is there. Fixed: the Win+A and Win+N line on General, the clock's "Seconds" switch only for the digital clock, Height and Icon size in 2 px steps. Still missing: Crest's General warnings, Readings' and Song title's switches, the "needs" hints, the Downloads previews — see the parity doc.)
 - [x] Compare every widget variant. (Rendered from both apps; matching after the fixes in the parity doc.)
 - [x] Compare every panel. (Clock, Weather and Quick Settings; the panel takes the bar's colour. Differences in the parity doc.)
 - [x] Compare every context menu. (Gaps filled for title, to-do, Recycle Bin, hotspot and stopwatch Show laps; Add widget… and Rename checked by you; Move to folder stays a submenu at your request, where Crest opens a second menu — see the parity doc.)

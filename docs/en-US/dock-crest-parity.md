@@ -403,6 +403,20 @@ Limits:
 - Left out at the user's request: Discord, LeetCode today, Script parts, Crypto, Revenue and Cloudflare, and Temperatures' Fans version (Temperatures now has one look).
 - Cards matched to Crest's Widgets page: Timer (orange 18:44, or its ring), Stopwatch (12:34 with two laps), Disk (C: 214 GB, D: 140 GB low in red, E: 31 GB, each as wide as "888 MB"), Keep awake (1:05 left) and the Search box.
 
+### Settings sections compared (Step 33 item 2)
+
+Read from both codes: Crest's `TaskbarSettings.tsx`, `WidgetsPage.tsx` and `WidgetRows.tsx`, and DeckIsland's `SettingsDock*.cs`. Not yet checked side by side on screen.
+
+- **Same:** every setting of General, Items, Apps and windows and Appearance is there, in Crest's order and with its dependencies: Always hide, Hide and show and the active-screen switch only with Auto-hide; Show apps on and Clock on every taskbar only with all displays; Keep room only off Docked; the island tool bar switch only with Liquid Glass +; the Capsule note on Items.
+- **DeckIsland extras (kept):** Restore defaults on General; Import from the previous Dock on Items; a Remove button on each Items row; a search over the Widgets page; Wallpaper's Pixabay key and collection, GitHub's username and repository.
+- **Missing in DeckIsland:**
+  - General: Crest's warnings (a screen where the bar cannot slide away; a docked bar that cannot reserve its strip; the Windows keys' state).
+  - Items: Crest shows each item's own switches on its row (clock seconds, Readings' CPU/RAM/GPU/NET, Song title's lyrics and endless scrolling) and what a widget needs to show anything.
+  - Widgets: that "needs" hint under each widget's name; Readings' four switches and Song title's two (DeckIsland has neither anywhere in Settings → Dock); Downloads' two previews (during a download, and none).
+  - Appearance: the refraction, frost, rim light and frame-rate sliders show with either glass in Crest, only with Liquid Glass + in DeckIsland, where plain Glass does not use them; Crest hides the Glass row where live glass cannot run.
+- **Fixed:** General ends with Crest's line "Volume, network, battery and notifications are on Win+A and Win+N"; the clock's switch reads "Seconds" and shows only for the digital version, the one that draws them; Height and Icon size move by 2 px.
+- **Small differences:** Icon size is not capped by the height on the page (the bar caps it when drawing); Transparency shows the slider's value (Crest: how much of the screen shows through); the Glass note says "up to 30 times a second" (Crest: the frame-rate setting); Import from Windows confirms in a dialog (Crest: a second click within 3 s).
+
 ## Step 35: The previous Dock removed
 
 - **Turn on the dock** now runs this Dock; the "Use the new Dock" switch and the "Current Dock settings" pages are gone.
