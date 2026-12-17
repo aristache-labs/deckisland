@@ -18,7 +18,7 @@ internal sealed partial class DockReplacementBar
 {
     private const double PlayerWidth = 480, PlayerHeight = 170;
 
-    private void ToggleNowPlaying(FrameworkElement from)
+    public void ToggleNowPlaying(FrameworkElement from)
     {
         var backdrop = new MusicBackdrop();
         double chrome = 2 * DockReplacementPanels.Pad + 2;

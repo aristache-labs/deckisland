@@ -41,6 +41,11 @@ internal sealed partial class DockReplacementWindow
             else if (id == "unread") { HoldBriefly(); bar.UnreadClick(); }
             else if (id == "currency") bar.ToggleConverter(element);
             else if (id == "bluetooth") bar.ToggleDevices(element);
+            else if (id == DockReplacementItems.ToolPrefix + "media") bar.ToggleNowPlaying(element);
+            else if (id == DockReplacementItems.ToolPrefix + "todos") bar.ToggleTodos(element);
+            else if (id == DockReplacementItems.ToolPrefix + "convert") bar.ToggleConverter(element);
+            else if (id == DockReplacementItems.ToolPrefix + "usage") bar.ToggleUsage(element);
+            else if (id == DockReplacementItems.ToolPrefix + "system") bar.ToggleHardware(element);
             else if (DockReplacementTools.PageOf(id) is { } page) _app.Deck.TogglePageFromDock(page);
             else if (id == "github") { if (!bar.GithubClick(element)) _app.OpenSettingsPage(SettingsWindow.DockWidgetsPage); }
             else if (id == "wallpaper") bar.WallpaperClick();
