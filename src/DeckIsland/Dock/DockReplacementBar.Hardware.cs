@@ -389,9 +389,9 @@ internal sealed partial class DockReplacementBar
         var ring = _highContrast ? _ink : heat is null ? track : heat >= 85 ? Red : heat >= 70 ? TempWarm : Green;
         var accent = _highContrast ? _ink : AccentBrush();
 
-        // Stay under the pill: about 72% of the bar, and never a 34px gauge.
-        double room = Math.Max(18, Height * 0.72);
-        double gauge = Math.Min(room, 26 * K);
+        // The ring uses most of the bar. The CPU and RAM rows stay put; only the gauge grows.
+        double room = Math.Max(22, Height * 0.88);
+        double gauge = room;
         var face = Row(6 * K);
         face.Children.Add(TempGauge(heat, degrees, "CPU", ring, track, muted, gauge));
         var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -413,25 +413,31 @@ internal sealed partial class DockReplacementBar
     // Horseshoe gauge: 270° open at the bottom, filled from 30 °C to 100 °C; size follows the bar.
     private FrameworkElement TempGauge(double? celsius, string label, string caption, Brush ink, Brush trackInk, Brush muted, double size)
     {
-        double thickness = Math.Max(2.5 * K, size * 0.08);
+        double thickness = Math.Max(2.25 * K, size * 0.1);
         double share = celsius is { } t ? Math.Clamp((t - 30) / 70.0, 0.02, 1) : 0;
         var gauge = new Grid { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
         gauge.Children.Add(GaugeArc(size, thickness, 1, trackInk));
         if (share > 0) gauge.Children.Add(GaugeArc(size, thickness, share, ink));
-        var mid = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-        mid.Children.Add(Small(label, 10, _ink, FontWeights.SemiBold));
-        var cap = Small(caption, 7.5, muted, FontWeights.SemiBold);
-        cap.Margin = new Thickness(0, 1, 0, 0);
+        // `size` already includes the bar scale, and Small multiplies by K again.
+        double unit = size / Math.Max(K, 0.5);
+        var mid = new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(thickness + 1, 0, thickness + 1, 0), IsHitTestVisible = false,
+        };
+        mid.Children.Add(Small(label, unit * 0.34, _ink, FontWeights.SemiBold));
+        var cap = Small(caption, unit * 0.24, muted, FontWeights.SemiBold);
+        cap.Margin = new Thickness(0, 0, 0, 0);
         mid.Children.Add(cap);
         gauge.Children.Add(mid);
         return gauge;
     }
 
-    // Arc from 135° clockwise over `share` of the 270° gauge (share 1 = full horseshoe).
+    // Arc from 7:30 clockwise over `share` of the 270° gauge, so the gap stays at the bottom.
     private static Shape GaugeArc(double size, double thickness, double share, Brush ink)
     {
         share = Math.Clamp(share, 0, 0.9999);
-        double r = (size - thickness) / 2, c = size / 2, start = 135 * Math.PI / 180, sweep = share * 0.75 * 2 * Math.PI;
+        double r = (size - thickness) / 2, c = size / 2, start = 225 * Math.PI / 180, sweep = share * 0.75 * 2 * Math.PI;
         var figure = new PathFigure
         {
             StartPoint = new Point(c + r * Math.Sin(start), c - r * Math.Cos(start)),
