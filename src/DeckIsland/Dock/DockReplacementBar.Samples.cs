@@ -27,8 +27,6 @@ internal sealed partial class DockReplacementBar
         _widgetFactor = 1;
         _primary = true;
         Height = 44;
-        _cpuTemps = [.. Enumerable.Range(0, 40).Select(i => (double?)(52 + 5 * Math.Sin(i / 4.0)))];
-        _gpuTemps = [.. Enumerable.Range(0, 40).Select(i => (double?)(45 + 3 * Math.Cos(i / 5.0)))];
         _downloadSpeed = 8.4e6;
     }
 

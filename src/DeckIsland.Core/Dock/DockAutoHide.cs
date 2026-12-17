@@ -39,6 +39,11 @@ public static class DockAutoHide
     public static bool Touches(PixelRect? front, PixelRect band) =>
         front is { } f && f.Left < band.Right && band.Left < f.Right && f.Top < band.Bottom && band.Top < f.Bottom;
 
+    /// <summary>Whatever Auto-hide says, the bar steps aside once Windows' search panel has covered it for AsideDelay, the pointer
+    /// included; not while Start shows, which is the same window on recent builds and brings the bar up as Windows' own taskbar.</summary>
+    public static bool Aside(PixelRect? panel, PixelRect band, bool startShows, TimeSpan coveredFor) =>
+        Touches(panel, band) && !startShows && coveredFor >= AsideDelay;
+
     /// <summary>Auto-hide on and the window in front touching the bar, with neither the pointer, an open menu, an app asking for
     /// attention nor one of Windows' own surfaces holding it up.</summary>
     public static bool Slides(bool on, bool covered, bool pointer, bool open, bool attention, bool held) =>

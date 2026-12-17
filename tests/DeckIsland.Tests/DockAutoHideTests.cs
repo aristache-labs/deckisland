@@ -14,6 +14,12 @@ internal static class DockAutoHideTests
         Is("maximized touches", DockAutoHide.Touches(Box(0, 0, 1920, 632), band));
         Is("edges meeting do not touch", !DockAutoHide.Touches(Box(0, 0, 1920, 556), band));
         Is("one pixel in touches", DockAutoHide.Touches(Box(0, 0, 1920, 557), band));
+        var panel = Box(600, 100, 720, 520);
+        Is("search panel over the bar steps it aside after 80 ms", DockAutoHide.Aside(panel, band, false, TimeSpan.FromMilliseconds(80)));
+        Is("search panel waits out the 80 ms", !DockAutoHide.Aside(panel, band, false, TimeSpan.FromMilliseconds(79)));
+        Is("Start in that window keeps the bar up", !DockAutoHide.Aside(panel, band, true, TimeSpan.FromSeconds(1)));
+        Is("search panel clear of the bar leaves it", !DockAutoHide.Aside(Box(600, 100, 720, 456), band, false, TimeSpan.FromSeconds(1)));
+        Is("no search panel, no step aside", !DockAutoHide.Aside(null, band, false, TimeSpan.FromSeconds(1)));
         Is("beside does not touch", !DockAutoHide.Touches(Box(1916, 300, 400, 400), band));
 
         Is("slides when nothing holds", DockAutoHide.Slides(true, true, false, false, false, false));

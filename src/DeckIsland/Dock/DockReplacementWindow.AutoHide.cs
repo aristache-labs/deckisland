@@ -47,17 +47,19 @@ internal sealed partial class DockReplacementWindow
     // How far the bar is shown (1 in place, 0 away), where it is going, and since when it has been wanting to slide.
     private double _reveal = 1, _target = 1, _slideStart;
     private DateTime _slideFrom, _slideWanted = DateTime.MaxValue;
-    private bool _hideWired, _staysUp, _slide;
+    private bool _hideWired, _staysUp, _slide, _aside, _asideWait;
+    // Since when Windows' search panel has shown (MaxValue while it does not).
+    private DateTime _searchSince = DateTime.MaxValue;
     private int _pollTick;
     // The windows are read every PollEvery ticks (about 100 ms); the slide itself moves every tick.
     private const int PollEvery = 6;
 
-    // Started while Auto-hide is on; off, the bar is put back where it belongs at once.
+    // Started while Auto-hide is on or Windows' search panel shows; otherwise the bar is put back where it belongs at once.
     private void WatchAutoHide()
     {
         _staysUp = StaysUp();
         if (!_hideWired) { _hideWired = true; _hideWatch.Tick += (_, _) => AutoHideTick(); }
-        if (Settings.AutoHide) { if (!_hideWatch.IsEnabled) _hideWatch.Start(); return; }
+        if (Settings.AutoHide || DockSearchPanel.IsOpen) { if (!_hideWatch.IsEnabled) _hideWatch.Start(); return; }
         _hideWatch.Stop();
         _reveal = _target = 1; _slideWanted = DateTime.MaxValue;
         _desktop.Opacity = 1;
@@ -66,18 +68,46 @@ internal sealed partial class DockReplacementWindow
     private void AutoHideTick()
     {
         // Away, only the edge is watched every tick, so the bar comes back at once without reading every window 60 times a second.
-        if (_pollTick++ % PollEvery == 0) _slide = ShouldSlide();
+        if (_pollTick++ % PollEvery == 0) { _slide = Settings.AutoHide && ShouldSlide(); (_aside, _asideWait) = SearchCovers(); }
         else if (_reveal == 0 && AtEdge()) _slide = false;
         var now = DateTime.UtcNow;
         if (!_slide) _slideWanted = DateTime.MaxValue;
         else if (_slideWanted == DateTime.MaxValue) _slideWanted = now;
-        double target = _slide && now - _slideWanted >= DockAutoHide.SlideDelay ? 0 : 1;
+        // While the search panel's cover waits out AsideDelay the bar stays where it is, as Crest's: Search counts as Start, whose
+        // hold would otherwise lift it for that moment before it steps aside.
+        double target = _asideWait ? _target : _aside || _slide && now - _slideWanted >= DockAutoHide.SlideDelay ? 0 : 1;
         if (target != _target) { _target = target; _slideFrom = now; _slideStart = _reveal; }
-        if (_reveal == _target) return;
+        if (_reveal == _target)
+        {
+            // Back in place with Auto-hide off and the search panel gone: nothing left to watch.
+            if (_reveal == 1 && !Settings.AutoHide && !DockSearchPanel.IsOpen) _hideWatch.Stop();
+            return;
+        }
         double progress = Math.Clamp((now - _slideFrom) / SlideTime, 0, 1);
         // Never below 0, so the bar is not hidden and shown again while the spring passes its end.
         _reveal = progress >= 1 ? _target : Math.Max(0, _slideStart + (_target - _slideStart) * DockReplacementMotion.Spring(progress * SlideTime.TotalSeconds, SlideVisual, SlideBounce));
         Move();
+    }
+
+    // Windows' search panel showed or went (Crest's taskbar/search.rs): the bars it covers step aside whatever Auto-hide says,
+    // and come back at once when it goes.
+    private void SearchPanelChanged()
+    {
+        _searchSince = DockSearchPanel.IsOpen ? DateTime.UtcNow : DateTime.MaxValue;
+        if (!DockSearchPanel.IsOpen) _aside = _asideWait = false;
+        // Read at the next tick, before Search's hold can lift the bar.
+        _pollTick = 0;
+        if (_hideWired && !_hideWatch.IsEnabled) _hideWatch.Start();
+    }
+
+    // Whether the search panel steps this bar aside, and whether it covers the bar but still waits out AsideDelay.
+    private (bool Aside, bool Waiting) SearchCovers()
+    {
+        if (!DockSearchPanel.IsOpen) return (false, false);
+        var panel = DockSearchPanel.Rect;
+        bool start = DockSearchPanel.StartShows();
+        bool aside = DockAutoHide.Aside(panel, _band, start, DateTime.UtcNow - _searchSince);
+        return (aside, !aside && !start && DockAutoHide.Touches(panel, _band));
     }
 
     private bool AtEdge()
@@ -117,8 +147,6 @@ internal sealed partial class DockReplacementWindow
             .Any(p => p.RootVisual?.GetType().Name == "PopupRoot" && IsWindowVisible(p.Handle));
 
         bool covered = !_staysUp && DockAutoHide.Touches(frame, _band) && DockAutoHide.MaySlide(s.AutoHideOnlyOnActiveScreen, _seen.Front, listedHere);
-        // shortcut: Windows' search panel holds the bar up instead of
-        // sending it aside until Search does (Step 16).
         return DockAutoHide.Slides(true, covered, pointer, open, AppsAskAttention, held);
     }
 

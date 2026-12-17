@@ -163,6 +163,7 @@ internal sealed partial class DockReplacementWindow : Window
         _glassTimer.Tick += (_, _) => CaptureGlass();
         ConfigureGlass();
         StartApps();
+        DockSearchPanel.Listen(SearchPanelChanged);
     }
 
     // One bar holds the key; on the others the registration fails and is not needed. App.SyncLiveDocks asks every bar again.
@@ -173,6 +174,7 @@ internal sealed partial class DockReplacementWindow : Window
 
     private void Stop()
     {
+        DockSearchPanel.Stop(SearchPanelChanged);
         _hideWatch.Stop();
         _glassTimer.Stop();
         StopApps();

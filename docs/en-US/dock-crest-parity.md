@@ -467,6 +467,10 @@ Read from DeckIsland's `DockReplacementBar*` against Crest's keyboard and menu r
 - After Auto-hide was turned off, the strip asked for again was never kept. The cause: the Tray widget's host (ManagedShell, as RetroBar's) puts a Shell_TrayWnd in DeckIsland's process, and the bars' AppBar requests reach that window rather than Explorer's once it exists. Turning Auto-hide off now opens the bars again with the tray host suspended (ManagedShell's TrayService Suspend and Resume), so Explorer's Shell_TrayWnd is the first one while the new bars register, and they get their strip; the bars flicker once.
 - Settings' reserve warning reads the screen's work area rather than the bar's own record.
 
+### Windows' search panel (added, not yet checked on the live bar)
+
+As Crest's taskbar/search.rs: Windows' search panel (SearchHost's window) reaches into the bar's strip, so a bar it covers steps aside 80 ms after it shows, Auto-hide on or off and the pointer included, and comes back at once when it goes. Start, the same window on recent builds, is told apart by Windows' launcher state and keeps the bar up. Heard from window events (shown, uncloaked, hidden, cloaked), so nothing is polled while the panel is closed.
+
 ### File Explorer windows (fixed, checked by the user on the live bar)
 
 Right-click → File Explorer, middle click and the other "new window" paths launched File Explorer's pinned shortcut, which opens no new window. File Explorer is now started as explorer.exe, which always opens one.

@@ -21,8 +21,6 @@ internal sealed partial class DockReplacementBar
     private static readonly Brush Yellow = Frozen(Color.FromRgb(0xFF, 0xD6, 0x0A)), Red = Frozen(Color.FromRgb(0xFF, 0x45, 0x3A)), Green = Frozen(Color.FromRgb(0x30, 0xD1, 0x58));
     private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
     private readonly HashSet<string> _hardwareShown = [];
-    private IReadOnlyList<double?> _cpuTemps = [], _gpuTemps = [];
-    private DateTime _tempAt;
 
     private Brush Level(int level) => _highContrast ? _ink : level switch { 2 => Red, 1 => Yellow, _ => _ink };
     private double K => _widgetFactor;
@@ -43,7 +41,7 @@ internal sealed partial class DockReplacementBar
             AutomationProperties.SetName(button, words is null ? DockItemInfo.Name(id) : $"{DockItemInfo.Name(id)}: {words}");
             button.ToolTip = words;
         }
-        void OnReading(MonitorSnapshot s) { if (id == "temps") RecordTemps(s); Dispatcher.BeginInvoke(Draw, DispatcherPriority.Background); }
+        void OnReading(MonitorSnapshot s) => Dispatcher.BeginInvoke(Draw, DispatcherPriority.Background);
         void OnDevices() => Dispatcher.BeginInvoke(Draw, DispatcherPriority.Background);
         button.Loaded += (_, _) =>
         {
@@ -372,48 +370,93 @@ internal sealed partial class DockReplacementBar
 
     private static UIElement Placed(UIElement e, double left, double top) { Canvas.SetLeft(e, left); Canvas.SetTop(e, top); return e; }
 
-    // ---- Temperatures ----
+    // ---- Temperatures (LumaBar's bar face: gauge + CPU/RAM) ----
 
-    // A point every 15 s, the last 10 minutes, for as long as the widget is on a bar.
-    private void RecordTemps(MonitorSnapshot s)
-    {
-        if (DateTime.UtcNow - _tempAt < H.TempStep) return;
-        _tempAt = DateTime.UtcNow;
-        _cpuTemps = H.Push(_cpuTemps, s.Cpu.OrDefault?.Temperature, H.TempCount);
-        _gpuTemps = H.Push(_gpuTemps, s.Gpu.OrDefault?.Temperature, H.TempCount);
-    }
+    private static readonly Brush TempWarm = Frozen(Color.FromRgb(0xFF, 0x9F, 0x0A));
 
     private (FrameworkElement?, string?) TempsFace(MonitorSnapshot? s)
     {
-        double? cpu = s?.Cpu.OrDefault?.Temperature, gpu = s?.Gpu.OrDefault?.Temperature;
-        bool showCpu = cpu is not null || _cpuTemps.Any(v => v is not null), showGpu = gpu is not null || _gpuTemps.Any(v => v is not null);
-        if (!showCpu && !showGpu) return (null, null);
-        var row = Row(10 * K);
-        string Fig(double? v) => v is { } x ? $"{Math.Round(x)}°" : "-";
-        // Each reading is a thermometer and its figure, the part told by the order (CPU, then GPU) and the words; the thermometer warms with the reading.
-        void Reading(double? value, bool isGpu)
-        {
-            int level = value is { } v ? H.TempLevel(isGpu, v) : 0;
-            var mark = Thermometer(level == 0 ? Orange : Level(level));
-            var figure = Small(Fig(value), 14, Level(level), FontWeights.SemiBold);
-            row.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { mark, figure } });
-        }
-        if (showCpu) Reading(cpu, false);
-        if (showGpu) Reading(gpu, true);
-        return (row, $"CPU {Fig(cpu)}, GPU {Fig(gpu)}");
+        double? heat = s?.Cpu.OrDefault?.Temperature;
+        double? cpu = s?.Cpu.OrDefault?.Usage is { } u ? u * 100 : null;
+        double? ram = s?.Memory.OrDefault?.UsedFraction is { } m ? m * 100 : null;
+        if (heat is null && cpu is null && ram is null) return (null, null);
+
+        string degrees = heat is { } t ? $"{Math.Round(t)}°" : "–";
+        var muted = new SolidColorBrush((_ink as SolidColorBrush)?.Color ?? Colors.White) { Opacity = 0.55 };
+        muted.Freeze();
+        var track = new SolidColorBrush((_ink as SolidColorBrush)?.Color ?? Colors.White) { Opacity = 0.25 };
+        track.Freeze();
+        var ring = _highContrast ? _ink : heat is null ? track : heat >= 85 ? Red : heat >= 70 ? TempWarm : Green;
+        var accent = _highContrast ? _ink : AccentBrush();
+
+        // Fit inside the bar: LumaBar's 48 px face is taller than DeckIsland's typical bar height.
+        double gauge = Math.Min(36 * K, Math.Max(22, Height - 6));
+        var face = Row(8 * K);
+        face.Children.Add(TempGauge(heat, degrees, "CPU", ring, track, muted, gauge));
+        var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Width = 100 * K };
+        column.Children.Add(UsageRow("CPU", cpu, accent, muted, track));
+        var ramRow = UsageRow("RAM", ram, accent, muted, track);
+        ramRow.Margin = new Thickness(0, 3 * K, 0, 0);
+        column.Children.Add(ramRow);
+        face.Children.Add(column);
+
+        string Fig(double? v) => v is { } x ? $"{Math.Round(x)}%" : "–";
+        return (face, $"CPU {degrees}, {Fig(cpu)}, RAM {Fig(ram)}");
     }
 
-    private static readonly Brush Orange = UI.Brush("#FF8A3D");
-
-    // A thermometer: the stem outlined, the bulb and the mercury filled.
-    private FrameworkElement Thermometer(Brush ink)
+    // Horseshoe gauge: 270° open at the bottom, filled from 30 °C to 100 °C; size follows the bar.
+    private FrameworkElement TempGauge(double? celsius, string label, string caption, Brush ink, Brush trackInk, Brush muted, double size)
     {
-        var grid = new Grid { Width = 11 * K, Height = 17 * K, Margin = new Thickness(0, 0, 3 * K, 0), VerticalAlignment = VerticalAlignment.Center };
-        grid.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse("M5.5,1 A2,2 0 0 1 7.5,3 V10.4 A4,4 0 1 1 3.5,10.4 V3 A2,2 0 0 1 5.5,1 Z"), Stroke = ink, StrokeThickness = 1.4,
-            Stretch = Stretch.Fill, Width = 11 * K, Height = 17 * K });
-        grid.Children.Add(new System.Windows.Shapes.Ellipse { Width = 5.5 * K, Height = 5.5 * K, Fill = ink, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 2.2 * K) });
-        grid.Children.Add(new System.Windows.Shapes.Rectangle { Width = 1.6 * K, Height = 7 * K, Fill = ink, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 5 * K) });
-        return grid;
+        double thickness = Math.Max(2.5 * K, size * 0.08);
+        double share = celsius is { } t ? Math.Clamp((t - 30) / 70.0, 0.02, 1) : 0;
+        var gauge = new Grid { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
+        gauge.Children.Add(GaugeArc(size, thickness, 1, trackInk));
+        if (share > 0) gauge.Children.Add(GaugeArc(size, thickness, share, ink));
+        var mid = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+        mid.Children.Add(Small(label, 11, _ink, FontWeights.SemiBold));
+        var cap = Small(caption, 8, muted, FontWeights.SemiBold);
+        cap.Margin = new Thickness(0, 1, 0, 0);
+        mid.Children.Add(cap);
+        gauge.Children.Add(mid);
+        return gauge;
+    }
+
+    // Arc from 135° clockwise over `share` of the 270° gauge (share 1 = full horseshoe).
+    private static Shape GaugeArc(double size, double thickness, double share, Brush ink)
+    {
+        share = Math.Clamp(share, 0, 0.9999);
+        double r = (size - thickness) / 2, c = size / 2, start = 135 * Math.PI / 180, sweep = share * 0.75 * 2 * Math.PI;
+        var figure = new PathFigure
+        {
+            StartPoint = new Point(c + r * Math.Sin(start), c - r * Math.Cos(start)),
+            IsClosed = false,
+        };
+        figure.Segments.Add(new ArcSegment(
+            new Point(c + r * Math.Sin(start + sweep), c - r * Math.Cos(start + sweep)),
+            new Size(r, r), 0, sweep > Math.PI, SweepDirection.Clockwise, true));
+        return new System.Windows.Shapes.Path
+        {
+            Data = new PathGeometry([figure]), Stroke = ink, StrokeThickness = thickness,
+            StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, Width = size, Height = size,
+        };
+    }
+
+    private FrameworkElement UsageRow(string name, double? percent, Brush fill, Brush muted, Brush track)
+    {
+        var row = Row(6 * K);
+        var label = Small(name, 10, muted, FontWeights.SemiBold, 22 * K);
+        label.TextAlignment = TextAlignment.Left;
+        row.Children.Add(label);
+        double share = percent is { } p ? Math.Clamp(Math.Max(2, p), 0, 100) / 100.0 : 0;
+        double barW = 40 * K;
+        var meter = new Grid { Width = barW, Height = 3 * K, VerticalAlignment = VerticalAlignment.Center };
+        meter.Children.Add(new Border { CornerRadius = new CornerRadius(1.5 * K), Background = track });
+        meter.Children.Add(new Border { CornerRadius = new CornerRadius(1.5 * K), Background = fill, Width = share * barW, HorizontalAlignment = HorizontalAlignment.Left });
+        row.Children.Add(meter);
+        var value = Small(percent is { } v ? $"{Math.Round(v)}%" : "–", 11, _ink, FontWeights.SemiBold, 28 * K);
+        value.TextAlignment = TextAlignment.Right;
+        row.Children.Add(value);
+        return row;
     }
 
     // ---- Device batteries ----

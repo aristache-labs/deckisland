@@ -302,7 +302,7 @@ Enable and disable the replacement, maximize windows, exit DeckIsland and verify
 - [x] Hide and reveal animations.
 - [x] Full-screen application behavior. (The bar drops behind a full-screen app; Start bringing it back over one waits for Step 12.)
 - [x] Windows Start interaction. (Start in front holds the bar up.)
-- [ ] Windows Search interaction. (Search holds the bar up for now; stepping aside for its panel comes with Search, Step 16.)
+- [x] Windows Search interaction. (Added in Step 33, as Crest's: Auto-hide on or off, a bar the search panel covers steps aside after 80 ms and comes back at once when it goes; Start, the same window on recent builds, keeps the bar up.)
 - [x] Native flyout interaction. (Win+X, the calendar and tray menus hold it up; an app's own context menu does not unless opened from the bar.)
 - [x] Context-menu handling.
 - [x] Drag-and-drop visibility.
@@ -389,8 +389,8 @@ Verify behavior on available physical monitors. Record simulated monitor tests s
 - [x] Pinned documents.
 - [x] Native window menus. (Shift+right-click: the window's menu, or the group's with several windows.)
 - [x] Optional End task.
-- [ ] Application progress indicators. (Moved to Step 19: apps report progress to the taskbar through the tray window the bar takes over there.)
-- [ ] Overlay badges. (Moved to Step 19, with progress, for the same reason.)
+- [x] Application progress indicators. (Done in Step 19: apps report progress to the taskbar through the tray window the bar takes over there.)
+- [x] Overlay badges. (Done in Step 19, with progress.)
 
 ### Step 16 — Search or open
 
@@ -549,11 +549,11 @@ Compare the actual panels and controls in both applications, including their app
 - [x] Create the centralized widget registry. (DockReplacementWidgetGallery: Crest's versions for every widget, which one the bar draws, what picking saves.)
 - [x] Reproduce Crest's widget gallery. (Settings → Dock → Widgets: the search box first, every widget with Add to a zone or Remove, then Windows' buttons.)
 - [x] Implement widget search and filtering. (A search over the names and the versions' names.)
-- [ ] Implement visual previews. (Each version is a card on the bar's surface with the widget's icon; its real face comes with its step, 25-31.)
+- [x] Implement visual previews. (Each version's card draws its real face with sample readings, Step 33.)
 - [x] Implement variant selection. (Click or the arrows; the saved version is ringed in the accent.)
-- [ ] Implement widget-specific configuration. (The search box's glow and the clock's seconds now; each widget's own options come with it.)
+- [x] Implement widget-specific configuration. (Each widget's options came with its step, 25-31; its switches also show on Items, Step 33.)
 - [x] Implement widget context menus. (The clock's and the date's open Weather first; the rest bring their rows with their widgets.)
-- [ ] Connect widget data providers. (Per widget in Steps 25-31.)
+- [x] Connect widget data providers. (Per widget in Steps 25-31.)
 - [x] Share existing island data sources. (The pattern Weather set in Step 22: the island's own readings.)
 - [x] Suspend inactive data sources. (A widget asks for its readings only while it is on a bar, as Weather does.)
 - [x] Persist widget preferences. (WidgetVariants and the clock's date in the Dock's settings.)
@@ -615,10 +615,10 @@ Each widget implementation receives its own visual and functional review. A widg
 - [x] Implement the Add tool experience. (Settings → Dock → Items → Add tool, and the bar's search.)
 - [x] Reproduce tool-button appearance. (A widget-sized button with the tool's icon.)
 - [x] Implement tool availability rules. (A button shows, and Add tool offers it, only while its island page is on.)
-- [ ] Implement anchored tool panels. (Not done: a click opens the island on the tool's page, switches to it while the island is open, and closes it while it shows. Island pages are built into the island's window and cannot be hosted in the bar's panel without rebuilding each one.)
+- [ ] Implement anchored tool panels. (Accepted as a limitation when you validated Step 32. Not done: a click opens the island on the tool's page, switches to it while the island is open, and closes it while it shows. Island pages are built into the island's window and cannot be hosted in the bar's panel without rebuilding each one.)
 - [x] Preserve tool state. (The island keeps each page's state.)
 - [x] Support disabling and removing tool buttons. (Removed through Items or by dragging onto the trash; a page switched off hides its button.)
-- [ ] Implement missing taskbar-facing tool functionality. (Not done: Crest tools DeckIsland lacks are left out.)
+- [ ] Implement missing taskbar-facing tool functionality. (Accepted as a limitation when you validated Step 32. Not done: Crest tools DeckIsland lacks are left out.)
 - [x] Verify integration with the existing island.
 
 The migration covers the 13 mapped DeckIsland tools and documents the differences in hosting and availability.
