@@ -119,6 +119,25 @@ public sealed partial class SettingsWindow
         if (id == "start")
             labels.Children.Add(DockCaption(Loc.T("开始菜单在 Windows 放置的位置打开，取决于其任务栏的对齐方式。",
                 "Start opens where Windows puts it, depending on the alignment of its taskbar.")));
+        // As Crest's Items: the item's own switches beside its name, then what it shows nothing without.
+        var d = _app.DockReplacement.Settings;
+        var toggles = WidgetToggles(d, id);
+        if (toggles.Count > 0)
+        {
+            var line = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
+            foreach (var (title, value, set, enabled) in toggles)
+            {
+                var box = new CheckBox { Style = (Style)FindResource("SettingsToggle"), IsChecked = value, IsEnabled = enabled, Padding = new Thickness(0), LayoutTransform = new ScaleTransform(0.8, 0.8), VerticalAlignment = VerticalAlignment.Center };
+                AutomationProperties.SetName(box, title);
+                box.Checked += (_, _) => DockEdit(_ => set(true), rebuild: true); box.Unchecked += (_, _) => DockEdit(_ => set(false), rebuild: true);
+                var word = TextLine(title, 11.5, TextSecondary); word.Margin = new Thickness(0, 0, 4, 0); word.VerticalAlignment = VerticalAlignment.Center;
+                line.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 12, 0), Children = { word, box } });
+            }
+            labels.Children.Add(line);
+        }
+        string? note = id.StartsWith(DockReplacementItems.ToolPrefix, StringComparison.Ordinal) && !DockReplacementTools.Shown(id, _app.Settings)
+            ? Loc.T("岛中已关闭", "Off in the island") : WidgetNeeds(d, id);
+        if (note is not null) labels.Children.Add(DockCaption(note));
         Add(2, labels);
         if (DockReplacementItems.IsRemovable(id))
             Add(3, DockGlyphButton("", Loc.T("移除", "Remove"), true, () => DockEdit(s => s.Zones = DockReplacementItems.Remove(s.Zones, id), rebuild: true)));

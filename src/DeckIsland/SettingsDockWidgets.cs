@@ -91,35 +91,18 @@ public partial class SettingsWindow
                 block.Children.Add(Row(Loc.T("图库分类", "Category"), ProfileCombo(Loc.T("图库分类", "Category"), [.. DockWallpapers.Categories.Select(c => Loc.T(c.Zh, c.En))],
                     Math.Max(0, Array.FindIndex(DockWallpapers.Categories, c => c.Code == wall.Category)), i => DockWallpapers.Save(DockWallpapers.State with { Category = DockWallpapers.Categories[i].Code })), null));
             }
-            if (id == "readings")
+            // The widget's own switches, with Crest's notes under the first.
+            var toggles = WidgetToggles(d, id);
+            for (int i = 0; i < toggles.Count; i++)
             {
-                int on = new[] { d.ReadCpu, d.ReadRam, d.ReadGpu, d.ReadNet }.Count(x => x);
-                // As Crest's: the last reading on cannot be turned off.
-                foreach (var (name, value, set, first) in new (string, bool, Action<bool>, bool)[]
-                {
-                    ("CPU", d.ReadCpu, v => d.ReadCpu = v, true), ("RAM", d.ReadRam, v => d.ReadRam = v, false),
-                    ("GPU", d.ReadGpu, v => d.ReadGpu = v, false), ("NET", d.ReadNet, v => d.ReadNet = v, false),
-                })
-                    block.Children.Add(DockSwitch(name, value, set, first ? Loc.T("系统负载显示的读数。", "The readings System load shows.") : null,
-                        rebuild: true, enabled: !value || on > 1));
-            }
-            if (id == "title")
-            {
-                // As Crest's: Lyrics only for the scrolling line, the version that sings.
-                if (G.VariantOf(d.WidgetVariants, "title") == "text")
-                    block.Children.Add(DockSwitch(Loc.T("歌词", "Lyrics"), d.TitleLyrics, v => d.TitleLyrics = v,
-                        Loc.T("播放时显示当前歌词行。从下一首歌开始。", "Shows the line being sung while a song plays. Starts with the next song.")));
-                block.Children.Add(DockSwitch(Loc.T("无限滚动", "Endless scrolling"), d.TitleLoop, v => d.TitleLoop = v,
-                    Loc.T("关闭时，标题滚动三圈后停在开头。", "Off, the title scrolls three times, then rests at its start.")));
+                var (name, value, set, enabled) = toggles[i];
+                block.Children.Add(DockSwitch(name, value, set, i == 0 ? ToggleNote(id) : null, rebuild: true, enabled: enabled));
             }
             if (id == "unread")
                 foreach (var app in UnreadChoices(d))
                     block.Children.Add(DockSwitch(app.Name, app.On, on => d.UnreadApps = UnreadPick(d.UnreadApps, app.Id, on),
                         app.First ? Loc.T("最多三个。通知中心里还在的通知会被计数。", "Up to three. What is still in the notification centre counts.") : null, rebuild: true,
                         enabled: app.On || d.UnreadApps.Count < MaxUnread));
-            // As Crest's: only for the version that draws seconds.
-            if (id == "clock" && G.VariantOf(d.WidgetVariants, "clock") == "digital")
-                block.Children.Add(DockSwitch(Loc.T("秒", "Seconds"), d.ClockSeconds, v => d.ClockSeconds = v));
             if (id == "github")
             {
                 block.Children.Add(DockField(Loc.T("用户名", "Username"), d.GithubUser, "octocat", v => DeckIsland.Core.DockReplacementGithub.ValidUser(v) || v.Length == 0 ? v : null,
@@ -190,6 +173,14 @@ public partial class SettingsWindow
                 return [];
         }
     }
+
+    private static string? ToggleNote(string id) => id switch
+    {
+        "readings" => Loc.T("系统负载显示的读数。", "The readings System load shows."),
+        "title" => Loc.T("歌词：播放时显示当前歌词行，从下一首歌开始。无限滚动关闭时，标题滚动三圈后停在开头。",
+            "Lyrics shows the line being sung while a song plays, from the next song. With Endless scrolling off, the title scrolls three times, then rests at its start."),
+        _ => null,
+    };
 
     // What a widget shows nothing without, as Crest's widgetNeeds; null when it has it.
     private string? WidgetNeeds(DockReplacementSettings d, string id) => id switch
