@@ -32,6 +32,7 @@ internal sealed partial class DockReplacementWindow
             else if (id == "todo") bar.TodoClick(element);
             else if (id is "note" or "calendar") bar.OpenPlanner(id, element);
             else if (id == "unread") { HoldBriefly(); bar.UnreadClick(); }
+            else if (id == "github") { if (!bar.GithubClick()) _app.OpenSettingsPage(SettingsWindow.DockWidgetsPage); }
             else if (id == "wallpaper") bar.WallpaperClick();
             else if (id == "downloads") DockReplacementBar.OpenDownloads();
             else if (id == "keepawake") bar.SetAwake(!DeckIsland.Native.QuickSystem.KeepingAwake);

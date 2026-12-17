@@ -54,6 +54,14 @@ public partial class SettingsWindow
             if (id == "clock")
                 block.Children.Add(DockSwitch(Loc.T("时钟显示秒数", "Show seconds"), d.ClockSeconds, v => d.ClockSeconds = v,
                     Loc.T("仅数字时钟。", "The digital clock only.")));
+            if (id == "github")
+            {
+                block.Children.Add(DockField(Loc.T("用户名", "Username"), d.GithubUser, "octocat", v => DeckIsland.Core.DockReplacementGithub.ValidUser(v) || v.Length == 0 ? v : null,
+                    v => d.GithubUser = v, Loc.T("每小时读取一次公开的贡献页面。", "Reads the public contributions page once an hour.")));
+                block.Children.Add(DockField(Loc.T("概览的仓库", "Repository for the overview"), d.GithubRepo, Loc.T("你的全部仓库", "All your repositories"),
+                    v => v.Length == 0 ? "" : DeckIsland.Core.DockReplacementGithub.CleanRepo(v) is { Length: > 0 } r ? r : null,
+                    v => d.GithubRepo = v, Loc.T("概览版本的星标、拉取请求和议题。留空：你的全部仓库。", "Stars, pull requests and issues for the Overview version. Empty: all your repositories.")));
+            }
             rows.Add(block);
         }
         if (rows.Count > 0) DockCard(rows);
@@ -113,8 +121,9 @@ public partial class SettingsWindow
             var surface = new Border
             {
                 Height = 44, MinWidth = 72, CornerRadius = new CornerRadius(10), Background = UI.Brush("#1C1C1E"), Padding = new Thickness(14, 0, 14, 0),
-                Child = new TextBlock { Text = DockItemInfo.Glyph(id), FontFamily = DockSymbols, FontSize = 18, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                Child = VersionSample(id, choices[i].Variant) ?? new TextBlock { Text = DockItemInfo.Glyph(id), FontFamily = DockSymbols, FontSize = 18, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             };
+            if (surface.Child is not TextBlock) { surface.MinWidth = 0; surface.Padding = new Thickness(12, 0, 12, 0); }
             var caption = TextLine(label, 11.5, at == chosen ? TextPrimary : TextSecondary);
             caption.HorizontalAlignment = HorizontalAlignment.Center;
             caption.Margin = new Thickness(6, 4, 6, 4);
@@ -138,5 +147,31 @@ public partial class SettingsWindow
             group.Children.Add(card);
         }
         return group;
+    }
+
+    // A version's face with a sample, as Crest's Widgets page draws it; null where the card still shows the widget's icon.
+    private static FrameworkElement? VersionSample(string id, string? variant) => id switch
+    {
+        "github" when variant == "overview" => DockGithubFaces.Overview(1240, 3, 18, Brushes.White, 1),
+        "github" => DockGithubFaces.Today(7, 2, Brushes.White, 1, false),
+        _ => null,
+    } is { } face ? face.Also(f => { f.HorizontalAlignment = HorizontalAlignment.Center; f.VerticalAlignment = VerticalAlignment.Center; }) : null;
+
+    // A text row saved on Enter or on leaving it, as `clean` makes it; null from `clean` keeps the saved text and says it is not valid.
+    private FrameworkElement DockField(string title, string value, string placeholder, Func<string, string?> clean, Action<string> set, string description)
+    {
+        var box = new TextBox { Style = (Style)FindResource("SettingsField"), Text = value, Width = 180, Height = 30, ToolTip = placeholder };
+        AutomationProperties.SetName(box, title);
+        var note = DockCaption(description);
+        void Save()
+        {
+            if (clean(box.Text.Trim()) is not { } cleaned) { note.Text = Loc.T("无效。", "Not valid.") + " " + description; return; }
+            note.Text = description;
+            box.Text = cleaned;
+            if (cleaned != value) { value = cleaned; DockEdit(_ => set(cleaned)); }
+        }
+        box.LostKeyboardFocus += (_, _) => Save();
+        box.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) { Save(); e.Handled = true; } };
+        return Row(title, box, note);
     }
 }

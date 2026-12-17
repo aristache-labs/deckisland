@@ -76,4 +76,7 @@ public sealed class DockReplacementSettings
     public string Stock { get; set; } = "AAPL";
     public string MarketRange { get; set; } = "1d";
     public List<string> UnreadApps { get; set; } = ["5319275a.whatsappdesktop_cv1g1gvanyjgm!app"];
+    /// <summary>The GitHub widget's login, and the repository its Overview counts ("owner/name"; empty: all the login's own).</summary>
+    public string GithubUser { get; set; } = "";
+    public string GithubRepo { get; set; } = "";
 }

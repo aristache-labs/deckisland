@@ -365,3 +365,11 @@ Limits:
 - **Day timeline:** the whole day or from 2 hours ago to 6 ahead: daylight at the Weather's place, Screen Time per hour, the calendar's timed events in their colours, and a red line at the time now.
 - **Wallpaper:** the desktop's picture, or with previous and next keys that step Windows' slideshow; its menu has Next and Previous wallpaper. Without a slideshow, or a click on the picture, it opens Windows' Background settings.
 - DeckIsland differences: Downloads reads the folder's partial files, not each browser's own list, so downloads saved elsewhere are not seen. Unread counts DeckIsland's own unviewed notices, not Windows' notification centre. The timeline shows no focus rounds (the Timers module keeps no log the bar can read). The gallery's cards still show icons.
+
+## Step 30: GitHub (Discord, LeetCode and Script left out by request)
+
+- **Today:** a square in today's shade of GitHub's green and the day's contribution count, from the login's public contributions page, read once an hour.
+- **Overview:** the stars, open pull requests and open issues of the repository picked, or of all the login's own (the first 100), from GitHub's public API every 5 minutes.
+- Settings → Dock → Widgets → GitHub holds the username and the overview's repository (a pasted github.com address works). Without a username the widget shows its icon dimmed and a click opens those settings; with one, a click opens the profile (or the repository).
+- Its two version cards on the Widgets page show a sample face (7 today; 1.2k stars, 3 pull requests, 18 issues), and the Overview draws GitHub's own star, pull request and issue glyphs.
+- DeckIsland differences: no token, so the page and the public API's hourly limit are all it uses. A page or API that can't be read leaves the icon dimmed, with the reason in its label. The page is parsed with DeckIsland's own code.

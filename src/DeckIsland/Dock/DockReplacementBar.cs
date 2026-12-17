@@ -142,6 +142,7 @@ internal sealed partial class DockReplacementBar : Border
         _ when IsTime(id) => TimeWidget(id),
         _ when IsProductivity(id) => ProductivityWidget(id),
         _ when IsActivity(id) => ActivityWidget(id),
+        "github" => GithubItem(),
         _ when id.StartsWith(DockReplacementItems.WindowsPrefix, StringComparison.Ordinal) => WindowsButton(id[DockReplacementItems.WindowsPrefix.Length..]),
         // Every other widget, tool and Windows button: its icon, until its own face comes with its step.
         _ => Slot(DockItemInfo.Name(id), Glyph(DockItemInfo.Glyph(id), _icon * 0.75)),
