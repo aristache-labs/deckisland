@@ -12,12 +12,12 @@ using G = DeckIsland.Core.DockReplacementGithub;
 namespace DeckIsland;
 
 // The panel the GitHub widget opens over the bar, after Crest's: the login with its avatar and the year's figures (last year, today,
-// streak, longest), the contribution squares of the last half year, and how long ago they were read. Refresh reads them again; the
+// streak, longest), the contribution squares of the year, and how long ago they were read. Refresh reads them again; the
 // sliders open the widgets' settings. The data is the widget's own (DockGithub).
 internal sealed partial class DockReplacementBar
 {
-    private const int GithubWeeks = 27;
-    private const double GithubCell = 12, GithubGap = 3, GithubWidth = GithubWeeks * (GithubCell + GithubGap) - GithubGap + 24, GithubHeight = 236;
+    private const int GithubWeeks = 53;
+    private const double GithubCell = 10, GithubGap = 3, GithubWidth = GithubWeeks * (GithubCell + GithubGap) - GithubGap + 24, GithubHeight = 214;
     private static readonly Brush[] GithubShades = [.. new[] { 0x0E4429, 0x006D32, 0x26A641, 0x39D353 }.Select(c =>
     {
         var b = new SolidColorBrush(Color.FromRgb((byte)(c >> 16), (byte)(c >> 8), (byte)c)); b.Freeze(); return (Brush)b;
@@ -136,7 +136,7 @@ internal sealed partial class DockReplacementBar
             if (week < 0) continue;
             var square = new Rectangle
             {
-                Width = GithubCell, Height = GithubCell, RadiusX = 2.5, RadiusY = 2.5, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+                Width = GithubCell, Height = GithubCell, RadiusX = 2, RadiusY = 2, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
                 ToolTip = Loc.T($"{d.Date:yyyy-MM-dd}：{d.Count} 次贡献", $"{d.Date:yyyy-MM-dd}: {d.Count} contributions"),
             };
             int level = d.Count > 0 ? Math.Max(1, d.Level) : d.Level;

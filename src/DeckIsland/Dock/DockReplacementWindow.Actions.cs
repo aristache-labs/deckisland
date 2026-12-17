@@ -34,7 +34,8 @@ internal sealed partial class DockReplacementWindow
             else if (id == "stopwatch") bar.StopwatchClick();
             else if (id == "timer") bar.TimerClick();
             else if (id == "todo") bar.TodoClick(element);
-            else if (id is "note" or "calendar") bar.OpenPlanner(id, element);
+            else if (id == "calendar") bar.ToggleCalendar(element);
+            else if (id == "note") bar.OpenPlanner(id, element);
             else if (id == "unread") { HoldBriefly(); bar.UnreadClick(); }
             else if (id == "currency") bar.CurrencyClick();
             else if (DockReplacementTools.PageOf(id) is { } page) _app.Deck.TogglePageFromDock(page);

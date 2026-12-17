@@ -66,15 +66,25 @@ internal sealed partial class DockReplacementBar
 
     public void ToggleClock()
     {
-        if (_clockButton is null) return;
+        if (_clockButton is not null) OpenClockPanel("clock", _clockButton, calendarOnly: false);
+    }
+
+    // The next-event widget's panel: the clock's calendar with the day's events at the right, without the notices.
+    public void ToggleCalendar(FrameworkElement from) => OpenClockPanel("calendar", from, calendarOnly: true);
+
+    private bool _calendarOnly;
+
+    private void OpenClockPanel(string key, FrameworkElement from, bool calendarOnly)
+    {
         _clockShift = 0;
         _clockPicked = null;
         _noticeNote = null;
-        Panel.Toggle("clock", _clockButton, ClockFit().Size, ClockView, focus: _clockButton.IsKeyboardFocused);
-        if (Panel.OpenKey != "clock") return;
+        _calendarOnly = calendarOnly;
+        Panel.Toggle(key, from, ClockFit().Size, ClockView, focus: from.IsKeyboardFocused);
+        if (Panel.OpenKey != key) return;
         Host.RefreshCalendarIfOld(TimeSpan.FromMinutes(5));
-        Host.Notices.Hub.MarkAllViewed();
-        void Again() { if (Panel.OpenKey == "clock") Panel.Swap(ClockFit().Size, ClockView(), quiet: true); }
+        if (!calendarOnly) Host.Notices.Hub.MarkAllViewed();
+        void Again() { if (Panel.OpenKey == key) Panel.Swap(ClockFit().Size, ClockView(), quiet: true); }
         void Changed() => Dispatcher.BeginInvoke(Again);
         Host.Notices.Hub.Changed += Changed;
         Host.CalendarUpdated += Changed;
@@ -83,7 +93,9 @@ internal sealed partial class DockReplacementBar
     }
 
     // shortcut: the room is the primary work area less the bar; a bar on another monitor of a different height gets the primary's.
-    private ((double W, double H) Size, bool Alone) ClockFit() => DockReplacementClock.Fit(SystemParameters.WorkArea.Height - Height - 2 * DockReplacementPanels.Pad);
+    private ((double W, double H) Size, bool Alone) ClockFit() => _calendarOnly
+        ? ((DockReplacementClock.CalendarSize.W, Math.Min(DockReplacementClock.CalendarSize.H, SystemParameters.WorkArea.Height - Height - 2 * DockReplacementPanels.Pad)), true)
+        : DockReplacementClock.Fit(SystemParameters.WorkArea.Height - Height - 2 * DockReplacementPanels.Pad);
 
     private FrameworkElement ClockView()
     {
