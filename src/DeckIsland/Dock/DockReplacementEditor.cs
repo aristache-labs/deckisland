@@ -13,20 +13,17 @@ internal sealed class DockReplacementEditor : StackPanel
     // Set when the editor shows one section (a page of Settings → Dock); null shows every section as tabs (the standalone preview).
     private readonly DockSection? _section;
     private readonly DockReplacementSession _session;
-    private readonly Func<DockSettings> _importSource;
     private readonly Func<bool> _confirmReset;
     private readonly TabControl _tabs = new() { Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
     private readonly StackPanel _page = new() { Margin = new Thickness(12) };
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
     private Grid? _desktop;
-    private string? _message;
     private DockReplacementSettings S => _session.Settings;
 
-    public DockReplacementEditor(DockReplacementSession session, Func<DockSettings> importSource,
+    public DockReplacementEditor(DockReplacementSession session,
         Action? openLegacy, Func<bool> confirmReset, DockSection? section = null)
     {
         _session = session;
-        _importSource = importSource;
         _confirmReset = confirmReset;
         _section = section;
         if (section is null or DockSection.General)
@@ -145,37 +142,11 @@ internal sealed class DockReplacementEditor : StackPanel
 
     private void Items()
     {
-        Note(Loc.T("查看栏的项目顺序。可在此导入旧配置；拖动和添加将在项目编辑中提供。",
-            "Review the item order or apply an imported layout. Adding and reordering items comes with item editing."));
+        Note(Loc.T("查看栏的项目顺序。拖动和添加将在项目编辑中提供。",
+            "Review the item order. Adding and reordering items comes with item editing."));
         Zone(Loc.T("左侧", "Left"), S.Zones.Left);
         Zone(Loc.T("居中", "Center"), S.Zones.Center);
         Zone(Loc.T("右侧", "Right"), S.Zones.Right);
-        _page.Children.Add(Button(Loc.T("导入以前的 Dock 设置", "Import previous Dock configuration"), () =>
-        {
-            var source = _importSource();
-            _session.Edit(settings =>
-            {
-                var (pins, profiles, skipped) = DockReplacementImport.Import(settings, source);
-                _message = Loc.T($"已导入 {pins} 个固定应用、{profiles} 个布局；跳过 {skipped} 个小组件。",
-                    $"Imported {pins} pins and {profiles} layouts. Skipped {skipped} unsupported widgets.");
-            });
-            UpdateStatus();
-            RenderPage();
-        }));
-        Note(Loc.T("兼容的小组件将合并到对应的项目。旧 Dock 保留原配置。",
-            "Compatible widgets are combined into their corresponding items. The current Dock keeps its original configuration."));
-        if (S.ImportedProfiles.Count > 0)
-        {
-            var select = new ComboBox { MinWidth = 128, ItemsSource = S.ImportedProfiles, DisplayMemberPath = nameof(DockImportedProfile.Name), SelectedIndex = 0 };
-            select.SetResourceReference(StyleProperty, "SettingsCombo");
-            Row(Loc.T("已导入的布局", "Imported layout"), select);
-            _page.Children.Add(Button(Loc.T("应用布局", "Apply layout"), () =>
-            {
-                if (select.SelectedItem is not DockImportedProfile profile) return;
-                _session.Edit(settings => DockReplacementImport.ApplyProfile(settings, profile));
-                RenderPage();
-            }));
-        }
     }
 
     private void Widgets()
@@ -241,7 +212,7 @@ internal sealed class DockReplacementEditor : StackPanel
 
     private void UpdateStatus()
     {
-        _status.Text = _session.Error ?? _message ?? "";
+        _status.Text = _session.Error ?? "";
         _status.Visibility = _status.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 

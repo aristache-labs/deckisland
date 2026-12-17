@@ -142,29 +142,16 @@ internal static class DockReplacementSettingsTests
         var folder = Directory.CreateTempSubdirectory("DeckIsland-DockTests-");
         try
         {
-            var oldStore = new DockSettingsStore(folder.FullName);
-            oldStore.Save(new DockSettings
-            {
-                Pins = [new DockPin("Example.exe", "Example")],
-                Profiles = [new DockProfile("main", "Main", [
-                    new DockWidget("weather", DockWidgetKind.HourlyWeather, Placement: DockWidgetPlacement.BeforeStart)])],
-            });
-            string original = File.ReadAllText(oldStore.FilePath);
             var store = new DockReplacementSettingsStore(folder.FullName);
             var next = store.Load();
-            var first = DockReplacementImport.Import(next, oldStore.Load());
-            var again = DockReplacementImport.Import(next, oldStore.Load());
-            check("Replacement Dock import deduplicates pins and profiles and leaves the active zones alone",
-                first == (1, 1, 0) && again == (0, 0, 0) && next.Zones.Left.Count == 0);
-            DockReplacementImport.ApplyProfile(next, next.ImportedProfiles.Single());
-            check("Imported layouts map supported widgets and are copied when applied",
-                next.Zones.Left.SequenceEqual(["weather"]) && next.WidgetVariants["weather"] == "hours" &&
-                !ReferenceEquals(next.Zones.Left, next.ImportedProfiles.Single().Zones.Left));
+            next.Pins = [new DockPin("Example.exe", "Example")];
             next.Shape = DockBarShape.Capsule;
             store.Save(next);
-            check("Replacement Dock settings survive reload and preserve dock.json",
-                store.Load().Shape == DockBarShape.Capsule && store.Load().Pins?.Single().Path == "Example.exe" &&
-                File.ReadAllText(oldStore.FilePath) == original);
+            check("Replacement Dock settings survive reload",
+                store.Load().Shape == DockBarShape.Capsule && store.Load().Pins?.Single().Path == "Example.exe");
+            // A file saved before Import was removed still loads; its imported layouts are simply not read.
+            File.WriteAllText(store.FilePath, File.ReadAllText(store.FilePath).Replace("\"Folders\"", "\"ImportedProfiles\": [], \"Folders\""));
+            check("Replacement Dock reads a file that still lists imported layouts", store.Load().Shape == DockBarShape.Capsule);
             const string newer = """{"SchemaVersion":42}""";
             File.WriteAllText(store.FilePath, newer);
             bool blocked = false;

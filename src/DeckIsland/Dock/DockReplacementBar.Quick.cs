@@ -514,6 +514,8 @@ internal sealed partial class DockReplacementBar
     private TextBlock QuickGlyph(string glyph, double size, Brush ink) => new()
     {
         Text = glyph, FontFamily = Symbols, FontSize = size, Foreground = ink, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        // The Wi-Fi glyph sits low in its em square (it shares a baseline with the signal-strength bars): lifted to look centred.
+        RenderTransform = glyph == "" ? new TranslateTransform(0, -size / 8) : Transform.Identity,
     };
 
     private Button QuickButton(FrameworkElement content, string name, Action click, bool? pressed = null)

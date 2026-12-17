@@ -651,7 +651,7 @@ Version card faces, launch animation and motion fixes are implemented. Validatio
 
 ### Step 34 — Performance and reliability
 
-Skipped at the user’s request. The checklist below is retained for reference.
+Skipped earlier at the user’s request; now planned. How to carry it out, with methods, budgets and pass criteria for every box: [dock-step34-performance-plan.md](dock-step34-performance-plan.md).
 
 - [ ] Measure idle CPU usage.
 - [ ] Measure memory consumption.
@@ -672,12 +672,12 @@ Skipped at the user’s request. The checklist below is retained for reference.
 
 - [x] Make the replacement the sole DeckIsland Dock implementation.
 - [x] Remove obsolete rendering components. (DockWindow and its 16 partials, DockSwitcher, DockWidgetPicker, DockSearch, DockKeys, App.DockAutomations.)
-- [ ] Remove obsolete layout calculations. (Kept: the previous Dock's Core rules stay, with their tests, since Import reads its settings model.)
+- [x] Remove obsolete layout calculations. (Done on 2026-12-17 at your request: the previous Dock's settings model, widget catalog, looks and Quick toggles are deleted, with the Import of its `dock.json`; the four enums the new Dock uses moved to `DockEnums.cs`.)
 - [x] Remove superseded settings controls.
 - [x] Remove obsolete popup implementations.
 - [x] Remove the temporary development switch.
 - [x] Preserve reusable services. (Moved to DockShared.)
-- [x] Preserve configuration import.
+- [x] Preserve configuration import. (Withdrawn on 2026-12-17 at your request: the Import of the old `dock.json` is removed; the file is left on disk and no longer read.)
 - [x] Preserve recovery functionality.
 - [x] Complete regression testing. (The full DeckIsland.Tests suite; the Windows suite, 540 checks, and the media suite, 91, passed on 2026-12-17.)
 - [ ] Update documentation and release notes. (The parity doc is updated; there is no release notes file in the repository.)

@@ -48,7 +48,7 @@ internal static class DockReplacementPreview
         window.SetResourceReference(Control.BackgroundProperty, "SettingsSurface");
         window.SetResourceReference(Control.ForegroundProperty, "SettingsTextPrimary");
         // Use the same editor and settings styles in this isolated WPF application.
-        var editor = new DockReplacementEditor(session, () => new DockSettingsStore(directory).Load(), null,
+        var editor = new DockReplacementEditor(session, null,
             () => MessageBox.Show(window, "Restore replacement Dock defaults?", window.Title,
                 MessageBoxButton.OKCancel) == MessageBoxResult.OK);
         window.Content = new ScrollViewer { Content = editor, Padding = new Thickness(24), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };

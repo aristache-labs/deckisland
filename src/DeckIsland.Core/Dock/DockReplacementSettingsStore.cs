@@ -45,7 +45,7 @@ public sealed class DockReplacementSettingsStore(string directory)
         saved.GlassRim = Math.Clamp(saved.GlassRim, 0, 200);
         saved.GlassFps = Math.Clamp(saved.GlassFps, 10, 30);
         if (saved.Zones?.Left is null || saved.Zones.Center is null || saved.Zones.Right is null ||
-            saved.ImportedProfiles is null || saved.WidgetVariants is null || saved.StatusIcons is null)
+            saved.WidgetVariants is null || saved.StatusIcons is null)
             throw new JsonException("The saved Dock configuration is incomplete.");
         return saved;
     }
