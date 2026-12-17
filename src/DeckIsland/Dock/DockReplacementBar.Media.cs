@@ -29,14 +29,17 @@ internal sealed partial class DockReplacementBar
         _mediaFaces[id] = host;
         MusicEqualizer? equalizer = null;
         string drawnKey = "";
+        FrameworkElement? root = null;
         void Draw()
         {
             var (body, words, key) = MediaFace(id);
+            // The AI usage widget is hidden while no AI app is open.
+            if (id == "rings" && root is not null) root.Visibility = body is null ? Visibility.Collapsed : Visibility.Visible;
             // The same song in the same state keeps its face, so the title's scrolling is not started over at each tick.
             if (body is null || key != drawnKey || key.Length == 0)
             {
                 drawnKey = key;
-                host.Content = body ?? new TextBlock { Text = DockItemInfo.Glyph(id), FontFamily = Symbols, FontSize = _icon * 0.75, Foreground = _ink, Opacity = DockReplacementWindowsButtons.Dim };
+                host.Content = body ?? (id == "rings" ? null : new TextBlock { Text = DockItemInfo.Glyph(id), FontFamily = Symbols, FontSize = _icon * 0.75, Foreground = _ink, Opacity = DockReplacementWindowsButtons.Dim });
                 equalizer = body as MusicEqualizer;
             }
             AutomationProperties.SetName(button, words is null ? DockItemInfo.Name(id) : $"{DockItemInfo.Name(id)}: {words}");
@@ -44,7 +47,7 @@ internal sealed partial class DockReplacementBar
         }
         // The song and the microphone are told; the progress, the sound and the usage are read again each second; the equalizer
         // moves at 30 frames a second while a song plays.
-        var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(id == "rings" ? 30 : 1) };
+        var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
         timer.Tick += (_, _) => Draw();
         var frames = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromSeconds(1d / 30) };
         double[] levels = new double[4];
@@ -76,14 +79,15 @@ internal sealed partial class DockReplacementBar
             _hardwareShown.Remove(id);
             Host.PresentBarWidgets(this, _hardwareShown.Count > 0 ? _hardwareShown : null);
         };
+        root = _tiles ? Surface(button, TileRadius()) : button;
         Draw();
-        return _tiles ? Surface(button, TileRadius()) : button;
+        return root;
     }
 
     // The face, what it says to a screen reader, and a key that changes when the face must be drawn anew.
     private (FrameworkElement? Body, string? Words, string Key) MediaFace(string id) => id switch
     {
-        "rings" => RingsFace(),
+        "rings" => AgentQuotaFace(),
         "title" => TitleFace(),
         "equalizer" => TrackNow is { } t
             ? (new MusicEqualizer { Bars = 4, BarWidth = 3 * K, Width = 16 * K, Height = 12 * K, Color = AccentBrush(), VerticalAlignment = VerticalAlignment.Center },
@@ -98,22 +102,7 @@ internal sealed partial class DockReplacementBar
 
     private Brush AccentBrush() { var b = new SolidColorBrush(AccentColor); b.Freeze(); return b; }
 
-    // ---- AI usage ----
-
-    private (FrameworkElement?, string?, string) RingsFace()
-    {
-        if (Application.Current is not App { Deck: { } deck } app) return (null, null, "");
-        var rings = deck.QuotaRings(app.DataSettings().EnabledApps);
-        if (rings.Length == 0) return (null, null, "");
-        var row = Row(6 * K);
-        foreach (var ring in rings)
-        {
-            var drawn = QuotaCarousel.Ring(ring, 22 * K, 2.5 * K, K);
-            drawn.Opacity = ring.Stale ? 0.5 : 1;
-            row.Children.Add(drawn);
-        }
-        return (row, string.Join(", ", rings.Select(r => r.Tip)), "");
-    }
+    // The AI usage widget's face is AgentQuotaFace (DockReplacementBar.AgentQuota.cs).
 
     // ---- Song title ----
 
