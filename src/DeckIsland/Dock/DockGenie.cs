@@ -137,6 +137,53 @@ internal sealed class DockGenie : Window
         return true;
     }
 
+    // ---- Launch: a pin's new window grows out of its button (Crest's expect_launch, on_event and grow_here). ----
+
+    private delegate void WinEventProc(nint hook, uint winEvent, nint window, int idObject, int idChild, uint thread, uint time);
+    [DllImport("user32.dll")] private static extern nint SetWinEventHook(uint min, uint max, nint module, WinEventProc callback, uint process, uint thread, uint flags);
+    [DllImport("user32.dll")] private static extern nint GetAncestor(nint window, uint flags);
+    private const uint EventObjectShow = 0x8002, OutOfContextSkipOwn = 0x0002, GaRoot = 2;
+    private static readonly TimeSpan ExpectFor = TimeSpan.FromSeconds(5), OpenSettle = TimeSpan.FromMilliseconds(80), GrowWait = TimeSpan.FromSeconds(1);
+    private static (Rect Button, DateTime At)? _expected;
+    private static WinEventProc? _shown;
+    private static nint _showHook;
+
+    /// <summary>The first new window with a taskbar button that shows within 5 s grows out of <paramref name="button"/> (screen pixels).</summary>
+    public static void ExpectLaunch(Rect button)
+    {
+        _expected = (button, DateTime.UtcNow);
+        if (_showHook == 0) _showHook = SetWinEventHook(EventObjectShow, EventObjectShow, 0, _shown = Shown, 0, 0, OutOfContextSkipOwn);
+    }
+
+    private static void Shown(nint hook, uint winEvent, nint window, int idObject, int idChild, uint thread, uint time)
+    {
+        if (idObject != 0 || _expected is not { } expected) return;
+        if (DateTime.UtcNow - expected.At > ExpectFor) { _expected = null; return; }
+        if (GetAncestor(window, GaRoot) != window || !DockReplacementWindow.Listable(window)) return;
+        _expected = null;
+        _ = Grow(window, expected.Button);
+    }
+
+    // Hidden at once; once it has drawn and holds its size (a Store app first shows a placeholder), its copy grows onto it.
+    private static async Task Grow(nint window, Rect button)
+    {
+        if (!Hide(window, out var style)) return;
+        await Task.Delay(OpenSettle);
+        var until = DateTime.UtcNow + GrowWait;
+        Rect32? last = null, now = null;
+        while (DateTime.UtcNow < until)
+        {
+            now = !IsIconic(window) && GetWindowRect(window, out var r) ? r : null;
+            if (now is not null && now.Equals(last)) break;
+            last = now; now = null;
+            await Task.Delay(16);
+        }
+        if (now is null || Copy(window) is not { } copy || Screen(window) is not { } screen) { Show(window, style); return; }
+        var genie = new DockGenie(copy.Picture, screen, copy.Frame, Px(button), into: false, () => Show(window, style));
+        genie.Show();
+        Guard(genie, window, style, true);
+    }
+
     private static Rect32 Px(Rect r) => new() { Left = (int)r.Left, Top = (int)r.Top, Right = (int)r.Right, Bottom = (int)r.Bottom };
 
     // The window is shown again however the animation ends.

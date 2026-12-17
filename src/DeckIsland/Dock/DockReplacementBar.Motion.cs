@@ -22,6 +22,28 @@ internal sealed partial class DockReplacementBar
 
     public static bool ReducedMotion => !SystemParameters.ClientAreaAnimation;
 
+    // A flip card whose digit changed turns down onto the new one, folding from its seam.
+    private static void Turn(FrameworkElement card)
+    {
+        if (ReducedMotion) return;
+        var fold = new ScaleTransform(1, 0);
+        card.RenderTransformOrigin = new Point(0.5, 0.5);
+        card.RenderTransform = fold;
+        fold.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(320)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+    }
+
+    // The play key's glyph springs in when it swaps between play and pause.
+    private static void Spring(FrameworkElement glyph)
+    {
+        if (ReducedMotion) return;
+        var grow = new ScaleTransform(0.6, 0.6);
+        glyph.RenderTransformOrigin = new Point(0.5, 0.5);
+        glyph.RenderTransform = grow;
+        var spring = new DoubleAnimation(0.6, 1, TimeSpan.FromMilliseconds(380)) { EasingFunction = new ElasticEase { Oscillations = 1, Springiness = 6, EasingMode = EasingMode.EaseOut } };
+        grow.BeginAnimation(ScaleTransform.ScaleXProperty, spring);
+        grow.BeginAnimation(ScaleTransform.ScaleYProperty, spring);
+    }
+
     private static Button? ButtonOf(FrameworkElement element) => element as Button ?? (element as Panel)?.Children.OfType<Button>().FirstOrDefault()
         ?? ((element as Border)?.Child as Button);
 

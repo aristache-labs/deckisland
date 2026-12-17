@@ -208,7 +208,7 @@ Keyboard (Settings → Dock → "Windows keys on the bar"):
 - The keys go to the bar on the screen of the app in front.
 - DeckIsland takes these keys with a keyboard hook. Crest instead turns them off in Explorer and restarts Explorer; DeckIsland does neither.
 
-Not done: Crest also grows a newly opened window out of its button. That launch animation is left for the parity review in Step 33.
+Launch (Step 33): with Window animation on, a pin started from the bar, or a new window from a middle-click, grows out of its button. The first new window with a taskbar button that shows within 5 s is hidden, waits until it has drawn and holds its size (1 s at most), and its copy grows from the button onto it; a window that refuses transparency just appears.
 
 ## Step 18: shared floating panel
 
@@ -387,3 +387,11 @@ Limits:
 - A button shows on the bar, and Settings → Dock → Items → Add tool and the bar's search offer it, only while its island page is switched on, as Crest needs the tool switched on in its notch. Switching a page off hides its button at once.
 - A click opens the island on the tool's page. While the island is open on another page it switches to that page; while it shows that page, the click closes it.
 - DeckIsland differences: the tool opens in the island, not in a panel anchored over the bar. The 17 Crest tools DeckIsland has no page for are not offered: Notes, Shelf, Ask, Portfolio, Water, Launcher, Recorder, Camera, Habits, Clocks, Prompter, Agents, Calc, Wallpapers, Translate, Files and Find on screen. A saved button for one of them stays hidden.
+
+## Step 33: Parity review fixes
+
+- **Version cards:** every built widget's cards on Settings → Dock → Widgets draw the version's face with sample readings, as Crest's page does. Clock and date faces use the time now, Wallpaper your desktop picture, AI rings your cached quotas. Still icons: Temperatures → Fans (no fan readings), Timer and Stopwatch (the Timers module's own view).
+- **Launch animation:** see Step 17.
+- **Motion:** a flip-clock card turns down when its digit changes; the Now Playing play key springs as it swaps. Both stay still with Windows' animations off.
+- Left out at the user's request: Discord, LeetCode today, Script parts, Crypto, Revenue and Cloudflare, and Temperatures' Fans version (Temperatures now has one look).
+- Cards matched to Crest's Widgets page: Timer (orange 18:44, or its ring), Stopwatch (12:34 with two laps), Disk (C: 214 GB, D: 140 GB low in red, E: 31 GB, each as wide as "888 MB"), Keep awake (1:05 left) and the Search box.

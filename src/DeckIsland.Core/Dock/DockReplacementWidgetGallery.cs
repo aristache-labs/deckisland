@@ -23,16 +23,12 @@ public static class DockReplacementWidgetGallery
         ["progress"] = ["day", "month", "year"],
         ["date"] = ["fulldate", "sheet", "week"],
         ["world"] = ["world", "cities"],
-        ["temps"] = ["history", "fans"],
         ["bluetooth"] = ["lowest", "devices"],
         ["keepawake"] = ["icon", "left"],
         ["unread"] = ["badge", "each"],
         ["screentime"] = ["total", "apps", "hourly"],
         ["timeline"] = ["fullday", "ahead"],
         ["wallpaper"] = ["thumb", "keys"],
-        ["crypto"] = ["coin", "stock", "portfolio"],
-        ["revenue"] = ["today", "month", "mrr"],
-        ["cloudflare"] = ["visits", "traffic", "workers"],
     };
 
     private static readonly string[] ClockFaces = ["analog", "flip", "segment", "weather"];

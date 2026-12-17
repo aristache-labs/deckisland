@@ -138,7 +138,7 @@ internal sealed partial class DockReplacementWindow
         {
             switch (Settings.MiddleClick)
             {
-                case DockMiddleClick.NewInstance: DockAppWindows.Launch(app.Launch); break;
+                case DockMiddleClick.NewInstance: ExpectWindow(app); DockAppWindows.Launch(app.Launch); break;
                 case DockMiddleClick.Close: foreach (var w in app.Windows) DockAppWindows.Close((nint)w.Handle); break;
             }
         };
@@ -167,6 +167,7 @@ internal sealed partial class DockReplacementWindow
         {
             nint window = (nint)click.Handle;
             if (click.Kind == DockClickKind.Minimize && DockGenie.Minimize(window, button)) return;
+            if (click.Kind == DockClickKind.Launch) DockGenie.ExpectLaunch(button);
             if (click.Kind == DockClickKind.Focus && app.Windows.FirstOrDefault(w => w.Handle == click.Handle) is { Minimized: true })
             {
                 _ = RestoreWithGenie(app, click, window, button);
@@ -174,6 +175,12 @@ internal sealed partial class DockReplacementWindow
             }
         }
         DockAppWindows.Act(app, click);
+    }
+
+    // A new window of the app grows out of its button (Crest's launch animation), with Window animation on.
+    private void ExpectWindow(DockApp app)
+    {
+        if (Settings.WindowAnimation == DockWindowAnimation.Genie && !DockReplacementBar.ReducedMotion && ButtonRect(app) is { } button) DockGenie.ExpectLaunch(button);
     }
 
     private static async Task RestoreWithGenie(DockApp app, DockClick click, nint window, Rect button)

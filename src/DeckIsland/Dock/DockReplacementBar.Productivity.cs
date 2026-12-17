@@ -54,7 +54,7 @@ internal sealed partial class DockReplacementBar
 
     private (FrameworkElement?, string?) WeatherFace(string v)
     {
-        if (Host.CurrentWeather is not { } r) return (null, null);
+        if (WeatherReadingNow is not { } r) return (null, null);
         string condition = MainWindow.WeatherCondition(r.Code, r.Daylight).Condition, words = $"{Deg(r.Temperature)}, {condition}";
         var today = r.Days.FirstOrDefault(d => d.Date == DateOnly.FromDateTime(DateTime.Now));
         var (icon, set) = Picture(15);
@@ -156,7 +156,7 @@ internal sealed partial class DockReplacementBar
     private (FrameworkElement?, string?) NextEventFace()
     {
         var now = DateTime.Now;
-        if (Host.CalendarEvents.FirstOrDefault(e => !e.AllDay && e.Start > now) is not { } next) return (null, null);
+        if (EventsNow.FirstOrDefault(e => !e.AllDay && e.Start > now) is not { } next) return (null, null);
         var sources = Host.Settings.CalendarSources.ToDictionary(s => s.Id);
         string color = sources.TryGetValue(next.Source, out var source) ? source.Color : CalendarFeed.Palette[0];
         string time = next.Start.Date == now.Date ? Short(next.Start) : next.Start.ToString("ddd ", CultureInfo.CurrentCulture) + Short(next.Start);
@@ -172,24 +172,28 @@ internal sealed partial class DockReplacementBar
 
     private (FrameworkElement?, string?) TodoFace()
     {
-        if (!Host.Agenda.Ready) return (null, null);
-        var today = DateOnly.FromDateTime(DateTime.Now);
-        // Today's list: what is still open, and what was done today.
-        var todos = Host.Agenda.Book.Todos.Where(t => !t.Done || t.DoneAt?.Date == DateTime.Today).ToList();
-        if (todos.Count == 0) return (null, null);
-        int done = todos.Count(t => t.Done);
-        var next = todos.Where(t => !t.Done).OrderBy(t => t.Due ?? t.Day ?? DateOnly.MaxValue).ThenBy(t => t.Created).FirstOrDefault();
-        double share = P.TodoShare(done, todos.Count);
+        (int Done, int Count, string? Next) list;
+        if (_sample) list = (2, 5, Loc.T("发送幻灯片", "Send the slides"));
+        else
+        {
+            if (!Host.Agenda.Ready) return (null, null);
+            // Today's list: what is still open, and what was done today.
+            var todos = Host.Agenda.Book.Todos.Where(t => !t.Done || t.DoneAt?.Date == DateTime.Today).ToList();
+            if (todos.Count == 0) return (null, null);
+            list = (todos.Count(t => t.Done), todos.Count, todos.Where(t => !t.Done).OrderBy(t => t.Due ?? t.Day ?? DateOnly.MaxValue).ThenBy(t => t.Created).FirstOrDefault()?.Text);
+        }
+        var (done, count, nextText) = list;
+        double share = P.TodoShare(done, count);
         double d = 16 * K;
         var ring = new Grid { Width = d, Height = d };
         ring.Children.Add(new Ellipse { Stroke = _ink, StrokeThickness = 2 * K, Opacity = 0.25 });
         if (share > 0) ring.Children.Add(Arc(d, 2 * K, share, _highContrast ? _ink : Green));
         var row = Row(6 * K);
         row.Children.Add(ring);
-        var text = Line(next?.Text ?? Loc.T("全部完成", "All done"), 12, next is null ? 0.45 : 1);
+        var text = Line(nextText ?? Loc.T("全部完成", "All done"), 12, nextText is null ? 0.45 : 1);
         text.MaxWidth = P.TextMax * K; text.TextTrimming = TextTrimming.CharacterEllipsis;
         row.Children.Add(text);
-        return (row, $"{next?.Text ?? Loc.T("全部完成", "All done")}, {Loc.T($"已完成 {done}/{todos.Count}", $"{done} of {todos.Count} done")}");
+        return (row, $"{nextText ?? Loc.T("全部完成", "All done")}, {Loc.T($"已完成 {done}/{count}", $"{done} of {count} done")}");
     }
 
     /// <summary>The next open to-do, done at a click on its ring (Crest's ring checks it off); elsewhere the planner opens on it.</summary>
@@ -214,7 +218,7 @@ internal sealed partial class DockReplacementBar
 
     private (FrameworkElement?, string?) NoteFace()
     {
-        if (!Host.Agenda.Ready || NoteText() is not { Length: > 0 } line) return (null, null);
+        if ((_sample ? Loc.T("周五前回复 Ana", "Reply to Ana before Friday") : Host.Agenda.Ready ? NoteText() : null) is not { Length: > 0 } line) return (null, null);
         var row = Row(6 * K);
         var pencil = MediaGlyph("", 14 * K); pencil.Foreground = _highContrast ? _ink : Yellow;
         row.Children.Add(pencil);
@@ -227,10 +231,10 @@ internal sealed partial class DockReplacementBar
 
     private (FrameworkElement?, string?) AwakeFace()
     {
-        if (!QuickSystem.KeepingAwake) return (null, Loc.T("关", "Off"));
+        if (!_sample && !QuickSystem.KeepingAwake) return (null, Loc.T("关", "Off"));
         var row = Row(4 * K);
         row.Children.Add(MediaGlyph("", 15 * K));
-        string? left = _awakeUntil is { } until ? P.LeftMinutes(until - DateTime.Now) : null;
+        string? left = _sample ? P.LeftMinutes(TimeSpan.FromMinutes(65)) : _awakeUntil is { } until ? P.LeftMinutes(until - DateTime.Now) : null;
         if (left is not null && Variant("keepawake") == "left") row.Children.Add(Line(left, 12));
         return (row, left is null ? Loc.T("开，直到关闭", "On until turned off") : Loc.T($"还剩 {left}", $"{left} left"));
     }

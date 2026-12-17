@@ -47,7 +47,7 @@ internal sealed partial class DockReplacementBar
 
     private (FrameworkElement?, string?) DownloadsFace()
     {
-        var list = DesktopActivity.Downloading();
+        var list = _sample ? [("", "video.mp4", 412_000_000L)] : DesktopActivity.Downloading();
         long bytes = list.Sum(d => d.Bytes);
         var now = DateTime.Now;
         if (list.Count == 0) { _downloadedBefore = 0; _downloadSpeed = 0; return (null, null); }
@@ -66,6 +66,7 @@ internal sealed partial class DockReplacementBar
 
     private List<(string Id, string Name, int Count)> UnreadApps()
     {
+        if (_sample) return [("5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App", "WhatsApp", 3), ("MSTeams_8wekyb3d8bbwe!MSTeams", "Teams", 1)];
         var unviewed = Host.Notices.Hub.Notices.Where(n => !n.Viewed).ToList();
         return [.. _settings.UnreadApps.Select(id =>
         {
@@ -129,6 +130,7 @@ internal sealed partial class DockReplacementBar
 
     private (IReadOnlyList<KeyValuePair<string, int>> Apps, IReadOnlyList<int> Hours) Today()
     {
+        if (_sample) return ([new("Code", 9000), new("Chrome", 5400), new("Teams", 2700)], [.. Enumerable.Range(0, 24).Select(h => h is >= 8 and <= 18 ? 1200 + h * 97 % 1500 : 0)]);
         var s = Host.Settings;
         return ScreenTime.Day(DateOnly.FromDateTime(DateTime.Now), s.ScreenTimeDate, s.ScreenTimeApps, s.ScreenTimeHours, s.ScreenTimeHistory, DateTime.Now);
     }
@@ -185,7 +187,7 @@ internal sealed partial class DockReplacementBar
         var canvas = new Canvas { Width = w, Height = h, LayoutTransform = new ScaleTransform(K, K), VerticalAlignment = VerticalAlignment.Center, ClipToBounds = true };
         canvas.Children.Add(Placed(new Rectangle { Width = w, Height = h, RadiusX = 4, RadiusY = 4, Fill = _ink, Opacity = 0.08 }, 0, 0));
         // Daylight at the Weather's place, for each day the window touches.
-        if (Host.CurrentWeather?.Place is { } place)
+        if (WeatherReadingNow?.Place is { } place)
             for (var day = from.Date; day < to; day = day.AddDays(1))
                 if (SunMoon.Sun(DateOnly.FromDateTime(day), place.Latitude, place.Longitude) is { } sun)
                     foreach (var (x, bw) in A.Blocks([(sun.Rise.ToLocalTime(), sun.Set.ToLocalTime())], from, to, w))
@@ -202,7 +204,7 @@ internal sealed partial class DockReplacementBar
         }
         // The calendar's timed events in their colours, across the top.
         var sources = Host.Settings.CalendarSources.ToDictionary(s => s.Id);
-        var events = Host.CalendarEvents.Where(e => !e.AllDay && e.Start < to && e.End > from).ToList();
+        var events = EventsNow.Where(e => !e.AllDay && e.Start < to && e.End > from).ToList();
         foreach (var e in events)
             foreach (var (x, bw) in A.Blocks([(e.Start, e.End)], from, to, w))
                 canvas.Children.Add(Placed(new Rectangle { Width = bw, Height = 4, RadiusX = 1, RadiusY = 1, Fill = Hex(sources.TryGetValue(e.Source, out var src) ? src.Color : CalendarFeed.Palette[0]) }, x, 2));

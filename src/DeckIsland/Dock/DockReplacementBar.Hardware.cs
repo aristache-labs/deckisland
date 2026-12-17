@@ -26,7 +26,7 @@ internal sealed partial class DockReplacementBar
 
     private Brush Level(int level) => _highContrast ? _ink : level switch { 2 => Red, 1 => Yellow, _ => _ink };
     private double K => _widgetFactor;
-    private string Variant(string id) => DockReplacementWidgetGallery.VariantOf(_settings.WidgetVariants, id) ?? "";
+    private string Variant(string id) => _sampleVariant ?? DockReplacementWidgetGallery.VariantOf(_settings.WidgetVariants, id) ?? "";
 
     private static bool IsHardware(string id) => id is "readings" or "disk" or "processes" or "battery" or "temps" or "bluetooth";
 
@@ -66,14 +66,14 @@ internal sealed partial class DockReplacementBar
 
     private (FrameworkElement? Body, string? Words) HardwareFace(string id)
     {
-        var s = Host.Monitor?.Latest;
+        var s = _sample ? SampleMonitor : Host.Monitor?.Latest;
         return id switch
         {
             "readings" => s is null ? (null, null) : ReadingsFace(s),
             "disk" => s is null ? (null, null) : DiskFace(s),
             "processes" => s is null ? (null, null) : TopAppsFace(s),
             "battery" => BatteryFace(s),
-            "temps" => Variant("temps") == "fans" ? (null, Loc.T("这台电脑不报告风扇转速", "This PC reports no fan speeds")) : TempsFace(s),
+            "temps" => TempsFace(s),
             "bluetooth" => BluetoothFace(),
             _ => (null, null),
         };
@@ -225,7 +225,7 @@ internal sealed partial class DockReplacementBar
         string windows = (Environment.GetFolderPath(Environment.SpecialFolder.Windows) is { Length: >= 2 } w ? w[..2] : "C:").ToUpperInvariant();
         var drives = s.Storage.SelectMany(d => d.Volumes).Where(v => v.Letter.Length > 0)
             .Select(v => new DockDrive(v.Letter.TrimEnd('\\').ToUpperInvariant(), (long)v.Free, (long)v.Total, false, v.Letter.StartsWith(windows, StringComparison.OrdinalIgnoreCase)))
-            .Concat(WindowsButtons.Removables().Select(r => new DockDrive(r.Letter, FreeOf(r.Letter), TotalOf(r.Letter), true, false)))
+            .Concat((_sample ? [] : WindowsButtons.Removables()).Select(r => new DockDrive(r.Letter, FreeOf(r.Letter), TotalOf(r.Letter), true, false)))
             .GroupBy(d => d.Letter).Select(g => g.First()).ToList();
         var list = H.BarDisks(drives, Variant("disk"));
         if (list.Count == 0) return (null, null);
@@ -233,10 +233,13 @@ internal sealed partial class DockReplacementBar
         foreach (var d in list)
         {
             var ink = H.LowSpace(d) ? Red : _ink;
-            var cell = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Width = 74 * K };
+            // As wide as its letter and the widest free space, "888 MB", as Crest's.
+            double width = Math.Ceiling(new FormattedText($"{d.Letter} 888 MB", CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+                new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Medium, FontStretches.Normal), 11 * K, _ink, 1).WidthIncludingTrailingWhitespace);
+            var cell = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Width = width };
             cell.Children.Add(Small($"{d.Letter} {H.DiskSize(d.Free, CultureInfo.CurrentCulture)}", 11, ink, FontWeights.Medium));
             ((TextBlock)cell.Children[0]).HorizontalAlignment = HorizontalAlignment.Left;
-            var bar = Meter(H.UsedShare(d), 74 * K, 3 * K, ink);
+            var bar = Meter(H.UsedShare(d), width, 3 * K, ink);
             bar.Margin = new Thickness(0, 2, 0, 0);
             cell.Children.Add(bar);
             row.Children.Add(cell);
@@ -276,11 +279,11 @@ internal sealed partial class DockReplacementBar
     private (FrameworkElement?, string?) BatteryFace(MonitorSnapshot? s)
     {
         var reading = s?.Battery.OrDefault ?? BatteryProvider.Quick().OrDefault;
-        if (!BatteryProvider.SystemHasBattery || reading is null) return (null, null);
+        if (!(_sample || BatteryProvider.SystemHasBattery) || reading is null) return (null, null);
         int percent = (int)Math.Round(reading.Percent);
         bool charging = reading.State is BatteryState.Charging;
         string v = Variant("battery");
-        var ink = percent <= 20 && !charging ? Red : QuickSystem.EnergySaverOn() ? Yellow : _ink;
+        var ink = percent <= 20 && !charging ? Red : !_sample && QuickSystem.EnergySaverOn() ? Yellow : _ink;
         var row = Row(4 * K);
         row.Children.Add(v switch
         {
@@ -387,7 +390,7 @@ internal sealed partial class DockReplacementBar
 
     private (FrameworkElement?, string?) BluetoothFace()
     {
-        var all = Host.Devices?.All ?? [];
+        var all = _sample ? SampleDevices : Host.Devices?.All ?? [];
         var devices = all.Where(d => d.Kind != DeviceKind.Phone)
             .Select(d => new DockBtBattery(d.Key, d.Name, true, d.Percent, d.Kind is DeviceKind.Headphones or DeviceKind.Earbuds or DeviceKind.Speaker)).ToList();
         string v = Variant("bluetooth");

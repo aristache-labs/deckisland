@@ -23,8 +23,8 @@ internal sealed partial class DockReplacementBar
     private static bool IsTime(string id) => id is "progress" or "date" or "world" or "timer" or "stopwatch";
     private static bool H12 => CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('h');
     private static string Cap(string s) => s.Length == 0 ? s : char.ToUpper(s[0], CultureInfo.CurrentCulture) + s[1..];
-    private IReadOnlyList<TimeZoneInfo> Zones => [.. Host.Settings.WorldClocks.Select(WorldClocks.Zone).OfType<TimeZoneInfo>()];
-    private IReadOnlyList<(string City, TimeZoneInfo Zone)> Cities =>
+    private IReadOnlyList<TimeZoneInfo> Zones => _sample ? [.. SampleCities.Select(c => c.Zone)] : [.. Host.Settings.WorldClocks.Select(WorldClocks.Zone).OfType<TimeZoneInfo>()];
+    private IReadOnlyList<(string City, TimeZoneInfo Zone)> Cities => _sample ? SampleCities :
         [.. Host.Settings.WorldClocks.Select(c => (City: c, Zone: WorldClocks.Zone(c))).Where(c => c.Zone is not null).Select(c => (c.City, c.Zone!))];
 
     // A widget redrawn at each minute (each second for the timer and the stopwatch), and on a weather or module change.
@@ -121,16 +121,22 @@ internal sealed partial class DockReplacementBar
 
     private string Period(DateTime t) => H12 ? t.ToString("tt", CultureInfo.CurrentCulture) : "";
 
+    private string? _flipWas;
+
     // Flip cards: four 12 x 22 cards around a colon, a seam across each, then the day period on a 12-hour clock.
     private FrameworkElement FlipFace()
     {
         var now = DateTime.Now;
         var row = Row(4 * K);
         var cards = Row(2 * K);
-        foreach (char c in T.ClockText(now.Hour, now.Minute, H12))
+        string text = T.ClockText(now.Hour, now.Minute, H12), was = _flipWas ?? text;
+        _flipWas = text;
+        for (int i = 0; i < text.Length; i++)
         {
+            char c = text[i];
             if (c == ':') { var colon = Line(":", 15, 0.6, FontWeights.SemiBold); colon.Width = 6 * K; cards.Children.Add(colon); continue; }
             var card = new Grid { Width = 12 * K, Height = 22 * K };
+            if (i >= was.Length || was[i] != c) Turn(card);
             card.Children.Add(new Border { CornerRadius = new CornerRadius(5 * K), Background = MediaFill(0.14) });
             card.Children.Add(Line(c.ToString(), 15, 1, FontWeights.SemiBold));
             card.Children.Add(new Border { Height = 1, Background = Brushes.Black, Opacity = 0.45, VerticalAlignment = VerticalAlignment.Center });
@@ -185,7 +191,7 @@ internal sealed partial class DockReplacementBar
     {
         var row = Row(4 * K);
         row.Width = 56 * K;
-        if (Host.CurrentWeather is not { } r) { row.Children.Add(MediaGlyph("", 15 * K, 0.35)); return row; }
+        if (WeatherReadingNow is not { } r) { row.Children.Add(MediaGlyph("", 15 * K, 0.35)); return row; }
         var (icon, setIcon) = DockWindow.StaticWeatherPicture(18 * K);
         setIcon(r.Code, r.Daylight);
         row.Children.Add(icon);

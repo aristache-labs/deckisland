@@ -85,13 +85,16 @@ internal sealed partial class DockReplacementBar
     {
         "rings" => RingsFace(),
         "title" => TitleFace(),
-        "equalizer" => Host.Media?.Current is { } t
+        "equalizer" => TrackNow is { } t
             ? (new MusicEqualizer { Bars = 4, BarWidth = 3 * K, Width = 16 * K, Height = 12 * K, Color = AccentBrush(), VerticalAlignment = VerticalAlignment.Center },
                 M.TrackCaption(t.Title, t.Artist), "eq")
             : (null, null, ""),
         "mic" => MicFace(Variant("mic") == "both"),
         _ => (null, null, ""),
     };
+
+    private MediaTrack? TrackNow => _sample ? SampleTrack : Host.Media?.Current;
+    private ImageSource? CoverNow => _sample ? null : Host.Media?.Cover;
 
     private Brush AccentBrush() { var b = new SolidColorBrush(AccentColor); b.Freeze(); return b; }
 
@@ -114,15 +117,19 @@ internal sealed partial class DockReplacementBar
 
     // ---- Song title ----
 
+    private bool? _playWas;
+
     private (FrameworkElement?, string?, string) TitleFace()
     {
-        if (Host.Media?.Current is not { } track || string.IsNullOrWhiteSpace(track.Title) && string.IsNullOrWhiteSpace(track.Artist)) return (null, null, "");
+        if (TrackNow is not { } track || string.IsNullOrWhiteSpace(track.Title) && string.IsNullOrWhiteSpace(track.Artist)) return (null, null, "");
         string v = Variant("title"), caption = M.TrackCaption(track.Title, track.Artist);
         bool playing = track.State == MediaState.Playing;
         double? share = track.HasTimeline ? M.PlayedShare(track.Position(DateTimeOffset.Now), track.Duration) : null;
-        string key = $"{v}|{caption}|{playing}|{Host.Media.Cover?.GetHashCode()}|{(v is "disc" or "track" ? Math.Round((share ?? 0) * 200) : 0)}";
+        string key = $"{v}|{caption}|{playing}|{CoverNow?.GetHashCode()}|{(v is "disc" or "track" ? Math.Round((share ?? 0) * 200) : 0)}";
         string words = playing ? caption : Loc.T($"{caption}，已暂停", $"{caption}, paused");
         var playGlyph = MediaGlyph(playing ? "" : "", 12 * K);
+        if (_playWas is { } wasPlaying && wasPlaying != playing) Spring(playGlyph);
+        _playWas = playing;
         switch (v)
         {
             case "play":
@@ -139,7 +146,7 @@ internal sealed partial class DockReplacementBar
             {
                 var row = Row(0);
                 var cover = new Border { Width = M.Cover * K, Height = M.Cover * K, CornerRadius = new CornerRadius(5 * K), ClipToBounds = true, Background = MediaFill(0.14) };
-                cover.Child = Host.Media.Cover is { } art ? new Image { Source = art, Stretch = Stretch.UniformToFill } : MediaGlyph("", 10 * K, 0.5);
+                cover.Child = CoverNow is { } art ? new Image { Source = art, Stretch = Stretch.UniformToFill } : MediaGlyph("", 10 * K, 0.5);
                 row.Children.Add(cover);
                 var lines = TwoLines(track, M.CoverText, playing);
                 lines.Margin = new Thickness(M.Gap * K, 0, 0, 0);
@@ -212,7 +219,7 @@ internal sealed partial class DockReplacementBar
 
     private (FrameworkElement?, string?, string) MicFace(bool both)
     {
-        bool muted = Host.MicMuted;
+        bool muted = !_sample && Host.MicMuted;
         var row = Row(0);
         var mic = MediaGlyph(muted ? "" : "", 15 * K);
         mic.Width = (both ? M.MicKey : M.MicGlyph) * K;
@@ -222,7 +229,7 @@ internal sealed partial class DockReplacementBar
         if (both)
         {
             int? level = null; bool soundMuted = false;
-            try { level = (int)Math.Round(AudioMixer.Level() * 100); soundMuted = AudioMixer.Muted(); } catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException) { }
+            try { level = _sample ? 60 : (int)Math.Round(AudioMixer.Level() * 100); soundMuted = !_sample && AudioMixer.Muted(); } catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException) { }
             string? glyph = M.SoundGlyph(level, soundMuted);
             var speaker = MediaGlyph(glyph switch { "muted" => "", "low" => "", "mid" => "", _ => "" }, 15 * K, glyph is null ? DockReplacementWindowsButtons.Dim : 1);
             speaker.Width = M.MicKey * K;

@@ -8,12 +8,13 @@ public static class DockReplacementItems
 {
     public const string ToolPrefix = "tool:", WindowsPrefix = "sys:";
 
-    // Crest's PART_IDS, in its order (the Add widget menu's order).
+    // Crest's PART_IDS, in its order (the Add widget menu's order), without Discord, LeetCode, Script parts, Crypto, Revenue and
+    // Cloudflare, left out at the user's request.
     public static readonly IReadOnlyList<string> Widgets =
     [
-        "timer", "discord", "rings", "title", "readings", "equalizer", "clock", "github", "leetcode", "calendar", "script", "downloads",
-        "weather", "disk", "processes", "battery", "mic", "stopwatch", "todo", "note", "progress", "date", "world", "currency", "crypto",
-        "temps", "bluetooth", "keepawake", "unread", "screentime", "timeline", "wallpaper", "revenue", "cloudflare",
+        "timer", "rings", "title", "readings", "equalizer", "clock", "github", "calendar", "downloads",
+        "weather", "disk", "processes", "battery", "mic", "stopwatch", "todo", "note", "progress", "date", "world", "currency",
+        "temps", "bluetooth", "keepawake", "unread", "screentime", "timeline", "wallpaper",
     ];
 
     // Crest's TOOL_BUTTONS, in its order, kept to those with an island page (DockReplacementTools.Page). Left out, with nothing to open:

@@ -44,6 +44,12 @@ public partial class SettingsWindow
         if (G.Matches(box, DockItemInfo.Name(box), _widgetQuery, Loc.T))
         {
             rows.Add(DockWidgetRow(d, box, Loc.T("应用、文件、计算和设置", "Apps, files, sums and settings")));
+            if (VersionSample(box, null) is { } sample)
+                rows.Add(new Border
+                {
+                    Height = 44, CornerRadius = new CornerRadius(10), Background = UI.Brush("#1C1C1E"), Padding = new Thickness(12, 0, 12, 0),
+                    Margin = new Thickness(30, 0, 0, 12), HorizontalAlignment = HorizontalAlignment.Left, Child = sample,
+                });
             rows.Add(DockSwitch(Loc.T("搜索框彩色像素", "Coloured pixels in the search box"), d.SearchGlow, v => d.SearchGlow = v));
         }
         foreach (var id in DockReplacementItems.Widgets.Where(id => G.Matches(id, DockItemInfo.Name(id), _widgetQuery, Loc.T)))
@@ -162,7 +168,7 @@ public partial class SettingsWindow
         "github" when variant == "overview" => DockGithubFaces.Overview(1240, 3, 18, Brushes.White, 1),
         "github" => DockGithubFaces.Today(7, 2, Brushes.White, 1, false),
         "currency" => DockCurrencyFace.Build(DeckIsland.Core.DockReplacementCurrency.RateText(1.18354m, System.Globalization.CultureInfo.CurrentCulture), "GBP", "EUR", Brushes.White, 1),
-        _ => null,
+        _ => DockReplacementBar.SampleFace(id, variant),
     } is { } face ? face.Also(f => { f.HorizontalAlignment = HorizontalAlignment.Center; f.VerticalAlignment = VerticalAlignment.Center; }) : null;
 
     // A text row saved on Enter or on leaving it, as `clean` makes it; null from `clean` keeps the saved text and says it is not valid.

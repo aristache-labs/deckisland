@@ -162,7 +162,7 @@ internal sealed partial class DockReplacementWindow
     }
 
     // A window Windows' taskbar would give a button: visible, unowned, not a tool window, not cloaked.
-    private static bool Listable(IntPtr window)
+    internal static bool Listable(IntPtr window)
     {
         if (window == IntPtr.Zero || !IsWindowVisible(window) || GetWindow(window, GwOwner) != IntPtr.Zero) return false;
         if ((GetWindowLong(window, GwlExStyle) & WsExToolWindow) != 0) return false;
