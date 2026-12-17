@@ -24,6 +24,7 @@ public partial class App
         if (_liveDocks.Count > 0) return;
         GuardDockCrash();
         DockTaskbar.Apply(DockTaskbarMode.Hide);
+        _liveDocksReserved = DockReplacementWindow.Reserves(DockReplacement.Settings);
         SyncLiveDocks();
         SyncLiveDockKeys();
         ApplyDockTray();
@@ -39,16 +40,26 @@ public partial class App
     }
 
     // A change of the Dock's settings redraws the bars where they are.
+    private bool? _liveDocksReserved;
     private void LiveDockSettingsChanged()
     {
         if (Exiting) return;
         if (_liveDocks.Count == 0) return;
+        // The shell ignores the strip a bar window asks for again once it gave it up (Auto-hide turned off): new windows take it.
+        bool reserves = DockReplacementWindow.Reserves(DockReplacement.Settings);
+        if (reserves && _liveDocksReserved == false) { foreach (var dock in _liveDocks) dock.Close(); _liveDocks.Clear(); }
+        _liveDocksReserved = reserves;
         SyncLiveDocks();
         SyncLiveDockKeys();
         ApplyDockTray();
         ApplyDockStatus();
         foreach (var dock in _liveDocks) dock.Apply();
     }
+
+    // Settings → Dock's warnings, read as the page is drawn.
+    internal bool DockSlideBlocked => _liveDocks.Any(d => d.SlideBlocked);
+    internal bool DockReserveFailed => _liveDocks.Any(d => d.ReserveFailed);
+    internal bool DockKeysFailed => _liveDockKeys is { Failed: true };
 
     // Win+number, Win+T and Win+B while the bars run and Settings → Dock's "Windows keyboard shortcuts" is on.
     private void SyncLiveDockKeys()

@@ -185,6 +185,11 @@ internal sealed partial class DockReplacementWindow : Window
     private AppBarData Data() => new() { Size = Marshal.SizeOf<AppBarData>(), Window = _handle, CallbackMessage = _callbackMessage };
 
     /// <summary>Whether maximized windows stop above the bar: Docked always, the other shapes with Keep room; never with Auto-hide.</summary>
+    // For Settings' warnings, as Crest's: auto-hide on where this bar cannot slide away; a strip asked for that Windows did not give.
+    internal bool SlideBlocked => Settings.AutoHide && _staysUp;
+    // Read from the screen, not this bar's own record: the strip is kept when the screen's work area stops at the bar.
+    internal bool ReserveFailed => Reserves(Settings) && WindowsHost.MonitorScreen(Monitor) is { } m
+        && (Settings.Edge == DockEdge.Top ? m.Work.Top < _band.Bottom - 1 : m.Work.Bottom > _band.Top + 1);
     internal static bool Reserves(DockReplacementSettings s) => !s.AutoHide && (s.Shape == DockBarShape.Docked || s.KeepRoom);
 
     // After a settings change: the strip is asked for again and the bar drawn again.
@@ -207,7 +212,9 @@ internal sealed partial class DockReplacementWindow : Window
         var screen = new PixelRect((int)bounds.Left, (int)bounds.Top, (int)bounds.Right, (int)bounds.Bottom);
         bool top = s.Edge == DockEdge.Top;
         int strip = (int)Math.Round((s.Height + DockReplacementLayout.EdgeGap(s.Shape)) * scale);
-        if (!_registered) { var data = Data(); _registered = SHAppBarMessage(AbmNew, ref data) != UIntPtr.Zero; }
+        // Registering fails when the window is still registered, as after the "taskbar recreated" Windows sends when the Dock
+        // hides its taskbar: the bar is then registered still, and goes on to reserve its strip.
+        if (!_registered) { var data = Data(); SHAppBarMessage(AbmNew, ref data); _registered = true; }
         var area = DockGeometry.Strip(screen, s.Edge, strip);
         if (_registered && Reserves(s))
         {
@@ -224,6 +231,7 @@ internal sealed partial class DockReplacementWindow : Window
         else if (_reserved)
         {
             // Room given back: removed and registered again, which reserves nothing but keeps the full-screen notices.
+            // The shell ignores the strip this window asks for again after this: App.LiveDockSettingsChanged opens new bars instead.
             var data = Data(); SHAppBarMessage(AbmRemove, ref data);
             data = Data(); _registered = SHAppBarMessage(AbmNew, ref data) != UIntPtr.Zero;
             _reserved = false;

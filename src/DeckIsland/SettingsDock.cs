@@ -31,6 +31,13 @@ public sealed partial class SettingsWindow
         finally { if (rebuild) ShowPage(_page); }
     }
 
+    // A caution under a row, as Crest's General warnings.
+    private TextBlock DockCaution(string text)
+    {
+        var line = DockCaption("⚠ " + text); line.Foreground = UI.Brush(DockWarning); line.Margin = new Thickness(0, 0, 0, 8);
+        return line;
+    }
+
     private TextBlock DockCaption(string text)
     {
         var line = TextLine(text, 11.5, TextSecondary); line.TextWrapping = TextWrapping.Wrap; line.Margin = new Thickness(0, 2, 0, 0);
@@ -117,6 +124,12 @@ public sealed partial class SettingsWindow
                 Loc.T("窗口碰到栏（例如最大化的窗口）时，栏滑走；指针碰到屏幕边缘时，栏回来。",
                     "The bar slides away when a window touches it, for example a maximized one, and comes back when the pointer touches its screen edge."), rebuild: true),
         };
+        if (_app.DockSlideBlocked)
+            rows.Add(DockCaution(Loc.T("在一个屏幕上栏无法滑走：那里的工作区在边缘之前结束，或边缘外还有另一个屏幕。",
+                "On one screen the bar cannot slide away: its work area ends before the edge, or another screen lies beyond it.")));
+        if (_app.DockReserveFailed)
+            rows.Add(DockCaution(Loc.T("另一个程序占用了 Windows 任务栏的位置：栏没有保留空间，最大化的窗口会伸到它下面。",
+                "Another program holds the Windows taskbar's place: the bar keeps no room, and maximized windows reach under it.")));
         if (d.AutoHide)
         {
             rows.Add(DockSwitch(Loc.T("始终隐藏", "Always hide"), d.AlwaysHide, v => d.AlwaysHide = v,
@@ -133,6 +146,8 @@ public sealed partial class SettingsWindow
         rows.Add(DockSwitch(Loc.T("在栏上使用 Windows 快捷键", "Windows keys on the bar"), d.WindowsKeys, v => d.WindowsKeys = v,
             Loc.T("Win+1 到 Win+9 和 Win+0 打开栏上的应用，Win+T 移动到应用，Win+B 移动到通知区域。开启或关闭会重启 Windows 资源管理器，可能会关闭已打开的文件资源管理器窗口。",
                 "Win+1 to Win+9 and Win+0 open the bar's apps, Win+T moves to its apps and Win+B to the notification area. Turning this on or off restarts Windows Explorer, which may close open File Explorer windows.")));
+        if (d.WindowsKeys && _app.DockKeysFailed)
+            rows.Add(DockCaution(Loc.T("DeckIsland 无法接管这些按键，它们仍归 Windows。", "DeckIsland could not take these keys; they stay with Windows.")));
         rows.Add(DockSwitch(Loc.T("在所有显示器上显示", "Show on all displays"), d.Displays == DockDisplays.All,
             v => d.Displays = v ? DockDisplays.All : DockDisplays.Main,
             Loc.T("关闭后只在主显示器上显示。", "Off, the bar is only on the main display."), rebuild: true));

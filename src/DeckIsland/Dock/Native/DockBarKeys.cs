@@ -39,6 +39,8 @@ internal sealed class DockBarKeys : IDisposable
     // The key taken last, until its key-up: held keys repeat, and the bar acts once.
     private int _held;
 
+    // Windows refused the keyboard hook: the keys stay with Windows.
+    public bool Failed => _hook == 0;
     public DockBarKeys(Action<DockBarKey> pressed)
     {
         _pressed = pressed;
