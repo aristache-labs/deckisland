@@ -20,6 +20,7 @@ internal sealed partial class DockReplacementBar
     private static bool IsProductivity(string id) => id is "calendar" or "todo" or "note" or "keepawake";
     private static DateTime? _awakeUntil;
     private static DispatcherTimer? _awakeTimer;
+    private static EventHandler? _awakeEnd;
     private Brush Hex(string hex) { try { var b = (Brush)new BrushConverter().ConvertFromString(hex)!; b.Freeze(); return b; } catch (FormatException) { return _ink; } }
 
     private FrameworkElement ProductivityWidget(string id) => id switch
@@ -235,7 +236,8 @@ internal sealed partial class DockReplacementBar
 
     private (FrameworkElement?, string?) AwakeFace()
     {
-        if (!_sample && !QuickSystem.KeepingAwake) return (null, Loc.T("关", "Off"));
+        // Off draws the same glyph at the same size as on, dimmed, so the widget does not change its look (or its width) with the state.
+        if (!_sample && !QuickSystem.KeepingAwake) return (MediaGlyph("\uEC32", 15 * K, DockReplacementWindowsButtons.Dim), Loc.T("关", "Off"));
         var row = Row(4 * K);
         row.Children.Add(MediaGlyph("", 15 * K));
         string? left = _sample ? P.LeftMinutes(TimeSpan.FromMinutes(65)) : _awakeUntil is { } until ? P.LeftMinutes(until - DateTime.Now) : null;
@@ -253,9 +255,11 @@ internal sealed partial class DockReplacementBar
         {
             _awakeTimer ??= new DispatcherTimer();
             _awakeTimer.Interval = end - DateTime.Now;
-            _awakeTimer.Tick += Stop;
+            // One handler at a time, and the end draws the faces again, so the icon goes dim with the awake state.
+            _awakeTimer.Tick -= _awakeEnd;
+            _awakeEnd = (_, _) => { _awakeTimer?.Stop(); _awakeUntil = null; QuickSystem.SetKeepAwake(false); Redraw(); };
+            _awakeTimer.Tick += _awakeEnd;
             _awakeTimer.Start();
-            static void Stop(object? s, EventArgs e) { var t = (DispatcherTimer)s!; t.Stop(); t.Tick -= Stop; _awakeUntil = null; QuickSystem.SetKeepAwake(false); }
         }
         Redraw();
     }

@@ -38,6 +38,8 @@ internal sealed partial class DockReplacementBar
             var (body, words) = face();
             host.Content = body ?? new TextBlock { Text = DockItemInfo.Glyph(id), FontFamily = Symbols, FontSize = _icon * 0.75, Foreground = _ink, Opacity = DockReplacementWindowsButtons.Dim };
             AutomationProperties.SetName(button, words is null ? DockItemInfo.Name(id) : $"{DockItemInfo.Name(id)}: {words}");
+            // Keep awake is its icon alone; the time left is in its tooltip.
+            if (id == "keepawake") button.ToolTip = words is null ? null : $"{DockItemInfo.Name(id)}: {words}";
         }
         var tick = new DispatcherTimer(DispatcherPriority.Background);
         tick.Tick += (_, _) => { Draw(); tick.Interval = DockReplacementClock.NextTick(DateTime.Now, seconds); };

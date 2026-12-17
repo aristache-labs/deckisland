@@ -63,7 +63,7 @@ internal static class DockItemInfo
         "start" => "", "apps" => "", "tray" => "", "status" => "", "deckisland" => "",
         "weather" => "", "clock" or "stopwatch" or "world" => "", "timer" => "", "battery" => "", "mic" => "",
         "title" or "equalizer" => "", "readings" or "temps" => "", "disk" => "", "calendar" or "date" => "",
-        "downloads" => "", "todo" => "", "note" => "", "bluetooth" => "", "unread" => "", "wallpaper" => "",
+        "downloads" => "", "todo" => "", "note" => "", "keepawake" => "", "bluetooth" => "", "unread" => "", "wallpaper" => "",
         "sys:search" => "", "sys:taskview" => "", "sys:desktop" => "", "sys:recycle" => "", "sys:keyboard" => "",
         "sys:notifications" => "", "sys:theme" => "", "sys:eject" => "", "sys:hotspot" => "", "sys:searchbox" => "",
         "sys:widgets" => "", "sys:input" => "", "sys:privacy" => "", "sys:dnd" => "", "sys:recent" => "", "sys:deskicons" => "",
