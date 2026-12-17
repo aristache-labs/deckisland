@@ -195,14 +195,6 @@ public sealed partial class SettingsWindow
         }));
     }
 
-    private void DockWidgetsPageRows(DockReplacementSettings d) => DockCard(
-    [
-        DockSwitch(Loc.T("搜索框彩色像素", "Coloured pixels in the search box"), d.SearchGlow, v => d.SearchGlow = v),
-        DockSwitch(Loc.T("时钟显示日期", "Show date"), d.ClockDate, v => d.ClockDate = v),
-        DockSwitch(Loc.T("时钟显示秒数", "Show seconds"), d.ClockSeconds, v => d.ClockSeconds = v),
-        DockNote(Loc.T("小组件库", "Widget gallery"), Loc.T("完整的小组件库将在小组件迁移时加入。", "The full gallery comes with the widget migration.")),
-    ]);
-
     private void LegacyDockSettings()
     {
         var dock = _app.DockSettings;

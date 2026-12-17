@@ -36,6 +36,8 @@ internal sealed partial class DockReplacementWindow
         bar.ItemMenu += (id, element) =>
         {
             if (id == "start") { HoldBriefly(); DockShell.OpenPowerMenu(); }
+            // The clock's and the date's menu opens Weather first, the keyboard's way to what their weather opens (Crest's WidgetMenu).
+            else if (id is "clock" or "date" && bar.HasWeather) OpenMenu(null, (Loc.T("打开天气", "Open Weather"), bar.ToggleWeather));
             else OpenMenu(null);
         };
         bar.EmptyMenu += () => OpenMenu(null);
@@ -51,11 +53,18 @@ internal sealed partial class DockReplacementWindow
 
     // DeckIsland's menu, over the button it came from or the pointer: the island, Task Manager, the Dock's settings and items,
     // Start with Windows and Auto-hide (ticked as they are now) and Quit.
-    private void OpenMenu(FrameworkElement? anchor)
+    private void OpenMenu(FrameworkElement? anchor, (string Header, Action Click)? first = null)
     {
         _menu ??= DockMenus.Create();
         var menu = _menu;
         menu.Items.Clear();
+        if (first is { } row)
+        {
+            var item = new MenuItem { Header = row.Header };
+            item.Click += (_, _) => row.Click();
+            menu.Items.Add(item);
+            menu.Items.Add(new Separator());
+        }
         void Add(string header, Action action, bool? check = null)
         {
             var item = new MenuItem { Header = header };

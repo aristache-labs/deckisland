@@ -311,3 +311,20 @@ Limits:
 - Buttons that show Windows' state read it when they appear and when the pointer comes over them, at most every 2 s, as Crest's do. The input language reads every second, privacy every 2 s and the Recycle Bin every 5 s while on the bar. The hotspot reads every minute while it is on.
 - The Recycle Bin opens Crest's 340 × 272 confirmation. Recently opened and Eject open menus over the button. Eject never ejects at a single click, and it reports the result over the button.
 - DeckIsland differences: Do Not Disturb switches itself where Crest opens its settings, matching the Quick Settings chip. Recently opened lists the Recent folder's shortcuts by name, without icons. The input language shows the input method only by language, without reading the IME's own name.
+
+## Step 24: widget gallery
+
+- Settings → Dock → Widgets is Crest's Widgets page. The search box comes first, with its glow switch. Every widget follows in Crest's order, with Add (choose left, centre or right) or Remove, and its versions as a radio group of cards. Windows' buttons come last. Picking saves at once; the arrow keys move and pick, and Home and End jump to the ends.
+- DeckIsland differences: a search above the list filters by widget and version names. The cards show the widget's icon on the bar's surface; each version's real face replaces it when that widget is built (Steps 25-31). Two time zones joins the clock's versions with World time (Step 27).
+- The clock's and the date's right-click menus offer Open Weather first, as Crest's WidgetMenu does. The other widgets with menu rows of their own get them with their widgets.
+
+## Step 25: hardware and system widgets
+
+- **Hardware:** dials (CPU, memory, GPU), bars, the CPU's last 30 s as a line, and the network's download and upload as a line. Values turn yellow from 70 % and red from 90 %, and the network from 10 and 50 MB/s.
+- **Disk:** the system drive, all drives (internal first) or the fullest. Each shows its letter and free space over a usage bar, red under 10 % free.
+- **Top apps:** three slots, each the app's icon and its CPU share or memory.
+- **Battery:** ring, cells, gauge, dots or classic, with the percentage (classic only with Battery percentage on) and a bolt while charging. It turns red at 20 % or less and yellow in Energy saver.
+- **Temperatures:** the CPU's and the GPU's last 10 minutes as a line (a point every 15 s, kept while the widget is on a bar), with each temperature now.
+- **Device batteries:** the lowest device with its icon and percentage, or up to four as rings, red at 20 % or less.
+- The readings are DeckIsland's own system sampler and device batteries, read only while one of these widgets is on a bar. With nothing to show, a widget draws its icon dimmed, as Crest's does.
+- DeckIsland differences: Temperatures' Fans version shows its dimmed icon, because DeckIsland reads no fan speeds. Device batteries lists every device DeckIsland reads (Bluetooth, HID, controllers) except phones. The gallery's cards still show icons, not live faces.

@@ -556,7 +556,7 @@ public partial class App : Application
     private void UpdateDeviceDemand()
     {
         // The settings page is not read for with the display off, as a panel is not (its own demand drops then).
-        var demand = _devicePages.Count + _deviceStrips.Count > 0 || _deviceSettings && !DisplayPower.Off ? DeviceDemand.Watch : DeviceDemand.None;
+        var demand = _devicePages.Count + _deviceStrips.Count > 0 || BarWants("bluetooth") || _deviceSettings && !DisplayPower.Off ? DeviceDemand.Watch : DeviceDemand.None;
         if (Exiting || Devices is null && demand == DeviceDemand.None) return;
         if (Devices is null) { Devices = new DeviceBatteries(Dispatcher); Devices.UsePlan(MemoryPlan); Devices.Changed += DeviceBatteriesChanged; }
         Devices.SetDemand(demand);
@@ -622,21 +622,23 @@ public partial class App : Application
         bool Page(ExpandedDemand what) => page && (pageDemand & what) != 0;
         // The cpu, memory and network are read for what an open page shows and for a collapsed row; with a row, all as before.
         bool stripActive = _stripMonitor.Count > 0 || _heldStrip.Count > 0;
-        bool dockTemperatures = DockShows(DockWidgetKind.Temperature);
-        Monitor?.SetReads(stripActive || Page(ExpandedDemand.Cpu) || DockShows(DockWidgetKind.Cpu) || dockTemperatures,
-            stripActive || Page(ExpandedDemand.Memory) || DockShows(DockWidgetKind.Memory),
-            stripActive || Page(ExpandedDemand.Network) || DockShows(DockWidgetKind.Network));
+        bool dockTemperatures = DockShows(DockWidgetKind.Temperature) || BarWants("temps");
+        // The new Dock's Hardware widget reads CPU, memory, the graphics adapter and the network (its versions draw them).
+        bool barReadings = BarWants("readings");
+        Monitor?.SetReads(stripActive || Page(ExpandedDemand.Cpu) || DockShows(DockWidgetKind.Cpu) || dockTemperatures || barReadings,
+            stripActive || Page(ExpandedDemand.Memory) || DockShows(DockWidgetKind.Memory) || barReadings,
+            stripActive || Page(ExpandedDemand.Network) || DockShows(DockWidgetKind.Network) || barReadings);
         Monitor?.SetExtras(Page(ExpandedDemand.Temperatures) || Heat(CompactMonitorItems.Cpu, held) || Heat(CompactMonitorItems.Gpu, held) || dockTemperatures,
-            Page(ExpandedDemand.Storage) || stripDrives,
+            Page(ExpandedDemand.Storage) || stripDrives || BarWants("disk"),
             Page(ExpandedDemand.Storage) && Page(ExpandedDemand.Temperatures) || Heat(CompactMonitorItems.Storage, shown),
             // The watts (the counters, NVIDIA's helper) only for a page that shows the power line or a row that chose the reading; the battery
             // alone also for the row's charge reading.
             (_presentingPower.Count > 0 || _pageExtras && _pagePower) && Page(ExpandedDemand.Power) && PowerKnownToExist || (shown & CompactMonitorItems.Power) != 0,
-            (shown & CompactMonitorItems.Charge) != 0,
+            (shown & CompactMonitorItems.Charge) != 0 || BarWants("battery"),
             // The frame rate for a row that shows it, or an open page with room for its line.
             (shown & CompactMonitorItems.Frames) != 0 || Page(ExpandedDemand.Frames) && (_presentingMonitor.Any(deck => deck.PageShowsFrames) || _pageExtras && _pageFrames),
             // The graphics adapters for the page and the row's GPU reading (the power asks for them itself).
-            Page(ExpandedDemand.Gpu) || (shown & CompactMonitorItems.Gpu) != 0 || dockTemperatures);
+            Page(ExpandedDemand.Gpu) || (shown & CompactMonitorItems.Gpu) != 0 || dockTemperatures || barReadings);
     }
     // The page reads the machine's power only where there may be something to read: not once the sampler knows there is neither a power
     // source nor a battery (a desktop with nothing), so such a page does not keep asking.

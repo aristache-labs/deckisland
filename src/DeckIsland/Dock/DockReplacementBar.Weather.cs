@@ -48,6 +48,8 @@ internal sealed partial class DockReplacementBar
         return _tiles ? Surface(_weatherButton, TileRadius()) : _weatherButton;
     }
 
+    public bool HasWeather => _weatherButton is not null;
+
     public void ToggleWeather()
     {
         if (_weatherButton is null) return;

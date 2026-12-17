@@ -27,7 +27,18 @@ public partial class App
     internal bool DockPickerOpen => _dockPicker is not null;
 
     private bool DockShows(DockWidgetKind kind) => _docks.Count > 0 && DockSettings.Widgets.Any(w => w.Kind == kind);
-    private bool DockWantsProcesses => DockShows(DockWidgetKind.TopCpu) || DockShows(DockWidgetKind.TopRam);
+    private bool DockWantsProcesses => DockShows(DockWidgetKind.TopCpu) || DockShows(DockWidgetKind.TopRam) || BarWants("processes");
+
+    // The new Dock's bars, each with the widgets it shows (Step 25): the system is read for them as for the legacy dock's.
+    private readonly Dictionary<object, HashSet<string>> _barWidgets = [];
+    internal void PresentBarWidgets(object bar, IEnumerable<string>? widgets)
+    {
+        if (widgets is null) _barWidgets.Remove(bar); else _barWidgets[bar] = [.. widgets];
+        if (Exiting) return;
+        ApplyMonitorDemand(false);
+        UpdateDeviceDemand();
+    }
+    internal bool BarWants(string widget) => _barWidgets.Values.Any(set => set.Contains(widget));
     private bool DockWantsCalendar => _docks.Count > 0 && DockSettings.Widgets.Any(w =>
         w.Kind is DockWidgetKind.Calendar or DockWidgetKind.Date or DockWidgetKind.Today or DockWidgetKind.NextEvent);
 
@@ -83,7 +94,8 @@ public partial class App
     }
 
     internal bool DockWantsMonitor => _docks.Count > 0 && DockSettings.Widgets.Any(w => w.Kind is DockWidgetKind.Cpu
-        or DockWidgetKind.Memory or DockWidgetKind.Network or DockWidgetKind.TopCpu or DockWidgetKind.TopRam or DockWidgetKind.Temperature);
+        or DockWidgetKind.Memory or DockWidgetKind.Network or DockWidgetKind.TopCpu or DockWidgetKind.TopRam or DockWidgetKind.Temperature)
+        || BarWants("readings") || BarWants("disk") || BarWants("processes") || BarWants("battery") || BarWants("temps");
 
     private void GuardDockCrash()
     {
