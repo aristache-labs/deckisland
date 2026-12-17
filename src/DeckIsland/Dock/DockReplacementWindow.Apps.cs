@@ -266,7 +266,7 @@ internal sealed partial class DockReplacementWindow
         if (folder)
         {
             string id = app.Key[DockReplacementFolders.KeyPrefix.Length..];
-            Add(Loc.T("重命名文件夹…", "Rename folder…"), () => RenameFolder(id, app.Name));
+            Add(Loc.T("重命名", "Rename"), () => RenameFolder(id, app.Name));
             Add(Loc.T("取消分组", "Ungroup"), () => EditPins(DockReplacementFolders.Ungroup(PinSet(), id)));
             Show(menu, anchor);
             return;
@@ -274,7 +274,12 @@ internal sealed partial class DockReplacementWindow
         // The app's jump list first, its groups under their headings, as Crest's and Windows' menus; then the app's name starts a new instance.
         if (!folder) JumpRows(menu, app);
         Add(app.Name, () => DockAppWindows.Launch(app.Launch));
-        if (PinPath(app) is { } path) FolderItems(menu, path);
+        if (PinPath(app) is { } path)
+            Add(Loc.T("移到文件夹…", "Move to folder …"), () =>
+            {
+                // Let the app menu finish closing before reopening it over the same button.
+                Dispatcher.BeginInvoke(() => OpenMoveMenu(menu, anchor, path));
+            });
         if (app.Pinned) Add(Loc.T("从任务栏取消固定", "Unpin from taskbar"), () => EditPins(DockApps.Unpin(PinKeys(), DockReplacementApps.AppKey(app.Key))));
         else Add(Loc.T("固定到任务栏", "Pin to taskbar"), () => EditPins(DockApps.Pin(DockReplacementPins.Shown(Settings), new DockPin(app.Launch, app.Name))));
         if (app.Open) Add(Loc.T("打开文件位置", "Open file location"), () => DockAppWindows.OpenFileLocation(app.Windows[0].Exe));
@@ -361,22 +366,23 @@ internal sealed partial class DockReplacementWindow
     }
 
     // A pinned app's folder rows: a new folder of it, into each other folder, out of its own.
-    private void FolderItems(ContextMenu menu, string path)
+    private void OpenMoveMenu(ContextMenu menu, FrameworkElement anchor, string path)
     {
+        if (!anchor.IsLoaded) return;
+        menu.Items.Clear();
         var set = PinSet();
         var own = set.Folders.FirstOrDefault(f => f.Apps.Contains(path, StringComparer.OrdinalIgnoreCase));
-        var move = new MenuItem { Header = Loc.T("移到文件夹", "Move to folder") };
         void Add(string header, Func<DockPinSet, DockPinSet> change)
         {
             var item = new MenuItem { Header = header };
             item.Click += (_, _) => EditPins(change(PinSet()));
-            move.Items.Add(item);
+            menu.Items.Add(item);
         }
         Add(Loc.T("新建文件夹", "New folder"), p => DockReplacementFolders.NewFolder(p, path, NewFolderId(), DockReplacementFolders.NextName(p.Folders, FolderLabel)));
         foreach (var f in set.Folders.Where(f => f != own))
             Add(f.Name.Length > 0 ? f.Name : FolderLabel(1), p => DockReplacementFolders.IntoFolder(p, path, DockReplacementFolders.Key(f.Id), NewFolderId(), ""));
         if (own is not null) Add(Loc.T("移出文件夹", "Take out of folder"), p => DockReplacementFolders.TakeOut(p, path));
-        menu.Items.Add(move);
+        Show(menu, anchor);
     }
 
     private void RenameFolder(string id, string name)

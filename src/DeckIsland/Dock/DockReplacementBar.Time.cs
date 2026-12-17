@@ -408,11 +408,15 @@ internal sealed partial class DockReplacementBar
     {
         var s = TimerState();
         bool mine = s is { Active: true, Indeterminate: true };
-        bool canLap = mine && !s!.Passive;
+        bool canLap = Host.ModuleCommands().Any(entry => entry.Id == "timers:lap" && entry.Value.CanExecute);
         return
         [
             (Loc.T("计次", "Lap"), canLap ? () => _ = Host.InvokeModuleCommandAsync("timers:lap") : null),
-            (Loc.T("重置", "Reset"), mine ? () => _ = Host.InvokeModuleCommandAsync("timers:reset") : null),
+            (Loc.T("重置", "Reset"), mine ? () =>
+            {
+                if (TimerState() is { Active: true, Indeterminate: true })
+                    _ = Host.InvokeModuleCommandAsync("timers:stop");
+            } : null),
             (Loc.T("显示分段", "Show laps"), () => OpenTimers("arm-stopwatch")),
         ];
     }

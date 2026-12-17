@@ -111,7 +111,7 @@ internal sealed partial class DockReplacementWindow
         Add(Loc.T("打开 DeckIsland", "Open DeckIsland"), () => _app.Deck.OpenFromHotkey(byKey: false));
         Add(Loc.T("任务管理器", "Task Manager"), () => DockAppWindows.Launch("taskmgr.exe"));
         Add(Loc.T("设置…", "Settings…"), () => _app.OpenSettingsPage(SettingsWindow.DockSettingsPage));
-        Add(Loc.T("添加小组件…", "Add widget…"), () => _app.OpenSettingsPage(SettingsWindow.DockItemsPage));
+        Add(Loc.T("添加小组件…", "Add widget…"), () => _app.OpenSettingsPage(SettingsWindow.DockWidgetsPage));
         Add(Loc.T("开机自启动", "Start with Windows"), ToggleStartup, StartupRegistration.IsEnabled());
         Add(Loc.T("自动隐藏", "Auto-hide"), () => _app.DockReplacement.Edit(s => s.AutoHide = !s.AutoHide), Settings.AutoHide);
         menu.Items.Add(new Separator());
