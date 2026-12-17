@@ -419,7 +419,7 @@ Read from both codes: Crest's `TaskbarSettings.tsx`, `WidgetsPage.tsx` and `Widg
 
 ### Appearance modes compared (Step 33 item 3)
 
-Read from both codes: Crest's `look.ts`, `itemLook.ts`, `BarGlass.tsx` and `themes.ts`, and DeckIsland's `DockReplacementAppearance`, `DockReplacementBar` and `DockReplacementSurface`. Not yet checked side by side on screen.
+Read from both codes: Crest's `look.ts`, `itemLook.ts`, `BarGlass.tsx` and `themes.ts`, and DeckIsland's `DockReplacementAppearance`, `DockReplacementBar` and `DockReplacementSurface`. Checked on screen on 2026-12-17, the live bar against Crest's taskbar demo: Crest's default look (Floating, Island, Dot, Windows), Capsule, Tiles on Theme (each item its own tile, the status glyphs in one), the marks measured on a 125 % screen (Dot 3 × 3, Large dot 6 × 6, Line 8 × 3), and the six Start icons (DeckIsland's D in Crest's mark's place). No difference found. Not checked on screen: Transparency, Glass and Liquid Glass + (the bar is left out of screen captures while glass is on, and Crest's demo has no glass), and the app-in-front mark.
 
 - **Same:**
   - The corners: Docked square, Floating and Tiles 12, Capsule round. Under Liquid Glass +, Floating and Capsule are pills and tiles 0.45 of the height round.
@@ -435,7 +435,7 @@ Read from both codes: Crest's `look.ts`, `itemLook.ts`, `BarGlass.tsx` and `them
 
 ### Animations compared (Step 33 item 4)
 
-Read from both codes: Crest's `design/motion.ts`, `autoHide.ts`, `window/Item.tsx`, `window/BarPanel.tsx`, `window/TaskbarWindow.tsx` and `genie/motion.rs`, and DeckIsland's `DockReplacementMotion`, `DockReplacementBar.Motion`, `DockBarPanel` and `DockReplacementWindow.AutoHide`. Crest animates with springs; DeckIsland with timed WPF eases. Not yet checked side by side on screen.
+Read from both codes: Crest's `design/motion.ts`, `autoHide.ts`, `window/Item.tsx`, `window/BarPanel.tsx`, `window/TaskbarWindow.tsx` and `genie/motion.rs`, and DeckIsland's `DockReplacementMotion`, `DockReplacementBar.Motion`, `DockBarPanel` and `DockReplacementWindow.AutoHide`. Crest animates with springs; DeckIsland with timed WPF eases. Not timed side by side on screen (the browser pane runs Crest's demo at about 30 fps, too coarse for 0.24-0.42 s springs); closed on the user's checks on the live bar: the attention pulse, the press, the lift, magnification, the auto-hide slide and the panels' opening, closing and switching. Crest's demo panel was seen to grow about 2 % past its size and settle within a third of a second, as DeckIsland's spring does.
 
 - **Same:** magnification's curve (1.5x under the pointer, about 1.33 one place away, 1 from two and a half places, grown from the bar's edge); the 300 ms wait before the bar slides away and its 2 px edge strip; the 400 ms rest before previews; the half-second hold that makes a folder; the genie's 420 ms; Windows' "Animation effects" off turns every animation off.
 - **Different:**
@@ -448,7 +448,7 @@ Read from both codes: Crest's `design/motion.ts`, `autoHide.ts`, `window/Item.ts
 
 ### Overflow and fitting compared (Step 33 item 5)
 
-Read from both codes: Crest's `fit.ts` (`fitBar`, `splitApps`) and `model.ts`, and DeckIsland's `DockReplacementFit` and `DockReplacementBar.Fit`. Not yet checked side by side on screen.
+Read from both codes: Crest's `fit.ts` (`fitBar`, `splitApps`) and `model.ts`, and DeckIsland's `DockReplacementFit` and `DockReplacementBar.Fit`. Checked on screen by the user in Step 8.
 
 - **Same, rule for rule:** titled buttons while they fit ("When full" and "Never"), then full size, then narrow (the icon at 5/6 plus 10), then the last apps behind "…"; the app in front and those asking for attention keep the last places shown; when even one app and "…" do not fit, the tray's kept icons go behind ^ first, then the side widgets with the least room to the bar's end, then the centre's last first, never the clock, with the ⋯ button in the first hidden one's place; nothing makes room enough, only as much hides as pays; coming back takes 24 px more than going (FIT_MARGIN), so nothing flickers. The room is the bar's width less its gaps and 8 px of padding, as Crest's.
 - **No differences found.** Validated by the user in Step 8.

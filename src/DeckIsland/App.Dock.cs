@@ -31,7 +31,7 @@ public partial class App
     internal bool BarWants(string widget) => _barWidgets.Values.Any(set => set.Contains(widget));
     private bool DockWantsCalendar => BarWants("calendar");
     internal bool DockWantsMedia => BarWants("title") || BarWants("equalizer");
-    internal bool DockWantsMonitor => BarWants("readings") || BarWants("disk") || BarWants("processes") || BarWants("battery") || BarWants("temps");
+    internal bool DockWantsMonitor => BarWants("readings") || BarWants("disk") || BarWants("processes") || BarWants("battery") || BarWants("temps") || BarWants("cpuram");
 
     /// <summary>The previous Dock's settings (dock.json), read the first time Import asks for them.</summary>
     internal DockSettings DockSettings => _dockSettings ??= (_dockStore ??= new DockSettingsStore(Store.DirectoryPath)).Load();

@@ -25,6 +25,7 @@ internal static class DockItemInfo
             "stopwatch" => Loc.T("秒表", "Stopwatch"), "todo" => Loc.T("下一个待办", "Next to-do"), "note" => Loc.T("笔记预览", "Note preview"),
             "progress" => Loc.T("时间进度", "Time progress"), "date" => Loc.T("日期", "Date"), "world" => Loc.T("世界时间", "World time"),
             "currency" => Loc.T("汇率", "Exchange rate"), "crypto" => Loc.T("加密货币", "Crypto"), "temps" => Loc.T("温度", "Temperatures"),
+            "cpuram" => Loc.T("CPU 与内存", "CPU & RAM"),
             "bluetooth" => Loc.T("设备电量", "Device batteries"), "keepawake" => Loc.T("保持唤醒", "Keep awake"), "unread" => Loc.T("未读", "Unread"),
             "screentime" => Loc.T("屏幕使用时间", "Screen Time"), "timeline" => Loc.T("一天时间线", "Day timeline"), "wallpaper" => Loc.T("壁纸", "Wallpaper"),
             "revenue" => Loc.T("收入", "Revenue"), "cloudflare" => "Cloudflare",
@@ -62,7 +63,7 @@ internal static class DockItemInfo
     {
         "start" => "", "apps" => "", "tray" => "", "status" => "", "deckisland" => "",
         "weather" => "", "clock" or "stopwatch" or "world" => "", "timer" => "", "battery" => "", "mic" => "",
-        "title" or "equalizer" => "", "readings" or "temps" => "", "disk" => "", "calendar" or "date" => "",
+        "title" or "equalizer" => "", "readings" or "temps" or "cpuram" => "", "disk" => "", "calendar" or "date" => "",
         "downloads" => "", "todo" => "", "note" => "", "keepawake" => "", "bluetooth" => "", "unread" => "", "wallpaper" => "",
         "sys:search" => "", "sys:taskview" => "", "sys:desktop" => "", "sys:recycle" => "", "sys:keyboard" => "",
         "sys:notifications" => "", "sys:theme" => "", "sys:eject" => "", "sys:hotspot" => "", "sys:searchbox" => "",

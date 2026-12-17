@@ -623,12 +623,13 @@ public partial class App : Application
         // The cpu, memory and network are read for what an open page shows and for a collapsed row; with a row, all as before.
         bool stripActive = _stripMonitor.Count > 0 || _heldStrip.Count > 0;
         bool dockTemperatures = BarWants("temps");
+        bool cpuRam = BarWants("cpuram");
         // The new Dock's Hardware widget reads CPU, memory, the graphics adapter and the network (its versions draw them).
         bool barReadings = BarWants("readings");
-        Monitor?.SetReads(stripActive || Page(ExpandedDemand.Cpu) || dockTemperatures || barReadings,
-            stripActive || Page(ExpandedDemand.Memory) || barReadings,
+        Monitor?.SetReads(stripActive || Page(ExpandedDemand.Cpu) || dockTemperatures || barReadings || cpuRam,
+            stripActive || Page(ExpandedDemand.Memory) || barReadings || cpuRam,
             stripActive || Page(ExpandedDemand.Network) || barReadings);
-        Monitor?.SetExtras(Page(ExpandedDemand.Temperatures) || Heat(CompactMonitorItems.Cpu, held) || Heat(CompactMonitorItems.Gpu, held) || dockTemperatures,
+        Monitor?.SetExtras(Page(ExpandedDemand.Temperatures) || Heat(CompactMonitorItems.Cpu, held) || Heat(CompactMonitorItems.Gpu, held) || dockTemperatures || cpuRam,
             Page(ExpandedDemand.Storage) || stripDrives || BarWants("disk"),
             Page(ExpandedDemand.Storage) && Page(ExpandedDemand.Temperatures) || Heat(CompactMonitorItems.Storage, shown),
             // The watts (the counters, NVIDIA's helper) only for a page that shows the power line or a row that chose the reading; the battery

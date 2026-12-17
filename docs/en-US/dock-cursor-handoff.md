@@ -28,7 +28,7 @@ You are continuing a migration in `C:\Personal\deckisland` (C#/WPF, branch `dev`
 - Everything above is committed on `dev`.
 
 ## Still to do (Step 33)
-1. Compare on screen, side by side with Crest: appearance modes, animations, overflow and fitting. They were compared in code only. (Settings sections were compared on screen on 2026-12-17.)
+1. Compare on screen with Crest: the Transparency and glass looks (the bar is left out of captures while glass is on). Settings, the other appearance modes, animations (on the user's live checks) and overflow (Step 8) are done.
 2. Walk the bar and its panels with a screen reader; check long Chinese labels on a narrow bar.
 3. Widgets: keyboard labels, contrast, long translations and stable widths while values refresh.
 4. Fix or record what those checks find, then ask the user to sign off Step 33.

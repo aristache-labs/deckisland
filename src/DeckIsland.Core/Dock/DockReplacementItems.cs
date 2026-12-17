@@ -14,7 +14,7 @@ public static class DockReplacementItems
     [
         "timer", "rings", "title", "readings", "clock", "github", "calendar", "downloads",
         "weather", "disk", "processes", "battery", "mic", "stopwatch", "todo", "note", "progress", "date", "world", "currency",
-        "temps", "bluetooth", "keepawake", "unread", "screentime", "timeline", "wallpaper",
+        "temps", "cpuram", "bluetooth", "keepawake", "unread", "screentime", "timeline", "wallpaper",
     ];
 
     // Crest's TOOL_BUTTONS, in its order, kept to those with an island page (DockReplacementTools.Page). Left out, with nothing to open:

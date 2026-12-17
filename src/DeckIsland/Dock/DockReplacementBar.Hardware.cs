@@ -21,12 +21,14 @@ internal sealed partial class DockReplacementBar
     private static readonly Brush Yellow = Frozen(Color.FromRgb(0xFF, 0xD6, 0x0A)), Red = Frozen(Color.FromRgb(0xFF, 0x45, 0x3A)), Green = Frozen(Color.FromRgb(0x30, 0xD1, 0x58));
     private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
     private readonly HashSet<string> _hardwareShown = [];
+    private IReadOnlyList<double?> _cpuTemps = [], _gpuTemps = [];
+    private DateTime _tempAt;
 
     private Brush Level(int level) => _highContrast ? _ink : level switch { 2 => Red, 1 => Yellow, _ => _ink };
     private double K => _widgetFactor;
     private string Variant(string id) => _sampleVariant ?? DockReplacementWidgetGallery.VariantOf(_settings.WidgetVariants, id) ?? "";
 
-    private static bool IsHardware(string id) => id is "readings" or "disk" or "processes" or "battery" or "temps" or "bluetooth";
+    private static bool IsHardware(string id) => id is "readings" or "disk" or "processes" or "battery" or "temps" or "cpuram" or "bluetooth";
 
     // A widget whose face follows the readings: drawn again on each reading (or each device change), its icon dimmed while it has none.
     private FrameworkElement HardwareItem(string id)
@@ -41,7 +43,7 @@ internal sealed partial class DockReplacementBar
             AutomationProperties.SetName(button, words is null ? DockItemInfo.Name(id) : $"{DockItemInfo.Name(id)}: {words}");
             button.ToolTip = words;
         }
-        void OnReading(MonitorSnapshot s) => Dispatcher.BeginInvoke(Draw, DispatcherPriority.Background);
+        void OnReading(MonitorSnapshot s) { if (id == "temps") RecordTemps(s); Dispatcher.BeginInvoke(Draw, DispatcherPriority.Background); }
         void OnDevices() => Dispatcher.BeginInvoke(Draw, DispatcherPriority.Background);
         button.Loaded += (_, _) =>
         {
@@ -72,6 +74,7 @@ internal sealed partial class DockReplacementBar
             "processes" => s is null ? (null, null) : TopAppsFace(s),
             "battery" => BatteryFace(s),
             "temps" => TempsFace(s),
+            "cpuram" => CpuRamFace(s),
             "bluetooth" => BluetoothFace(),
             _ => (null, null),
         };
@@ -370,11 +373,55 @@ internal sealed partial class DockReplacementBar
 
     private static UIElement Placed(UIElement e, double left, double top) { Canvas.SetLeft(e, left); Canvas.SetTop(e, top); return e; }
 
-    // ---- Temperatures (LumaBar's bar face: gauge + CPU/RAM) ----
+    // ---- Temperatures ----
+
+    // A point every 15 s, the last 10 minutes, for as long as the widget is on a bar.
+    private void RecordTemps(MonitorSnapshot s)
+    {
+        if (DateTime.UtcNow - _tempAt < H.TempStep) return;
+        _tempAt = DateTime.UtcNow;
+        _cpuTemps = H.Push(_cpuTemps, s.Cpu.OrDefault?.Temperature, H.TempCount);
+        _gpuTemps = H.Push(_gpuTemps, s.Gpu.OrDefault?.Temperature, H.TempCount);
+    }
+
+    private (FrameworkElement?, string?) TempsFace(MonitorSnapshot? s)
+    {
+        double? cpu = s?.Cpu.OrDefault?.Temperature, gpu = s?.Gpu.OrDefault?.Temperature;
+        bool showCpu = cpu is not null || _cpuTemps.Any(v => v is not null), showGpu = gpu is not null || _gpuTemps.Any(v => v is not null);
+        if (!showCpu && !showGpu) return (null, null);
+        var row = Row(10 * K);
+        string Fig(double? v) => v is { } x ? $"{Math.Round(x)}°" : "-";
+        // Each reading is a thermometer and its figure, the part told by the order (CPU, then GPU) and the words; the thermometer warms with the reading.
+        void Reading(double? value, bool isGpu)
+        {
+            int level = value is { } v ? H.TempLevel(isGpu, v) : 0;
+            var mark = Thermometer(level == 0 ? Orange : Level(level));
+            var figure = Small(Fig(value), 14, Level(level), FontWeights.SemiBold);
+            row.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { mark, figure } });
+        }
+        if (showCpu) Reading(cpu, false);
+        if (showGpu) Reading(gpu, true);
+        return (row, $"CPU {Fig(cpu)}, GPU {Fig(gpu)}");
+    }
+
+    private static readonly Brush Orange = UI.Brush("#FF8A3D");
+
+    // A thermometer: the stem outlined, the bulb and the mercury filled.
+    private FrameworkElement Thermometer(Brush ink)
+    {
+        var grid = new Grid { Width = 11 * K, Height = 17 * K, Margin = new Thickness(0, 0, 3 * K, 0), VerticalAlignment = VerticalAlignment.Center };
+        grid.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse("M5.5,1 A2,2 0 0 1 7.5,3 V10.4 A4,4 0 1 1 3.5,10.4 V3 A2,2 0 0 1 5.5,1 Z"), Stroke = ink, StrokeThickness = 1.4,
+            Stretch = Stretch.Fill, Width = 11 * K, Height = 17 * K });
+        grid.Children.Add(new System.Windows.Shapes.Ellipse { Width = 5.5 * K, Height = 5.5 * K, Fill = ink, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 2.2 * K) });
+        grid.Children.Add(new System.Windows.Shapes.Rectangle { Width = 1.6 * K, Height = 7 * K, Fill = ink, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 5 * K) });
+        return grid;
+    }
+
+    // ---- CPU & RAM (LumaBar's bar face: gauge + CPU/RAM) ----
 
     private static readonly Brush TempWarm = Frozen(Color.FromRgb(0xFF, 0x9F, 0x0A));
 
-    private (FrameworkElement?, string?) TempsFace(MonitorSnapshot? s)
+    private (FrameworkElement?, string?) CpuRamFace(MonitorSnapshot? s)
     {
         double? heat = s?.Cpu.OrDefault?.Temperature;
         double? cpu = s?.Cpu.OrDefault?.Usage is { } u ? u * 100 : null;
