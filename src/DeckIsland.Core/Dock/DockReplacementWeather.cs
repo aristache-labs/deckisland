@@ -7,8 +7,8 @@ namespace DeckIsland.Core;
 // Pure: the readings are DeckIsland's own (Weather.cs), every rule takes `now`.
 public static class DockReplacementWeather
 {
-    /// <summary>Crest's Weather panel: its notch size, 640 x 330, less the tool bar.</summary>
-    public static readonly (double W, double H) Size = (640, 284);
+    /// <summary>The island's expanded weather page's size (Crest's panel is 640 x 284), at the user's request.</summary>
+    public static readonly (double W, double H) Size = (760, 340);
     public const int HourCount = 8;
 
     /// <summary>A temperature as the bar writes it, a whole number with a degree sign: "22°".</summary>
