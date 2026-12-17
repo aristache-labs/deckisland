@@ -77,10 +77,14 @@ internal sealed class DockGenie : Window
         CompositionTarget.Rendering += Tick;
     }
 
+    // The spring that ends within the genie's 420 ms (SpringTime is one and a half visual durations).
+    private static readonly double GenieVisual = DockReplacementMotion.GenieTime.TotalSeconds / 1.5;
+
     private void Tick(object? sender, EventArgs e)
     {
         double p = Math.Min(1, (DateTime.UtcNow - _start) / DockReplacementMotion.GenieTime);
-        Frame(_into ? p : 1 - p);
+        // A restore springs out of the button, as Crest's (bounce 0.12), within the same 420 ms; a minimize keeps its steady pull.
+        Frame(_into ? p : p >= 1 ? 0 : Math.Max(0, 1 - DockReplacementMotion.Spring(p * DockReplacementMotion.GenieTime.TotalSeconds, GenieVisual, 0.12)));
         if (p >= 1) Finish();
     }
 

@@ -18,7 +18,9 @@ internal sealed partial class DockReplacementWindow
     private const int GwOwner = 4, GaRootOwner = 3, WsExToolWindow = 0x80, DwmCloaked = 14, DwmExtendedFrameBounds = 9;
     private const uint MonitorDefaultToNull = 0;
     private const uint SwpHideWindow = 0x80;
-    private static readonly TimeSpan SlideTime = TimeSpan.FromMilliseconds(160);
+    // Crest's slide: springs.snappy (0.24 s, a small bounce).
+    private const double SlideVisual = 0.24, SlideBounce = 0.12;
+    private static readonly TimeSpan SlideTime = DockReplacementMotion.SpringTime(SlideVisual);
 
     [StructLayout(LayoutKind.Sequential)] private struct Point32 { public int X, Y; }
     [StructLayout(LayoutKind.Sequential)] private struct Rect32 { public int Left, Top, Right, Bottom; }
@@ -73,7 +75,8 @@ internal sealed partial class DockReplacementWindow
         if (target != _target) { _target = target; _slideFrom = now; _slideStart = _reveal; }
         if (_reveal == _target) return;
         double progress = Math.Clamp((now - _slideFrom) / SlideTime, 0, 1);
-        _reveal = progress >= 1 ? _target : _slideStart + (_target - _slideStart) * (1 - Math.Pow(1 - progress, 3));
+        // Never below 0, so the bar is not hidden and shown again while the spring passes its end.
+        _reveal = progress >= 1 ? _target : Math.Max(0, _slideStart + (_target - _slideStart) * DockReplacementMotion.Spring(progress * SlideTime.TotalSeconds, SlideVisual, SlideBounce));
         Move();
     }
 

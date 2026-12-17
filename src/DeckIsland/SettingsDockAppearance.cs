@@ -33,7 +33,17 @@ public sealed partial class SettingsWindow
         rows.Add(DockSegment(Loc.T("打开应用标记", "Open app marker"), d.Indicator, v => d.Indicator = v, null,
             i => i switch { DockIndicator.LargeDot => Loc.T("大圆点", "Large dot"), DockIndicator.Line => Loc.T("线", "Line"), _ => Loc.T("圆点", "Dot") }, 210, 3));
         rows.Add(DockSwitch(Loc.T("指针下的图标放大", "Magnify icons under the pointer"), d.Magnification, v => d.Magnification = v,
-            Loc.T("关闭后，图标只会轻微抬起，与系统关闭动画时一样。", "When off, the icons only lift a little, as when the system turns animations off.")));
+            Loc.T("关闭后，图标只会轻微抬起，与系统关闭动画时一样。", "When off, the icons only lift a little, as when the system turns animations off."), rebuild: true));
+        if (d.Magnification)
+        {
+            rows.Add(DockSliderRow(Loc.T("放大大小", "Magnify size"), Loc.T("指针下图标的大小。", "How big the icon under the pointer grows."),
+                d.MagnifySize, DockReplacementMotion.MinMagnifySize, DockReplacementMotion.MaxMagnifySize, 10, " %", v => d.MagnifySize = v));
+            rows.Add(DockSliderRow(Loc.T("放大范围", "Magnify reach"), Loc.T("每侧随之放大的图标数。", "How many icons on each side grow with it."),
+                d.MagnifyReach, DockReplacementMotion.MinMagnifyReach, DockReplacementMotion.MaxMagnifyReach, 1, "", v => d.MagnifyReach = v));
+            rows.Add(DockSegment(Loc.T("放大手感", "Magnify feel"), d.MagnifyFeel, v => d.MagnifyFeel = v,
+                Loc.T("灵敏：与 Crest 相同。平滑：较慢，无回弹。弹性：明显回弹。", "Snappy: as Crest. Smooth: slower, no bounce. Bouncy: a visible overshoot."),
+                f => f switch { DockMagnifyFeel.Smooth => Loc.T("平滑", "Smooth"), DockMagnifyFeel.Bouncy => Loc.T("弹性", "Bouncy"), _ => Loc.T("灵敏", "Snappy") }, 240, 3));
+        }
         rows.Add(DockStartIcons(d));
         rows.Add(DockSliderRow(Loc.T("高度", "Height"), null, d.Height, DockReplacementLayout.MinHeight, DockReplacementLayout.MaxHeight, 2, " px", v => d.Height = v));
         rows.Add(DockSliderRow(Loc.T("图标大小", "Icon size"), null, d.IconSize, DockReplacementLayout.MinIconSize, DockReplacementLayout.MaxIconSize, 2, " px", v => d.IconSize = v));

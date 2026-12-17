@@ -440,11 +440,11 @@ Read from both codes: Crest's `design/motion.ts`, `autoHide.ts`, `window/Item.ts
 - **Same:** magnification's curve (1.5x under the pointer, about 1.33 one place away, 1 from two and a half places, grown from the bar's edge); the 300 ms wait before the bar slides away and its 2 px edge strip; the 400 ms rest before previews; the half-second hold that makes a folder; the genie's 420 ms; Windows' "Animation effects" off turns every animation off.
 - **Different:**
   - **Fixed at the user's request, checked by the user on the live bar:** an app asking for attention pulses three times and then stays lit, as Crest's (DeckIsland still pulses a glow behind the icon where Crest pulses its mark); a pressed app icon shrinks to 94 % in 140 ms; with Magnification off, the icon under the pointer lifts 2 px off the edge.
-  - **Magnification:** Crest's icons follow the pointer through a spring (0.24 s); DeckIsland's jump to their size on every move and settle back in 180 ms.
-  - **Auto-hide slide:** Crest springs (0.24 s, a small bounce); DeckIsland eases out in 160 ms.
-  - **Panels:** Crest opens with a lively spring (0.42 s, bounce 0.24), closes in 0.32 s and morphs from one panel to the next in 0.36 s; DeckIsland fades and grows from 96 % in 180 ms, closes in 120 ms and cross-fades between panels.
-  - **Genie:** Crest's restore and launch overshoot a little (bounce 0.12); DeckIsland's do not.
-  - **Reorder:** Crest's apps spring to their places (0.24 s); DeckIsland's slide in 180 ms.
+  - **Magnification:** now as Crest's: each icon follows its size through a spring that keeps its speed (0.24 s, bounce 0.12), stepped on the screen's frames only while an icon moves, and springs back when the pointer leaves. Added at the user's request, beyond Crest: Magnify size (120–200 %, default 150 % as Crest's), Magnify reach (1–4 icons on each side, default 2) and Magnify feel (Snappy as Crest's, Smooth, Bouncy), under Appearance while Magnification is on.
+  - **Auto-hide slide:** now as Crest's: a spring (0.24 s, bounce 0.12), kept from passing below hidden. Its bounce is about 0.3 % (0.1 px on a 45 px bar), unseen as in Crest; kept so at the user's choice.
+  - **Panels:** now springs as Crest's: the growth from 96 % on opening (0.42 s, bounce 0.24), the close fading and shrinking back (0.32 s, bounce 0.04), and a switch from another panel (0.36 s, bounce 0.14). Still different: the fade in on opening is 180 ms, and a switch fades the new panel in where Crest's morphs its shape.
+  - **Genie:** a restore now springs out of the button (bounce 0.12) within the same 420 ms, held at the window's own size rather than passing it; a minimize keeps its steady pull.
+  - **Reorder:** now as Crest's: the apps spring to their places (0.24 s, bounce 0.12).
 
 ### Overflow and fitting compared (Step 33 item 5)
 
@@ -461,11 +461,15 @@ Read from DeckIsland's `DockReplacementBar*` against Crest's keyboard and menu r
 - **Fixed, checked by the user on the live bar:** Shift+F10 or the Menu key opens the focused item's menu, as Crest's (before, only a right click did); the bar's tooltip when glass is not available is now translated.
 - **Not checked:** a screen reader walking the bar and its panels, and long Chinese labels on a narrow bar.
 
-### Known issue: the strip after Auto-hide is turned off
+### Auto-hide and the bar's strip (fixed, checked by the user on the live bar)
 
-Fixed: Windows sends "taskbar recreated" about 1.5 s after the Dock hides its taskbar, and the bar took it for a lost registration; registering again failed, the bar marked itself unregistered while its strip stayed, so Auto-hide could not give the room back and Settings warned falsely. A failed registration now counts as still registered.
+- Windows sends "taskbar recreated" about 1.5 s after the Dock hides its taskbar. The bar took it for a lost registration, registering again failed, and it marked itself unregistered while its strip stayed: Auto-hide could not give the room back and Settings warned falsely. A failed registration now counts as still registered.
+- After Auto-hide was turned off, the strip asked for again was never kept. The cause: the Tray widget's host (ManagedShell, as RetroBar's) puts a Shell_TrayWnd in DeckIsland's process, and the bars' AppBar requests reach that window rather than Explorer's once it exists. Turning Auto-hide off now opens the bars again with the tray host suspended (ManagedShell's TrayService Suspend and Resume), so Explorer's Shell_TrayWnd is the first one while the new bars register, and they get their strip; the bars flicker once.
+- Settings' reserve warning reads the screen's work area rather than the bar's own record.
 
-Open: after Auto-hide is turned on and off again, the bar asks for its strip and the shell answers as if granted, but the work area is not shrunk until DeckIsland restarts, so maximized windows reach under the bar. Tried without success: removing and registering again before reserving, asking again after the shell's notice instead of inside it, and keeping the registration with a zero-height strip (the shell ignored it, so Auto-hide could not slide). A test window doing the same calls keeps its strip every time.
+### File Explorer windows (fixed, checked by the user on the live bar)
+
+Right-click → File Explorer, middle click and the other "new window" paths launched File Explorer's pinned shortcut, which opens no new window. File Explorer is now started as explorer.exe, which always opens one.
 
 ## Step 35: The previous Dock removed
 

@@ -9,6 +9,8 @@ internal static class DockReplacementMotionTests
         bool Near(double a, double b) => Math.Abs(a - b) < 0.001;
         Is("magnify under", DockReplacementMotion.Scale(0, 42) == 1.5);
         Is("magnify one away", Near(DockReplacementMotion.Scale(42, 42), 1.327) && Near(DockReplacementMotion.Scale(-42, 42), 1.327));
+        Is("magnify size and reach", DockReplacementMotion.Scale(0, 42, 200) == 2 && DockReplacementMotion.Scale(84, 42, 150, 1) == 1
+            && DockReplacementMotion.Scale(84, 42, 150, 4) > 1.2 && DockReplacementMotion.Scale(0, 42, 999) == 2);
         Is("magnify two away", Near(DockReplacementMotion.Scale(84, 42), 1.048));
         Is("magnify far", DockReplacementMotion.Scale(105, 42) == 1 && DockReplacementMotion.Scale(400, 42) == 1 && DockReplacementMotion.Scale(double.PositiveInfinity, 42) == 1 && DockReplacementMotion.Scale(double.NaN, 42) == 1);
 
@@ -41,6 +43,14 @@ internal static class DockReplacementMotionTests
         var mid = (DockReplacementMotion.Genie(0.4, 1, win, btn), DockReplacementMotion.Genie(0.4, 0, win, btn));
         Is("genie: the edge by the bar narrows first", mid.Item1.Right - mid.Item1.Left < mid.Item2.Right - mid.Item2.Left);
         Is("genie fade", DockReplacementMotion.GenieOpacity(0.5) == 1 && Near(DockReplacementMotion.GenieOpacity(1), 0.6));
+        double Sp(double s, double v, double b) => DockReplacementMotion.Spring(s, v, b);
+        Is("spring starts at 0 and rests at 1", Sp(0, 0.42, 0.24) == 0 && Math.Abs(Sp(DockReplacementMotion.SpringTime(0.42).TotalSeconds, 0.42, 0.24) - 1) < 0.001
+            && Math.Abs(Sp(DockReplacementMotion.SpringTime(0.24).TotalSeconds, 0.24, 0) - 1) < 0.001);
+        var path = Enumerable.Range(1, 60).Select(i => i / 60.0 * 0.63).ToList();
+        Is("a bouncing spring passes its end, a bounceless one does not", path.Max(s => Sp(s, 0.42, 0.24)) > 1.01 && path.Max(s => Sp(s, 0.42, 0)) <= 1);
+        double x = 1, v = 0; int frames = 0;
+        while (!DockReplacementMotion.SpringStep(ref x, ref v, 1.5, 1 / 60.0, 0.24, 0.12) && frames < 600) frames++;
+        Is("a following spring comes to rest on its target", x == 1.5 && v == 0 && frames is > 5 and < 60);
         Is("times", DockReplacementMotion.GenieTime.TotalMilliseconds == 420 && DockReplacementMotion.FolderRest.TotalMilliseconds == 500);
     }
 }

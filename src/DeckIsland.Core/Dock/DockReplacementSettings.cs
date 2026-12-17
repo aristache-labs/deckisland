@@ -2,6 +2,7 @@ namespace DeckIsland.Core;
 
 public enum DockBarShape { Docked, Floating, Capsule, Tiles }
 public enum DockHideMotion { Slide, Fade }
+public enum DockMagnifyFeel { Snappy, Smooth, Bouncy }
 public enum DockWindowAnimation { Off, Genie }
 public enum DockBarBackground { Island, Theme }
 public enum DockBarGlass { Off, Glass, LiquidGlassPlus }
@@ -37,6 +38,11 @@ public sealed class DockReplacementSettings
     public DockHideMotion HideMotion { get; set; } = DockHideMotion.Slide;
     public DockWindowAnimation WindowAnimation { get; set; } = DockWindowAnimation.Off;
     public bool Magnification { get; set; } = true;
+    /// <summary>Magnification: the icon under the pointer in percent (Crest's 150), the neighbours on each side that grow with it,
+    /// and the spring the icons follow with (Snappy is Crest's).</summary>
+    public int MagnifySize { get; set; } = DockReplacementMotion.DefaultMagnifySize;
+    public int MagnifyReach { get; set; } = DockReplacementMotion.DefaultMagnifyReach;
+    public DockMagnifyFeel MagnifyFeel { get; set; }
     public DockBarBackground Background { get; set; } = DockBarBackground.Island;
     public int Transparency { get; set; }
     public DockBarGlass Glass { get; set; } = DockBarGlass.Off;

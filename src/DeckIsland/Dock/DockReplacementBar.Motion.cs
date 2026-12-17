@@ -14,6 +14,17 @@ namespace DeckIsland;
 internal sealed partial class DockReplacementBar
 {
     private static readonly Duration Settle = new(TimeSpan.FromMilliseconds(180));
+
+    /// <summary>Crest's springs as a WPF easing: run it over <see cref="DockReplacementMotion.SpringTime"/> of the same visual duration.</summary>
+    internal sealed class SpringEase(double visual, double bounce) : IEasingFunction
+    {
+        private readonly double _length = DockReplacementMotion.SpringTime(visual).TotalSeconds;
+        public double Ease(double t) => t >= 1 ? 1 : DockReplacementMotion.Spring(t * _length, visual, bounce);
+    }
+
+    // Crest's springs.snappy, which its icons follow the pointer with.
+    private const double SnappyVisual = 0.24, SnappyBounce = 0.12;
+
     private IReadOnlyDictionary<string, double>? _wasAt;
     private readonly DispatcherTimer _rest = new() { Interval = DockReplacementMotion.FolderRest };
     private string? _over, _folderTarget;
@@ -72,39 +83,66 @@ internal sealed partial class DockReplacementBar
             if (Math.Abs(by) < 1) continue;
             var move = new TranslateTransform(by, 0);
             element.RenderTransform = move;
-            move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, Settle) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            // Crest's apps spring to their places (springs.snappy).
+            move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, new Duration(DockReplacementMotion.SpringTime(SnappyVisual))) { EasingFunction = new SpringEase(SnappyVisual, SnappyBounce) });
         }
     }
 
-    // Magnification over the apps row: each icon by its distance from the pointer, grown from the bar's edge.
+    // Magnification over the apps row: each icon by its distance from the pointer, grown from the bar's edge. Each size follows its
+    // target through a spring that keeps its speed (Crest's springs.snappy), stepped on the screen's frames only while one moves.
     private void Magnify(StackPanel apps, double pitch)
     {
         if (!_settings.Magnification || ReducedMotion) return;
         double origin = _settings.Edge == DockEdge.Top ? 0 : 1;
+        var (visual, bounce) = DockReplacementMotion.MagnifySpring(_settings.MagnifyFeel);
+        int size = _settings.MagnifySize, reach = _settings.MagnifyReach;
+        var springs = new Dictionary<FrameworkElement, (double X, double V, double Target)>();
+        TimeSpan last = TimeSpan.Zero;
+        bool running = false;
         IEnumerable<FrameworkElement> Faces() => apps.Children.OfType<FrameworkElement>().Select(e => ButtonOf(e)?.Content as FrameworkElement).OfType<FrameworkElement>();
+        void Frame(object? sender, EventArgs e)
+        {
+            var now = ((RenderingEventArgs)e).RenderingTime;
+            if (now == last) return;
+            double dt = last == TimeSpan.Zero ? 1 / 60.0 : (now - last).TotalSeconds;
+            last = now;
+            bool rest = true;
+            foreach (var face in springs.Keys.ToList())
+            {
+                var (x, v, target) = springs[face];
+                rest &= DockReplacementMotion.SpringStep(ref x, ref v, target, dt, visual, bounce);
+                springs[face] = (x, v, target);
+                var grow = FaceMotion(face).Grow;
+                grow.ScaleX = grow.ScaleY = x;
+            }
+            if (rest || !apps.IsLoaded) { CompositionTarget.Rendering -= Frame; running = false; }
+        }
+        void Aim(FrameworkElement face, double target)
+        {
+            var grow = FaceMotion(face).Grow;
+            if (!springs.TryGetValue(face, out var state))
+            {
+                grow.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+                grow.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+                state = (grow.ScaleX, 0, target);
+            }
+            springs[face] = (state.X, state.V, target);
+            if (running) return;
+            running = true; last = TimeSpan.Zero;
+            CompositionTarget.Rendering += Frame;
+        }
         apps.MouseMove += (_, e) =>
         {
             if (_appDragging) return;
             foreach (var face in Faces())
             {
                 double center = face.TranslatePoint(new Point(face.ActualWidth / 2, 0), apps).X;
-                double scale = DockReplacementMotion.Scale(e.GetPosition(apps).X - center, pitch);
                 face.RenderTransformOrigin = new Point(0.5, origin);
-                var grow = FaceMotion(face).Grow;
-                grow.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-                grow.BeginAnimation(ScaleTransform.ScaleYProperty, null);
-                grow.ScaleX = grow.ScaleY = scale;
+                Aim(face, DockReplacementMotion.Scale(e.GetPosition(apps).X - center, pitch, size, reach));
             }
         };
-        apps.MouseLeave += (_, _) =>
-        {
-            foreach (var face in Faces())
-                if (FaceMotion(face).Grow is var grow)
-                {
-                    grow.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1, Settle));
-                    grow.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1, Settle));
-                }
-        };
+        apps.MouseLeave += (_, _) => { foreach (var face in Faces()) Aim(face, 1); };
+        apps.Unloaded += (_, _) => { CompositionTarget.Rendering -= Frame; running = false; };
     }
 
     // An app icon's own moves, one group so they add up: the press shrink, the lift and magnification's growth.

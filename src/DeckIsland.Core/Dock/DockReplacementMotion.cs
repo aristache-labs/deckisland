@@ -16,13 +16,24 @@ public static class DockReplacementMotion
 
     /// <summary>An icon's scale with the pointer <paramref name="d"/> from its centre, <paramref name="unit"/> the pitch between
     /// buttons: Magnify right under it, about 1.33 one place away, 1 from two and a half on (and off the bar).</summary>
-    public static double Scale(double d, double unit)
+    public static double Scale(double d, double unit, int size = DefaultMagnifySize, int reach = DefaultMagnifyReach)
     {
-        double r = 2.5 * unit;
+        double r = (Math.Clamp(reach, MinMagnifyReach, MaxMagnifyReach) + 0.5) * unit;
         if (!(Math.Abs(d) < r)) return 1;
         double c = Math.Cos(Math.PI / 2 * (Math.Abs(d) / r));
-        return 1 + (Magnify - 1) * c * c;
+        return 1 + (Math.Clamp(size, MinMagnifySize, MaxMagnifySize) / 100.0 - 1) * c * c;
     }
+
+    public const int DefaultMagnifySize = 150, MinMagnifySize = 120, MaxMagnifySize = 200;
+    public const int DefaultMagnifyReach = 2, MinMagnifyReach = 1, MaxMagnifyReach = 4;
+
+    /// <summary>The spring the icons follow the pointer with: Snappy is Crest's; Smooth slower without a bounce; Bouncy overshoots.</summary>
+    public static (double Visual, double Bounce) MagnifySpring(DockMagnifyFeel feel) => feel switch
+    {
+        DockMagnifyFeel.Smooth => (0.36, 0),
+        DockMagnifyFeel.Bouncy => (0.32, 0.35),
+        _ => (0.24, 0.12),
+    };
 
     /// <summary>What Win+n does to its button: what a click with the same keys does; Alt opens the app's menu. Ctrl goes to the
     /// window after the one in front (a plain click without windows).</summary>
@@ -74,6 +85,37 @@ public static class DockReplacementMotion
         double from = window.T + v * (window.B - window.T), to = button.T + v * (button.B - button.T);
         return (left, right, from + (to - from) * slide);
     }
+
+    /// <summary>A spring's way from 0 to 1 after <paramref name="seconds"/>, set as Crest's springs are, by a visual duration and a
+    /// bounce (SwiftUI's spring(duration:bounce:)): with a bounce it passes 1 by about that much and comes back.</summary>
+    public static double Spring(double seconds, double visual, double bounce)
+    {
+        if (seconds <= 0) return 0;
+        double w = 2 * Math.PI / visual, z = 1 - bounce, t = seconds;
+        if (z >= 1) return 1 - Math.Exp(-w * t) * (1 + w * t);
+        double wd = w * Math.Sqrt(1 - z * z);
+        return 1 - Math.Exp(-z * w * t) * (Math.Cos(wd * t) + z * w / wd * Math.Sin(wd * t));
+    }
+
+    /// <summary>One frame of the same spring that keeps its speed when its target moves (Crest's icons following the pointer):
+    /// <paramref name="x"/> and <paramref name="v"/> move on by <paramref name="dt"/> seconds; true once at rest on the target.</summary>
+    public static bool SpringStep(ref double x, ref double v, double target, double dt, double visual, double bounce)
+    {
+        double w = 2 * Math.PI / visual, z = Math.Min(1, 1 - bounce);
+        // Steps of at most 4 ms keep the spring steady on a slow frame.
+        for (double left = Math.Min(dt, 0.1); left > 0; left -= 0.004)
+        {
+            double h = Math.Min(0.004, left);
+            v += (-w * w * (x - target) - 2 * z * w * v) * h;
+            x += v * h;
+        }
+        if (Math.Abs(x - target) > 0.001 || Math.Abs(v) > 0.01) return false;
+        x = target; v = 0;
+        return true;
+    }
+
+    /// <summary>How long a spring runs before it is put at rest: by then it is within a thousandth of its end.</summary>
+    public static TimeSpan SpringTime(double visual) => TimeSpan.FromSeconds(visual * 1.5);
 
     /// <summary>The copy's opacity: a minimize fades to 0.6 over its last 30 %.</summary>
     public static double GenieOpacity(double t) => t <= 0.7 ? 1 : 1 - 0.4 * Math.Clamp((t - 0.7) / 0.3, 0, 1);

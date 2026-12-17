@@ -27,7 +27,7 @@ internal sealed class DockBarPanel
     private readonly TranslateTransform _nudge = new();
     private (string Key, DockPanelAnchor Anchor)? _open;
     private FrameworkElement? _from;
-    // The press on the item it was open over closes it first (StaysOpen), before that item's click: the click must not open it again.
+    // A press on the item it was open over starts closing it (WatchOutside) before that item's click: the click must not open it again.
     private (string Key, DockPanelAnchor Anchor, DateTime At)? _justClosed;
     private static readonly TimeSpan ClickAfterClose = TimeSpan.FromMilliseconds(400);
 
@@ -36,6 +36,8 @@ internal sealed class DockBarPanel
     // of the panel) does not count; a press on the bar does, and its item's own click then opens or closes as usual.
     private readonly DispatcherTimer _outside = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(40) };
     private bool _wasDown;
+    // A press that opened (or switched to) the panel can be noticed by the watcher only after its click: it must not close what it opened.
+    private DateTime _shownAt;
     [StructLayout(LayoutKind.Sequential)] private struct Pt { public int X, Y; }
     [DllImport("user32")] private static extern short GetAsyncKeyState(int key);
     [DllImport("user32")] private static extern bool GetCursorPos(out Pt point);
@@ -48,7 +50,8 @@ internal sealed class DockBarPanel
         bool down = (GetAsyncKeyState(0x01) & 0x8000) != 0 || (GetAsyncKeyState(0x02) & 0x8000) != 0;
         bool pressed = down && !_wasDown;
         _wasDown = down;
-        if (!pressed || !_popup.IsOpen || PresentationSource.FromVisual(_surface) is null || !GetCursorPos(out var at)) return;
+        if (!pressed || !_popup.IsOpen || DateTime.UtcNow - _shownAt < TimeSpan.FromMilliseconds(150)
+            || PresentationSource.FromVisual(_surface) is null || !GetCursorPos(out var at)) return;
         var origin = _surface.PointToScreen(new Point(0, 0));
         var scale = PresentationSource.FromVisual(_surface)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
         double w = _surface.ActualWidth * scale, h = _surface.ActualHeight * scale;
@@ -81,7 +84,9 @@ internal sealed class DockBarPanel
         };
         _popup = new Popup
         {
-            Child = _surface, AllowsTransparency = true, StaysOpen = false, Placement = PlacementMode.Absolute, PopupAnimation = PopupAnimation.None,
+            // Not closed by WPF at a press outside (it would vanish at once): WatchOutside closes it with its spring instead, and a press
+            // on another item finds it still open, so the panel switches.
+            Child = _surface, AllowsTransparency = true, StaysOpen = true, Placement = PlacementMode.Absolute, PopupAnimation = PopupAnimation.None,
         };
         _outside.Tick += WatchOutside;
         _popup.Opened += (_, _) => { _wasDown = true; _outside.Start(); };
@@ -128,9 +133,14 @@ internal sealed class DockBarPanel
     {
         if (!_popup.IsOpen) return;
         if (DockReplacementBar.ReducedMotion) { _popup.IsOpen = false; return; }
-        var fade = new DoubleAnimation(0, DockReplacementPanels.Close);
+        // As Crest's close (springs.close, 0.32 s, almost no bounce): it fades and shrinks back toward the bar.
+        var time = new Duration(DockReplacementMotion.SpringTime(CloseVisual));
+        var spring = new DockReplacementBar.SpringEase(CloseVisual, CloseBounce);
+        var fade = new DoubleAnimation(0, time) { EasingFunction = spring };
         fade.Completed += (_, _) => { if (_surface.Opacity == 0) _popup.IsOpen = false; };
         _surface.BeginAnimation(UIElement.OpacityProperty, fade);
+        _grow.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.96, time) { EasingFunction = spring });
+        _grow.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.96, time) { EasingFunction = spring });
     }
 
     // The item's span along the bar, in the bar's DIPs.
@@ -155,6 +165,12 @@ internal sealed class DockBarPanel
         double left = Math.Round(DockReplacementPanels.Left(anchorX, anchor.W, w, screenW));
         double top = Math.Round(DockReplacementPanels.Top(_top, band + DockReplacementPanels.Gap, h, screenH));
 
+        // Where it was, for the glide to the new place when it is already open (Crest's morph).
+        var was = (X: _popup.HorizontalOffset, Y: _popup.VerticalOffset, W: _surface.ActualWidth, H: _surface.ActualHeight);
+        _popup.BeginAnimation(Popup.HorizontalOffsetProperty, null);
+        _popup.BeginAnimation(Popup.VerticalOffsetProperty, null);
+        _surface.BeginAnimation(FrameworkElement.WidthProperty, null);
+        _surface.BeginAnimation(FrameworkElement.HeightProperty, null);
         _surface.Width = w; _surface.Height = h;
         var scroller = new ScrollViewer
         {
@@ -176,23 +192,50 @@ internal sealed class DockBarPanel
         _popup.VerticalOffset = screenTop + top - _surface.Margin.Top;
         _popup.PlacementTarget = _bar;
         bool moving = _popup.IsOpen;
+        _shownAt = DateTime.UtcNow;
         _open = (key, anchor);
         _popup.IsOpen = true;
         if (animate) Animate(moving);
+        if (animate && moving && !DockReplacementBar.ReducedMotion && was.W > 0) Glide(was, w, h);
         if (focus) Focus(window);
     }
 
     // It grows from the bar's side and fades in; one already open swaps its content with a short fade.
+    private const double OpenVisual = 0.42, OpenBounce = 0.24, CloseVisual = 0.32, CloseBounce = 0.04, MorphVisual = 0.36, MorphBounce = 0.14;
+    // An open panel moved to another item (or another page) glides there and takes its new size, as Crest's morph (0.36 s, bounce 0.14).
+    private void Glide((double X, double Y, double W, double H) was, double w, double h)
+    {
+        var time = new Duration(DockReplacementMotion.SpringTime(MorphVisual));
+        var spring = new DockReplacementBar.SpringEase(MorphVisual, MorphBounce);
+        DoubleAnimation From(double from, double to) => new(from, to, time) { EasingFunction = spring };
+        _popup.BeginAnimation(Popup.HorizontalOffsetProperty, From(was.X, _popup.HorizontalOffset));
+        _popup.BeginAnimation(Popup.VerticalOffsetProperty, From(was.Y, _popup.VerticalOffset));
+        if (Math.Abs(was.W - w) > 0.5) _surface.BeginAnimation(FrameworkElement.WidthProperty, From(was.W, w));
+        if (Math.Abs(was.H - h) > 0.5) _surface.BeginAnimation(FrameworkElement.HeightProperty, From(was.H, h));
+    }
+
     private void Animate(bool moving)
     {
         if (DockReplacementBar.ReducedMotion) { _surface.BeginAnimation(UIElement.OpacityProperty, null); _surface.Opacity = 1; return; }
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         var time = new Duration(DockReplacementPanels.Open);
-        _surface.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(moving ? 0.6 : 0, 1, time) { EasingFunction = ease });
-        if (moving) return;
-        _grow.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.96, 1, time) { EasingFunction = ease });
-        _grow.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.96, 1, time) { EasingFunction = ease });
-        _nudge.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(_top ? -DockReplacementPanels.Nudge : DockReplacementPanels.Nudge, 0, time) { EasingFunction = ease });
+        // A switch from another panel springs in as Crest's morph (0.36 s, bounce 0.14); an opening fades in quickly.
+        _surface.BeginAnimation(UIElement.OpacityProperty, moving
+            ? new DoubleAnimation(0.6, 1, new Duration(DockReplacementMotion.SpringTime(MorphVisual))) { EasingFunction = new DockReplacementBar.SpringEase(MorphVisual, MorphBounce) }
+            : new DoubleAnimation(0, 1, time) { EasingFunction = ease });
+        if (moving)
+        {
+            // Caught while closing, it grows back to its size.
+            _grow.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1, time) { EasingFunction = ease });
+            _grow.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1, time) { EasingFunction = ease });
+            return;
+        }
+        // The growth springs, as Crest's springs.open (0.42 s, bounce 0.24); the fade stays short.
+        var spring = new DockReplacementBar.SpringEase(OpenVisual, OpenBounce);
+        var springTime = new Duration(DockReplacementMotion.SpringTime(OpenVisual));
+        _grow.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.96, 1, springTime) { EasingFunction = spring });
+        _grow.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.96, 1, springTime) { EasingFunction = spring });
+        _nudge.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(_top ? -DockReplacementPanels.Nudge : DockReplacementPanels.Nudge, 0, springTime) { EasingFunction = spring });
     }
 
     // The keyboard goes into the panel (Win+B, Enter on an item): its first control that takes it.

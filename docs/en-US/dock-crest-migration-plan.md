@@ -639,14 +639,14 @@ Version card faces, launch animation and motion fixes are implemented. Validatio
 
 - [x] Compare every taskbar shape. (Floating, Docked, Capsule and Tiles match Crest's; see the parity doc.)
 - [x] Compare every appearance mode. (Compared in code: corners, backgrounds, transparency, marks and Start icons match. Fixed: plain Glass now uses Refraction, Frost and Rim light, as Crest's. Different: Frames per second does nothing, the bar runs at 30 fps; the glass veil is fixed rather than worked out from the theme. See the parity doc.)
-- [x] Compare every settings section. (Compared in code; every Crest setting is there. Fixed: the Win+A and Win+N line on General, the clock's "Seconds" switch only for the digital clock, Height and Icon size in 2 px steps. Still missing: Crest's General warnings, Readings' and Song title's switches, the "needs" hints, the Downloads previews — see the parity doc.)
+- [x] Compare every settings section. (Compared in code; every Crest setting is there. Fixed: the Win+A and Win+N line on General, the clock's "Seconds" switch only for the digital clock, Height and Icon size in 2 px steps. Since added: Crest's General warnings, System load's and Song title's switches, the "needs" hints, the Downloads previews and each item's switches on Items, checked by you — see the parity doc.)
 - [x] Compare every widget variant. (Rendered from both apps; matching after the fixes in the parity doc.)
 - [x] Compare every panel. (Clock, Weather and Quick Settings; the panel takes the bar's colour. Differences in the parity doc.)
 - [x] Compare every context menu. (Gaps filled for title, to-do, Recycle Bin, hotspot and stopwatch Show laps; Add widget… and Rename checked by you; Move to folder stays a submenu at your request, where Crest opens a second menu — see the parity doc.)
 - [x] Compare animations. (Compared in code: magnification's curve, the auto-hide and preview waits, the folder hold and the genie's length match. Fixed: attention pulses three times, then stays lit; a pressed icon shrinks; with magnification off the icon lifts. Different: timed eases where Crest springs, for magnification, the slide, panels, genie and reorder. See the parity doc.)
 - [x] Compare item placement. (Zones, centring and the capsule row follow Crest; validated in Steps 3, 7 and 8.)
 - [x] Compare overflow behavior. (Compared in code: DockReplacementFit follows the fit.ts of Crest rule for rule. No differences found.)
-- [ ] Correct remaining visual discrepancies.
+- [ ] Correct remaining visual discrepancies. (Done one at a time and checked by you: the settings gaps above; the Now Playing panel that started over every second and the player volume at 0 for Apple Music; the bar's strip with Auto-hide; File Explorer windows from the bar. Springs as Crest's for panels (open, close, switch), the auto-hide slide, magnify, the genie's restore and reorder; magnify's size, reach and feel added at your request.)
 - [x] Verify accessibility and localization. (Checked in code: keyboard, names, high contrast, reduced motion and both languages. Fixed: Shift+F10 and the Menu key open an item menu; the glass tooltip is translated. A screen reader and long Chinese labels are not checked on screen.)
 
 ### Step 34 — Performance and reliability

@@ -32,6 +32,7 @@ internal static partial class DockAppWindows
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint window);
     [DllImport("user32.dll")] private static extern bool BringWindowToTop(nint window);
     [DllImport("user32.dll")] private static extern bool ShowWindow(nint window, int command);
+    [DllImport("user32.dll")] private static extern void SwitchToThisWindow(nint window, bool altTab);
     [DllImport("user32.dll")] private static extern bool PostMessage(nint window, uint message, nint wParam, nint lParam);
     [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint attach, uint to, bool on);
     [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
@@ -175,7 +176,10 @@ internal static partial class DockAppWindows
         switch (click.Kind)
         {
             case DockClickKind.Launch: Launch(app); break;
-            case DockClickKind.Minimize: ShowWindow((nint)click.Handle, SwMinimize); break;
+            case DockClickKind.Minimize:
+                // An app run as administrator refuses ShowWindow from DeckIsland; it still takes its own minimize command.
+                if (!ShowWindow((nint)click.Handle, SwMinimize) && !IsIconic((nint)click.Handle)) PostMessage((nint)click.Handle, WmSysCommand, ScMinimize, 0);
+                break;
             case DockClickKind.Focus: Focus((nint)click.Handle); break;
         }
     }
@@ -196,6 +200,8 @@ internal static partial class DockAppWindows
     public static void Focus(nint window)
     {
         if (IsIconic(window)) ShowWindow(window, SwRestore);
+        // An app run as administrator refuses ShowWindow from DeckIsland (access denied); the Alt+Tab switch still brings it back.
+        if (IsIconic(window)) { SwitchToThisWindow(window, true); return; }
         if (SetForegroundWindow(window)) return;
         // Windows refused: borrow the foreground thread's input state, as the taskbar may.
         uint foreground = GetWindowThreadProcessId(GetForegroundWindow(), out _), me = GetCurrentThreadId();
@@ -203,6 +209,9 @@ internal static partial class DockAppWindows
         BringWindowToTop(window); SetForegroundWindow(window);
         if (attached) AttachThreadInput(me, foreground, false);
     }
+
+    private const uint WmSysCommand = 0x0112;
+    private const nint ScMinimize = 0xF020;
 
     public static void Close(nint window) => PostMessage(window, WmClose, 0, 0);
 
