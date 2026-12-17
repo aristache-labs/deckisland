@@ -2,122 +2,156 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using DeckIsland.Core;
-using H = DeckIsland.Core.DockReplacementHardware;
 
 namespace DeckIsland;
 
-// The AI usage panel the taskbar widget opens over the bar: the island's usage page in the bar's panel, one column per enabled app with
-// its quotas (the used share, the time to reset, a bar) and the tokens and cost of today and the week.
+// The AI usage panel the taskbar widget opens over the bar: the island's usage page (UsagePanel.cs, its Default tier) in the bar's
+// panel, one column per enabled app, so the island can be hidden. Same rows, type sizes and colors: the plan chip, each quota's label,
+// share, countdown, track and pace line, and the tokens and cost of today and the week.
 internal sealed partial class DockReplacementBar
 {
-    private const double UsageColumn = 250, UsageHeight = 300;
+    // The island's Default tier, in DIPs.
+    private const double UsageColumnWidth = 270, UsageHeight = 244, UName = 15, UNumber = 20, ULabel = 12, UReset = 11, UFoot = 12, UPlan = 10.5,
+        UHead = 24, ULabelRow = 16, URowGap = 4, UTrack = 4, UQuotaGap = 10, UPad = 14, UForecast = 15;
 
-    public void ToggleUsage(FrameworkElement button)
+    public void ToggleUsage(FrameworkElement from)
     {
         var apps = Application.Current is App app ? app.DataSettings().EnabledApps : [];
         int columns = Math.Clamp(apps.Count, 1, 3);
         double chrome = 2 * DockReplacementPanels.Pad + 2;
-        Panel.Toggle("usage", button, (columns * UsageColumn + chrome, UsageHeight + chrome), () => UsageView(columns), focus: button.IsKeyboardFocused);
+        Panel.Toggle("usage", from, (columns * UsageColumnWidth + chrome, UsageHeight + chrome), () => UsageView(columns), focus: from.IsKeyboardFocused);
     }
 
     private FrameworkElement UsageView(int columns)
     {
         var grid = new Grid { Height = UsageHeight };
         if (Application.Current is not App { Deck: { } deck } app) return grid;
+        var look = PanelTheme.Main;
         var apps = app.DataSettings().EnabledApps.Take(columns).ToList();
         if (apps.Count == 0)
         {
-            grid.Children.Add(Small(Loc.T("未选择应用", "No apps selected"), 13, _ink));
+            grid.Children.Add(UI.Centered(Loc.T("未选择应用", "No apps selected"), 14, look.Secondary));
             return grid;
         }
         for (int i = 0; i < apps.Count; i++)
         {
             grid.ColumnDefinitions.Add(new ColumnDefinition());
-            var column = UsageColumnView(app, apps[i], DashboardUsage.Quota(apps[i], deck.Snapshots), i > 0);
+            var column = UsageColumnView(app, look, apps[i], DashboardUsage.Quota(apps[i], deck.Snapshots), i > 0);
             Grid.SetColumn(column, i);
             grid.Children.Add(column);
         }
         return grid;
     }
 
-    private FrameworkElement UsageColumnView(App app, AppEntry entry, ProviderSnapshot snapshot, bool separator)
+    private static FrameworkElement UsageColumnView(App app, PanelLook look, AppEntry entry, ProviderSnapshot snapshot, bool separator)
     {
-        var dock = new DockPanel { LastChildFill = false };
-        var head = Row(8);
-        head.Children.Add(Small(entry.Name, 15, _ink, FontWeights.Bold));
-        if (snapshot.Plan.Length > 0) head.Children.Add(UsageDim(Small(DeckIsland.UI.DisplayPlan(snapshot.Plan), 10.5, _ink)));
-        head.Margin = new Thickness(0, 0, 0, 10);
-        DockPanel.SetDock(head, Dock.Top);
-        dock.Children.Add(head);
+        var column = new Grid();
+        column.RowDefinitions.Add(new RowDefinition { Height = new GridLength(UHead) });
+        column.RowDefinitions.Add(new RowDefinition());
+        column.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        var footer = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
-        footer.Children.Add(new Border { Height = 1, Background = _ink, Opacity = 0.15, Margin = new Thickness(0, 0, 0, 6) });
-        footer.Children.Add(TotalLine(app, snapshot, Loc.T("今日", "Today"), 1));
-        footer.Children.Add(TotalLine(app, snapshot, Loc.T("七日", "Week"), 7));
-        DockPanel.SetDock(footer, Dock.Bottom);
-        dock.Children.Add(footer);
-
-        var quotas = new StackPanel();
-        foreach (var metric in QuotaRing.Choices(snapshot).Where(m => QuotaRing.Used(m, entry) is not null).Take(2))
-            quotas.Children.Add(UsageQuota(metric, QuotaRing.Used(metric, entry)!.Value));
-        dock.Children.Add(quotas);
-        if (snapshot.LastSeenAt is not null) quotas.Opacity = 0.5;
-        return new Border { Child = dock, Padding = new Thickness(separator ? 14 : 0, 0, 0, 0), Margin = new Thickness(separator ? 0 : 0, 0, 14, 0),
-            BorderBrush = _ink, BorderThickness = new Thickness(0) };
-    }
-
-    private FrameworkElement UsageQuota(UsageMetric metric, double used)
-    {
-        var ink = Level(H.OfShare(used));
-        var stack = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
-        stack.Children.Add(UsageDim(Small(metric.Kind == MetricKind.Text ? metric.Label : Loc.Label(metric.Label), 12, _ink)));
-        var figure = new Grid { Margin = new Thickness(0, 2, 0, 6) };
-        var number = Row(4);
-        number.Children.Add(Small($"{used:0.#}%", 24, ink, FontWeights.SemiBold));
-        number.Children.Add(UsageDim(Small(Loc.T("已用", "used"), 11, _ink)));
-        figure.Children.Add(number);
-        if (ResetIn(metric.ResetAt) is { Length: > 0 } reset)
+        var head = new StackPanel { Orientation = Orientation.Horizontal };
+        head.Children.Add(UI.Centered(entry.Name, UName, look.Primary, FontWeights.SemiBold));
+        if (snapshot.Plan.Length > 0)
         {
-            var right = UsageDim(Small(reset, 11, _ink));
-            right.HorizontalAlignment = HorizontalAlignment.Right; right.VerticalAlignment = VerticalAlignment.Bottom;
-            figure.Children.Add(right);
+            var chip = new Border
+            {
+                Child = UI.Centered(UI.DisplayPlan(snapshot.Plan), UPlan, look.Tertiary), BorderBrush = UI.Brush(look.Outline), BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(look.Corner(4)), Padding = new Thickness(4, 0, 4, 0), Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+            };
+            head.Children.Add(chip);
         }
-        stack.Children.Add(figure);
-        var track = new Grid { Height = 5 };
-        track.Children.Add(new Border { Background = _ink, Opacity = 0.2, CornerRadius = new CornerRadius(2.5) });
-        var fill = new Border { Background = ink, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(2.5) };
-        // Filled in proportion to the track's width once it is laid out.
-        track.SizeChanged += (_, e) => fill.Width = Math.Max(5, e.NewSize.Width * Math.Clamp(used, 0, 100) / 100);
-        track.Children.Add(fill);
-        stack.Children.Add(track);
-        return stack;
+        column.Children.Add(head);
+
+        var quotas = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
+        int slot = 0;
+        foreach (var metric in QuotaRing.Choices(snapshot).Where(m => QuotaRing.Used(m, entry) is not null).Take(2))
+        {
+            var block = UsageQuota(look, entry, metric, QuotaRing.Used(metric, entry)!.Value, slot++);
+            if (slot > 1) block.Margin = new Thickness(0, UQuotaGap, 0, 0);
+            quotas.Children.Add(block);
+        }
+        if (snapshot.LastSeenAt is not null) quotas.Opacity = UsageLastSeen.Dimmed;
+        Grid.SetRow(quotas, 1); column.Children.Add(quotas);
+
+        var footer = new StackPanel();
+        footer.Children.Add(new Border { Height = 1, Background = UI.Brush(look.Hairline), Margin = new Thickness(0, 8, 0, 7) });
+        footer.Children.Add(UsageTotal(app, look, snapshot, Loc.T("今日", "Today"), 1));
+        footer.Children.Add(UsageTotal(app, look, snapshot, Loc.T("七日", "Week"), 7));
+        Grid.SetRow(footer, 2); column.Children.Add(footer);
+
+        return new Border
+        {
+            Child = column, Padding = new Thickness(UPad, 2, UPad, 0), BorderThickness = new Thickness(separator ? 1 : 0, 0, 0, 0), BorderBrush = UI.Brush(look.Hairline),
+        };
     }
 
-    private FrameworkElement TotalLine(App app, ProviderSnapshot snapshot, string label, int days)
+    // QuotaBlock's rows: label, the share with its countdown at the right, the track, and the pace line.
+    private static Grid UsageQuota(PanelLook look, AppEntry entry, UsageMetric metric, double used, int slot)
+    {
+        used = Math.Clamp(used, 0, 100);
+        string color = look.QuotaColor(entry, used);
+        int level = AppPresets.Level(used);
+        var block = new Grid();
+        foreach (double height in new[] { ULabelRow, URowGap, Math.Ceiling(UNumber * 1.2), URowGap, UTrack, URowGap, UForecast })
+            block.RowDefinitions.Add(new RowDefinition { Height = new GridLength(height) });
+
+        string label = metric.Kind == MetricKind.Text ? metric.Label : UI.QuotaLabel(new Quota(metric.Label, 0, null, metric.Window));
+        var name = UI.Fixed(label, ULabel, ULabelRow, look.Secondary);
+        name.HorizontalAlignment = HorizontalAlignment.Left;
+        block.Children.Add(name);
+
+        var numbers = new Grid();
+        numbers.ColumnDefinitions.Add(new ColumnDefinition());
+        numbers.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetRow(numbers, 2);
+        var number = new TextBlock
+        {
+            FontFamily = UI.DisplayFont, LineHeight = Math.Ceiling(UNumber * 1.2), LineStackingStrategy = LineStackingStrategy.BlockLineHeight, Height = Math.Ceiling(UNumber * 1.2),
+            TextWrapping = TextWrapping.NoWrap, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        number.Inlines.Add(new System.Windows.Documents.Run(metric.ValueText) { FontSize = UNumber, FontWeight = FontWeights.SemiBold, Foreground = UI.Brush(level > 0 ? color : look.Primary) });
+        number.Inlines.Add(new System.Windows.Documents.Run(" " + metric.ValueSuffix) { FontSize = 11, FontFamily = UI.PanelFont, Foreground = UI.Brush(look.Tertiary) });
+        numbers.Children.Add(number);
+        if (UI.ShortReset(metric.ResetAt) is { Length: > 0 } reset)
+        {
+            var right = UI.Line(reset, UReset, look.Tertiary);
+            right.FontFamily = UI.PanelFont; right.VerticalAlignment = VerticalAlignment.Bottom; right.HorizontalAlignment = HorizontalAlignment.Right; right.Margin = new Thickness(6, 0, 0, 1);
+            Grid.SetColumn(right, 1); numbers.Children.Add(right);
+        }
+        block.Children.Add(numbers);
+
+        var track = new QuotaBar($"dock:{entry.InstanceId:N}:{slot}", used / 100, color, true);
+        Grid.SetRow(track, 4); block.Children.Add(track);
+
+        if (metric.Kind == MetricKind.Percent && metric.UsedPercent is { } share && metric.ResetAt is { } resetAt && QuotaPace.WindowOf(metric.Label) is { } window
+            && QuotaPace.Forecast(share, resetAt, window, DateTimeOffset.Now) is { } pace)
+        {
+            bool over = pace.LimitAt is not null;
+            string when = pace.LimitAt is { } at ? at.LocalDateTime.ToString("ddd HH:mm", Loc.Culture) : "";
+            var forecast = UI.Fixed(over ? Loc.T($"按此速度约在 {when} 达到上限", $"At this pace you reach the limit around {when}")
+                : Loc.T($"按此速度重置时约用 {Math.Min(100, pace.Projected):0}%", $"On pace for {Math.Min(100, pace.Projected):0}% at reset"),
+                UReset, UForecast, over ? look.WarningDefault : look.Tertiary);
+            forecast.HorizontalAlignment = HorizontalAlignment.Left; forecast.TextTrimming = TextTrimming.CharacterEllipsis;
+            Grid.SetRow(forecast, 6); block.Children.Add(forecast);
+        }
+        return block;
+    }
+
+    // TotalRow: the caption, the tokens, and the cost at the right.
+    private static Grid UsageTotal(App app, PanelLook look, ProviderSnapshot snapshot, string label, int days)
     {
         var start = DateTime.Now.Date.AddDays(1 - days);
         var entries = snapshot.Entries.Where(x => x.Time.LocalDateTime >= start).ToList();
-        var row = new Grid { Height = 20 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
+        var row = new Grid { Height = Math.Ceiling(UFoot * 1.5) };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Ceiling(UFoot * (Loc.IsEnglish ? 3.7 : 2.7))) });
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.Children.Add(UsageDim(Small(label, 11.5, _ink)));
-        var tokens = Small(snapshot.UsageAvailable ? DeckIsland.UI.Number(entries.Sum(x => x.Total)) : "—", 11.5, _ink);
-        Grid.SetColumn(tokens, 1);
-        var price = Small(snapshot.UsageAvailable ? DeckIsland.UI.Amount(app.Prices.Summarize(entries)) : "—", 11.5, _ink, FontWeights.SemiBold);
-        Grid.SetColumn(price, 2);
-        row.Children.Add(tokens); row.Children.Add(price);
+        var caption = UI.Centered(label, UFoot, look.Tertiary); caption.HorizontalAlignment = HorizontalAlignment.Left;
+        var tokens = UI.Centered(snapshot.UsageAvailable ? UI.Number(entries.Sum(x => x.Total)) : "—", UFoot, look.Secondary); tokens.HorizontalAlignment = HorizontalAlignment.Left;
+        var price = UI.Centered(snapshot.UsageAvailable ? UI.Amount(app.Prices.Summarize(entries)) : "—", UFoot, look.Primary, FontWeights.SemiBold); price.HorizontalAlignment = HorizontalAlignment.Right;
+        Grid.SetColumn(tokens, 1); Grid.SetColumn(price, 2);
+        row.Children.Add(caption); row.Children.Add(tokens); row.Children.Add(price);
         return row;
-    }
-
-    private static T UsageDim<T>(T element) where T : UIElement { element.Opacity = 0.6; return element; }
-
-    // "in 1h 50m", "in 6d 20h".
-    private static string ResetIn(DateTimeOffset? at)
-    {
-        if (at is not { } reset || reset <= DateTimeOffset.Now) return "";
-        var left = reset - DateTimeOffset.Now;
-        string text = left.TotalDays >= 1 ? $"{(int)left.TotalDays}d {left.Hours}h" : left.TotalHours >= 1 ? $"{(int)left.TotalHours}h {left.Minutes}m" : $"{Math.Max(1, left.Minutes)}m";
-        return Loc.T("", "in ") + text;
     }
 }
