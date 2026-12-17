@@ -243,6 +243,7 @@ internal sealed partial class DockReplacementBar
             case DockFaceKey key when Host.Media is { Current: { } track } media:
                 _ = media.CommandAsync(track.Id, key switch { DockFaceKey.Previous => MediaCommand.Previous, DockFaceKey.Next => MediaCommand.Next, _ => MediaCommand.PlayPause });
                 break;
+            case null when id == "title": ToggleNowPlaying(host); break;
         }
     }
 }

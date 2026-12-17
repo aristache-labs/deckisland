@@ -60,7 +60,7 @@ public partial class MainWindow
         bool widget = WidgetVisible(WidgetKind.Monitor) && IsVisible && !IsSuppressed && !DisplayPower.Off;
         var widgetDemand = ExpandedDemand.Cpu | ExpandedDemand.Gpu | ExpandedDemand.Memory | ExpandedDemand.Network;
         if (Settings.MonitorTemperatures) widgetDemand |= ExpandedDemand.Temperatures;
-        _app.PresentMonitor(this, page || widget, strip, power, heldStrip, widget ? widgetDemand : PageDemand());
+        _app.PresentMonitor(this, page || widget || DockMonitor is not null, strip, power || DockMonitor?.Power == true, heldStrip, (widget ? widgetDemand : PageDemand()) | (DockMonitor?.Demand ?? ExpandedDemand.None));
         // Neither took readings while hidden: they show the current ones, or dashes once the sampler has paused, never the
         // figures they showed last time.
         if (page && !_monitorShowing) _monitorView?.Update(_app.Monitor?.Latest ?? WaitingSnapshot, motion: false);

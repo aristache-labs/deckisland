@@ -106,9 +106,9 @@ internal sealed class DockBarPanel
     {
         if (Window.GetWindow(_bar) is not { } window) return;
         _from = from;
-        // The AI usage panel is solid; the others keep the bar's slight see-through.
+        // The AI usage and Now Playing panels are solid; the others keep the bar's slight see-through.
         if (!_highContrast && _surface.Background is SolidColorBrush tint)
-            _surface.Background = new SolidColorBrush(Color.FromArgb(key == "usage" ? (byte)0xFF : (byte)0xF2, tint.Color.R, tint.Color.G, tint.Color.B));
+            _surface.Background = new SolidColorBrush(Color.FromArgb(key is "usage" or "nowplaying" or "hardware" ? (byte)0xFF : (byte)0xF2, tint.Color.R, tint.Color.G, tint.Color.B));
         var (_, bounds, _, scale) = WindowsHost.WindowScreen(window);
         // The screen and the bar in DIPs on the screen.
         double screenLeft = bounds.Left / scale, screenTop = bounds.Top / scale, screenW = bounds.Width / scale, screenH = bounds.Height / scale;
