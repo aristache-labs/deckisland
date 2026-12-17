@@ -174,13 +174,19 @@ internal static partial class DockAppWindows
     {
         switch (click.Kind)
         {
-            case DockClickKind.Launch: Launch(app.Launch); break;
+            case DockClickKind.Launch: Launch(app); break;
             case DockClickKind.Minimize: ShowWindow((nint)click.Handle, SwMinimize); break;
             case DockClickKind.Focus: Focus((nint)click.Handle); break;
         }
     }
 
     // Starts the app (a shortcut, an exe or a shell path); false when Windows could not.
+    // A new window of the app. File Explorer's pin (a shell link) and its app ID only bring up an open window, so it is started as
+    // explorer.exe, which always opens a new one.
+    public static bool Launch(DockApp app) =>
+        Launch(app.Key.EndsWith(@"\explorer.exe", StringComparison.OrdinalIgnoreCase) || app.Launch.EndsWith("Microsoft.Windows.Explorer", StringComparison.OrdinalIgnoreCase)
+            ? "explorer.exe" : app.Launch);
+
     public static bool Launch(string path)
     {
         try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose(); return true; }

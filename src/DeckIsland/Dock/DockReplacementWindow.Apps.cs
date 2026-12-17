@@ -138,7 +138,7 @@ internal sealed partial class DockReplacementWindow
         {
             switch (Settings.MiddleClick)
             {
-                case DockMiddleClick.NewInstance: ExpectWindow(app); DockAppWindows.Launch(app.Launch); break;
+                case DockMiddleClick.NewInstance: ExpectWindow(app); DockAppWindows.Launch(app); break;
                 case DockMiddleClick.Close: foreach (var w in app.Windows) DockAppWindows.Close((nint)w.Handle); break;
             }
         };
@@ -273,7 +273,7 @@ internal sealed partial class DockReplacementWindow
         }
         // The app's jump list first, its groups under their headings, as Crest's and Windows' menus; then the app's name starts a new instance.
         if (!folder) JumpRows(menu, app);
-        Add(app.Name, () => DockAppWindows.Launch(app.Launch));
+        Add(app.Name, () => DockAppWindows.Launch(app));
         if (PinPath(app) is { } path)
             Add(Loc.T("移到文件夹…", "Move to folder …"), () =>
             {
@@ -435,7 +435,7 @@ internal sealed partial class DockReplacementWindow
                 {
                     case DockKeyAction.Click when button is not null: button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); break;
                     case DockKeyAction.Click: DockAppWindows.Act(app!, DockApps.Click(app!, foreground)); break;
-                    case DockKeyAction.NewInstance: DockAppWindows.Launch(app!.Launch); break;
+                    case DockKeyAction.NewInstance: DockAppWindows.Launch(app!); break;
                     case DockKeyAction.NewInstanceAdmin: LaunchAsAdministrator(app!.Launch); break;
                     case DockKeyAction.Activate: DockAppWindows.Focus((nint)window); break;
                     case DockKeyAction.Menu: TakeKeyboard(); OpenAppMenu(app!, (FrameworkElement?)button ?? bar); break;
