@@ -36,12 +36,10 @@ internal sealed partial class DockReplacementBar
     }
 
     /// <summary>The login's profile, or the repository the Overview counts; without a login, nothing (its settings hold the field).</summary>
-    public bool GithubClick()
+    public bool GithubClick(FrameworkElement element)
     {
-        string user = _settings.GithubUser;
-        if (!G.ValidUser(user)) return false;
-        string path = Variant("github") == "overview" && _settings.GithubRepo.Length > 0 ? _settings.GithubRepo : user;
-        WindowsButtons.Open($"https://github.com/{path}");
+        if (!G.ValidUser(_settings.GithubUser)) return false;
+        ToggleGithub(element);
         return true;
     }
 }

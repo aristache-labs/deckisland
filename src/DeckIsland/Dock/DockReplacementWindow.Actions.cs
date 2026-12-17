@@ -38,7 +38,7 @@ internal sealed partial class DockReplacementWindow
             else if (id == "unread") { HoldBriefly(); bar.UnreadClick(); }
             else if (id == "currency") bar.CurrencyClick();
             else if (DockReplacementTools.PageOf(id) is { } page) _app.Deck.TogglePageFromDock(page);
-            else if (id == "github") { if (!bar.GithubClick()) _app.OpenSettingsPage(SettingsWindow.DockWidgetsPage); }
+            else if (id == "github") { if (!bar.GithubClick(element)) _app.OpenSettingsPage(SettingsWindow.DockWidgetsPage); }
             else if (id == "wallpaper") bar.WallpaperClick();
             else if (id == "downloads") DockReplacementBar.OpenDownloads();
             else if (id == "keepawake") bar.SetAwake(!DeckIsland.Native.QuickSystem.KeepingAwake);

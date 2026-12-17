@@ -18,6 +18,9 @@ internal static class DockGithub
     /// <summary>What went wrong the last time, for the widget's label: not found, rate limited, offline.</summary>
     internal static string? Error { get; private set; }
     internal static event Action? Changed;
+
+    /// <summary>Forgets what was read, so the next Ensure reads it again (the panel's refresh button).</summary>
+    internal static void Invalidate() { Calendar = null; Overview = null; }
     private static bool _reading;
 
     /// <summary>Reads again what is older than its interval, or was read for another login or repository.</summary>
