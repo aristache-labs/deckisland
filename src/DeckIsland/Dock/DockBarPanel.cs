@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -5,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
+using System.Windows.Threading;
 using DeckIsland.Core;
 using DeckIsland.Native;
 
@@ -29,6 +31,35 @@ internal sealed class DockBarPanel
     private (string Key, DockPanelAnchor Anchor, DateTime At)? _justClosed;
     private static readonly TimeSpan ClickAfterClose = TimeSpan.FromMilliseconds(400);
 
+    // StaysOpen lets go of the mouse when something inside the panel captures it (the player's bars, its menu), and a click elsewhere then
+    // no longer closes it: while it is open a press outside it is watched for here. A press on one of this app's other windows (a menu
+    // of the panel) does not count; a press on the bar does, and its item's own click then opens or closes as usual.
+    private readonly DispatcherTimer _outside = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(40) };
+    private bool _wasDown;
+    [StructLayout(LayoutKind.Sequential)] private struct Pt { public int X, Y; }
+    [DllImport("user32")] private static extern short GetAsyncKeyState(int key);
+    [DllImport("user32")] private static extern bool GetCursorPos(out Pt point);
+    [DllImport("user32")] private static extern nint WindowFromPoint(Pt point);
+    [DllImport("user32")] private static extern nint GetAncestor(nint window, uint flags);
+    [DllImport("user32")] private static extern uint GetWindowThreadProcessId(nint window, out uint process);
+
+    private void WatchOutside(object? sender, EventArgs e)
+    {
+        bool down = (GetAsyncKeyState(0x01) & 0x8000) != 0 || (GetAsyncKeyState(0x02) & 0x8000) != 0;
+        bool pressed = down && !_wasDown;
+        _wasDown = down;
+        if (!pressed || !_popup.IsOpen || PresentationSource.FromVisual(_surface) is null || !GetCursorPos(out var at)) return;
+        var origin = _surface.PointToScreen(new Point(0, 0));
+        var scale = PresentationSource.FromVisual(_surface)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
+        double w = _surface.ActualWidth * scale, h = _surface.ActualHeight * scale;
+        if (at.X >= origin.X && at.X < origin.X + w && at.Y >= origin.Y && at.Y < origin.Y + h) return;
+        var under = GetAncestor(WindowFromPoint(at), 2);
+        GetWindowThreadProcessId(under, out uint process);
+        var bar = Window.GetWindow(_bar) is { } window ? new System.Windows.Interop.WindowInteropHelper(window).Handle : 0;
+        if (process == Environment.ProcessId && under != bar) return;
+        Close();
+    }
+
     public bool IsOpen => _popup.IsOpen;
     public event Action? Closed;
 
@@ -52,8 +83,11 @@ internal sealed class DockBarPanel
         {
             Child = _surface, AllowsTransparency = true, StaysOpen = false, Placement = PlacementMode.Absolute, PopupAnimation = PopupAnimation.None,
         };
+        _outside.Tick += WatchOutside;
+        _popup.Opened += (_, _) => { _wasDown = true; _outside.Start(); };
         _popup.Closed += (_, _) =>
         {
+            _outside.Stop();
             if (_open is { } was) _justClosed = (was.Key, was.Anchor, DateTime.UtcNow);
             _open = null;
             Closed?.Invoke();
@@ -68,12 +102,13 @@ internal sealed class DockBarPanel
     }
 
     /// <summary>Opens <paramref name="content"/> (<paramref name="size"/>: what it wants, DIPs) over <paramref name="from"/>; a second click there closes it.</summary>
-    public void Toggle(string key, FrameworkElement from, (double W, double H) size, Func<FrameworkElement> content, bool focus = false)
+    /// <param name="underlay">Drawn behind the content over the whole surface, clipped to its rounded outline (the music card's cover colours).</param>
+    public void Toggle(string key, FrameworkElement from, (double W, double H) size, Func<FrameworkElement> content, bool focus = false, FrameworkElement? underlay = null)
     {
         var anchor = Anchor(from);
         if (DockReplacementPanels.Closes(_open, key, anchor)) { Close(); return; }
         if (_justClosed is { } c && DateTime.UtcNow - c.At < ClickAfterClose && DockReplacementPanels.Closes((c.Key, c.Anchor), key, anchor)) { _justClosed = null; return; }
-        Show(key, from, anchor, size, content(), focus);
+        Show(key, from, anchor, size, content(), focus, underlay: underlay);
     }
 
     /// <summary>The open panel shows <paramref name="content"/> at <paramref name="size"/> instead, over the same item (a Quick Settings page).</summary>
@@ -102,7 +137,7 @@ internal sealed class DockBarPanel
     private DockPanelAnchor Anchor(FrameworkElement from) =>
         from.IsLoaded ? new(from.TranslatePoint(new Point(0, 0), _bar).X, from.ActualWidth) : new(0, 0);
 
-    private void Show(string key, FrameworkElement from, DockPanelAnchor anchor, (double W, double H) want, FrameworkElement content, bool focus, bool animate = true)
+    private void Show(string key, FrameworkElement from, DockPanelAnchor anchor, (double W, double H) want, FrameworkElement content, bool focus, bool animate = true, FrameworkElement? underlay = null)
     {
         if (Window.GetWindow(_bar) is not { } window) return;
         _from = from;
@@ -121,11 +156,21 @@ internal sealed class DockBarPanel
         double top = Math.Round(DockReplacementPanels.Top(_top, band + DockReplacementPanels.Gap, h, screenH));
 
         _surface.Width = w; _surface.Height = h;
-        _surface.Child = new ScrollViewer
+        var scroller = new ScrollViewer
         {
             Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Focusable = false,
         };
+        if (underlay is null) _surface.Child = scroller;
+        else
+        {
+            // Out to the border's inside edge, past the padding, and cut to the surface's rounded corners.
+            double inset = _surface.BorderThickness.Left, radius = Math.Max(0, DockReplacementPanels.Radius - inset);
+            underlay.Margin = new Thickness(-_surface.Padding.Left, -_surface.Padding.Top, -_surface.Padding.Right, -_surface.Padding.Bottom);
+            underlay.Clip = new RectangleGeometry(new Rect(0, 0, w - 2 * inset, h - 2 * inset), radius, radius);
+            underlay.IsHitTestVisible = false;
+            _surface.Child = new Grid { Children = { underlay, scroller } };
+        }
         // Absolute placement is in screen DIPs; less the shadow's margin.
         _popup.HorizontalOffset = screenLeft + left - _surface.Margin.Left;
         _popup.VerticalOffset = screenTop + top - _surface.Margin.Top;
