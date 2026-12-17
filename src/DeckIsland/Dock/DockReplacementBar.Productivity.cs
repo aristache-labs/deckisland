@@ -49,7 +49,7 @@ internal sealed partial class DockReplacementBar
         return item;
     }
 
-    private (FrameworkElement Icon, Action<int?, bool> Set) Picture(double size) => DockWindow.StaticWeatherPicture(size * K);
+    private (FrameworkElement Icon, Action<int?, bool> Set) Picture(double size) => DockShared.StaticWeatherPicture(size * K);
     private string Deg(double? t) => t is { } x ? DockReplacementWeather.Temp(x, Host.Settings.Weather.Temperature) : "–";
 
     private (FrameworkElement?, string?) WeatherFace(string v)

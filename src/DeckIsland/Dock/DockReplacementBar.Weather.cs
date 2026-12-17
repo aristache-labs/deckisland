@@ -19,7 +19,7 @@ internal sealed partial class DockReplacementBar
     private FrameworkElement WeatherItem()
     {
         if (WeatherVersion() is { } version) return version;
-        var (icon, setIcon) = DockWindow.StaticWeatherPicture(20 * _widgetFactor);
+        var (icon, setIcon) = DockShared.StaticWeatherPicture(20 * _widgetFactor);
         var temp = Text("–", 14 * _widgetFactor);
         temp.FontWeight = FontWeights.SemiBold;
         temp.Typography.NumeralAlignment = FontNumeralAlignment.Tabular;
@@ -102,7 +102,7 @@ internal sealed partial class DockReplacementBar
         for (int i = 0; i < hours.Count; i++)
         {
             var h = hours[i];
-            var (icon, setIcon) = DockWindow.StaticWeatherPicture(18);
+            var (icon, setIcon) = DockShared.StaticWeatherPicture(18);
             setIcon(h.Code, h.Daylight);
             icon.Margin = new Thickness(0, 4, 0, 4);
             var label = QuickText(DockReplacementWeather.HourLabel(h.Time, i == 0, CultureInfo.CurrentCulture, Loc.T), 10.5, opacity: 0.5);

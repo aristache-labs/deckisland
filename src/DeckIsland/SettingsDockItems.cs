@@ -222,7 +222,7 @@ public sealed partial class SettingsWindow
         {
             Row(Loc.T("以前的 Dock 配置", "Previous Dock configuration"), ActionButton(Loc.T("导入", "Import"),
                 () => DockEdit(settings => DockReplacementImport.Import(settings, _app.DockSettings), rebuild: true)),
-                DockCaption(Loc.T("导入固定应用和布局；旧 Dock 保留原配置。", "Imports pins and layouts. The current Dock keeps its own configuration."))),
+                DockCaption(Loc.T("从之前的 Dock 导入固定应用和布局。", "Imports pins and layouts from the previous Dock."))),
         };
         if (d.ImportedProfiles.Count > 0)
         {

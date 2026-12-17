@@ -80,7 +80,7 @@ internal sealed class DockReplacementSearchPanel : Window
 
     private async Task LoadApps()
     {
-        _apps = await DockSearch.StartApps();
+        _apps = await DockShared.StartApps();
         if (IsLoaded && _box.Text.Trim().Length > 0) Fill();
     }
 

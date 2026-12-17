@@ -117,12 +117,12 @@ internal sealed partial class DockReplacementBar
         var button = ButtonOf(element)!;
         button.Tag = TrayMark;
         button.ToolTip = string.IsNullOrWhiteSpace(info.Tip) ? null : info.Tip;
-        uint DoubleClick() => DockWindow.GetDoubleClickTime();
+        uint DoubleClick() => DockShared.GetDoubleClickTime();
         void Send(MouseButton which)
         {
-            DockWindow.Place(icon, button);
-            icon.IconMouseDown(which, DockWindow.CursorParam(), (int)DoubleClick());
-            icon.IconMouseUp(which, DockWindow.CursorParam(), (int)DoubleClick());
+            DockShared.Place(icon, button);
+            icon.IconMouseDown(which, DockShared.CursorParam(), (int)DoubleClick());
+            icon.IconMouseUp(which, DockShared.CursorParam(), (int)DoubleClick());
             // A left click opens the app's window or flyout: the panel makes way. A right click's menu opens over it.
             if (inPanel && which == MouseButton.Left) Panel.Close();
         }
@@ -149,10 +149,10 @@ internal sealed partial class DockReplacementBar
         button.Click += (_, _) => Send(MouseButton.Left);
         var rest = new DispatcherTimer { Interval = TrayRest };
         bool told = false;
-        rest.Tick += (_, _) => { rest.Stop(); DockWindow.Place(icon, button); icon.IconMouseEnter(DockWindow.CursorParam()); told = true; };
+        rest.Tick += (_, _) => { rest.Stop(); DockShared.Place(icon, button); icon.IconMouseEnter(DockShared.CursorParam()); told = true; };
         button.MouseEnter += (_, _) => rest.Start();
-        button.MouseMove += (_, _) => { if (told) icon.IconMouseMove(DockWindow.CursorParam()); };
-        button.MouseLeave += (_, _) => { rest.Stop(); if (told) icon.IconMouseLeave(DockWindow.CursorParam()); told = false; };
+        button.MouseMove += (_, _) => { if (told) icon.IconMouseMove(DockShared.CursorParam()); };
+        button.MouseLeave += (_, _) => { rest.Stop(); if (told) icon.IconMouseLeave(DockShared.CursorParam()); told = false; };
         return element;
     }
 

@@ -3,15 +3,13 @@ using DeckIsland.Native;
 
 namespace DeckIsland;
 
-// The replacement Dock run for real (Step 9): with the Dock on and Settings → Dock → General's "Use the new Dock" on, one
-// DockReplacementWindow per wanted screen takes the Windows taskbar's place. DockTaskbar hides that taskbar, records how it was,
+// The Dock's bars: with the Dock on, one DockReplacementWindow per wanted screen takes the Windows taskbar's place. DockTaskbar hides that taskbar, records how it was,
 // and gives it back when the Dock stops, DeckIsland exits, or (through its watchdog) DeckIsland is killed.
 public partial class App
 {
     private readonly List<DockReplacementWindow> _liveDocks = [];
     private DockBarKeys? _liveDockKeys;
     private bool _liveDockWired;
-    private bool _liveDockWas;
 
     // The screens with a live bar: a window on a screen without one shows on the main bar (DockReplacementApps.Shows).
     internal IReadOnlyCollection<nint> LiveDockMonitors => _liveDocks.Select(d => (nint)d.Monitor).ToList();
@@ -21,7 +19,6 @@ public partial class App
         if (!_liveDockWired)
         {
             _liveDockWired = true;
-            _liveDockWas = DockReplacement.Settings.Live;
             DockReplacement.Changed += LiveDockSettingsChanged;
         }
         if (_liveDocks.Count > 0) return;
@@ -41,12 +38,10 @@ public partial class App
         ApplyDockStatus();
     }
 
-    // Switching "Use the new Dock" swaps the Docks; any other change redraws the bars where they are.
+    // A change of the Dock's settings redraws the bars where they are.
     private void LiveDockSettingsChanged()
     {
         if (Exiting) return;
-        bool live = DockReplacement.Settings.Live;
-        if (live != _liveDockWas) { _liveDockWas = live; ApplyDock(); return; }
         if (_liveDocks.Count == 0) return;
         SyncLiveDocks();
         SyncLiveDockKeys();
@@ -72,10 +67,10 @@ public partial class App
         dock?.BarKey(key);
     }
 
-    // One bar per wanted screen, as App.SyncDocks for the legacy Dock.
+    // One bar per wanted screen.
     internal void SyncLiveDocks()
     {
-        if (!Settings.DockEnabled || !DockReplacement.Settings.Live) return;
+        if (!Settings.DockEnabled) return;
         var displays = Native.Displays.Current();
         var wanted = DockReplacement.Settings.Displays == DockDisplays.All ? displays : displays.Where(d => d.Primary).Take(1).ToList();
         // No screen reported (mid-change): keep the bars there are rather than close them all with nothing to bring them back.

@@ -192,7 +192,7 @@ internal sealed partial class DockReplacementBar
         var row = Row(4 * K);
         row.Width = 56 * K;
         if (WeatherReadingNow is not { } r) { row.Children.Add(MediaGlyph("", 15 * K, 0.35)); return row; }
-        var (icon, setIcon) = DockWindow.StaticWeatherPicture(18 * K);
+        var (icon, setIcon) = DockShared.StaticWeatherPicture(18 * K);
         setIcon(r.Code, r.Daylight);
         row.Children.Add(icon);
         row.Children.Add(Line(DockReplacementWeather.Temp(r.Temperature, Host.Settings.Weather.Temperature), 13, 1, FontWeights.SemiBold));

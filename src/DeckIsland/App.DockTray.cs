@@ -15,9 +15,8 @@ public partial class App
     // Null while no Tray widget is on the dock, or when the tray host could not start.
     internal NotificationArea? DockTray => _dockTray is { IsFailed: false } tray ? tray : null;
 
-    // The legacy Dock's Tray widget, or a live bar of the new Dock with the notification area in a zone (Step 19).
-    private bool DockWantsTray => (_docks.Count > 0 && DockSettings.Widgets.Any(w => w.Kind == DockWidgetKind.Tray))
-        || (_liveDocks.Count > 0 && DockReplacement.Settings.Zones is var z && z.Left.Concat(z.Center).Concat(z.Right).Contains("tray"));
+    // A bar with the notification area in a zone (Step 19).
+    private bool DockWantsTray => (_liveDocks.Count > 0 && DockReplacement.Settings.Zones is var z && z.Left.Concat(z.Center).Concat(z.Right).Contains("tray"));
 
     /// <summary>The tray's icons came, went or changed (a picture, a tip): the new Dock's bars draw their tray again.</summary>
     internal event Action? DockTrayChanged;
@@ -79,10 +78,13 @@ public partial class App
 
     private void StartTaskband()
     {
-        if (_taskband is not null || _liveDocks.Count == 0) return;
+        if (_liveDocks.Count == 0) return;
+        if (_taskband is not null) { StartExplorerOps(); return; }
         try
         {
-            _taskbandService = new ManagedShell.WindowsTasks.TasksService();
+            // ManagedShell's task service registers its dependency properties when made, so a second one in the same run throws:
+            // the one made first is kept for the whole run and taken up again.
+            _taskbandService ??= new ManagedShell.WindowsTasks.TasksService();
             _taskband = new ManagedShell.WindowsTasks.Tasks(_taskbandService);
             _taskband.Initialize(false);
             // The first Shell_TrayWnd's TaskbandHWND must name the task service's hook window, which handles ITaskbarList3's
@@ -99,7 +101,7 @@ public partial class App
             foreach (var w in TaskbandWindows()) w.PropertyChanged += DecorChanged;
             StartExplorerOps();
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or COMException)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception or COMException)
         {
             // Without it the bars simply show no progress.
             _recordCrash?.Invoke(ex);
@@ -131,8 +133,9 @@ public partial class App
     private void StopTaskband()
     {
         StopExplorerOps();
-        _taskband?.Dispose(); _taskband = null;
-        _taskbandService?.Dispose(); _taskbandService = null;
+        // ManagedShell's task list cannot be made twice in a run (StartTaskband), so it is kept until DeckIsland exits.
+        if (!Exiting) return;
+        _taskband?.Dispose(); _taskband = null; _taskbandService = null;
     }
 
     /// <summary>Each window's progress and overlay, by handle, with the overlays' pictures.</summary>

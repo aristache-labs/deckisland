@@ -91,7 +91,7 @@ internal sealed partial class DockReplacementWindow : Window
     private DockBarTray? Tray()
     {
         if (_app.DockTray is not { } tray) return null;
-        var icons = DockWindow.VisibleTrayIcons(tray.AllIcons.OfType<ManagedShell.WindowsTray.NotifyIcon>())
+        var icons = DockShared.VisibleTrayIcons(tray.AllIcons.OfType<ManagedShell.WindowsTray.NotifyIcon>())
             .Where(i => !DockReplacementTray.WindowsOwn(i.GUID))
             .Select(i => (new DockTrayIcon(DockReplacementTray.Id(i.GUID, i.Path, i.UID), i.GUID != Guid.Empty ? "g:" + i.GUID : $"w:{i.HWnd}:{i.UID}", i.Title ?? ""), i))
             .ToList();

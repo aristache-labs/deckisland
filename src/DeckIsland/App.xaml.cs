@@ -622,12 +622,12 @@ public partial class App : Application
         bool Page(ExpandedDemand what) => page && (pageDemand & what) != 0;
         // The cpu, memory and network are read for what an open page shows and for a collapsed row; with a row, all as before.
         bool stripActive = _stripMonitor.Count > 0 || _heldStrip.Count > 0;
-        bool dockTemperatures = DockShows(DockWidgetKind.Temperature) || BarWants("temps");
+        bool dockTemperatures = BarWants("temps");
         // The new Dock's Hardware widget reads CPU, memory, the graphics adapter and the network (its versions draw them).
         bool barReadings = BarWants("readings");
-        Monitor?.SetReads(stripActive || Page(ExpandedDemand.Cpu) || DockShows(DockWidgetKind.Cpu) || dockTemperatures || barReadings,
-            stripActive || Page(ExpandedDemand.Memory) || DockShows(DockWidgetKind.Memory) || barReadings,
-            stripActive || Page(ExpandedDemand.Network) || DockShows(DockWidgetKind.Network) || barReadings);
+        Monitor?.SetReads(stripActive || Page(ExpandedDemand.Cpu) || dockTemperatures || barReadings,
+            stripActive || Page(ExpandedDemand.Memory) || barReadings,
+            stripActive || Page(ExpandedDemand.Network) || barReadings);
         Monitor?.SetExtras(Page(ExpandedDemand.Temperatures) || Heat(CompactMonitorItems.Cpu, held) || Heat(CompactMonitorItems.Gpu, held) || dockTemperatures,
             Page(ExpandedDemand.Storage) || stripDrives || BarWants("disk"),
             Page(ExpandedDemand.Storage) && Page(ExpandedDemand.Temperatures) || Heat(CompactMonitorItems.Storage, shown),

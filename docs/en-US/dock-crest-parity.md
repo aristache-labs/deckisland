@@ -115,7 +115,7 @@ Run `dotnet run --project src/DeckIsland/DeckIsland.csproj -c Release -- --previ
 
 The appearance controls exercise Island and Theme surfaces, transparency, standard Glass, Liquid Glass +, app marks and Start icons. Use Light backdrop and High contrast to compare readability and the opaque fallback. The glass prototype samples a generated test scene in the preview. Integrating capture of the live Windows desktop and measuring its performance belong to the native taskbar checkpoints.
 
-Open **Settings → Dock** in the left navigation for the replacement's five pages: General (which holds the Turn on the dock switch), Items, Widgets, Apps & windows and Appearance. Current Dock settings remains available during the migration. The existing switch still controls the current Dock. Replacement settings save to `dock-replacement.json`. To test the same editor with separate files, run `dotnet run --project src/DeckIsland/DeckIsland.csproj -c Release -- --preview-dock-settings "<test directory>"`. The standalone editor loads `dock.json` only when you choose Import. Apply an imported layout from Items and use Appearance to check it. Window behavior settings are saved for later implementation checkpoints.
+Open **Settings → Dock** in the left navigation for the replacement's five pages: General (which holds the Turn on the dock switch), Items, Widgets, Apps & windows and Appearance. (Step 35: the previous Dock and its settings are removed.) Current Dock settings remained available during the migration. The existing switch still controls the current Dock. Replacement settings save to `dock-replacement.json`. To test the same editor with separate files, run `dotnet run --project src/DeckIsland/DeckIsland.csproj -c Release -- --preview-dock-settings "<test directory>"`. The standalone editor loads `dock.json` only when you choose Import. Apply an imported layout from Items and use Appearance to check it. Window behavior settings are saved for later implementation checkpoints.
 
 ### Migration checklist
 
@@ -135,7 +135,7 @@ Native Crest shell takeover, physical multi-monitor behavior, live provider inte
 
 ## Running the new Dock (Step 9)
 
-Settings → Dock → General → **Use the new Dock (in development)** runs the replacement bar instead of the legacy Dock while **Turn on the dock** is on. Only one of them holds the Windows taskbar at a time. The bar reserves its strip (maximized windows stop above it) when the shape is Docked or **Keep room for the bar** is on, never with Auto-hide. The Windows taskbar comes back when the Dock is turned off, when DeckIsland exits or is killed (watchdog), and with Ctrl+Alt+Shift+Q. Dragging an item on the bar saves it, and an open Settings → Dock → Items follows. Apps, tray, panels and auto-hide arrive in Steps 10–21; glass on the live bar samples a sample scene, not the real desktop, until live capture lands.
+(Until Step 35) Settings → Dock → General → **Use the new Dock (in development)** ran the replacement bar instead of the legacy Dock while **Turn on the dock** was on; since Step 35 **Turn on the dock** runs it alone. Only one of them holds the Windows taskbar at a time. The bar reserves its strip (maximized windows stop above it) when the shape is Docked or **Keep room for the bar** is on, never with Auto-hide. The Windows taskbar comes back when the Dock is turned off, when DeckIsland exits or is killed (watchdog), and with Ctrl+Alt+Shift+Q. Dragging an item on the bar saves it, and an open Settings → Dock → Items follows. Apps, tray, panels and auto-hide arrive in Steps 10–21; glass on the live bar samples a sample scene, not the real desktop, until live capture lands.
 
 ## Auto-hide (Step 10)
 
@@ -395,3 +395,10 @@ Limits:
 - **Motion:** a flip-clock card turns down when its digit changes; the Now Playing play key springs as it swaps. Both stay still with Windows' animations off.
 - Left out at the user's request: Discord, LeetCode today, Script parts, Crypto, Revenue and Cloudflare, and Temperatures' Fans version (Temperatures now has one look).
 - Cards matched to Crest's Widgets page: Timer (orange 18:44, or its ring), Stopwatch (12:34 with two laps), Disk (C: 214 GB, D: 140 GB low in red, E: 31 GB, each as wide as "888 MB"), Keep awake (1:05 left) and the Search box.
+
+## Step 35: The previous Dock removed
+
+- **Turn on the dock** now runs this Dock; the "Use the new Dock" switch and the "Current Dock settings" pages are gone.
+- Removed: the previous Dock's window and its widgets, popups, widget picker, app switcher, search and keyboard hook, and its automations (meeting mode, AI and health alerts, sunset dark mode).
+- Kept: the previous Dock's settings file, read only by Settings → Dock → Items → Import from the previous Dock; the screen time summary's quiet hours and sound, which it held; and what this Dock shared with it (the Start menu's apps, the weather picture, the tray's icon filter and clicks), moved to DockShared.
+- Ctrl+Alt+Shift+Q, the taskbar watchdog and restoring the Windows taskbar on exit or crash are unchanged.
