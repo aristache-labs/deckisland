@@ -635,7 +635,7 @@ Compare each taskbar tool with Crest and confirm it opens and operates correctly
 
 ### Step 33 — Visual parity fixes and review
 
-Version card faces, launch animation and motion fixes are implemented. Validation on 2026-12-17 found that the standalone Dock preview crashed on startup and live glass sampled a generated scene; both are fixed (the preview runs, live glass captures the desktop behind the bar). Visual sign-off remains open.
+Version card faces, launch animation and motion fixes are implemented. Validation on 2026-12-17 found that the standalone Dock preview crashed on startup and live glass sampled a generated scene; both are fixed (the preview runs, live glass captures the desktop behind the bar). Signed off by you on 2026-12-17.
 
 - [x] Compare every taskbar shape. (Floating, Docked, Capsule and Tiles match Crest's; see the parity doc.)
 - [x] Compare every appearance mode. (Compared in code: corners, backgrounds, transparency, marks and Start icons match. Fixed: plain Glass now uses Refraction, Frost and Rim light, as Crest's. Different: Frames per second does nothing, the bar runs at 30 fps; the glass veil is fixed rather than worked out from the theme. See the parity doc.)
@@ -646,8 +646,8 @@ Version card faces, launch animation and motion fixes are implemented. Validatio
 - [x] Compare animations. (Compared in code: magnification's curve, the auto-hide and preview waits, the folder hold and the genie's length match. Fixed: attention pulses three times, then stays lit; a pressed icon shrinks; with magnification off the icon lifts. Different: timed eases where Crest springs, for magnification, the slide, panels, genie and reorder. See the parity doc.)
 - [x] Compare item placement. (Zones, centring and the capsule row follow Crest; validated in Steps 3, 7 and 8.)
 - [x] Compare overflow behavior. (Compared in code: DockReplacementFit follows the fit.ts of Crest rule for rule. No differences found.)
-- [ ] Correct remaining visual discrepancies. (Done one at a time and checked by you: the settings gaps above; the Now Playing panel that started over every second and the player volume at 0 for Apple Music; the bar's strip with Auto-hide; File Explorer windows from the bar. Springs as Crest's for panels (open, close, switch), the auto-hide slide, magnify, the genie's restore and reorder; magnify's size, reach and feel added at your request. Settings compared side by side on screen on 2026-12-17, nine version names fixed. Appearance modes compared on screen too, except Transparency and glass. Animations closed on your live checks and overflow on Step 8's; Transparency and glass are not compared on screen.)
-- [x] Verify accessibility and localization. (Checked in code: keyboard, names, high contrast, reduced motion and both languages. Fixed: Shift+F10 and the Menu key open an item menu; the glass tooltip is translated. Names read through UI Automation and the bar drawn in Chinese on 2026-12-17; a language change now redraws the bars. A screen reader by ear is not checked.)
+- [x] Correct remaining visual discrepancies. (Done one at a time and checked by you: the settings gaps above; the Now Playing panel that started over every second and the player volume at 0 for Apple Music; the bar's strip with Auto-hide; File Explorer windows from the bar. Springs as Crest's for panels (open, close, switch), the auto-hide slide, magnify, the genie's restore and reorder; magnify's size, reach and feel added at your request. Settings compared side by side on screen on 2026-12-17, nine version names fixed. Appearance modes compared on screen too, except Transparency and glass. Animations closed on your live checks and overflow on Step 8's; Transparency and glass checked by you on 2026-12-17.)
+- [x] Verify accessibility and localization. (Checked in code: keyboard, names, high contrast, reduced motion and both languages. Fixed: Shift+F10 and the Menu key open an item menu; the glass tooltip is translated. Names read through UI Automation and the bar drawn in Chinese on 2026-12-17; a language change now redraws the bars. Narrator walking the bar, contrast per theme, and quitting with Windows' taskbar coming back checked by you on 2026-12-17.)
 
 ### Step 34 — Performance and reliability
 
@@ -765,7 +765,7 @@ The migration is complete when:
 - [ ] Recovery checks pass at the applicable checkpoints. The separate performance checkpoint was skipped by request.
 - [ ] Remaining platform limitations are explicitly documented and accepted.
 - [ ] The previous Dock implementation is removed.
-- [ ] You have approved the checkpoints that require validation. Steps 33 and 34 have the exceptions recorded above.
+- [ ] You have approved the checkpoints that require validation. Steps 33 and 34 have the exceptions recorded above. (Step 33 signed off on 2026-12-17; Step 35 awaits its walkthrough.)
 
 ## Implementation summary
 
