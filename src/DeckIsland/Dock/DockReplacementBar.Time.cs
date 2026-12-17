@@ -311,22 +311,25 @@ internal sealed partial class DockReplacementBar
         return (world, $"{first} {Short(WallTime(firstZone))}, {Diff(firstZone)}");
     }
 
-    // ---- Timer and stopwatch: the Timers module's ----
+    // ---- Timer and stopwatch: the same Timers module session as the island (Crest's bar faces) ----
+
+    private Contribution<IModuleActivity>? TimerEntry() =>
+        Host.Modules?.Registry.List<IModuleActivity>().FirstOrDefault(e => e.ModuleId == "timers");
+
+    private ActivityState? TimerState() =>
+        TimerEntry() is { } e ? Host.Modules!.Invoke(e.ModuleId, "activity state", () => e.Value.State) : null;
 
     private FrameworkElement ModuleTimerItem(string id)
     {
         bool stopwatch = id == "stopwatch";
-        Contribution<IModuleActivity>? Entry() => Host.Modules?.Registry.List<IModuleActivity>().FirstOrDefault(e => e.ModuleId == "timers");
-        ActivityState? State() => Entry() is { } e ? Host.Modules.Invoke(e.ModuleId, "activity state", () => e.Value.State) : null;
         bool Mine(ActivityState? s) => s is { Active: true } && s.Indeterminate == stopwatch;
-        ModuleViewHost? view = null;
         FrameworkElement? Face()
         {
-            var s = State();
-            if (!Mine(s)) { view?.Dispose(); view = null; return null; }
+            var s = TimerState();
+            if (!Mine(s)) return null;
+            var accent = TryBrush(s!.Accent.Length > 0 ? s.Accent : "#FF9F0A") ?? TimerTint;
             if (!stopwatch && Variant("timer") == "ring")
             {
-                var accent = (Brush)new BrushConverter().ConvertFromString(s!.Accent.Length > 0 ? s.Accent : "#FF9F0A")!;
                 double d = T.TimerRing * K;
                 var ring = new Grid { Width = d, Height = d };
                 ring.Children.Add(new Ellipse { Stroke = _ink, StrokeThickness = 2 * K, Opacity = 0.25 });
@@ -334,14 +337,76 @@ internal sealed partial class DockReplacementBar
                 if (left > 0) ring.Children.Add(new Grid { Children = { Arc(d, 2 * K, left, accent) }, RenderTransform = new ScaleTransform(-1, 1, d / 2, d / 2) });
                 return ring;
             }
-            if (view is null && Entry() is { } entry && Host.Deck is { } deck)
-                view = new ModuleViewHost(Host.Modules, entry.ModuleId, deck.ModuleContext, c => entry.Value.CreateView(c, ActivityViewKind.Compact)) { Width = 140 * K, Height = 24 * K };
-            return view;
+            // Crest: icon + time in the timer colour (dimmed while paused); stopwatch adds a flag and lap count.
+            string text = T.Elapsed(TimeSpan.FromSeconds(Math.Max(0, s.Seconds)));
+            Brush ink = accent;
+            if (s.Passive)
+            {
+                var c = accent is SolidColorBrush sb ? sb.Color : Color.FromRgb(0xFF, 0x9F, 0x0A);
+                ink = new SolidColorBrush(c) { Opacity = 0.55 };
+                ink.Freeze();
+            }
+            var row = Row(4 * K);
+            row.Children.Add(MediaGlyph("\uE916", 15 * K).Also(g => g.Foreground = ink));
+            row.Children.Add(Small(text, 12.5 * K, ink, FontWeights.SemiBold));
+            if (stopwatch && s.Laps > 0)
+            {
+                var laps = Row(2 * K);
+                laps.Margin = new Thickness(2 * K, 0, 0, 0);
+                laps.Opacity = 0.5;
+                laps.Children.Add(MediaGlyph("\uE7C1", 10 * K));
+                laps.Children.Add(Small(s.Laps.ToString(CultureInfo.CurrentCulture), 10.5 * K, _ink, FontWeights.Medium));
+                row.Children.Add(laps);
+            }
+            return row;
         }
-        return TimeItem(id, () => (Face(), stopwatch ? Loc.T("秒表正在运行", "Stopwatch running") : Loc.T("计时器正在运行", "Timer running")), seconds: true);
+        string? Words()
+        {
+            var s = TimerState();
+            if (!Mine(s)) return null;
+            string text = T.Elapsed(TimeSpan.FromSeconds(Math.Max(0, s!.Seconds)));
+            return stopwatch && s.Laps > 0 ? $"{text}, {Loc.T($"{s.Laps} 段", $"{s.Laps} laps")}" : text;
+        }
+        return TimeItem(id, () => (Face(), Words()), seconds: true, present: on =>
+        {
+            if (TimerEntry() is not { } entry) return;
+            if (on) entry.Value.Changed += Redraw; else entry.Value.Changed -= Redraw;
+        });
     }
 
-    /// <summary>Stopwatch menu: Show laps opens the Timers module (Crest's Show laps). Lap and Reset need module commands the Dock does not have yet.</summary>
-    public (string Header, Action? Click)[] StopwatchRows() =>
-        [(Loc.T("显示分段", "Show laps"), () => Host.Deck?.OpenModulePageFromSettings("timers:timers"))];
+    private static Brush? TryBrush(string hex)
+    {
+        try { return (Brush)new BrushConverter().ConvertFromString(hex)!; }
+        catch (FormatException) { return null; }
+    }
+
+    /// <summary>Stopwatch click: start or pause the island Timers stopwatch; if another mode is running, open Timers instead.</summary>
+    public void StopwatchClick()
+    {
+        if (TimerState() is { Active: true, Indeterminate: false }) { OpenTimers("arm-stopwatch"); return; }
+        _ = Host.InvokeModuleCommandAsync("timers:stopwatch");
+    }
+
+    /// <summary>Timer click: open the island Timers page on countdown (Crest opens its Timer tool).</summary>
+    public void TimerClick() => OpenTimers("arm-countdown");
+
+    /// <summary>Stopwatch menu: Lap, Reset, Show laps — same session as the island (Crest's WidgetMenu).</summary>
+    public (string Header, Action? Click)[] StopwatchRows()
+    {
+        var s = TimerState();
+        bool mine = s is { Active: true, Indeterminate: true };
+        bool canLap = mine && !s!.Passive;
+        return
+        [
+            (Loc.T("计次", "Lap"), canLap ? () => _ = Host.InvokeModuleCommandAsync("timers:lap") : null),
+            (Loc.T("重置", "Reset"), mine ? () => _ = Host.InvokeModuleCommandAsync("timers:reset") : null),
+            (Loc.T("显示分段", "Show laps"), () => OpenTimers("arm-stopwatch")),
+        ];
+    }
+
+    private void OpenTimers(string arm)
+    {
+        _ = Host.InvokeModuleCommandAsync("timers:" + arm);
+        Host.Deck?.OpenModulePageFromSettings("timers:timers");
+    }
 }

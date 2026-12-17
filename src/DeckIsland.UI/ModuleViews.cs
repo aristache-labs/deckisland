@@ -133,7 +133,13 @@ public enum ActivityViewKind { Compact, Expanded }
 // IModuleCompactPart instead: it has no activity state to maintain. Passive activity views that declare a width still
 // work — the host treats them as row parts.
 public sealed record ActivityState(bool Active, double Progress, bool Indeterminate, string Accent, int Completion = 0)
-{ public bool Passive { get; init; } }
+{
+    public bool Passive { get; init; }
+    /// <summary>Elapsed seconds (stopwatch) or remaining seconds (timer), for Dock bar faces.</summary>
+    public double Seconds { get; init; }
+    /// <summary>Stopwatch laps taken, for Dock bar faces.</summary>
+    public int Laps { get; init; }
+}
 // The room a compact view asks for in the collapsed row, in DIPs at scale 1 (the row scales it like the built-in
 // readings). PreferredWidth is its share of a horizontal row; PreferredHeight is the length it takes down a side column
 // (a notch on a screen edge), where the row's width is the column's and the part adds a line of that height. Null means

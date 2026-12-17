@@ -29,6 +29,8 @@ internal sealed partial class DockReplacementWindow
             else if (id == "clock") bar.ToggleClock();
             else if (id == "weather") bar.ToggleWeather();
             else if (id is "title" or "mic") bar.MediaClick(id);
+            else if (id == "stopwatch") bar.StopwatchClick();
+            else if (id == "timer") bar.TimerClick();
             else if (id == "todo") bar.TodoClick(element);
             else if (id is "note" or "calendar") bar.OpenPlanner(id, element);
             else if (id == "unread") { HoldBriefly(); bar.UnreadClick(); }
