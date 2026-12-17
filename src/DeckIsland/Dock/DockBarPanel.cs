@@ -222,7 +222,7 @@ internal sealed class DockBarPanel
     // the two drawn alike in the same place.
     private readonly Func<bool> _glides;
     private Action? _cancelMorph;
-    private static readonly TimeSpan ContentOut = TimeSpan.FromMilliseconds(55), ContentIn = TimeSpan.FromMilliseconds(75);
+    private static readonly TimeSpan ContentOut = TimeSpan.FromMilliseconds(55), ContentIn = TimeSpan.FromMilliseconds(125);
 
     private void Morph(Window window, string key, FrameworkElement from, DockPanelAnchor anchor, (double W, double H) want, FrameworkElement content, bool focus, FrameworkElement? underlay)
     {
@@ -297,7 +297,7 @@ internal sealed class DockBarPanel
                 focus();
                 return;
             }
-            if (setupFrames < 3)
+            if (setupFrames < 4)
             {
                 previous = now;
                 if (setupFrames == 1 && old is { Opacity: > 0.03 }) return;
@@ -310,8 +310,10 @@ internal sealed class DockBarPanel
                         break;
                     case 2:
                         stage.Opacity = 1;
-                        // Give the compositor a frame to hide the real popup before moving its HWND.
-                        _surface.Opacity = 0.01;
+                        _surface.Opacity = 0;
+                        break;
+                    case 3:
+                        // Rendering runs before presentation. Keep the old HWND still through this frame.
                         break;
                     default:
                         prepare();
