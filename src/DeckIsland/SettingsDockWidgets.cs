@@ -64,6 +64,17 @@ public partial class SettingsWindow
                     Height = 44, CornerRadius = new CornerRadius(10), Background = UI.Brush("#1C1C1E"), Padding = new Thickness(12, 0, 12, 0),
                     Margin = new Thickness(30, 0, 0, 12), HorizontalAlignment = HorizontalAlignment.Left, Child = sample,
                 });
+            if (id == "wallpaper")
+            {
+                block.Children.Add(DockField(Loc.T("Pixabay API 密钥", "Pixabay API key"), DockWallpapers.Key, "key", v => v.Length <= 120 && v.All(c => c is not (' ' or '"' or '&')) ? v : null,
+                    v => DockWallpapers.SetKey(v), Loc.T("图库需要你自己的免费密钥：在 pixabay.com/api/docs 登录后可见。普通密钥下载 1280 像素宽的图片，申请完整 API 权限可得原图。密钥加密保存在这台电脑上。",
+                        "The Collection needs a free key of your own, shown at pixabay.com/api/docs once you sign in. A plain key downloads 1280 px wide pictures; ask Pixabay for full API access for the originals. The key is kept encrypted on this PC.")));
+                var wall = DockWallpapers.State;
+                block.Children.Add(Row(Loc.T("图库内容", "Collection shows"), ProfileCombo(Loc.T("图库内容", "Collection shows"), [.. DockWallpapers.Feeds.Select(f => Loc.T(f.Zh, f.En))],
+                    Math.Max(0, Array.FindIndex(DockWallpapers.Feeds, f => f.Code == wall.Feed)), i => DockWallpapers.Save(DockWallpapers.State with { Feed = DockWallpapers.Feeds[i].Code })), null));
+                block.Children.Add(Row(Loc.T("图库分类", "Category"), ProfileCombo(Loc.T("图库分类", "Category"), [.. DockWallpapers.Categories.Select(c => Loc.T(c.Zh, c.En))],
+                    Math.Max(0, Array.FindIndex(DockWallpapers.Categories, c => c.Code == wall.Category)), i => DockWallpapers.Save(DockWallpapers.State with { Category = DockWallpapers.Categories[i].Code })), null));
+            }
             if (id == "unread")
                 foreach (var app in UnreadChoices(d))
                     block.Children.Add(DockSwitch(app.Name, app.On, on => d.UnreadApps = UnreadPick(d.UnreadApps, app.Id, on),

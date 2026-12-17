@@ -37,7 +37,7 @@ internal sealed partial class DockReplacementBar
         }),
         _ => TimeItem(id, WallpaperFace, present: on =>
         {
-            if (on) SystemEvents.UserPreferenceChanged += WallpaperChanged; else SystemEvents.UserPreferenceChanged -= WallpaperChanged;
+            if (on) { SystemEvents.UserPreferenceChanged += WallpaperChanged; DockWallpapers.Configure(); } else SystemEvents.UserPreferenceChanged -= WallpaperChanged;
         }),
     };
 
@@ -263,14 +263,15 @@ internal sealed partial class DockReplacementBar
     {
         double? x = _hostOf.TryGetValue("wallpaper", out var host) && host.IsMouseOver ? Mouse.GetPosition(host).X / K : null;
         if (A.WallpaperKey(Variant("wallpaper") == "keys", x) is -1 or 1 && DesktopActivity.StepWallpaper(A.WallpaperKey(true, x)!.Value)) return;
-        WindowsButtons.Open("ms-settings:personalization-background");
+        if (_hostOf.TryGetValue("wallpaper", out var face)) ToggleWallpapers(face);
+        else WindowsButtons.Open("ms-settings:personalization-background");
     }
 
     /// <summary>Wallpaper's menu rows: Next and Previous wallpaper.</summary>
     public (string Header, Action? Click)[] WallpaperRows() =>
     [
-        (Loc.T("下一张壁纸", "Next wallpaper"), () => { if (!DesktopActivity.StepWallpaper(1)) WindowsButtons.Open("ms-settings:personalization-background"); }),
-        (Loc.T("上一张壁纸", "Previous wallpaper"), () => { if (!DesktopActivity.StepWallpaper(-1)) WindowsButtons.Open("ms-settings:personalization-background"); }),
+        (Loc.T("下一张壁纸", "Next wallpaper"), async () => { if (!await DockWallpapers.StepAsync(1) && !DesktopActivity.StepWallpaper(1)) WindowsButtons.Open("ms-settings:personalization-background"); }),
+        (Loc.T("上一张壁纸", "Previous wallpaper"), async () => { if (!await DockWallpapers.StepAsync(-1) && !DesktopActivity.StepWallpaper(-1)) WindowsButtons.Open("ms-settings:personalization-background"); }),
     ];
 
     /// <summary>The Downloads folder.</summary>

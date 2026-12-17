@@ -53,6 +53,26 @@ internal static class DesktopActivity
         catch (Exception ex) when (ex is COMException or InvalidCastException or NotImplementedException) { return false; }
     }
 
+    private static T? Wall<T>(Func<IDesktopWallpaper, T> use)
+    {
+        try
+        {
+            var wallpaper = (IDesktopWallpaper)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("C2CF3110-460E-4fc1-B9D0-8A1C0C9CC4BD"))!)!;
+            try { return use(wallpaper); }
+            finally { Marshal.ReleaseComObject(wallpaper); }
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException or NotImplementedException) { return default; }
+    }
+
+    // DESKTOP_WALLPAPER_POSITION: fill 4, fit 3, span 5 (all screens as one).
+    private static int Position(string fit) => fit switch { "fit" => 3, "span" => 5, _ => 4 };
+
+    /// <summary>Sets a picture as the wallpaper of every screen, with the fit (fill, fit, span), as Windows' own Settings do; false if it could not.</summary>
+    internal static bool SetWallpaper(string path, string fit) => Wall(w => { w.SetPosition(Position(fit)); w.SetWallpaper(null, path); return true; });
+
+    /// <summary>Changes how the wallpaper in place fills the screen.</summary>
+    internal static bool SetWallpaperFit(string fit) => Wall(w => { w.SetPosition(Position(fit)); return true; });
+
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern int SHGetKnownFolderPath([MarshalAs(UnmanagedType.LPStruct)] Guid id, uint flags, IntPtr token, out string path);
 
