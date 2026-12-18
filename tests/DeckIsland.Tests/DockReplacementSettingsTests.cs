@@ -116,6 +116,11 @@ internal static class DockReplacementSettingsTests
         check("Dock Start and apps cannot be removed",
             ReferenceEquals(DockReplacementItems.Remove(zones, "start"), zones) &&
             !DockReplacementItems.Remove(zones, "weather").Right.Contains("weather"));
+        var withoutStatus = DockReplacementItems.Remove(zones, "status");
+        check("Dock status demand follows removal and re-add in another zone",
+            DockReplacementItems.OnBar(zones, "status") &&
+            !DockReplacementItems.OnBar(withoutStatus, "status") &&
+            DockReplacementItems.OnBar(DockReplacementItems.Add(withoutStatus, "status", DockZone.Left), "status"));
         var stepped = DockReplacementItems.Step(zones, "tray", -1);
         check("Dock items step up and down within their zone and stop at the ends",
             stepped.Right.SequenceEqual(["tray", "weather", "status", "clock", "deckisland"]) &&

@@ -14,13 +14,14 @@ internal static partial class Program
         context.OnVisibilityChanged(changes.Add);
         using var visibleTimer = context.EveryVisible(TimeSpan.FromMilliseconds(16), () => pulses++);
         Pump(); Check("visible timer does not wake its callback before presentation", pulses == 0);
-        context.SetVisible(true); Pump();
-        Check("presentation starts visible timer and isolates listener failures", pulses > 0 && changes.SequenceEqual([true]) && errors == 1);
+        context.SetVisible(true);
+        PumpUntil("presentation starts its visible timer", () => pulses > 0);
+        Check("presentation isolates listener failures", changes.SequenceEqual([true]) && errors == 1);
         context.SetVisible(true); Check("unchanged visibility is not re-emitted", changes.Count == 1);
         context.SetVisible(false); int hiddenPulses = pulses; Pump();
         Check("hiding a view stops its presentation timer", pulses == hiddenPulses && changes.SequenceEqual([true, false]));
-        context.SetVisible(true); Pump();
-        Check("showing a view restarts its timer", pulses > hiddenPulses);
+        context.SetVisible(true);
+        PumpUntil("showing a view restarts its timer", () => pulses > hiddenPulses);
         visibleTimer.Dispose(); int stoppedPulses = pulses; context.SetVisible(false); context.SetVisible(true); Pump();
         Check("disposed presentation timers cannot restart on visibility change", pulses == stoppedPulses);
         context.Dispose();
