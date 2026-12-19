@@ -24,9 +24,13 @@ public sealed partial class SettingsWindow
         _refreshReadings = null; _refreshExpanded = null;
         // Shows what the settings hold in place: the colors, the preset they match, and the readings' colors in the table.
         void Refresh() { syncing = true; try { foreach (var update in refresh) update(); } finally { syncing = false; } _refreshReadings?.Invoke(); _refreshExpanded?.Invoke(); }
-        // A color per reading, four to a row.
-        var roles = KeepPreview(new UniformGrid { Columns = 4, Width = Loc.IsEnglish ? 600 : 440, Margin = new Thickness(0, 6, 0, 6) });
-        foreach (var role in Enum.GetValues<MonitorRole>()) roles.Children.Add(SwatchCell(RoleName(role), RoleHelp(role), () => RoleSwatch(role, Refresh), refresh));
+        var roles = KeepPreview(new UniformGrid { Columns = 4 });
+        foreach (var role in Enum.GetValues<MonitorRole>())
+        {
+            var cell = SwatchCell(RoleName(role), RoleHelp(role), () => RoleSwatch(role, Refresh), refresh);
+            roles.Children.Add(MonitorGeneralTile(cell, new Thickness(8, 2, 8, 2)));
+        }
+        roles.SizeChanged += (_, e) => roles.Columns = Math.Clamp((int)(e.NewSize.Width / 145), 1, 8);
         // Quick presets under the colors, as under the collapsed readings' table: one sets every color, and the one the colors
         // match is lit, else none (the colors are then the user's own). Each is shown by its CPU, memory and GPU colors as the
         // panel draws them with the panel theme in use. Each segment fits its three dots and "跟随主题" inside its padding; at 97
@@ -57,9 +61,11 @@ public sealed partial class SettingsWindow
         Refresh();
         // The options stay available while the page is off, so they can be set before it is shown.
         SectionTitle(Loc.T("通用", "General"), description: Loc.T("各项读数的颜色。", "The colors of the readings."));
-        // In a card the colors take the card's whole width under their name, four to a row however wide the window is.
-        if (CardPage) roles.Width = double.NaN;
-        Group(CardPage ? Stacked(Loc.T("各项颜色", "Reading colors"), roles) : Row(Loc.T("各项颜色", "Reading colors"), roles),
+        Target.Children.Add(Stacked(Loc.T("各项颜色", "Reading colors"), roles));
+        var options = new UniformGrid { Columns = 1 };
+        options.SizeChanged += (_, e) => options.Columns = e.NewSize.Width >= 1100 ? 2 : 1;
+        FrameworkElement[] rows =
+        [
             QuickRow(Loc.T("快捷预设", "Presets"), presets),
             GpuChoiceRow(),
             MusicChoice(Loc.T("核心显示", "Core display"), S.CoreDisplay,
@@ -72,7 +78,11 @@ public sealed partial class SettingsWindow
                     (TrafficPeriod.Week, TrafficPeriods.Name(TrafficPeriod.Week)), (TrafficPeriod.Month, TrafficPeriods.Name(TrafficPeriod.Month))],
                 v => Change(s => s.MonitorTrafficPeriod = v),
                 help: Loc.T("与 Windows 流量统计一致，最近的流量稍后计入。当天从 0 点算起。",
-                    "Matches Windows' data usage; recent traffic is counted a little later. Today counts from midnight.")));
+                    "Matches Windows' data usage; recent traffic is counted a little later. Today counts from midnight."))
+        ];
+        foreach (var row in rows)
+            options.Children.Add(MonitorGeneralTile(row, new Thickness(12, 4, 12, 4)));
+        Target.Children.Add(options);
         CompactMonitorOptions();
         SectionTitle(Loc.T("展开时", "When expanded"), description: Loc.T("展开后的系统监控页面显示什么。", "What the open system monitor page shows."));
         // What the page shows (chips, the temperatures among them, and a sketch of the page whose blocks are dragged to order it), then
@@ -91,6 +101,13 @@ public sealed partial class SettingsWindow
             help: Loc.T("显卡驱动：与 nvidia-smi、HWiNFO 一致；驱动没有读数时使用 Windows。Windows：与任务管理器一致，驱动读数不正确时选择。",
                 "GPU driver: matches nvidia-smi and HWiNFO; Windows is used where the driver gives no reading. Windows: matches Task Manager; choose it when the driver's reading is wrong.")));
     }
+
+    private Border MonitorGeneralTile(FrameworkElement child, Thickness padding) => new()
+    {
+        Child = child, Padding = padding, Margin = new Thickness(0, 0, 8, 8),
+        Background = UI.Brush(_palette.Dark ? "#1C1C21" : "#F6F7FA"),
+        BorderBrush = UI.Brush(_palette.RowDivider), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10)
+    };
 
     // Under the last row of "展开时": a line in amber for every reading stopped because its driver did not answer (SensorGuard),
     // with a button that turns it on again. Shown whatever the switches say, until the reading is turned on again; nothing without

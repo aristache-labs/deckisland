@@ -129,7 +129,7 @@ public sealed partial class SettingsWindow
         group.Children.Add(useLocation);
         group.Children.Add(cityRows);
         group.Children.Add(addRow);
-        Target.Children.Add(new Border { Child = group, BorderBrush = UI.Brush(Divider), BorderThickness = new Thickness(0, 1, 0, 0), Margin = new Thickness(0, 0, 0, 28) });
+        Group(group);
 
         var preview = new Border { Height = 64, CornerRadius = new CornerRadius(8), Background = UI.Brush(_palette.Inset), Margin = new Thickness(0, 0, 0, 8), IsHitTestVisible = false };
 

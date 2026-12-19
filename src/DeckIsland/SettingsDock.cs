@@ -83,7 +83,7 @@ public sealed partial class SettingsWindow
     // Built here, not with Group: a card page's rows are reshaped to put the control beside the label, and Crest's sit at the right edge.
     private void DockCard(IEnumerable<FrameworkElement> rows)
     {
-        var body = new StackPanel { Margin = new Thickness(20, 2, 20, 2) };
+        var body = new StackPanel { Margin = new Thickness(_referenceLayout ? 24 : 20, 2, _referenceLayout ? 24 : 20, 2) };
         foreach (var row in rows)
         {
             if (body.Children.Count > 0) body.Children.Add(Divide());
@@ -92,7 +92,8 @@ public sealed partial class SettingsWindow
         Outer.Children.Add(new Border
         {
             Background = UI.Brush(_palette.Card), BorderBrush = UI.Brush(_palette.Border), BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(12), Margin = new Thickness(0, 0, 0, 20), Child = body,
+            CornerRadius = new CornerRadius(_referenceLayout ? 16 : 12), Margin = new Thickness(0, 0, 0, _referenceLayout ? 24 : 20), Child = body,
+            Tag = _referenceLayout ? ReferenceCardTag : null,
         });
     }
 

@@ -28,6 +28,9 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     private readonly StackPanel _content = new();
     private readonly TextBlock _status = new() { Visibility = Visibility.Collapsed, TextWrapping = TextWrapping.Wrap };
     private DockPanel _pageHost = null!;
+    private ColumnDefinition _settingsSidebar = null!;
+    private bool _referenceLayout;
+    private static readonly object ReferenceCardTag = new();
     private ScrollViewer _scroll = null!;
     private static string[] _pages => [Loc.T("常规", "General"), Loc.T("收起外观", "Collapsed view"), Loc.T("展开外观", "Expanded view"),
         Loc.T("配额与统计", "Quotas and usage"), Loc.T("模型价格", "Model prices"), Loc.T("样式", "Style"), Loc.T("播放器", "Players"), Loc.T("关于 DeckIsland", "About DeckIsland"), Loc.T("面板主题", "Panel theme"), Loc.T("显示与读数", "Display and readings"), Loc.T("增强传感器", "Enhanced sensors"), Loc.T("快捷键", "Shortcuts"), Loc.T("显示与设备", "Display and devices"),
@@ -119,7 +122,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         _app.Prices.Changed += PricesChanged;
         _app.Updates.Changed += UpdatesChanged;
         Native.SensorGuard.Changed += SensorStopsChanged;
-        SizeChanged += (_, _) => { if (_priceTable is not null) _priceTable.Height = Math.Max(220, ActualHeight - PriceTableReserve); };
+        SizeChanged += (_, _) => { if (_priceTable is not null) _priceTable.Height = Math.Max(220, ActualHeight - PriceTableReserve); UpdateReferenceWidth(); };
         _app.InputMethods.CatalogChanged += InputMethodsCatalogChanged;
         _app.DockReplacement.EditedOnBar += DockEditedOnBar;
         Closed += (_, _) => _app.DockReplacement.EditedOnBar -= DockEditedOnBar;
@@ -173,7 +176,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         if (_scroll is not null) _scroll.Content = null;
         if (_status.Parent is Panel oldStatus) oldStatus.Children.Remove(_status);
         var outer = new Grid { Background = UI.Brush(Surface) };
-        outer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) }); outer.ColumnDefinitions.Add(new ColumnDefinition());
+        outer.ColumnDefinitions.Add(_settingsSidebar = new ColumnDefinition { Width = new GridLength(190) }); outer.ColumnDefinitions.Add(new ColumnDefinition());
         var sidebar = new Grid { Background = UI.Brush(Sidebar) };
         sidebar.RowDefinitions.Add(new RowDefinition { Height = new GridLength(100) }); sidebar.RowDefinitions.Add(new RowDefinition());
         sidebar.Children.Add(Brand(24, new Thickness(24, 0, 22, 0)));
@@ -320,6 +323,13 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
 
     public void ShowPage(int page) { using (OwnFonts()) ShowPageCore(page); }
     internal void ShowClockOptions() { using (OwnFonts()) ShowPageCore(WidgetsSettingsPage, WidgetKind.Clock); }
+    private void UpdateReferenceWidth()
+    {
+        if (_settingsSidebar is null || _pageHost is null) return;
+        bool narrow = ActualWidth > 0 && ActualWidth < 950;
+        _settingsSidebar.Width = new GridLength(_referenceLayout && !narrow ? 232 : 190);
+        _pageHost.Margin = _referenceLayout ? new Thickness(narrow ? 20 : 24, 48, narrow ? 20 : 24, 22) : new Thickness(32, 56, 32, 22);
+    }
     private void ShowPageCore(int page, WidgetKind? card = null)
     {
         if (page < 0 || page >= _pages.Length && !_moduleSettingsPages.ContainsValue(page)) return;
@@ -345,8 +355,32 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         _scroll.ScrollChanged -= ExceptionsScrollChanged;
         _refreshSensors = null;
         _page = page; _cardTitle = null; _cardBody = null; _navigation.Children.Clear(); _content.Children.Clear(); _optionCards.Clear(); _aboutUpdateView = null; _scroll.ScrollToTop();
-        _pageHost.MaxWidth = page == DockWidgetsPage ? double.PositiveInfinity : 858;
+        string moduleSettingsId = ModuleSettingsId(page);
+        _referenceLayout = page is WeatherSettingsPage or AgentsSettingsPage or DockAppearancePage or DockAppsPage
+            or NoticeAppsSettingsPage or ClipboardSyncSettingsPage or ClipboardSettingsPage or 7 or DevicesSettingsPage
+            or MonitorSettingsPage or DockSettingsPage or SensorsPage or AgendaSettingsPage or TransferSettingsPage
+            or InputMethodsPage or DockItemsPage or MailSettingsPage or MiniAppsPage or ModulesPage
+            or NoticesSettingsPage or ShelfLayoutSettingsPage
+            || moduleSettingsId is "timers:countdown" or "timers:pomodoro" or "timers:stopwatch" or "plugin/timers";
+        UpdateReferenceWidth();
+        _pageHost.MaxWidth = _referenceLayout || page == DockWidgetsPage ? double.PositiveInfinity : 858;
         BuildSettingsNavigation(page);
+        if (_referenceLayout && page != 7)
+        {
+            string category = page switch
+            {
+                WeatherSettingsPage or AgendaSettingsPage => Loc.T("天气和计划", "Weather & Plan"),
+                DockSettingsPage or DockItemsPage or DockAppsPage or DockAppearancePage => "Dock",
+                ClipboardSettingsPage or ClipboardSyncSettingsPage or TransferSettingsPage or ShelfLayoutSettingsPage => "Shelf",
+                MonitorSettingsPage or SensorsPage => Loc.T("系统监控", "System monitor"),
+                NoticeAppsSettingsPage or NoticesSettingsPage or AgentsSettingsPage or MailSettingsPage => "Notices",
+                MiniAppsPage or InputMethodsPage => "Tools",
+                DevicesSettingsPage => Loc.T("设备电量", "Device batteries"),
+                _ when moduleSettingsId is "timers:countdown" or "timers:pomodoro" or "timers:stopwatch" => "Tools › Mini apps",
+                _ => "Modules"
+            };
+            _content.Children.Add(new TextBlock { Text = category + " › " + SettingsPageTitle(page), FontSize = 11, Foreground = UI.Brush(TextTertiary), Margin = new Thickness(0, 0, 0, 12) });
+        }
         // The About page is titled by the wordmark itself, so the name does not appear twice.
         var head = new DockPanel { Margin = new Thickness(0,0,0,page == 7 ? 10 : 20) };
         if (page is < 4 or 5 or 6 or AgentSpeedSettingsPage or AgentSpeedEffectsPage or AgentSpeedTrafficPage or AgentSpeedCostPage or ThemePage or MonitorSettingsPage or HotkeysPage or InputMethodsPage or DevicesSettingsPage or ClipboardSettingsPage or ShelfLayoutSettingsPage or MusicGesturesPage or NoticesSettingsPage or NoticeAppsSettingsPage or WeatherSettingsPage or MiniAppsPage || ModuleSettingEntry(ModuleSettingsId(page)) is not null)
@@ -354,7 +388,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             // Resets every setting on the page, so it asks first (SW-09, S-03); it keeps the look of the other "restore defaults" links.
             var reset=ActionButton(Loc.T("恢复默认", "Restore defaults"),()=>{ if(Confirm(Loc.T("恢复默认", "Restore defaults"),ResetConfirmText(page),Loc.T("恢复默认", "Restore defaults")))ResetPage(); }); reset.FontSize=11; DockPanel.SetDock(reset,Dock.Right); head.Children.Add(reset);
         }
-        head.Children.Add(page == 7 ? Wordmark(28) : TextLine(SettingsPageTitle(page),24,TextPrimary,FontWeights.SemiBold)); _content.Children.Add(head);
+        head.Children.Add(page == 7 ? Wordmark(28) : TextLine(SettingsPageTitle(page),_referenceLayout ? 30 : 24,TextPrimary,FontWeights.SemiBold)); _content.Children.Add(head);
         if (page == 0) PageHeader(head, Loc.T("启动、外观以及 DeckIsland 在桌面上的行为。", "Startup, appearance and how DeckIsland behaves on your desktop."));
         if (page == 1) PageHeader(head, Loc.T("面板收起时的样子、显示的内容和位置。", "How the island looks, what it shows and where it sits while closed."));
         if (page == 3) PageHeader(head, Loc.T("灵动岛显示哪些应用的配额和用量，以及如何显示。", "Which apps' quotas and usage the island shows, and how."));
@@ -391,10 +425,21 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         if (page == HudSettingsPage) PageHeader(head, Loc.T("电脑上有变化时的简短提示，以及进行中的事情。", "Short readouts when something on your PC changes, and things in progress."));
         if (page == NoticesSettingsPage) PageHeader(head, Loc.T("通知在灵动岛上的样子、提示音、免打扰和历史。", "How notices look on the island, their sounds, quiet times and history."));
         if (page == WeatherSettingsPage) PageHeader(head, Loc.T("天气地点、温度单位和外观。", "The weather's place, temperature unit and look."));
+        if (page == SensorsPage) PageHeader(head, Loc.T("安装并启用 PawnIO 后，可读取 CPU 温度和其他增强传感器。", "With PawnIO installed and this turned on, the CPU's temperature and other enhanced sensors can be read."));
+        if (page == AgendaSettingsPage) PageHeader(head, Loc.T("计划页的月份、事件、待办事项和每日笔记。", "The planner page's month, events, to-dos and daily notes."));
+        if (page == AgentsSettingsPage) PageHeader(head, Loc.T("启用工具后，灵动岛会显示会话状态，并在需要关注时提醒你。", "Once a tool is turned on, the island shows its sessions' state and tells you when a turn needs attention."));
+        if (page == MailSettingsPage) PageHeader(head, Loc.T("连接邮箱后，新邮件会显示在通知页和灵动岛上。", "Once a mailbox is connected, its new mail shows on the notices page and the island."));
+        if (page == MiniAppsPage) PageHeader(head, Loc.T("倒计时、番茄钟和秒表的设置。", "Settings for countdown, Pomodoro and stopwatch."));
+        if (page == 7) PageHeader(head, Loc.T("Windows 顶部悬浮面板。", "A floating panel at the top of the Windows screen."));
+        if (moduleSettingsId == "timers:countdown") PageHeader(head, Loc.T("新倒计时的起始时间。", "The time a new countdown starts from."));
+        if (moduleSettingsId == "timers:pomodoro") PageHeader(head, Loc.T("番茄钟的专注和休息时长。", "Focus and break lengths for the Pomodoro timer."));
+        if (moduleSettingsId == "timers:stopwatch") PageHeader(head, Loc.T("秒表的计圈和精度。", "Laps and precision for the stopwatch."));
+        if (moduleSettingsId == "plugin/timers") PageHeader(head, Loc.T("番茄钟、倒计时和秒表，各自独立设置。", "Pomodoro, countdown and stopwatch with independent settings, rolling digits and persistent sessions."));
         if (page == NoticeAppsSettingsPage) PageHeader(head, Loc.T("Windows 通知的读取、单独设置的应用，以及命令行发来的提示。", "Reading Windows notifications, the apps set apart, and notices sent from the command line."));
         if (page == WidgetsSettingsPage) PageHeader(head, Loc.T("选择小组件页显示哪些小组件并逐一设置，以及代码草稿、换算和终端标签页。", "Choose what the widget page shows, set each widget up, and the Scratchpad, Converter and Terminal tabs."));
         if (page == 2) PageHeader(head, Loc.T("展开面板显示哪些页面、它们的尺寸以及如何响应。", "Which pages the open island shows, how big they are and how it responds."));
         switch(page) { case ModulesPage: ModulesSettingsPage(); break; case MiniAppsPage: MiniAppsSettingsPage(); break; case WidgetsSettingsPage: WidgetsSettings(); break; case HudSettingsPage: HudSettings(); break; case NoticesSettingsPage: NoticesPage(); break; case NoticeAppsSettingsPage: NoticeAppsPage(); break; case AgentsSettingsPage: AgentsSettings(); break; case MailSettingsPage: MailSettings(); break; case AgendaSettingsPage: AgendaSettings(); break; case WeatherSettingsPage: WeatherSettings(); break; case CallsSettingsPage: CallsSettings(); break; case ConnectionsSettingsPage: ConnectionsSettings(); break; case ConverterSettingsPage: ConverterSettings(); break; case TerminalSettingsPage: TerminalSettings(); break; case 0: General(); break; case 1: Compact(); break; case 2: Expanded(); break; case 3: Pages(); break; case 4: ModelPrices(); break; case 5: MusicStyle(); break; case 6: Players(); break; case 7: About(); break; case ThemePage: ThemesPage(); break; case MonitorSettingsPage: MonitorSettings(); break; case SensorsPage: SensorsSettings(); break; case HotkeysPage: HotkeysSettings(); break; case InputMethodsPage: InputMethodSettingsPage(); break; case DevicesSettingsPage: DevicesSettings(); break; case ClipboardSettingsPage: ClipboardSettings(); break; case TransferSettingsPage: TransferSettings(); break; case ClipboardSyncSettingsPage: ClipboardSyncSettings(); break; case ShelfLayoutSettingsPage: ShelfLayoutSettings(); break; case MusicGesturesPage: MusicGesturesSettings(); break; case ProfilesPage: ProfilesSettings(); break; case AgentSpeedSettingsPage: AgentSpeedSettings(); break; case AgentSpeedEffectsPage: AgentSpeedEffectsSettings(); break; case AgentSpeedSourcesPage: AgentSpeedSourcesSettings(); break; case AgentSpeedTrafficPage: AgentSpeedTrafficSettings(); break; case AgentSpeedCostPage: AgentSpeedCostSettings(); break; case DockSettingsPage: DockSettings(DockSection.General); break; case DockItemsPage: DockSettings(DockSection.Items); break; case DockWidgetsPage: DockSettings(DockSection.Widgets); break; case DockAppsPage: DockSettings(DockSection.Apps); break; case DockAppearancePage: DockSettings(DockSection.Appearance); break; default: if (page >= _pages.Length) RenderModuleSettings(ModuleSettingsId(page)); break; }
+        if (_referenceLayout) ArrangeReferenceCards();
         if (_content.Children[^1] is Border lastGroup) lastGroup.Margin = new Thickness(lastGroup.Margin.Left, lastGroup.Margin.Top, lastGroup.Margin.Right, 0);
         // Apply the offset before the frame is drawn, so the rebuilt page never shows its top for a frame.
         if (keep > 0) { _scroll.UpdateLayout(); _scroll.ScrollToVerticalOffset(keep); _scroll.UpdateLayout(); }
@@ -404,6 +449,42 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
                 if (opened.IsLoaded) _scroll.ScrollToVerticalOffset(_scroll.VerticalOffset + opened.TranslatePoint(new Point(), _scroll).Y - 12);
             });
         RestoreFocus();
+    }
+    private void ArrangeReferenceCards()
+    {
+        int weatherCard = 0;
+        for (int i = 0; i < _content.Children.Count; i++)
+        {
+            if (_content.Children[i] is not Border { Tag: var tag } || !ReferenceEquals(tag, ReferenceCardTag)) continue;
+            if (_page == WeatherSettingsPage)
+            {
+                weatherCard++;
+                if (weatherCard == 1 || weatherCard > 3) continue;
+            }
+            var cards = new List<Border>();
+            while (i < _content.Children.Count && (_page != WeatherSettingsPage || cards.Count < 2)
+                && _content.Children[i] is Border { Tag: var next } card && ReferenceEquals(next, ReferenceCardTag))
+            { _content.Children.RemoveAt(i); cards.Add(card); }
+            if (_page == WeatherSettingsPage) weatherCard += cards.Count - 1;
+            if (cards.Count == 1) { _content.Children.Insert(i++, cards[0]); continue; }
+            var grid = new WrapPanel();
+            foreach (var card in cards) grid.Children.Add(card);
+            _content.Children.Insert(i, grid);
+            void Resize()
+            {
+                double width = _content.ActualWidth;
+                if (width <= 0) return;
+                bool columns = width >= 1060;
+                double item = columns ? width / 2 : width;
+                if (Math.Abs(grid.ItemWidth - item) < 1) return;
+                grid.ItemWidth = item;
+                foreach (var card in cards) card.Margin = new Thickness(0, 0, columns ? 20 : 0, 20);
+            }
+            SizeChangedEventHandler changed = (_, _) => Resize();
+            _content.SizeChanged += changed;
+            grid.Loaded += (_, _) => Resize();
+            grid.Unloaded += (_, _) => _content.SizeChanged -= changed;
+        }
     }
     // The navigation: the fixed pages in PageOrder, and under Modules each running module's details page and its settings pages.
     private void BuildSettingsNavigation(int page)
@@ -1406,7 +1487,6 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
 
     private void About()
     {
-        var description=TextLine(Loc.T("Windows 顶部悬浮面板。", "A floating panel at the top of the Windows screen."),13,TextSecondary);description.Margin=new Thickness(0,0,0,30);_content.Children.Add(description);
         SectionTitle(Loc.T("软件更新", "Software update"), description: Loc.T("检查并安装新版本。", "Check for and install new versions."));
         _aboutUpdateView = CreateUpdateView(true); Group(_aboutUpdateView.Root);
         SectionTitle(Loc.T("项目信息", "Project"), description: Loc.T("版本、许可证和联系方式。", "Version, license and where to reach us."));
@@ -1455,7 +1535,8 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     // The Collapsed view page is laid out in General's cards (Card): there a section title heads the card its next group
     // opens, and a group with no title of its own joins the card above it.
     private bool CardPage => _page is 1 or 2 or 3 or 5 or 6 or 7 or MusicGesturesPage or MonitorSettingsPage or SensorsPage or ShelfLayoutSettingsPage or ClipboardSettingsPage
-        or TransferSettingsPage or ClipboardSyncSettingsPage or DevicesSettingsPage or WidgetsSettingsPage or HudSettingsPage or NoticesSettingsPage or NoticeAppsSettingsPage or AgentsSettingsPage or MailSettingsPage or AgendaSettingsPage or CallsSettingsPage or ConnectionsSettingsPage or ScratchpadSettingsPage or ConverterSettingsPage or TerminalSettingsPage or ThemePage or HotkeysPage or ProfilesPage or DockSettingsPage;
+        or TransferSettingsPage or ClipboardSyncSettingsPage or DevicesSettingsPage or WidgetsSettingsPage or HudSettingsPage or NoticesSettingsPage or NoticeAppsSettingsPage or AgentsSettingsPage or MailSettingsPage or AgendaSettingsPage or CallsSettingsPage or ConnectionsSettingsPage or ScratchpadSettingsPage or ConverterSettingsPage or TerminalSettingsPage or ThemePage or HotkeysPage or ProfilesPage or DockSettingsPage
+        or WeatherSettingsPage or InputMethodsPage or MiniAppsPage or ModulesPage || _referenceLayout && _page >= _pages.Length;
     private (string Title, string Description, FrameworkElement? Action, Func<string>? Help)? _cardTitle;
     private StackPanel? _cardBody;
 

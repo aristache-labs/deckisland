@@ -33,11 +33,11 @@ public partial class SettingsWindow
     {
         var title = head.Children[^1];
         head.Children.Remove(title);
-        var about = TextLine(line, 13, TextSecondary);
-        about.Margin = new Thickness(0, 4, 0, 0); about.TextWrapping = TextWrapping.Wrap;
+        var about = TextLine(line, _referenceLayout ? 14 : 13, TextSecondary);
+        about.Margin = new Thickness(0, _referenceLayout ? 6 : 4, 0, 0); about.TextWrapping = TextWrapping.Wrap;
         head.Children.Add(new StackPanel { Children = { title, about } });
-        head.Margin = new Thickness(0, 0, 0, 18);
-        _content.Children.Add(new Border { Height = 1, Background = UI.Brush(Divider), Margin = new Thickness(0, 0, 0, 24) });
+        head.Margin = new Thickness(0, 0, 0, _referenceLayout ? 20 : 18);
+        _content.Children.Add(new Border { Height = 1, Background = UI.Brush(Divider), Margin = new Thickness(0, 0, 0, _referenceLayout ? 30 : 24) });
     }
 
     // A section: its title and what it is for in a header, a line, then the rows with a thin line between them.
@@ -56,17 +56,17 @@ public partial class SettingsWindow
     // The card's frame, added where sections go (Outer), and its body, empty, for what goes under the header.
     private StackPanel CardFrame(string title, string description, FrameworkElement? action, Func<string>? help, bool body)
     {
-        var rows = new StackPanel { Margin = new Thickness(20, 2, 20, 2) };
+        var rows = new StackPanel { Margin = new Thickness(_referenceLayout ? 24 : 20, 2, _referenceLayout ? 24 : 20, 2) };
         var frame = new StackPanel();
         bool empty = !body;
         if (title.Length > 0)
         {
-            var about = TextLine(description, 12.5, TextSecondary);
+            var about = TextLine(description, _referenceLayout ? 13 : 12.5, TextSecondary);
             about.TextWrapping = TextWrapping.Wrap; about.Margin = new Thickness(0, 3, 0, 0);
-            var name = TextLine(title, 15, TextPrimary, FontWeights.SemiBold);
+            var name = TextLine(title, _referenceLayout ? 18 : 15, TextPrimary, FontWeights.SemiBold);
             var text = new StackPanel { Children = { help is null ? name : new HelpHeading(name, HelpIcon(title, help, 14)) { HorizontalAlignment = HorizontalAlignment.Left } } };
             if (description.Length > 0) text.Children.Add(about);
-            var header = new DockPanel { Margin = new Thickness(20, 16, 20, 14) };
+            var header = new DockPanel { Margin = _referenceLayout ? new Thickness(24, 20, 24, 18) : new Thickness(20, 16, 20, 14) };
             if (action is not null) { DockPanel.SetDock(action, Dock.Right); action.VerticalAlignment = VerticalAlignment.Center; action.Margin = new Thickness(16, 0, 0, 0); header.Children.Add(action); }
             header.Children.Add(text);
             frame.Children.Add(header);
@@ -75,8 +75,8 @@ public partial class SettingsWindow
         if (!empty) frame.Children.Add(rows);
         Outer.Children.Add(new Border
         {
-            Background = UI.Brush(_palette.Card), BorderBrush = UI.Brush(_palette.Border), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12),
-            Margin = new Thickness(0, 0, 0, 20), Child = frame
+            Background = UI.Brush(_palette.Card), BorderBrush = UI.Brush(_palette.Border), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(_referenceLayout ? 16 : 12),
+            Margin = new Thickness(0, 0, 0, _referenceLayout ? 24 : 20), Child = frame, Tag = _referenceLayout ? ReferenceCardTag : null
         });
         return rows;
     }
@@ -86,6 +86,16 @@ public partial class SettingsWindow
     {
         foreach (var row in rows.Select(Reflow))
         {
+            if (_referenceLayout)
+            {
+                if (row is Grid) row.Margin = new Thickness(0);
+                var tile = new Border { Child = row, Padding = new Thickness(14), Margin = new Thickness(0, 0, 0, 10),
+                    Background = UI.Brush(_palette.Dark ? "#1C1C21" : "#F6F7FA"), BorderBrush = UI.Brush(_palette.RowDivider),
+                    BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10) };
+                tile.SetBinding(VisibilityProperty, new System.Windows.Data.Binding(nameof(Visibility)) { Source = row });
+                body.Children.Add(tile);
+                continue;
+            }
             if (body.Children.Count > 0 && row.Tag as string != NoDivider)
             {
                 var line = Divide();
