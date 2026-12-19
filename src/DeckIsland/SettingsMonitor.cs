@@ -27,15 +27,15 @@ public sealed partial class SettingsWindow
         var roles = KeepPreview(new UniformGrid { Columns = 4 });
         foreach (var role in Enum.GetValues<MonitorRole>())
         {
-            var cell = SwatchCell(RoleName(role), RoleHelp(role), () => RoleSwatch(role, Refresh), refresh);
-            roles.Children.Add(MonitorGeneralTile(cell, new Thickness(8, 2, 8, 2)));
+            var swatch = SwatchCell(RoleName(role), RoleHelp(role), () => RoleSwatch(role, Refresh), refresh);
+            roles.Children.Add(MonitorOptionTile(swatch, new Thickness(10, 0, 10, 0)));
         }
         roles.SizeChanged += (_, e) => roles.Columns = Math.Clamp((int)(e.NewSize.Width / 145), 1, 8);
         // Quick presets under the colors, as under the collapsed readings' table: one sets every color, and the one the colors
         // match is lit, else none (the colors are then the user's own). Each is shown by its CPU, memory and GPU colors as the
         // panel draws them with the panel theme in use. Each segment fits its three dots and "跟随主题" inside its padding; at 97
         // DIPs the centred content overflowed and lost the first dot's left edge.
-        var presets = KeepPreview(new UniformGrid { Columns = 4, Width = 420 });
+        var presets = KeepPreview(new UniformGrid { Columns = 4, Width = 296 });
         foreach (var palette in Enum.GetValues<MonitorPalette>().Where(palette => palette != MonitorPalette.Custom))
         {
             var colors = MonitorThemeColors.For(palette, S.MonitorCustomColors);
@@ -63,17 +63,17 @@ public sealed partial class SettingsWindow
         SectionTitle(Loc.T("通用", "General"), description: Loc.T("各项读数的颜色。", "The colors of the readings."));
         Target.Children.Add(Stacked(Loc.T("各项颜色", "Reading colors"), roles));
         var options = new UniformGrid { Columns = 1 };
-        options.SizeChanged += (_, e) => options.Columns = e.NewSize.Width >= 1100 ? 2 : 1;
-        FrameworkElement[] rows =
+        options.SizeChanged += (_, e) => options.Columns = e.NewSize.Width >= 860 ? 2 : 1;
+        Grid[] rows =
         [
             QuickRow(Loc.T("快捷预设", "Presets"), presets),
             GpuChoiceRow(),
-            MusicChoice(Loc.T("核心显示", "Core display"), S.CoreDisplay,
+            (Grid)MusicChoice(Loc.T("核心显示", "Core display"), S.CoreDisplay,
                 [(CoreDisplay.Auto, Loc.T("自动", "Auto")), (CoreDisplay.Columns, Loc.T("柱状", "Columns")), (CoreDisplay.Matrix, Loc.T("点阵", "Dot matrix"))],
                 v => Change(s => s.CoreDisplay = v), keepPreview: true,
                 help: Loc.T("自动：核心较少时用柱状，柱子多到看不清时用点阵。",
                     "Auto: columns while there are few cores, the dot matrix when there are too many columns to read.")),
-            MusicChoice(Loc.T("流量统计时长", "Traffic period"), S.MonitorTrafficPeriod,
+            (Grid)MusicChoice(Loc.T("流量统计时长", "Traffic period"), S.MonitorTrafficPeriod,
                 [(TrafficPeriod.Today, TrafficPeriods.Name(TrafficPeriod.Today)), (TrafficPeriod.Day, TrafficPeriods.Name(TrafficPeriod.Day)),
                     (TrafficPeriod.Week, TrafficPeriods.Name(TrafficPeriod.Week)), (TrafficPeriod.Month, TrafficPeriods.Name(TrafficPeriod.Month))],
                 v => Change(s => s.MonitorTrafficPeriod = v),
@@ -81,7 +81,7 @@ public sealed partial class SettingsWindow
                     "Matches Windows' data usage; recent traffic is counted a little later. Today counts from midnight."))
         ];
         foreach (var row in rows)
-            options.Children.Add(MonitorGeneralTile(row, new Thickness(12, 4, 12, 4)));
+            options.Children.Add(MonitorOptionTile(row, new Thickness(12, 4, 12, 4)));
         Target.Children.Add(options);
         CompactMonitorOptions();
         SectionTitle(Loc.T("展开时", "When expanded"), description: Loc.T("展开后的系统监控页面显示什么。", "What the open system monitor page shows."));
@@ -102,7 +102,7 @@ public sealed partial class SettingsWindow
                 "GPU driver: matches nvidia-smi and HWiNFO; Windows is used where the driver gives no reading. Windows: matches Task Manager; choose it when the driver's reading is wrong.")));
     }
 
-    private Border MonitorGeneralTile(FrameworkElement child, Thickness padding) => new()
+    private Border MonitorOptionTile(FrameworkElement child, Thickness padding) => new()
     {
         Child = child, Padding = padding, Margin = new Thickness(0, 0, 8, 8),
         Background = UI.Brush(_palette.Dark ? "#1C1C21" : "#F6F7FA"),

@@ -70,7 +70,7 @@ public partial class SettingsWindow
             if (action is not null) { DockPanel.SetDock(action, Dock.Right); action.VerticalAlignment = VerticalAlignment.Center; action.Margin = new Thickness(16, 0, 0, 0); header.Children.Add(action); }
             header.Children.Add(text);
             frame.Children.Add(header);
-            if (!empty) frame.Children.Add(new Border { Height = 1, Background = UI.Brush(Divider) });
+            if (!empty) frame.Children.Add(new Border { Height = 1, Background = UI.Brush(Divider), Margin = new Thickness(0, 0, 0, 16) });
         }
         if (!empty) frame.Children.Add(rows);
         Outer.Children.Add(new Border
