@@ -31,11 +31,11 @@ public sealed partial class SettingsWindow
     {
         SectionTitle(Loc.T("展开与显示", "Expand and show"), description: Loc.T("隐藏、展开灵动岛，或切换它的样式。", "Hide or open the island, or change its style."));
         Group([.. new[] { HotkeyKind.Hide, HotkeyKind.Expand, HotkeyKind.CycleStyle, HotkeyKind.LineStyle }.Select(kind => HotkeyRow(kind))]);
+        SectionTitle(Loc.T("位置与大小", "Position and size"), description: Loc.T("用键盘移动灵动岛或调整它的大小。", "Move or resize the island from the keyboard."));
+        Group([.. new[] { HotkeyKind.Move, HotkeyKind.Resize }.Select(kind => HotkeyRow(kind))]);
         // Counted in the order of the page switch; a page that is not shown has no place, so its shortcut does nothing.
         SectionTitle(Loc.T("切换页面", "Switch pages"), description: Loc.T("按页面开关中的顺序计数；未显示的页面没有位置。", "Counted in the order of the pages shown; a hidden page has no place."));
         Group([.. Enumerable.Range(0, 10).Select(place => HotkeyRow(HotkeyKind.Page1 + place))]);
-        SectionTitle(Loc.T("位置与大小", "Position and size"), description: Loc.T("用键盘移动灵动岛或调整它的大小。", "Move or resize the island from the keyboard."));
-        Group([.. new[] { HotkeyKind.Move, HotkeyKind.Resize }.Select(kind => HotkeyRow(kind))]);
         SectionTitle(Loc.T("其他", "Other"), description: Loc.T("其余的快捷操作。", "The remaining actions."));
         Group([.. new[] { HotkeyKind.ClickThrough, HotkeyKind.OpenSettings, HotkeyKind.Refresh, HotkeyKind.NextProfile }.Select(kind => HotkeyRow(kind))]);        CommandHotkeys();
     }

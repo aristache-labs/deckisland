@@ -51,7 +51,8 @@ public sealed partial class SettingsWindow
             cards.Add((kind, card, badge));
             grid.Children.Add(card);
         }
-        Group(new StackPanel { Children = { count, grid } });
+        Target.Children.Add(count);
+        Target.Children.Add(grid);
         Refresh();
     }
 

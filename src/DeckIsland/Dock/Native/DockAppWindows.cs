@@ -58,6 +58,8 @@ internal static partial class DockAppWindows
             var exe = AppIdentity.ImagePath((int)pid);
             if (exe.Length == 0) continue;
             (exe, var appId) = WindowApp(window, pid, exe);
+            // Settings is not a registered AppsFolder app. Its own window id would leave the dock with no icon and a launch that starts nothing.
+            if (pid == own) appId = null;
             string key = (appId is null ? exe : AppsFolder + appId).ToLowerInvariant();
             // A showcase names a window by its program, so no document or page title shows.
             found.Add(new DockWindowInfo(window, key, exe, Core.Showcase.On ? Core.Showcase.WindowTitle(exe) : Title(window), IsIconic(window), z, appId));

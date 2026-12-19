@@ -102,6 +102,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         // Its own icon on the taskbar: without one, Windows drew an empty tile for it under the app's own taskbar id (App.OnStartup).
         Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/DeckIsland;component/Assets/DeckIsland.ico"));
         SourceInitialized += (_, _) => { Native.SettingsChrome.SetTheme(this, _palette.Dark); Native.WindowTaskbarIdentity.Apply(new System.Windows.Interop.WindowInteropHelper(this).Handle, "DeckIsland.Desktop.Settings", Loc.T("DeckIsland 设置", "DeckIsland Settings")); };
+        Loaded += (_, _) => Native.WindowTaskbarIdentity.Show(new System.Windows.Interop.WindowInteropHelper(this).Handle);
         SystemEvents.UserPreferenceChanged += SystemThemeChanged;
         Deactivated += (_, _) => { EndAppDrag(false); QueuePreviewDismissal(); };
         // Back from PawnIO's installer or uninstaller: the enhanced sensors page shows what changed.
@@ -362,7 +363,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             or NoticeAppsSettingsPage or ClipboardSyncSettingsPage or ClipboardSettingsPage or 7 or DevicesSettingsPage
             or MonitorSettingsPage or DockSettingsPage or SensorsPage or AgendaSettingsPage or TransferSettingsPage
             or InputMethodsPage or DockItemsPage or MailSettingsPage or MiniAppsPage or ModulesPage
-            or NoticesSettingsPage or ShelfLayoutSettingsPage
+            or NoticesSettingsPage or ShelfLayoutSettingsPage or ThemePage or HotkeysPage or CallsSettingsPage or HudSettingsPage or WidgetsSettingsPage
             || moduleSettingsId is "timers:countdown" or "timers:pomodoro" or "timers:stopwatch" or "plugin/timers";
         UpdateReferenceWidth();
         _content.Margin = _referenceLayout ? new Thickness(4, 4, 4, 74) : new Thickness(4);
@@ -372,7 +373,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         {
             string category = page switch
             {
-                0 or 1 or 2 => Loc.T("基础设置", "Basics"),
+                0 or 1 or 2 or ThemePage or HotkeysPage or CallsSettingsPage or HudSettingsPage or WidgetsSettingsPage => Loc.T("基础设置", "Basics"),
                 WeatherSettingsPage or AgendaSettingsPage => Loc.T("天气和计划", "Weather & Plan"),
                 DockSettingsPage or DockItemsPage or DockAppsPage or DockAppearancePage => "Dock",
                 ClipboardSettingsPage or ClipboardSyncSettingsPage or TransferSettingsPage or ShelfLayoutSettingsPage => "Shelf",
@@ -447,7 +448,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         switch(page) { case ModulesPage: ModulesSettingsPage(); break; case MiniAppsPage: MiniAppsSettingsPage(); break; case WidgetsSettingsPage: WidgetsSettings(); break; case HudSettingsPage: HudSettings(); break; case NoticesSettingsPage: NoticesPage(); break; case NoticeAppsSettingsPage: NoticeAppsPage(); break; case AgentsSettingsPage: AgentsSettings(); break; case MailSettingsPage: MailSettings(); break; case AgendaSettingsPage: AgendaSettings(); break; case WeatherSettingsPage: WeatherSettings(); break; case CallsSettingsPage: CallsSettings(); break; case ConnectionsSettingsPage: ConnectionsSettings(); break; case ConverterSettingsPage: ConverterSettings(); break; case TerminalSettingsPage: TerminalSettings(); break; case 0: General(); break; case 1: Compact(); break; case 2: Expanded(); break; case 3: Pages(); break; case 4: ModelPrices(); break; case 5: MusicStyle(); break; case 6: Players(); break; case 7: About(); break; case ThemePage: ThemesPage(); break; case MonitorSettingsPage: MonitorSettings(); break; case SensorsPage: SensorsSettings(); break; case HotkeysPage: HotkeysSettings(); break; case InputMethodsPage: InputMethodSettingsPage(); break; case DevicesSettingsPage: DevicesSettings(); break; case ClipboardSettingsPage: ClipboardSettings(); break; case TransferSettingsPage: TransferSettings(); break; case ClipboardSyncSettingsPage: ClipboardSyncSettings(); break; case ShelfLayoutSettingsPage: ShelfLayoutSettings(); break; case MusicGesturesPage: MusicGesturesSettings(); break; case ProfilesPage: ProfilesSettings(); break; case AgentSpeedSettingsPage: AgentSpeedSettings(); break; case AgentSpeedEffectsPage: AgentSpeedEffectsSettings(); break; case AgentSpeedSourcesPage: AgentSpeedSourcesSettings(); break; case AgentSpeedTrafficPage: AgentSpeedTrafficSettings(); break; case AgentSpeedCostPage: AgentSpeedCostSettings(); break; case DockSettingsPage: DockSettings(DockSection.General); break; case DockItemsPage: DockSettings(DockSection.Items); break; case DockWidgetsPage: DockSettings(DockSection.Widgets); break; case DockAppsPage: DockSettings(DockSection.Apps); break; case DockAppearancePage: DockSettings(DockSection.Appearance); break; default: if (page >= _pages.Length) RenderModuleSettings(ModuleSettingsId(page)); break; }
         if (page is 0 or 1 or WeatherSettingsPage or ClipboardSyncSettingsPage or ClipboardSettingsPage or DevicesSettingsPage
             or SensorsPage or AgendaSettingsPage or TransferSettingsPage or InputMethodsPage or NoticesSettingsPage
-            or ShelfLayoutSettingsPage) ArrangeReferenceCards();
+            or ShelfLayoutSettingsPage or HotkeysPage or WidgetsSettingsPage) ArrangeReferenceCards();
         if (_content.Children[^1] is Border lastGroup) lastGroup.Margin = new Thickness(lastGroup.Margin.Left, lastGroup.Margin.Top, lastGroup.Margin.Right, 0);
         // Apply the offset before the frame is drawn, so the rebuilt page never shows its top for a frame.
         if (keep > 0) { _scroll.UpdateLayout(); _scroll.ScrollToVerticalOffset(keep); _scroll.UpdateLayout(); }

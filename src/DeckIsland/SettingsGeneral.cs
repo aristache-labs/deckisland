@@ -100,6 +100,9 @@ public partial class SettingsWindow
     private bool ReferenceCardCanShareRow(string title) => _page switch
     {
         0 => false,
+        HotkeysPage => title == Loc.T("展开与显示", "Expand and show") || title == Loc.T("位置与大小", "Position and size"),
+        WidgetsSettingsPage => title == WidgetLayout.Name(WidgetKind.Monitor) || title == WidgetLayout.Name(WidgetKind.ScreenTime)
+            || title == Loc.T("换算", "Converter") || title == Loc.T("终端", "Terminal"),
         1 => title == Loc.T("快捷操作", "Shortcuts") || title == Loc.T("通知", "Notices"),
         WeatherSettingsPage => title == Loc.T("位置", "Location") || title == Loc.T("显示", "Display"),
         AgendaSettingsPage => title == Loc.T("月历", "Month") || title == Loc.T("日程", "Events")
@@ -115,13 +118,13 @@ public partial class SettingsWindow
     // Rows join a card's body with a thin line before each; a hidden row hides its line too.
     private void CardRows(StackPanel body, IEnumerable<FrameworkElement> rows, string title = "")
     {
-        if (_referenceLayout && _page == 0)
+        if (_referenceLayout && _page is 0 or CallsSettingsPage or HudSettingsPage)
         {
             var grid = new WrapPanel();
             body.Children.Add(grid);
             foreach (var row in rows.Select(Reflow))
             {
-                if (row.Tag as string == NoDivider) { body.Children.Add(row); continue; }
+                if (row.Tag as string == NoDivider || (_page == HudSettingsPage && row is StackPanel)) { body.Children.Add(row); continue; }
                 if (title == Loc.T("主题", "Theme")) { body.Children.Add(row); continue; }
                 if (row is Grid) row.Margin = new Thickness(0);
                 var chrome = new Border { Background = UI.Brush(_palette.Dark ? "#1C1C21" : "#F6F7FA"), BorderBrush = UI.Brush(_palette.RowDivider),
@@ -135,7 +138,7 @@ public partial class SettingsWindow
             void Resize()
             {
                 if (body.ActualWidth <= 0) return;
-                grid.ItemWidth = body.ActualWidth >= 1060 ? body.ActualWidth / 2 : body.ActualWidth;
+                grid.ItemWidth = body.ActualWidth >= (_page == 0 ? 1060 : 730) ? body.ActualWidth / 2 : body.ActualWidth;
             }
             body.SizeChanged += (_, _) => Resize();
             grid.Loaded += (_, _) => Resize();

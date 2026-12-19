@@ -91,4 +91,5 @@ internal static class WindowTaskbarIdentity
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)] private static extern int SHDefExtractIcon(string file, int index, uint flags, out nint large, out nint small, uint size);
     [DllImport("user32.dll")] private static extern nint SendMessage(nint window, uint message, nint wParam, nint lParam);
     [DllImport("user32.dll")] private static extern bool DestroyIcon(nint icon);
+    [DllImport("ole32.dll")] private static extern int PropVariantClear(ref PropVariant value);
 }

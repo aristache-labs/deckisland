@@ -40,6 +40,40 @@ public sealed partial class SettingsWindow
                 ("M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
             2 when title == Loc.T("通用", "General") =>
                 ("M4 6h16M4 12h10M4 18h16", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
+            HotkeysPage when title == Loc.T("展开与显示", "Expand and show") =>
+                ("M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
+            HotkeysPage when title == Loc.T("位置与大小", "Position and size") =>
+                ("M12 2v20M2 12h20M5 9l-3 3 3 3M19 9l3 3-3 3", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
+            HotkeysPage =>
+                ("M4 6h16M4 12h16M4 18h16", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
+            CallsSettingsPage =>
+                ("M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3", "#1F4ADE80", "#4C4ADE80", "#6ee79a"),
+            HudSettingsPage when title == Loc.T("状态提示", "HUDs") =>
+                ("M4 5h16v11H9l-5 4z", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
+            HudSettingsPage =>
+                ("M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6", "#1F4ADE80", "#4C4ADE80", "#6ee79a"),
+            ThemePage when title == Loc.T("基础", "Basics") =>
+                ("M12 3a9 9 0 1 0 0 18V3z", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
+            ThemePage when title == Loc.T("自定义", "Custom") =>
+                ("M12 5v14M5 12h14", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
+            ThemePage when title == Loc.T("当前主题", "Current theme") =>
+                ("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 11v5M12 8h.01", "#1F94A3B8", "#4C94A3B8", "#c2ccd9"),
+            ThemePage when title == Loc.T("更多主题", "More themes") || title == Loc.T("颜色", "Colors") =>
+                ("M12 3a9 9 0 1 0 0 18c1 0 2-.8 2-2s-1-1.5-1-2.5S14 15 15 15h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8z", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
+            WidgetsSettingsPage when title == Loc.T("岛上的小组件", "On the island") =>
+                ("M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
+            WidgetsSettingsPage when title == WidgetLayout.Name(WidgetKind.Clock) =>
+                ("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3 2", "#1F4ADE80", "#4C4ADE80", "#6ee79a"),
+            WidgetsSettingsPage when title == WidgetLayout.Name(WidgetKind.Monitor) =>
+                ("M3 12h4l3-8 4 16 3-8h4", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
+            WidgetsSettingsPage when title == WidgetLayout.Name(WidgetKind.ScreenTime) =>
+                ("M3 20h18M6 16v-4M10 16V8M14 16v-6M18 16V5", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
+            WidgetsSettingsPage when title == Loc.T("换算", "Converter") =>
+                ("M7 7h13l-3-3M17 17H4l3 3", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
+            WidgetsSettingsPage when title == Loc.T("终端", "Terminal") =>
+                ("M4 5h16v14H4zM8 10l2 2-2 2M12 14h4", "#1F94A3B8", "#4C94A3B8", "#c2ccd9"),
+            WidgetsSettingsPage when title == "Vault" =>
+                ("M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
             AgentsSettingsPage when title == "Tools on this PC" || title == "本机的工具" =>
                 ("M4 5h16v14H4zM8 10l2 2-2 2M12 14h4", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
             AgentsSettingsPage when title == "Notice styles" || title == "提示样式" =>

@@ -103,7 +103,14 @@ public sealed partial class SettingsWindow
         }
         if (tile is not null) grid.Children.Add(tile);
         // Into the card the section title above opened (Group, Card).
-        Group(grid);
+        var body = Target;
+        body.Children.Add(grid);
+        void ResizeCards()
+        {
+            if (body.ActualWidth > 0) grid.Columns = Math.Max(1, (int)(body.ActualWidth / 220));
+        }
+        body.SizeChanged += (_, _) => ResizeCards();
+        grid.Loaded += (_, _) => ResizeCards();
     }
 
     // A theme and what goes with it: what the user changed under the theme being left is kept for it, and the theme chosen brings
