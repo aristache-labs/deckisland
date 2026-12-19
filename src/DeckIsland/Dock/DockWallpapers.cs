@@ -27,7 +27,6 @@ internal static class DockWallpapers
     private static string StateFile => Path.Combine(Folder, "wallpaper.json");
     private static WallState? _state;
     private static DispatcherTimer? _timer;
-    private static string? _next;
 
     // The pictures the panel has listed so far, in the order Next follows.
     public static readonly List<CommonsPicture> Listed = [];
@@ -73,12 +72,14 @@ internal static class DockWallpapers
 
     public static void Save(WallState state)
     {
-        // Another search, feed or category is another list.
-        if (_state is { } before && (before.Query != state.Query || before.Feed != state.Feed || before.Category != state.Category)) { Listed.Clear(); _page = 0; }
+        var before = State;
+        bool collectionChanged = before.Query != state.Query || before.Feed != state.Feed || before.Category != state.Category;
+        if (collectionChanged) { Listed.Clear(); _page = 0; }
         _state = state;
         try { Directory.CreateDirectory(Folder); File.WriteAllText(StateFile, JsonSerializer.Serialize(state)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        Configure();
+        Configure(restart: before.Source != state.Source || before.Folder != state.Folder || before.Current != state.Current ||
+            (state.Source == "collection" && collectionChanged));
         Changed?.Invoke();
     }
 
@@ -201,16 +202,20 @@ internal static class DockWallpapers
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or IOException or KeyNotFoundException or InvalidOperationException) { return false; }
     }
 
-    /// <summary>(Re)starts the automatic change for the saved interval; call it where the bar is built.</summary>
-    public static void Configure()
+    /// <summary>Starts rotation on load and preserves its deadline across Dock rebuilds.</summary>
+    public static void Configure(bool restart = false)
     {
         int minutes = State.Every;
         if (minutes <= 0) { _timer?.Stop(); return; }
-        _timer ??= new DispatcherTimer();
+        if (_timer is null)
+        {
+            _timer = new DispatcherTimer();
+            _timer.Tick += OnTick;
+        }
+        var interval = TimeSpan.FromMinutes(minutes);
+        if (!restart && _timer.IsEnabled && _timer.Interval == interval) return;
         _timer.Stop();
-        _timer.Interval = TimeSpan.FromMinutes(minutes);
-        _timer.Tick -= OnTick;
-        _timer.Tick += OnTick;
+        _timer.Interval = interval;
         _timer.Start();
     }
 
