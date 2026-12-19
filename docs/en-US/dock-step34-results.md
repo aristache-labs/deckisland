@@ -127,6 +127,20 @@ I ran three more remove-and-re-add cycles in the same DeckIsland process. A desk
 
 GDI rose by four objects within this batch, finishing at 156, the same count seen at the end of the earlier batch. USER counts finished within the earlier final range. Process handles fluctuated, and the final range overlapped the starting range. The six cycles did not show continued growth across batches. A longer uninterrupted test is still needed to establish a plateau. Samples are under `artifacts/perf/step34/live-8c3c5b0f/handle-extension/`. The original layout was restored, Settings was closed, and DeckIsland and its watchdog kept their start times.
 
+### Uninterrupted 12-cycle Tray and Status run
+
+I used UI Automation to remove both widgets, verify their absence in Dock Items, re-add them, and verify the original order after every cycle. All 12 cycles completed without an automation interruption. Dock Items stayed open for a 15-sample baseline, five samples after each cycle, and 15 samples after a two-minute settle. Sampling was once per second with GPU collection off.
+
+| Both widgets present | Samples | Process handles | GDI objects | USER objects | Threads | Private memory |
+|---|---:|---:|---:|---:|---:|---:|
+| Baseline | 15 | 1,808–1,819 | 172 | 100–101 | 76 | 518–523 MiB |
+| After cycles 1–12, combined range | 60 | 1,789–1,830 | 172 | 99–102 | 74–78 | 531–574 MiB |
+| After two-minute settle | 15 | 1,799–1,818 | 166 | 100 | 76–77 | 561–572 MiB |
+
+Process handles and USER objects finished within or below their baseline ranges. GDI stayed at 172 during all 12 cycles and ended six objects below baseline. Private memory remained elevated after settling. These are whole-process readings, and the run had no matched no-cycle control to establish how much of the increase was attributable to the widget changes.
+
+All 14 captures completed on build `8c3c5b0f`. DeckIsland (PID 6660) and its watchdog (PID 20040) kept their original start times. I restored the original Dock item order and returned Settings to the Widgets page that was open at the start. Raw captures are under `artifacts/perf/step34/live-8c3c5b0f/handle-long-20261219-023521/`.
+
 ### Checkpoint verdicts
 
 | Check | Verdict | Evidence or remaining work |
@@ -138,7 +152,7 @@ GDI rose by four objects within this batch, finishing at 156, the same count see
 | 4.5 Advanced glass | Not measured | Capture the glass modes under matched static, motion and hidden workloads. |
 | 4.6 Multi-monitor | Not measured | Run the mixed-DPI and physical hotplug scenarios. |
 | 4.7 Inactive widgets | Partial | Confirmed live that Status polling disappears from traces on removal and returns on re-add. Other producers and hidden states still need measurement. |
-| 4.8 Native resources | Partial | Tray removal and re-add succeeded during an active Explorer copy. Six widget cycles across two batches ended in the same GDI and USER ranges. The longer uninterrupted run and remaining native lifecycle checks are open. |
+| 4.8 Native resources | Partial | Tray removal and re-add succeeded during an active Explorer copy. A further 12 uninterrupted Tray and Status cycles showed no accumulating handle or GUI-object count. Private memory remained elevated after settling. Other native lifecycle checks and a matched memory control remain open. |
 | 4.9 Activation and deactivation | Not measured | Run the repeated Dock toggle and restoration checks. |
 | 4.10 Sleep and wake | Not measured | Run the sleep and wake cycles with the Dock active. |
 | 4.11 Lock and unlock | Not measured | Run the lock and unlock cycles with the Dock active. |
