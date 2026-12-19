@@ -134,6 +134,16 @@ public sealed partial class SettingsWindow
                 ("M3 4h18v12H3zM8 20h8M12 16v4", "#1F2DD4BF", "#4C2DD4BF", "#4FE0C9"),
             DockSettingsPage when title == Loc.T("状态图标", "Status icons") =>
                 ("M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01", "#1FA78BFA", "#4CA78BFA", "#B9A4FF"),
+            DockAppearancePage when title == Loc.T("栏布局", "Bar layout") =>
+                ("M3 15h18M8 18h1M12 18h1M16 18h1", "#207fb0ff", "#507fb0ff", "#7fb0ff"),
+            DockAppearancePage when title == Loc.T("大小", "Size") =>
+                ("M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6", "#206ee79a", "#506ee79a", "#6ee79a"),
+            DockAppearancePage when title == Loc.T("背景与玻璃", "Background and glass") =>
+                ("M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5M12 12v9M12 12L4 7.5", "#20b9a4ff", "#50b9a4ff", "#b9a4ff"),
+            DockAppsPage when title == Loc.T("任务栏按钮", "Taskbar buttons") =>
+                ("M3 9h18M7 7h.01M10 7h.01", "#207fb0ff", "#507fb0ff", "#7fb0ff"),
+            DockAppsPage when title == Loc.T("固定的应用", "Pinned apps") =>
+                ("M9 3h6l-1 6 4 3v2H6v-2l4-3zM12 14v7", "#20f58cc4", "#50f58cc4", "#f58cc4"),
             _ => ("", "", "", "")
         };
         if (path.Length == 0) return null;

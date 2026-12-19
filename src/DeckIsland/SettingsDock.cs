@@ -200,11 +200,11 @@ public sealed partial class SettingsWindow
     }
 
     // Two to four choices side by side, one checked; the Agent Speed pages use them.
-    private void DockGeneralSection(string title, string description, IEnumerable<FrameworkElement> rows)
+    private void DockGeneralSection(string title, string description, IEnumerable<FrameworkElement> rows, bool twoColumns = true)
     {
         var body = CardFrame(title, description, null, null, body: true);
         var tiles = new UniformGrid { Columns = 1 };
-        tiles.SizeChanged += (_, e) => tiles.Columns = e.NewSize.Width >= 690 ? 2 : 1;
+        if (twoColumns) tiles.SizeChanged += (_, e) => tiles.Columns = e.NewSize.Width >= 690 ? 2 : 1;
         foreach (var row in rows)
             tiles.Children.Add(new Border
             {

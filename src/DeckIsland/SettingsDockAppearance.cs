@@ -27,6 +27,8 @@ public sealed partial class SettingsWindow
                 s => s switch { DockBarShape.Docked => Loc.T("停靠", "Docked"), DockBarShape.Floating => Loc.T("浮动", "Floating"), DockBarShape.Capsule => Loc.T("胶囊", "Capsule"), _ => Loc.T("平铺", "Tiles") },
                 280, 4, rebuild: true),
         };
+        DockCard([rows[0]]);
+        rows.RemoveAt(0);
         if (d.Shape != DockBarShape.Docked)
             rows.Add(DockSwitch(Loc.T("为栏保留空间", "Keep room for the bar"), d.KeepRoom, v => d.KeepRoom = v,
                 Loc.T("最大化的窗口停在栏及其间隙上方，与停靠相同。不能与自动隐藏同时使用。", "Maximized windows end above the bar and its gap, as with Docked. Not with Auto-hide."), enabled: !d.AutoHide));
@@ -44,10 +46,14 @@ public sealed partial class SettingsWindow
                 Loc.T("灵敏：与 Crest 相同。平滑：较慢，无回弹。弹性：明显回弹。", "Snappy: as Crest. Smooth: slower, no bounce. Bouncy: a visible overshoot."),
                 f => f switch { DockMagnifyFeel.Smooth => Loc.T("平滑", "Smooth"), DockMagnifyFeel.Bouncy => Loc.T("弹性", "Bouncy"), _ => Loc.T("灵敏", "Snappy") }, 240, 3));
         }
-        rows.Add(DockStartIcons(d));
+        DockGeneralSection(Loc.T("栏布局", "Bar layout"), "", rows, twoColumns: false);
+        CardFrame(Loc.T("开始图标", "Start icon"), "", null, null, body: true).Children.Add(DockStartIcons(d));
+        rows.Clear();
         rows.Add(DockSliderRow(Loc.T("高度", "Height"), null, d.Height, DockReplacementLayout.MinHeight, DockReplacementLayout.MaxHeight, 2, " px", v => d.Height = v));
         rows.Add(DockSliderRow(Loc.T("图标大小", "Icon size"), null, d.IconSize, DockReplacementLayout.MinIconSize, DockReplacementLayout.MaxIconSize, 2, " px", v => d.IconSize = v));
         rows.Add(DockSliderRow(Loc.T("小组件大小", "Widget size"), null, d.WidgetScale, DockReplacementLayout.MinWidgetScale, DockReplacementLayout.MaxWidgetScale, 5, " %", v => d.WidgetScale = v));
+        DockGeneralSection(Loc.T("大小", "Size"), "", rows);
+        rows.Clear();
         rows.Add(DockSegment(Loc.T("背景", "Background"), d.Background, v => d.Background = v,
             Loc.T("岛：与收起的岛相同。主题：主题的背景色。", "Island: like the closed island. Theme: the theme's background colour."),
             b => b == DockBarBackground.Island ? Loc.T("岛", "Island") : Loc.T("主题", "Theme"), 130, 2));
@@ -69,7 +75,7 @@ public sealed partial class SettingsWindow
                 Loc.T("数值越高越耗电", "A higher value uses more battery")));
         }
         rows.Add(Row(Loc.T("颜色和主题也适用于任务栏", "Colours and theme apply to the taskbar too"), ActionButton(Loc.T("主题", "Themes"), () => ShowPage(ThemePage))));
-        DockCard(rows);
+        DockGeneralSection(Loc.T("背景与玻璃", "Background and glass"), "", rows, twoColumns: false);
     }
 
     private string CurrentThemeName()

@@ -34,7 +34,10 @@ public sealed partial class SettingsWindow
         rows.Add(DockChoice(Loc.T("鼠标中键", "Middle click"), d.MiddleClick, v => d.MiddleClick = v, null,
             m => m switch { DockMiddleClick.NewInstance => Loc.T("新窗口", "New instance"), DockMiddleClick.Close => Loc.T("关闭", "Close"), _ => Loc.T("无", "Nothing") }));
         rows.Add(DockSwitch(Loc.T("显示窗口数量", "Show the number of windows"), d.WindowCount, v => d.WindowCount = v));
-        DockCard(rows);
+        DockGeneralSection(Loc.T("任务栏按钮", "Taskbar buttons"), Loc.T("打开的窗口在栏上的显示方式。", "How open windows are shown on the bar."),
+            rows.Take(2).Concat(rows.Skip(pins.Count + 4)));
+        var pinned = CardFrame(Loc.T("固定的应用", "Pinned apps"), "", null, null, body: true);
+        foreach (var row in rows.Skip(2).Take(pins.Count + 2)) pinned.Children.Add(row);
     }
 
     private FrameworkElement DockPinsHeader(IReadOnlyList<DockPin> pins)
