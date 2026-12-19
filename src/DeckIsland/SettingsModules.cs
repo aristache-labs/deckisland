@@ -89,6 +89,16 @@ public sealed partial class SettingsWindow
         long? revision = entry.Value is IModuleVersionedSettings versioned
             ? _app.Modules.Invoke(entry.ModuleId, "settings revision", () => versioned.GetSnapshot())?.Revision : null;
         if (entry.Value is IModuleVersionedSettings && revision is null) return;
+        var countdownParts = id == "timers:countdown"
+            ? fields.ToDictionary(field => field.Definition.Key, field => Convert.ToInt32(field.Value))
+            : null;
+        TextBlock? countdownSummary = null;
+        void UpdateCountdownSummary()
+        {
+            if (countdownSummary is null || countdownParts is null) return;
+            countdownSummary.Text = Loc.T("新倒计时", "New countdown") + " · "
+                + $"{countdownParts["hours"]:00}:{countdownParts["minutes"]:00}:{countdownParts["seconds"]:00}";
+        }
         if (_referenceLayout && ModuleSettingsId(_page) == id)
         {
             switch (id)
@@ -125,7 +135,11 @@ public sealed partial class SettingsWindow
                         entry.Value.Write(field.Key, ModuleSettingsStore.Validate(field, next)); return true;
                     });
                     if (!saved) SaveStatus(Loc.T("模组设置未能保存，请查看模组详情。", "Module settings could not be saved. See module details."), true);
-                    else SaveStatus("", false);
+                    else
+                    {
+                        SaveStatus("", false);
+                        if (countdownParts is not null) { countdownParts[field.Key] = Convert.ToInt32(next); UpdateCountdownSummary(); }
+                    }
                     return saved;
                 }
                 string title = Loc.T(field.Label, field.LabelEn), description = Loc.T(field.Description, field.DescriptionEn);
@@ -138,10 +152,28 @@ public sealed partial class SettingsWindow
                     ModuleSettingKind.Color => ModuleColorField(field, (string)value, Write),
                     _ => throw new InvalidOperationException("The settings projection contained an unsupported field.")
                 };
+                if (_referenceLayout && id.StartsWith("timers:", StringComparison.Ordinal) && row is Grid { ColumnDefinitions.Count: 3 } sliderRow)
+                    sliderRow.ColumnDefinitions[0].Width = new GridLength(108);
                 AutomationProperties.SetAutomationId(row, "module-setting-" + entry.Id + ":" + field.Key);
                 AutomationProperties.SetHelpText(row, description); rows.Add(row);
             }
             Group(rows.ToArray());
+        }
+        if (_referenceLayout && id.StartsWith("timers:", StringComparison.Ordinal) && _cardBody is { } timerBody && timerBody.Children.Count > 1)
+        {
+            var tiles = timerBody.Children.Cast<UIElement>().ToArray();
+            timerBody.Children.Clear();
+            var grid = new UniformGrid { Columns = 2 };
+            foreach (var tile in tiles) grid.Children.Add(tile);
+            grid.SizeChanged += (_, e) => grid.Columns = e.NewSize.Width < 700 ? 1 : 2;
+            timerBody.Children.Add(grid);
+        }
+        if (countdownParts is not null)
+        {
+            countdownSummary = TextLine("", 13, TextSecondary);
+            countdownSummary.Margin = new Thickness(24, 8, 24, 18);
+            UpdateCountdownSummary();
+            Target.Children.Add(countdownSummary);
         }
         if (fields.Count == 0) Group(TextLine(Loc.T("暂无可显示的设置，详情见模组管理。", "No settings to display. See module management for details."), 12, TextSecondary));
     }

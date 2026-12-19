@@ -473,7 +473,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             {
                 double width = _content.ActualWidth;
                 if (width <= 0) return;
-                bool columns = width >= 1060;
+                bool columns = width >= 800;
                 double item = columns ? width / 2 : width;
                 if (Math.Abs(grid.ItemWidth - item) < 1) return;
                 grid.ItemWidth = item;
@@ -1486,6 +1486,73 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
 
     private void About()
     {
+        _content.Children.Clear();
+        void ArrangeTiles()
+        {
+            if (_cardBody is not { } body) return;
+            var tiles = body.Children.Cast<UIElement>().ToArray();
+            body.Children.Clear();
+            var grid = new UniformGrid { Columns = 2 };
+            foreach (var tile in tiles)
+            {
+                if (tile is Grid frame && frame.Children.OfType<Border>().LastOrDefault()?.Child is FrameworkElement content)
+                {
+                    var row = content as Grid ?? (content as StackPanel)?.Children.OfType<Grid>().FirstOrDefault();
+                    if (row is { ColumnDefinitions.Count: 2 })
+                    {
+                        row.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
+                        row.ColumnDefinitions[1].Width = GridLength.Auto;
+                        row.ColumnDefinitions[0].MaxWidth = double.PositiveInfinity;
+                        row.MinHeight = 44;
+                        row.Margin = new Thickness(0);
+                        foreach (var control in row.Children.OfType<FrameworkElement>().Where(child => Grid.GetColumn(child) == 1))
+                            control.HorizontalAlignment = HorizontalAlignment.Right;
+                    }
+                }
+                grid.Children.Add(tile);
+            }
+            grid.SizeChanged += (_, e) => grid.Columns = e.NewSize.Width < 680 ? 1 : 2;
+            body.Children.Add(grid);
+        }
+        var hero = new Grid { Margin = new Thickness(0, 0, 0, 20) };
+        hero.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        hero.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        hero.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        hero.ColumnDefinitions.Add(new ColumnDefinition());
+        hero.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var mark = new Border
+        {
+            Width = 72, Height = 72, CornerRadius = new CornerRadius(16), Margin = new Thickness(0, 0, 28, 0),
+            Background = UI.Brush(_palette.Dark ? "#0D0D10" : "#ECEEF4"),
+            BorderBrush = UI.Brush(_palette.Border), BorderThickness = new Thickness(1),
+            Child = new Image { Source = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/DeckIsland;component/Assets/DeckIsland.ico")), Width = 46, Height = 46 }
+        };
+        hero.Children.Add(mark);
+        var identity = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        identity.Children.Add(TextLine("DeckIsland", 30, TextPrimary, FontWeights.SemiBold));
+        identity.Children.Add(TextLine(Loc.T("Windows 顶部悬浮面板。", "A floating panel at the top of the Windows screen."), 14, TextSecondary));
+        Grid.SetColumn(identity, 1); hero.Children.Add(identity);
+        var badges = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        badges.Children.Add(new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(8, 0, 0, 0),
+            Background = UI.Brush(_palette.Inset), Child = TextLine(Loc.T("版本 ", "Version ") + _app.Updates.CurrentVersion, 12, TextPrimary) });
+        badges.Children.Add(new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(8, 0, 0, 0),
+            Background = UI.Brush(_palette.Dark ? "#18392D" : "#E4F6EA"),
+            Child = TextLine(_app.Updates.HasUpdate ? Loc.T("有可用更新", "Update available")
+                : _app.Updates.LastChecked is null ? Loc.T("尚未检查", "Not checked") : Loc.T("已是最新版本", "Up to date"), 12, _palette.Dark ? "#6EE79A" : "#208046") });
+        Grid.SetColumn(badges, 2); hero.Children.Add(badges);
+        hero.SizeChanged += (_, e) =>
+        {
+            bool narrow = e.NewSize.Width < 700;
+            Grid.SetRow(badges, narrow ? 1 : 0);
+            Grid.SetColumn(badges, narrow ? 1 : 2);
+            badges.Margin = narrow ? new Thickness(0, 12, 0, 0) : new Thickness(0);
+        };
+        var surface = new LinearGradientBrush();
+        surface.StartPoint = new Point(0, 0); surface.EndPoint = new Point(1, 1);
+        surface.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(_palette.Card), 0));
+        surface.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(_palette.Dark ? "#1B263C" : "#E9F1FF"), 1));
+        _content.Children.Add(new Border { Child = hero, Padding = new Thickness(32), Background = surface,
+            BorderBrush = UI.Brush(_palette.Border), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), Margin = new Thickness(0, 0, 0, 20) });
         SectionTitle(Loc.T("软件更新", "Software update"), description: Loc.T("检查并安装新版本。", "Check for and install new versions."));
         var updates = _app.Updates;
         _aboutUpdateView = CreateUpdateView(true);
@@ -1497,6 +1564,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
                 if (value) _ = updates.CheckAsync(true, _app.Lifetime.Token);
             }, help: Loc.T("接收正式版更新的同时，也接收测试版更新。测试版可能不够稳定。",
                 "Receives beta updates as well as releases. Betas may be less stable.")));
+        ArrangeTiles();
         SectionTitle(Loc.T("项目信息", "Project"), description: Loc.T("版本、许可证和联系方式。", "Version, license and where to reach us."));
         // What's new sits beside the version number, where someone looking for this version's changes looks first.
         var version = new StackPanel { Orientation = Orientation.Horizontal };
@@ -1511,6 +1579,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             Row(Loc.T("交流", "Community"),Link(Loc.T("查看交流方式 ↗", "Join the community ↗"),Loc.T(
                 "https://github.com/aristache-labs/deckisland/blob/main/README.zh-CN.md#%E4%BA%A4%E6%B5%81",
                 "https://github.com/aristache-labs/deckisland/blob/main/README.md#community"))));
+        ArrangeTiles();
     }
 
     // External links are plain text, so their right edge lines up with the values in the rows above.
