@@ -10,6 +10,20 @@ public sealed partial class SettingsWindow
     {
         var (path, tint, edge, ink) = _page switch
         {
+            0 when title == "Startup and resources" || title == "启动与资源占用" =>
+                ("M12 2v10M6.3 6.3a8 8 0 1 0 11.4 0", "#1F4ADE80", "#4C4ADE80", "#6ee79a"),
+            0 when title == "Theme" || title == "主题" =>
+                ("M12 3a9 9 0 1 0 0 18V3z", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
+            0 when title == "Appearance" || title == "外观" =>
+                ("M3 5h18v14H3zM3 9h18", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
+            0 when title == "Typography" || title == "字体" =>
+                ("M4 7V5h16v2M9 19h6M12 5v14", "#1FFFB547", "#4CFFB547", "#ffb547"),
+            0 when title == "Hover and animation" || title == "悬停与动画" =>
+                ("M5 12h14M13 6l6 6-6 6", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
+            0 when title == "Window behavior" || title == "窗口行为" =>
+                ("M3 5h18v14H3zM3 9h18", "#1F94A3B8", "#4C94A3B8", "#c2ccd9"),
+            0 when title == "Compatibility" || title == "兼容性" =>
+                ("M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0 -5.7-5.7l-1 1M14 10a4 4 0 0 0 -5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1", "#1FF472B6", "#4CF472B6", "#f58cc4"),
             AgentsSettingsPage when title == "Tools on this PC" || title == "本机的工具" =>
                 ("M4 5h16v14H4zM8 10l2 2-2 2M12 14h4", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
             AgentsSettingsPage when title == "Notice styles" || title == "提示样式" =>

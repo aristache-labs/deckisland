@@ -53,7 +53,8 @@ internal static partial class DockAppWindows
             var window = all[z];
             if (!IsTaskbarWindow(window, allDesktops)) continue;
             GetWindowThreadProcessId(window, out var pid);
-            if (pid == own) continue;
+            // The island, dock bars and notices stay off the bar. Settings is a normal app window (WS_EX_APPWINDOW) and belongs there.
+            if (pid == own && (GetWindowLongPtr(window, GwlExStyle) & ExAppWindow) == 0) continue;
             var exe = AppIdentity.ImagePath((int)pid);
             if (exe.Length == 0) continue;
             (exe, var appId) = WindowApp(window, pid, exe);

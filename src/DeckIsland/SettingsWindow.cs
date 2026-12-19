@@ -358,7 +358,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         _refreshSensors = null;
         _page = page; _cardTitle = null; _cardBody = null; _navigation.Children.Clear(); _content.Children.Clear(); _optionCards.Clear(); _aboutUpdateView = null; _scroll.ScrollToTop();
         string moduleSettingsId = ModuleSettingsId(page);
-        _referenceLayout = page is WeatherSettingsPage or AgentsSettingsPage or DockAppearancePage or DockAppsPage
+        _referenceLayout = page is 0 or WeatherSettingsPage or AgentsSettingsPage or DockAppearancePage or DockAppsPage
             or NoticeAppsSettingsPage or ClipboardSyncSettingsPage or ClipboardSettingsPage or 7 or DevicesSettingsPage
             or MonitorSettingsPage or DockSettingsPage or SensorsPage or AgendaSettingsPage or TransferSettingsPage
             or InputMethodsPage or DockItemsPage or MailSettingsPage or MiniAppsPage or ModulesPage
@@ -372,6 +372,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         {
             string category = page switch
             {
+                0 => Loc.T("基础设置", "Basics"),
                 WeatherSettingsPage or AgendaSettingsPage => Loc.T("天气和计划", "Weather & Plan"),
                 DockSettingsPage or DockItemsPage or DockAppsPage or DockAppearancePage => "Dock",
                 ClipboardSettingsPage or ClipboardSyncSettingsPage or TransferSettingsPage or ShelfLayoutSettingsPage => "Shelf",
@@ -444,7 +445,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         if (page == WidgetsSettingsPage) PageHeader(head, Loc.T("选择小组件页显示哪些小组件并逐一设置，以及代码草稿、换算和终端标签页。", "Choose what the widget page shows, set each widget up, and the Scratchpad, Converter and Terminal tabs."));
         if (page == 2) PageHeader(head, Loc.T("展开面板显示哪些页面、它们的尺寸以及如何响应。", "Which pages the open island shows, how big they are and how it responds."));
         switch(page) { case ModulesPage: ModulesSettingsPage(); break; case MiniAppsPage: MiniAppsSettingsPage(); break; case WidgetsSettingsPage: WidgetsSettings(); break; case HudSettingsPage: HudSettings(); break; case NoticesSettingsPage: NoticesPage(); break; case NoticeAppsSettingsPage: NoticeAppsPage(); break; case AgentsSettingsPage: AgentsSettings(); break; case MailSettingsPage: MailSettings(); break; case AgendaSettingsPage: AgendaSettings(); break; case WeatherSettingsPage: WeatherSettings(); break; case CallsSettingsPage: CallsSettings(); break; case ConnectionsSettingsPage: ConnectionsSettings(); break; case ConverterSettingsPage: ConverterSettings(); break; case TerminalSettingsPage: TerminalSettings(); break; case 0: General(); break; case 1: Compact(); break; case 2: Expanded(); break; case 3: Pages(); break; case 4: ModelPrices(); break; case 5: MusicStyle(); break; case 6: Players(); break; case 7: About(); break; case ThemePage: ThemesPage(); break; case MonitorSettingsPage: MonitorSettings(); break; case SensorsPage: SensorsSettings(); break; case HotkeysPage: HotkeysSettings(); break; case InputMethodsPage: InputMethodSettingsPage(); break; case DevicesSettingsPage: DevicesSettings(); break; case ClipboardSettingsPage: ClipboardSettings(); break; case TransferSettingsPage: TransferSettings(); break; case ClipboardSyncSettingsPage: ClipboardSyncSettings(); break; case ShelfLayoutSettingsPage: ShelfLayoutSettings(); break; case MusicGesturesPage: MusicGesturesSettings(); break; case ProfilesPage: ProfilesSettings(); break; case AgentSpeedSettingsPage: AgentSpeedSettings(); break; case AgentSpeedEffectsPage: AgentSpeedEffectsSettings(); break; case AgentSpeedSourcesPage: AgentSpeedSourcesSettings(); break; case AgentSpeedTrafficPage: AgentSpeedTrafficSettings(); break; case AgentSpeedCostPage: AgentSpeedCostSettings(); break; case DockSettingsPage: DockSettings(DockSection.General); break; case DockItemsPage: DockSettings(DockSection.Items); break; case DockWidgetsPage: DockSettings(DockSection.Widgets); break; case DockAppsPage: DockSettings(DockSection.Apps); break; case DockAppearancePage: DockSettings(DockSection.Appearance); break; default: if (page >= _pages.Length) RenderModuleSettings(ModuleSettingsId(page)); break; }
-        if (page is WeatherSettingsPage or ClipboardSyncSettingsPage or ClipboardSettingsPage or DevicesSettingsPage
+        if (page is 0 or WeatherSettingsPage or ClipboardSyncSettingsPage or ClipboardSettingsPage or DevicesSettingsPage
             or SensorsPage or AgendaSettingsPage or TransferSettingsPage or InputMethodsPage or NoticesSettingsPage
             or ShelfLayoutSettingsPage) ArrangeReferenceCards();
         if (_content.Children[^1] is Border lastGroup) lastGroup.Margin = new Thickness(lastGroup.Margin.Left, lastGroup.Margin.Top, lastGroup.Margin.Right, 0);
@@ -620,8 +621,8 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             SelectedIndex=Math.Max(0,scales.ToList().IndexOf(PanelScales.Fit(S.PanelScale))) };
         AutomationProperties.SetName(scale,Loc.T("缩放", "Scale")); PopupMotion.Attach(scale);
         scale.SelectionChanged+=(_,_)=> { if(scale.SelectedIndex>=0) { var value=scales[scale.SelectedIndex]; Change(s=>s.PanelScale=value); } };
-        GeneralCard(Loc.T("外观", "Appearance"), Loc.T("主题、语言、大小和形状。", "Theme, language, size and shape."),
-            Describe(Row(Loc.T("主题", "Theme"), ThemeCards()), Loc.T("跟随 Windows，或选择一种。", "Follow Windows or pick one.")),
+        GeneralCard(Loc.T("主题", "Theme"), Loc.T("跟随 Windows，或选择一种。", "Follow Windows or pick one."), ThemeCards());
+        GeneralCard(Loc.T("外观", "Appearance"), Loc.T("语言、大小和形状。", "Language, size and shape."),
             Describe(Row(Loc.T("语言", "Language"), language), Loc.T("DeckIsland 各处使用的语言。", "Used everywhere in DeckIsland.")),
             Describe(Row(Loc.T("缩放", "Scale"), scale), Loc.T("面板收起和展开时的大小。", "The island's size, collapsed and expanded.")),
             Describe(InlineSlider(Loc.T("顶部菜单大小", "Tab bar size"), S.TabBarScale, TabBarScales.Min, TabBarScales.Max, 5, "%", v => { Change(s => s.TabBarScale = (int)v); _preview = true; _app.PreviewDeck.Preview(true); }, keepPreview: true),
@@ -1026,25 +1027,20 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     {
         // The window rules apply whether or not the panel is kept above other windows; Keep on top only concerns a panel above
         // them, so it leaves with the switch.
-        var rules = new StackPanel();
-        foreach (var row in new[]
+        var rules = new FrameworkElement[]
         {
+            Describe(Toggle(Loc.T("同时检测后方窗口", "Also check windows behind"), S.BackgroundWindows, value => Change(s => s.BackgroundWindows = value),
+                help: Loc.T("开启后，正在使用的窗口后方有窗口最大化、无边框全屏或与收起的 DeckIsland 重叠时，也按上面对应的规则处理。关闭后只检测正在使用的窗口。",
+                    "When on, a window behind the window you are using that is maximized, in borderless full screen or overlapping the collapsed DeckIsland also follows the matching rule above. When off, only the window you are using is checked.")),
+                Loc.T("规则也用于当前窗口后方的窗口。", "Apply the rules to windows behind the active one.")),
             BehaviorRow(Loc.T("有窗口最大化时", "When a window is maximized"), S.Maximized, value => Change(s => s.Maximized = value), tabs: true),
             BehaviorRow(Loc.T("有应用处于无边框全屏时", "When an app is in borderless full screen"), S.Borderless, value => Change(s => s.Borderless = value), tabs: true),
             BehaviorRow(Loc.T("有应用处于独占全屏时", "When an app is in exclusive full screen"), S.Exclusive, value => Change(s => s.Exclusive = value)),
             BehaviorRow(Loc.T("有窗口与 DeckIsland 重叠时", "When a window overlaps DeckIsland"), S.Occupied, value => Change(s => s.Occupied = value),
                 Loc.T("DeckIsland 收起时，有窗口移到它所在的位置就生效，移开后恢复。最大化和全屏窗口按上面的规则处理。",
                     "Applies when a window is moved onto the collapsed DeckIsland, and ends when it is moved away. Maximized and full-screen windows follow the rules above.")),
-            Describe(Toggle(Loc.T("同时检测后方窗口", "Also check windows behind"), S.BackgroundWindows, value => Change(s => s.BackgroundWindows = value),
-                help: Loc.T("开启后，正在使用的窗口后方有窗口最大化、无边框全屏或与收起的 DeckIsland 重叠时，也按上面对应的规则处理。关闭后只检测正在使用的窗口。",
-                    "When on, a window behind the window you are using that is maximized, in borderless full screen or overlapping the collapsed DeckIsland also follows the matching rule above. When off, only the window you are using is checked.")),
-                Loc.T("规则也用于当前窗口后方的窗口。", "Apply the rules to windows behind the active one.")),
             ExceptionsRow()
-        })
-        {
-            rules.Children.Add(new Border { Height = 1, Background = UI.Brush(_palette.RowDivider) });
-            rules.Children.Add(row);
-        }
+        };
         var keep = new StackPanel { Visibility = S.AlwaysOnTop ? Visibility.Visible : Visibility.Collapsed };
         var onTop = Describe(Toggle(Loc.T("显示在其他窗口上方", "Keep above other windows"), S.AlwaysOnTop, value =>
         {
@@ -1053,9 +1049,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         }, help: Loc.T("关闭后，面板像普通窗口一样会被其他窗口遮挡，展开时显示在最前面，显示桌面时仍然可见。下面的规则仍然生效：选择“保持原有样式”时面板被遮挡，选择“显示为指示条”时指示条显示在该窗口上方。",
             "When off, other windows can cover the panel like any window. It comes to the front when it expands and stays visible when you show the desktop. The rules below still apply: with Keep style the panel is covered, with As indicator the indicator shows above that window.")),
             Loc.T("保持在其他窗口之上。", "Stay over other windows."));
-        var behavior = new StackPanel();
-        behavior.Children.Add(onTop); behavior.Children.Add(rules);
-        GeneralCard(Loc.T("窗口行为", "Window behavior"), Loc.T("其他窗口需要屏幕时，面板如何处理。", "What the island does when other windows need the screen."), behavior);
+        GeneralCard(Loc.T("窗口行为", "Window behavior"), Loc.T("其他窗口需要屏幕时，面板如何处理。", "What the island does when other windows need the screen."), [onTop, .. rules]);
         var raise = ActionButton(Loc.T("立即置顶", "Raise now"), () =>
         {
             foreach (var deck in _app.Decks.ToList()) Native.WindowsHost.RaiseOnce(deck, S.AlwaysOnTop);
@@ -1065,12 +1059,9 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         keep.Children.Add(Toggle(Loc.T("持续置顶", "Keep on top"), S.ForceTopmost, value => Change(s => s.ForceTopmost = value), help:
             Loc.T("开启后，面板被其他置顶窗口遮住时仍显示在最上方，可以正常操作。其他应用的菜单除外。",
                 "When on, the panel stays above other always-on-top windows and works as usual. Menus from other apps are excepted.")));
-        keep.Children.Add(new Border { Height = 1, Background = UI.Brush(_palette.RowDivider) });
-        var topRows = new StackPanel();
-        topRows.Children.Add(keep);
-        topRows.Children.Add(Describe(Row(Loc.T("单次置顶", "Raise once"), raise, help: () => Loc.T("每次点击仅置顶一次。若面板再次被其他窗口遮挡，需要重新点击。",
-            "Each click raises the panel once. If another window covers it again, click again.")), Loc.T("把面板置顶一次。", "Bring the panel up once.")));
-        GeneralCard(Loc.T("兼容性", "Compatibility"), Loc.T("适用于争抢屏幕最上层的应用。", "For apps that compete for the top of the screen."), topRows,
+        var raiseRow = Describe(Row(Loc.T("单次置顶", "Raise once"), raise, help: () => Loc.T("每次点击仅置顶一次。若面板再次被其他窗口遮挡，需要重新点击。",
+            "Each click raises the panel once. If another window covers it again, click again.")), Loc.T("把面板置顶一次。", "Bring the panel up once."));
+        GeneralCard(Loc.T("兼容性", "Compatibility"), Loc.T("适用于争抢屏幕最上层的应用。", "For apps that compete for the top of the screen."), keep, raiseRow,
             ClickThroughRows(),
             Describe(Toggle(Loc.T("允许录制软件捕获窗口", "Allow window capture"), S.WindowCapture, value => Change(s => s.WindowCapture = value), help:
                 Loc.T("开启后，OBS 等录制软件可以用“窗口采集”单独捕获面板，同时面板会出现在 Alt + Tab 的窗口列表中。",

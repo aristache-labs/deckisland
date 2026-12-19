@@ -21,9 +21,20 @@ internal static class WindowTaskbarIdentity
             Set(store, 2, "\"" + exe + "\"");
             Set(store, 4, displayName);
             Set(store, 3, exe + ",0");
+            store.Commit();
             Marshal.ReleaseComObject(store);
         }
         catch (Exception ex) when (ex is COMException or InvalidCastException or MarshalDirectiveException) { }
+        SetIcons(window, exe);
+    }
+
+    // WPF's Window.Icon left the taskbar's small icon unset, so the button drew blank. Use the exe's own large and small icons.
+    private static nint _large, _small;
+    private static void SetIcons(nint window, string exe)
+    {
+        if (SHDefExtractIcon(exe, 0, 0, out var large, out var small, 32 | 16 << 16) != 0) return;
+        if (large != 0) { SendMessage(window, 0x80, 1, large); if (_large != 0 && _large != large) DestroyIcon(_large); _large = large; }
+        if (small != 0) { SendMessage(window, 0x80, 0, small); SendMessage(window, 0x80, 2, small); if (_small != 0 && _small != small) DestroyIcon(_small); _small = small; }
     }
 
     private static void Set(IPropertyStore store, uint property, string value)
@@ -48,4 +59,7 @@ internal static class WindowTaskbarIdentity
     }
 
     [DllImport("shell32.dll")] private static extern int SHGetPropertyStoreForWindow(nint window, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IPropertyStore? store);
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] private static extern int SHDefExtractIcon(string file, int index, uint flags, out nint large, out nint small, uint size);
+    [DllImport("user32.dll")] private static extern nint SendMessage(nint window, uint message, nint wParam, nint lParam);
+    [DllImport("user32.dll")] private static extern bool DestroyIcon(nint icon);
 }

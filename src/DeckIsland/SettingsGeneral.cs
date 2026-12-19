@@ -49,7 +49,7 @@ public partial class SettingsWindow
     private StackPanel Card(string title, string description, FrameworkElement? action, Func<string>? help, params FrameworkElement[] rows)
     {
         var body = CardFrame(title, description, action, help, rows.Length > 0);
-        CardRows(body, rows);
+        CardRows(body, rows, title);
         return body;
     }
 
@@ -99,6 +99,7 @@ public partial class SettingsWindow
 
     private bool ReferenceCardCanShareRow(string title) => _page switch
     {
+        0 => false,
         WeatherSettingsPage => title == Loc.T("位置", "Location") || title == Loc.T("显示", "Display"),
         AgendaSettingsPage => title == Loc.T("月历", "Month") || title == Loc.T("日程", "Events")
             || title == Loc.T("待办", "To-dos") || title == Loc.T("通知", "Notices"),
@@ -111,8 +112,34 @@ public partial class SettingsWindow
     };
 
     // Rows join a card's body with a thin line before each; a hidden row hides its line too.
-    private void CardRows(StackPanel body, IEnumerable<FrameworkElement> rows)
+    private void CardRows(StackPanel body, IEnumerable<FrameworkElement> rows, string title = "")
     {
+        if (_referenceLayout && _page == 0)
+        {
+            var grid = new WrapPanel();
+            body.Children.Add(grid);
+            foreach (var row in rows.Select(Reflow))
+            {
+                if (row.Tag as string == NoDivider) { body.Children.Add(row); continue; }
+                if (title == Loc.T("主题", "Theme")) { body.Children.Add(row); continue; }
+                if (row is Grid) row.Margin = new Thickness(0);
+                var chrome = new Border { Background = UI.Brush(_palette.Dark ? "#1C1C21" : "#F6F7FA"), BorderBrush = UI.Brush(_palette.RowDivider),
+                    BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10) };
+                var tile = new Grid { Margin = new Thickness(0, 0, 10, 10) };
+                tile.Children.Add(chrome);
+                tile.Children.Add(new Border { Child = row, Padding = new Thickness(14), Margin = new Thickness(1) });
+                tile.SetBinding(VisibilityProperty, new System.Windows.Data.Binding(nameof(Visibility)) { Source = row });
+                grid.Children.Add(tile);
+            }
+            void Resize()
+            {
+                if (body.ActualWidth <= 0) return;
+                grid.ItemWidth = body.ActualWidth >= 1060 ? body.ActualWidth / 2 : body.ActualWidth;
+            }
+            body.SizeChanged += (_, _) => Resize();
+            grid.Loaded += (_, _) => Resize();
+            return;
+        }
         foreach (var row in rows.Select(Reflow))
         {
             if (_referenceLayout)
@@ -337,14 +364,15 @@ public partial class SettingsWindow
     // System, Light and Dark as three small pictures of a window, the chosen one ringed and ticked (SettingsChoice).
     private FrameworkElement ThemeCards()
     {
-        var cards = new StackPanel { Orientation = Orientation.Horizontal };
+        var cards = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3 };
         foreach (var theme in Enum.GetValues<SettingsTheme>())
         {
             string name = theme switch { SettingsTheme.System => Loc.T("跟随系统", "System"), SettingsTheme.Light => Loc.T("浅色", "Light"), _ => Loc.T("深色", "Dark") };
             var card = new RadioButton
             {
                 Style = (Style)FindResource("SettingsChoice"), Content = ThemePreview(theme), Tag = name, GroupName = "Theme", IsChecked = S.Theme == theme,
-                Width = ThemeCardWidth, Margin = new Thickness(0, 0, cards.Children.Count < 2 ? 8 : 0, 0)
+                Width = _page == 0 ? double.NaN : ThemeCardWidth,
+                Margin = new Thickness(0, 0, cards.Children.Count < 2 ? 8 : 0, 0)
             };
             AutomationProperties.SetName(card, name);
             card.Checked += (_, _) => { Change(s => s.Theme = theme); RebuildTheme(); };
