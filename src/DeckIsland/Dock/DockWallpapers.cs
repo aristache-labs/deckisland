@@ -16,7 +16,7 @@ internal sealed record CommonsPicture(string Title, string ThumbUrl, string File
 // opens. The panel's own choices live in wallpaper.json beside the downloads, so a pick does not touch the bar's settings and close the panel.
 internal static class DockWallpapers
 {
-    public sealed record WallState(string Source = "collection", string Folder = "", string Fit = "fill", int Every = 0, string Current = "", string Query = "", string Feed = "latest", string Category = "");
+    public sealed record WallState(string Source = "collection", string Folder = "", string Fit = "fill", int Every = 0, string Current = "", string Query = "", string Feed = "latest", string Category = "", bool RandomOrder = false);
     public static readonly int[] Intervals = [0, 15, 60, 1440];
 
     private const string Api = "https://pixabay.com/api/";
@@ -27,6 +27,9 @@ internal static class DockWallpapers
     private static string StateFile => Path.Combine(Folder, "wallpaper.json");
     private static WallState? _state;
     private static DispatcherTimer? _timer;
+    private static DateTimeOffset _nextChange;
+    private static TimeSpan _rotationInterval;
+    private static bool _rotating;
 
     // The pictures the panel has listed so far, in the order Next follows.
     public static readonly List<CommonsPicture> Listed = [];
@@ -182,9 +185,11 @@ internal static class DockWallpapers
     }
 
     /// <summary>The next (1) or previous (-1) picture of the chosen source; false where there is none.</summary>
-    public static async Task<bool> StepAsync(int by)
+    public static async Task<bool> StepAsync(int by, bool automatic = false)
     {
         var state = State;
+        if (automatic && state.Every <= 0) return false;
+        bool random = automatic && state.RandomOrder;
         try
         {
             if (state.Source == "folder")
@@ -192,32 +197,48 @@ internal static class DockWallpapers
                 var files = FolderPictures(state.Folder);
                 if (files.Count == 0) return false;
                 int at = files.FindIndex(f => string.Equals(f, state.Current, StringComparison.OrdinalIgnoreCase));
-                return await SetAsync(null, files[((at < 0 ? (by > 0 ? -1 : 0) : at) + by + files.Count) % files.Count]) is not null;
+                return await SetAsync(null, files[PictureIndex(at, files.Count, by, random)]) is not null;
             }
             if (Listed.Count == 0) await PageAsync(true, CancellationToken.None);
             if (Listed.Count == 0) return false;
             int index = Listed.FindIndex(p => p.Title == state.Current);
-            return await SetAsync(Listed[((index < 0 ? (by > 0 ? -1 : 0) : index) + by + Listed.Count) % Listed.Count], null) is not null;
+            return await SetAsync(Listed[PictureIndex(index, Listed.Count, by, random)], null) is not null;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or IOException or KeyNotFoundException or InvalidOperationException) { return false; }
     }
 
-    /// <summary>Starts rotation on load and preserves its deadline across Dock rebuilds.</summary>
+    private static int PictureIndex(int current, int count, int by, bool random)
+    {
+        if (!random) return ((current < 0 ? (by > 0 ? -1 : 0) : current) + by + count) % count;
+        if (current < 0 || count == 1) return Random.Shared.Next(count);
+
+        int next = Random.Shared.Next(count - 1);
+        return next < current ? next : next + 1;
+    }
+
+    /// <summary>Starts rotation from the Dock lifecycle and preserves its deadline when reapplied.</summary>
     public static void Configure(bool restart = false)
     {
-        int minutes = State.Every;
-        if (minutes <= 0) { _timer?.Stop(); return; }
-        if (_timer is null)
-        {
-            _timer = new DispatcherTimer();
-            _timer.Tick += OnTick;
-        }
-        var interval = TimeSpan.FromMinutes(minutes);
-        if (!restart && _timer.IsEnabled && _timer.Interval == interval) return;
-        _timer.Stop();
-        _timer.Interval = interval;
+        var interval = TimeSpan.FromMinutes(State.Every);
+        if (interval <= TimeSpan.Zero) { _timer?.Stop(); return; }
+        if (!restart && _timer is { IsEnabled: true } && _rotationInterval == interval) return;
+
+        _rotationInterval = interval;
+        _nextChange = DateTimeOffset.UtcNow + interval;
+        // A short dispatcher tick checks the wall-clock deadline, including after Windows resumes.
+        _timer ??= new DispatcherTimer(TimeSpan.FromSeconds(10), DispatcherPriority.Background, OnTick,
+            System.Windows.Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher);
         _timer.Start();
     }
 
-    private static async void OnTick(object? sender, EventArgs e) => await StepAsync(1);
+    private static async void OnTick(object? sender, EventArgs e)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (_rotating || now < _nextChange) return;
+
+        _nextChange = now + _rotationInterval;
+        _rotating = true;
+        try { await StepAsync(1, automatic: true); }
+        finally { _rotating = false; }
+    }
 }

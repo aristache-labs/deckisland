@@ -519,6 +519,52 @@
       </Trigger>
     </Style.Triggers>
   </Style>
+  <!-- Dock › Widgets: a category filter, a pill that turns light when chosen; its content carries the label and a count badge. -->
+  <Style x:Key="DockWidgetChip" TargetType="RadioButton">
+    <Setter Property="FocusVisualStyle" Value="{StaticResource SettingsFocus}"/>
+    <Setter Property="Foreground" Value="#B4B4BE"/><Setter Property="Background" Value="{DynamicResource SettingsInput}"/><Setter Property="BorderBrush" Value="{DynamicResource SettingsInputBorder}"/>
+    <Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="Medium"/><Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Height" Value="34"/><Setter Property="Padding" Value="12,0"/><Setter Property="Margin" Value="0,0,8,8"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+      <Border x:Name="Chrome" CornerRadius="17" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}">
+        <ContentPresenter VerticalAlignment="Center"/>
+      </Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="#ECECF1"/></Trigger>
+        <Trigger Property="IsChecked" Value="True"><Setter Property="Background" Value="#ECECF1"/><Setter Property="BorderBrush" Value="#ECECF1"/><Setter Property="Foreground" Value="#111114"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <!-- Dock › Widgets: one version of a widget, its sample in a dark well above its name, a radio mark at the right. -->
+  <Style x:Key="DockVersionTile" TargetType="RadioButton">
+    <Setter Property="Foreground" Value="#DCDCE3"/><Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="Medium"/>
+    <Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource SettingsFocus}"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+      <Border x:Name="Chrome" CornerRadius="12" Background="{DynamicResource SettingsInput}" BorderBrush="{DynamicResource SettingsInputBorder}" BorderThickness="1" Padding="8,8,8,10">
+        <StackPanel>
+          <Border Height="68" CornerRadius="9" Background="#0D0D10" BorderBrush="#24242A" BorderThickness="1" Padding="10,0">
+            <ContentPresenter x:Name="Preview" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <DockPanel Margin="4,10,4,0">
+            <Grid DockPanel.Dock="Right" Width="16" Height="16" VerticalAlignment="Center">
+              <Ellipse x:Name="Ring" Stroke="#5A5A66" StrokeThickness="1.5"/>
+              <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{DynamicResource SettingsAccent}" Visibility="Collapsed"/>
+            </Grid>
+            <TextBlock Text="{TemplateBinding Tag}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+          </DockPanel>
+        </StackPanel>
+      </Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="#3D3D47"/></Trigger>
+        <Trigger Property="IsChecked" Value="True">
+          <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource SettingsAccent}"/><Setter TargetName="Chrome" Property="Background" Value="#140A84FF"/>
+          <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource SettingsAccent}"/><Setter TargetName="Dot" Property="Visibility" Value="Visible"/>
+        </Trigger>
+        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Preview" Property="Opacity" Value="0.85"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
   <!-- A choice among several that can be picked together (the kinds in a category's rule): a pill, filled with the accent when on. -->
   <Style x:Key="SettingsChip" TargetType="ToggleButton">
     <Setter Property="FocusVisualStyle" Value="{StaticResource SettingsFocus}"/>

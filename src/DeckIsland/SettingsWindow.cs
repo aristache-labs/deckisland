@@ -27,6 +27,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     private readonly StackPanel _navigation = new();
     private readonly StackPanel _content = new();
     private readonly TextBlock _status = new() { Visibility = Visibility.Collapsed, TextWrapping = TextWrapping.Wrap };
+    private DockPanel _pageHost = null!;
     private ScrollViewer _scroll = null!;
     private static string[] _pages => [Loc.T("常规", "General"), Loc.T("收起外观", "Collapsed view"), Loc.T("展开外观", "Expanded view"),
         Loc.T("配额与统计", "Quotas and usage"), Loc.T("模型价格", "Model prices"), Loc.T("样式", "Style"), Loc.T("播放器", "Players"), Loc.T("关于 DeckIsland", "About DeckIsland"), Loc.T("面板主题", "Panel theme"), Loc.T("显示与读数", "Display and readings"), Loc.T("增强传感器", "Enhanced sensors"), Loc.T("快捷键", "Shortcuts"), Loc.T("显示与设备", "Display and devices"),
@@ -70,9 +71,8 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/DeckIsland;component/SettingsResources.xaml", UriKind.Relative) });
         using (OwnFonts()) Fonts.Publish(Resources);
         Style =(Style)FindResource(typeof(Window));
-        // Sizes are DIPs, so the window looks the same at any scale factor. The default fits the page layout (the content
-        // column is at most 858 wide); the last closed size replaces it. Either is fitted to the work area of the screen
-        // the window opens on, which CenterScreen takes as the one under the mouse pointer.
+        // Sizes are DIPs, so the window looks the same at any scale factor. The default or last closed size is fitted to
+        // the work area of the screen under the mouse pointer.
         var (_, work, scale) = Native.WindowsHost.CursorScreen();
         var (fitWidth, fitHeight) = FitMinimumSize(work, scale);
         Width = Math.Clamp(S.SettingsWindowWidth ?? DefaultWidth, MinWidth, fitWidth);
@@ -189,7 +189,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         outer.Children.Add(sidebar); outer.Children.Add(new Border { Width = 1, Background = UI.Brush(Divider), HorizontalAlignment = HorizontalAlignment.Right });
         // The scroll area clips at its edges, so the content keeps a 4 DIP inset inside it for keyboard focus outlines
         // that extend past a control; the outer margins give those 4 DIP back and the page stays where it was.
-        var main = new DockPanel { Margin = new Thickness(32, 56, 32, 22), MaxWidth = 858 }; Grid.SetColumn(main, 1); outer.Children.Add(main);
+        var main = _pageHost = new DockPanel { Margin = new Thickness(32, 56, 32, 22) }; Grid.SetColumn(main, 1); outer.Children.Add(main);
         _status.Margin = new Thickness(4, 4, 4, 14); _status.FontSize = 12; DockPanel.SetDock(_status, Dock.Top); main.Children.Add(_status);
         _content.Margin = new Thickness(4);
         // Only the controls inside take focus; a focusable scroll area would draw the system outline around the whole page.
@@ -345,6 +345,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         _scroll.ScrollChanged -= ExceptionsScrollChanged;
         _refreshSensors = null;
         _page = page; _cardTitle = null; _cardBody = null; _navigation.Children.Clear(); _content.Children.Clear(); _optionCards.Clear(); _aboutUpdateView = null; _scroll.ScrollToTop();
+        _pageHost.MaxWidth = page == DockWidgetsPage ? double.PositiveInfinity : 858;
         BuildSettingsNavigation(page);
         // The About page is titled by the wordmark itself, so the name does not appear twice.
         var head = new DockPanel { Margin = new Thickness(0,0,0,page == 7 ? 10 : 20) };

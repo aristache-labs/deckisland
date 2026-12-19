@@ -35,6 +35,7 @@ public partial class App
     private void ApplyDock()
     {
         if (!Settings.DockEnabled) { StopDock(); return; }
+        DockWallpapers.Configure();
         StartLiveDock();
     }
 
