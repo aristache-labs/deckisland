@@ -473,7 +473,8 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             {
                 double width = _content.ActualWidth;
                 if (width <= 0) return;
-                bool columns = width >= 800;
+                // HTML: repeat(auto-fit, minmax(max(520px, calc(50% - 10px)), 1fr)) with a 20px gap.
+                bool columns = width >= 1060;
                 double item = columns ? width / 2 : width;
                 if (Math.Abs(grid.ItemWidth - item) < 1) return;
                 grid.ItemWidth = item;

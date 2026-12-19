@@ -166,6 +166,7 @@ public partial class SettingsWindow
                     Wrap(child);
                     if (child is StackPanel labels && AutomationProperties.GetHelpText(grid) is { Length: > 0 } text) labels.Children.Add(Description(text));
                 }
+                FitReferenceRow(grid);
                 return grid;
             // A size slider (SizeRow): its slider and number chip move into the control column together, and its note stays under them.
             case Grid { ColumnDefinitions.Count: 3, RowDefinitions.Count: 2 } size when size.Children.OfType<Slider>().FirstOrDefault() is { } slider:
@@ -198,6 +199,7 @@ public partial class SettingsWindow
                 Grid.SetColumn(toggle, 1);
                 reshaped.Children.Add(labelStack); reshaped.Children.Add(toggle);
                 Columns(reshaped);
+                FitReferenceRow(reshaped);
                 reshaped.Visibility = frame.Visibility;
                 return reshaped;
             case StackPanel panel:
@@ -220,6 +222,52 @@ public partial class SettingsWindow
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MaxWidth = LabelColumnMax });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
         row.MinHeight = 48; row.Height = double.NaN; row.Margin = new Thickness(0, 12, 0, 12);
+    }
+
+    // HTML tiles keep the label at least 180px and wrap the control under it when the row is narrower.
+    private void FitReferenceRow(Grid grid)
+    {
+        if (!_referenceLayout) return;
+        var label = grid.Children.OfType<FrameworkElement>().FirstOrDefault(child => Grid.GetColumn(child) == 0);
+        var control = grid.Children.OfType<FrameworkElement>().FirstOrDefault(child => Grid.GetColumn(child) == 1);
+        if (label is null || control is null) return;
+        control.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        double need = 180 + 16 + control.DesiredSize.Width;
+        bool stacked = false, ready = false;
+        void Fit()
+        {
+            if (grid.ActualWidth <= 0) return;
+            bool stack = grid.ActualWidth < need;
+            if (ready && stack == stacked) return;
+            ready = true;
+            stacked = stack;
+            if (stack)
+            {
+                grid.ColumnDefinitions.Clear();
+                grid.RowDefinitions.Clear();
+                grid.ColumnDefinitions.Add(new ColumnDefinition());
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                Grid.SetColumn(label, 0); Grid.SetRow(label, 0);
+                Grid.SetColumn(control, 0); Grid.SetRow(control, 1);
+                label.Margin = new Thickness(0, 0, 0, 8);
+                control.Margin = new Thickness(0);
+            }
+            else
+            {
+                grid.RowDefinitions.Clear();
+                Columns(grid);
+                grid.ColumnDefinitions[0].MinWidth = 180;
+                grid.ColumnDefinitions[1].MinWidth = control.DesiredSize.Width;
+                Grid.SetRow(label, 0); Grid.SetColumn(label, 0);
+                Grid.SetRow(control, 0); Grid.SetColumn(control, 1);
+                label.Margin = new Thickness(0, 0, 20, 0);
+                control.Margin = new Thickness(0);
+                grid.Margin = new Thickness(0);
+            }
+        }
+        grid.Loaded += (_, _) => Fit();
+        grid.SizeChanged += (_, _) => Fit();
     }
 
     // A long setting name breaks onto a second line in the label column instead of ending in an ellipsis.
