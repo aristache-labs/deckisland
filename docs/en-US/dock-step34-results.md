@@ -59,6 +59,76 @@ Logs are under `.artifacts/step34-release-regression/`.
 
 ## Migration checklist status
 
+### Live follow-up on build `8c3c5b0f`
+
+The running Release build reported product version `1.11.0+8c3c5b0f3489b2bcfeb5d35a5bd372beb5fd560b`. The app and its watchdog kept the same process IDs and start times throughout. I removed and re-added Status and Tray through Dock → Items, restored the original item order, and closed settings.
+
+- **Status polling passed.** The status indicators disappeared on removal and returned with current readings after re-add. Managed traces contained 30 Status-related stack openings in the initial 30-second trace, zero in 20 seconds with Status removed, and 20 in 20 seconds after restoration. Stack openings are profiler events, so the counts do not represent individual polls.
+- **Tray removal and re-add passed as a live smoke check.** The notification-area control disappeared and returned. No in-flight Explorer progress read was captured during the transition. The deterministic regression checks still provide the evidence for rejecting stale results.
+
+| Running configuration | Samples | Median CPU | p95 CPU |
+|---|---:|---:|---:|
+| Original layout, Settings closed | 60 | 6.29% | 50.07% |
+| Status removed, Settings open | 30 | 14.19% | 66.30% |
+| Status restored, Settings open | 30 | 29.70% | 99.57% |
+
+CPU figures are percentages of one logical core for the whole process. The two Settings-open captures differed by 15.51 percentage points at the median, but short runs with uncontrolled background work cannot attribute that difference to Status. A comparable pre-fix run and a Tray-off CPU capture were unavailable. The fixed build's whole-app CPU savings remain unquantified. Raw samples and traces are under `artifacts/perf/step34/live-8c3c5b0f/`.
+
+### Active Explorer copy follow-up
+
+On the same running Release build, Explorer copied a disposable folder of 30,000 files. Tray was removed between the 6% and 8% progress observations and re-added by 24%. The original item order was restored while the copy was at 32%. All 30,000 files reached the destination, and the Explorer progress mark cleared after completion. The live test exercised Tray removal and re-add during a real copy. It did not establish the completion order of individual UI Automation reads, which is covered by the deterministic regression test.
+
+### Longer Status CPU comparison
+
+I ran three 120-second whole-process captures at one-second intervals after the copy finished. The same DeckIsland process and Dock Items settings page were used throughout. Tray was present in all three runs. The Tray overflow was visible when inspected after the first Status-on run and was closed for the off and repeat-on pair. GPU sampling was disabled.
+
+| Status | Samples | Median CPU | Mean CPU | p95 CPU | Input idle counter drops |
+|---|---:|---:|---:|---:|---:|
+| On, first run | 120 | 10.94% | 26.50% | 103.53% | 10 |
+| Off | 120 | 6.27% | 12.43% | 46.82% | 3 |
+| On, repeat | 120 | 4.72% | 13.57% | 56.01% | 3 |
+
+CPU is expressed as a percentage of one logical core. In the closer off/on comparison, restoring Status increased the mean by 1.14 percentage points and lowered the median by 1.55 points. The input idle counter dropped in both captures, and the two Status-on runs differed more than the off/on pair. These runs do not establish an isolated polling CPU cost. Raw samples are under `artifacts/perf/step34/live-8c3c5b0f/matched-*/`. The app and watchdog kept their original start times, and the original Dock layout was verified after the test.
+
+### Status comparison with no recorded input
+
+I repeated the comparison on the same running Release build with the Dock Items page open and Tray enabled. Each capture used a 10-second settle period, then 120 seconds of collection at one-second intervals with GPU sampling off. The input idle counter advanced continuously in both captures.
+
+| Status | Samples | Median CPU | Mean CPU | p95 CPU |
+|---|---:|---:|---:|---:|
+| On | 120 | 4.69% | 12.15% | 50.06% |
+| Off | 120 | 6.16% | 13.73% | 61.77% |
+
+CPU is expressed as a percentage of one logical core. Mean whole-process CPU was 1.58 percentage points higher with Status off in this pair. Together with the preceding comparison, where the mean moved in the opposite direction, this does not establish a repeatable CPU saving from removing Status. The managed traces above remain the evidence that polling stops and resumes. Raw samples are under `artifacts/perf/step34/live-8c3c5b0f/untouched-on/` and `untouched-off/`. The original item order was restored, and the app and watchdog kept their start times.
+
+### Tray and Status handle checks
+
+I removed and re-added Tray and Status three times on the same running Release build. Desktop automation timed out during the first two cycles. I reconnected, verified the current item state, and completed restoration. For the comparable checkpoints below, both items were present and Dock Items settings stayed open. The warm baseline was collected after the first cycle.
+
+| Both widgets present | Process handles | GDI objects | USER objects |
+|---|---:|---:|---:|
+| Warm baseline after cycle 1 | 1,756–1,761 | 154 | 94 |
+| After cycle 2 | 1,760–1,768 | 154 | 94–95 |
+| After cycle 3 | 1,756–1,758 | 156 | 95 |
+| Original order restored | 1,753–1,764 | 156 | 95–96 |
+
+Process handles returned to the warm baseline range after the third cycle. GDI ended two objects higher, and USER ended one to two higher. This short run showed no accumulating process-handle trend. It cannot establish whether the small GUI object increases persist or grow over a longer run. Samples are under `artifacts/perf/step34/live-8c3c5b0f/handle-checkpoints/`. I restored the original item order and closed Settings. DeckIsland and its watchdog kept their start times.
+
+### Three additional Tray and Status cycles
+
+I ran three more remove-and-re-add cycles in the same DeckIsland process. A desktop automation timeout interrupted the first cycle, and Settings was reopened before the final cycle could finish. Each count below was taken with both widgets present and Dock Items open.
+
+| Both widgets present | Process handles | GDI objects | USER objects |
+|---|---:|---:|---:|
+| Before the additional cycles | 1,784–1,798 | 152 | 96–97 |
+| After additional cycle 1 | 1,766–1,778 | 154 | 93–94 |
+| After additional cycle 2 | 1,777–1,786 | 154 | 94–95 |
+| After additional cycle 3 and restoration of the original order | 1,788–1,806 | 156 | 95–96 |
+
+GDI rose by four objects within this batch, finishing at 156, the same count seen at the end of the earlier batch. USER counts finished within the earlier final range. Process handles fluctuated, and the final range overlapped the starting range. The six cycles did not show continued growth across batches. A longer uninterrupted test is still needed to establish a plateau. Samples are under `artifacts/perf/step34/live-8c3c5b0f/handle-extension/`. The original layout was restored, Settings was closed, and DeckIsland and its watchdog kept their start times.
+
+### Checkpoint verdicts
+
 | Check | Verdict | Evidence or remaining work |
 |---|---|---|
 | 4.1 Idle CPU | Not measured | Whole-app captures are available. Collect paired Dock-off and Dock-on runs. |
@@ -67,8 +137,8 @@ Logs are under `.artifacts/step34-release-regression/`.
 | 4.4 Startup | Not measured | Capture window readiness and work-area milestones for both configurations. |
 | 4.5 Advanced glass | Not measured | Capture the glass modes under matched static, motion and hidden workloads. |
 | 4.6 Multi-monitor | Not measured | Run the mixed-DPI and physical hotplug scenarios. |
-| 4.7 Inactive widgets | Not measured | Source review identified and fixed the Status polling gate. Measure removal and re-add in the live app, then compare visible and hidden states for each producer. |
-| 4.8 Native resources | Not measured | Source review covered AppBar, timer and taskband ownership and fixed stale Explorer progress publication. Measure resource counts before and after the lifecycle loops. |
+| 4.7 Inactive widgets | Partial | Confirmed live that Status polling disappears from traces on removal and returns on re-add. Other producers and hidden states still need measurement. |
+| 4.8 Native resources | Partial | Tray removal and re-add succeeded during an active Explorer copy. Six widget cycles across two batches ended in the same GDI and USER ranges. The longer uninterrupted run and remaining native lifecycle checks are open. |
 | 4.9 Activation and deactivation | Not measured | Run the repeated Dock toggle and restoration checks. |
 | 4.10 Sleep and wake | Not measured | Run the sleep and wake cycles with the Dock active. |
 | 4.11 Lock and unlock | Not measured | Run the lock and unlock cycles with the Dock active. |
