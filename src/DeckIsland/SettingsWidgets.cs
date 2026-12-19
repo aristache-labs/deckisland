@@ -37,6 +37,7 @@ public sealed partial class SettingsWindow
         bool capsule = style == CompactStyle.Capsule;
         string title = Loc.T("收起模式", "Collapsed mode");
         var mode = WidgetChoice(title, [Loc.T("完整", "Full"), Loc.T("精简", "Minimal")], S.Minimal(style) ? 1 : 0);
+        mode.Tag = "right-control";
         var rows = new StackPanel { Visibility = S.Minimal(style) ? Visibility.Visible : Visibility.Collapsed };
         mode.SelectionChanged += (_, _) =>
         {

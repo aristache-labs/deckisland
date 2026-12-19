@@ -24,6 +24,22 @@ public sealed partial class SettingsWindow
                 ("M3 5h18v14H3zM3 9h18", "#1F94A3B8", "#4C94A3B8", "#c2ccd9"),
             0 when title == "Compatibility" || title == "兼容性" =>
                 ("M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0 -5.7-5.7l-1 1M14 10a4 4 0 0 0 -5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1", "#1FF472B6", "#4CF472B6", "#f58cc4"),
+            1 when title == "Shortcuts" || title == "快捷操作" =>
+                ("M8 7l-5 5 5 5M16 7l5 5-5 5", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
+            1 when title == "Notices" || title == "通知" =>
+                ("M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4", "#1FFFB547", "#4CFFB547", "#ffb547"),
+            1 when title == "Collapsed style" || title == "收起样式" =>
+                ("M3 5h18v14H3zM9 5v2h6V5", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
+            1 when title.StartsWith("Content · ", StringComparison.Ordinal) || title.StartsWith("显示内容 · ", StringComparison.Ordinal) =>
+                ("M4 6h16M4 12h16M4 18h16", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
+            1 when title.StartsWith("Size and position · ", StringComparison.Ordinal) || title.StartsWith("尺寸与位置 · ", StringComparison.Ordinal) =>
+                ("M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", "#1F94A3B8", "#4C94A3B8", "#c2ccd9"),
+            2 when title == Loc.T("显示的页面", "Pages shown") =>
+                ("M4 6h16M4 12h16M4 18h16", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
+            2 when title.StartsWith(Loc.T("页面尺寸 · ", "Page size · "), StringComparison.Ordinal) =>
+                ("M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
+            2 when title == Loc.T("通用", "General") =>
+                ("M4 6h16M4 12h10M4 18h16", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
             AgentsSettingsPage when title == "Tools on this PC" || title == "本机的工具" =>
                 ("M4 5h16v14H4zM8 10l2 2-2 2M12 14h4", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
             AgentsSettingsPage when title == "Notice styles" || title == "提示样式" =>

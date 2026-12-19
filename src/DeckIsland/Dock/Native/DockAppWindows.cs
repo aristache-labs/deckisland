@@ -53,8 +53,8 @@ internal static partial class DockAppWindows
             var window = all[z];
             if (!IsTaskbarWindow(window, allDesktops)) continue;
             GetWindowThreadProcessId(window, out var pid);
-            // The island, dock bars and notices stay off the bar. Settings is a normal app window (WS_EX_APPWINDOW) and belongs there.
-            if (pid == own && (GetWindowLongPtr(window, GwlExStyle) & ExAppWindow) == 0) continue;
+            // The island, dock bars and notices stay off the bar. Only the Settings window belongs there.
+            if (pid == own && !IsSettingsWindow(window)) continue;
             var exe = AppIdentity.ImagePath((int)pid);
             if (exe.Length == 0) continue;
             (exe, var appId) = WindowApp(window, pid, exe);
@@ -64,6 +64,10 @@ internal static partial class DockAppWindows
         }
         return found;
     }
+
+    private static bool IsSettingsWindow(nint window) =>
+        string.Equals(AppIdentity.WindowId(window), "DeckIsland.Desktop.Settings", StringComparison.OrdinalIgnoreCase)
+        || Title(window) is "DeckIsland Settings" or "DeckIsland 设置";
 
     private static bool IsTaskbarWindow(nint window, bool allDesktops)
     {
@@ -221,6 +225,12 @@ internal static partial class DockAppWindows
     {
         foreach (var pid in app.Windows.Select(w => { GetWindowThreadProcessId((nint)w.Handle, out var id); return (int)id; }).Distinct())
         {
+            // Settings shares DeckIsland's process: close that window, and leave the island running.
+            if (pid == Environment.ProcessId)
+            {
+                foreach (var window in app.Windows) Close((nint)window.Handle);
+                continue;
+            }
             try { using var process = Process.GetProcessById(pid); process.Kill(); }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
         }

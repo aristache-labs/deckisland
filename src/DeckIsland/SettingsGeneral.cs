@@ -100,6 +100,7 @@ public partial class SettingsWindow
     private bool ReferenceCardCanShareRow(string title) => _page switch
     {
         0 => false,
+        1 => title == Loc.T("快捷操作", "Shortcuts") || title == Loc.T("通知", "Notices"),
         WeatherSettingsPage => title == Loc.T("位置", "Location") || title == Loc.T("显示", "Display"),
         AgendaSettingsPage => title == Loc.T("月历", "Month") || title == Loc.T("日程", "Events")
             || title == Loc.T("待办", "To-dos") || title == Loc.T("通知", "Notices"),
@@ -182,7 +183,8 @@ public partial class SettingsWindow
                     if (Grid.GetColumn(child) == 1)
                     {
                         // A control marked to fill its column (a hotkey box with its message after it) keeps the column's width.
-                        if (child.Tag as string != StretchControl) child.HorizontalAlignment = HorizontalAlignment.Left;
+                        if (child.Tag as string != StretchControl)
+                            child.HorizontalAlignment = child is CheckBox || child.Tag as string == "right-control" ? HorizontalAlignment.Right : HorizontalAlignment.Left;
                         // A wide control (the double-click choices) narrows its row's label column instead of being cut off at the
                         // narrowest window.
                         child.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -222,7 +224,7 @@ public partial class SettingsWindow
                 var labelStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 20, 0), Children = { SettingLabel(AutomationProperties.GetName(toggle)) } };
                 Wrap(labelStack);
                 if (AutomationProperties.GetHelpText(frame) is { Length: > 0 } help) labelStack.Children.Add(Description(help));
-                toggle.HorizontalAlignment = HorizontalAlignment.Left; toggle.VerticalAlignment = VerticalAlignment.Center;
+                toggle.HorizontalAlignment = HorizontalAlignment.Right; toggle.VerticalAlignment = VerticalAlignment.Center;
                 Grid.SetColumn(toggle, 1);
                 reshaped.Children.Add(labelStack); reshaped.Children.Add(toggle);
                 Columns(reshaped);
@@ -246,8 +248,9 @@ public partial class SettingsWindow
     private static void Columns(Grid row)
     {
         row.ColumnDefinitions.Clear();
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MaxWidth = LabelColumnMax });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+        bool hasSwitch = row.Children.OfType<CheckBox>().Any(child => Grid.GetColumn(child) == 1);
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MaxWidth = hasSwitch ? double.PositiveInfinity : LabelColumnMax });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = hasSwitch ? GridLength.Auto : new GridLength(3, GridUnitType.Star) });
         row.MinHeight = 48; row.Height = double.NaN; row.Margin = new Thickness(0, 12, 0, 12);
     }
 
@@ -257,7 +260,7 @@ public partial class SettingsWindow
         if (!_referenceLayout) return;
         var label = grid.Children.OfType<FrameworkElement>().FirstOrDefault(child => Grid.GetColumn(child) == 0);
         var control = grid.Children.OfType<FrameworkElement>().FirstOrDefault(child => Grid.GetColumn(child) == 1);
-        if (label is null || control is null) return;
+        if (label is null || control is null or CheckBox) return;
         control.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         double need = 180 + 16 + control.DesiredSize.Width;
         bool stacked = false, ready = false;

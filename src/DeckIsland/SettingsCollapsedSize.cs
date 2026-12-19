@@ -56,7 +56,10 @@ public sealed partial class SettingsWindow
 
     private void CollapsedSizeOptions(CompactStyle style)
     {
-        var reset = KeepPreview(ActionButton(Loc.T("恢复默认尺寸", "Reset to default size"), () => ResetCollapsedSize(style))); reset.FontSize = 11;
+        var reset = KeepPreview(ActionButton(Loc.T("恢复默认尺寸", "Reset to default size"), () => ResetCollapsedSize(style)));
+        reset.Style = (Style)FindResource("SettingsOutlineButton");
+        reset.FontSize = 13;
+        reset.MinHeight = 36;
         AutomationProperties.SetName(reset, Loc.T("恢复" + StyleName(style) + "的默认尺寸", "Reset " + StyleName(style) + " to default size"));
         SectionTitle(Loc.T("尺寸与位置 · ", "Size and position · ") + StyleName(style), reset,
             description: Loc.T("面板贴靠的位置和它的大小。", "Where the island sits and how big it is."));

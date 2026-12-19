@@ -113,7 +113,7 @@ public sealed partial class SettingsWindow
 
     private static void ResetDragAppearance(Border row)
     {
-        row.Background = Brushes.Transparent;
+        row.Background = row.Parent is WrapPanel ? null : Brushes.Transparent;
         Panel.SetZIndex(row, 0);
     }
 
@@ -151,8 +151,11 @@ public sealed partial class SettingsWindow
             rows.Children.Remove(row);
             rows.Children.Insert(rows.Children.IndexOf(other) + (delta > 0 ? 1 : 0), row);
             UpdateDividers(rows);
-            SetRowOffset(row, -delta * height); AnimateRow(row, 0);
-            SetRowOffset(other, delta * height); AnimateRow(other, 0);
+            if (rows is not WrapPanel)
+            {
+                SetRowOffset(row, -delta * height); AnimateRow(row, 0);
+                SetRowOffset(other, delta * height); AnimateRow(other, 0);
+            }
             reordered(rows);
             Announce(Loc.T($"已移到第 {to + 1} 位，共 {items.Length} 项", $"Moved to position {to + 1} of {items.Length}"));
         }
@@ -177,13 +180,27 @@ public sealed partial class SettingsWindow
         {
             if (list() is not { } rows || handle.Parent is not Grid { Parent: Border row }) return;
             handle.Focus(); // Commits any name being edited before beginning the drag.
-            StartAppDrag(rows, height, reordered, starting, row, handle, e.GetPosition(rows).Y);
+            double position = rows is WrapPanel ? rows.Children.IndexOf(row) * height : e.GetPosition(rows).Y;
+            StartAppDrag(rows, height, reordered, starting, row, handle, position);
             e.Handled = true;
         };
         handle.MouseMove += (_, e) =>
         {
             if (_appDrag?.Handle != handle || !handle.IsMouseCaptured) return;
-            UpdateAppDrag(e.GetPosition(_appDrag.List).Y);
+            var drag = _appDrag;
+            var point = e.GetPosition(drag.List);
+            if (drag.List is WrapPanel)
+            {
+                for (int i = 0; i < drag.Rows.Length; i++)
+                {
+                    var item = drag.Rows[i];
+                    var origin = item.TranslatePoint(new Point(), drag.List);
+                    if (!new Rect(origin, item.RenderSize).Contains(point)) continue;
+                    drag.Target = i;
+                    break;
+                }
+            }
+            else UpdateAppDrag(point.Y);
         };
         handle.MouseLeftButtonUp += (_, e) =>
         {
@@ -204,7 +221,7 @@ public sealed partial class SettingsWindow
         _appDrag = new AppDrag(list, height, reordered, rows, row, handle, pointerY - from * height - RowTransform(row).Y);
         // Keep the visual tree and mouse capture intact until release. Only transforms move during a drag.
         SetRowOffset(row, RowTransform(row).Y);
-        row.Background = UI.Brush(Inset); row.CornerRadius = new CornerRadius(6); Panel.SetZIndex(row, 2);
+        row.Background = UI.Brush(Inset); if (list is not WrapPanel) row.CornerRadius = new CornerRadius(6); Panel.SetZIndex(row, 2);
         if (!handle.CaptureMouse()) EndAppDrag(false, false);
     }
 
@@ -239,6 +256,12 @@ public sealed partial class SettingsWindow
             list.Children.Remove(drag.Row);
             list.Children.Insert(drag.Target, drag.Row);
             UpdateDividers(list);
+        }
+        if (list is WrapPanel)
+        {
+            ResetDragAppearance(drag.Row);
+            if (changed) drag.Reordered(list);
+            return;
         }
         foreach (var (row, y) in positions)
         {

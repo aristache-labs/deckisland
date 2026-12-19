@@ -28,6 +28,23 @@ internal static class WindowTaskbarIdentity
         SetIcons(window, exe);
     }
 
+    // WPF sets the window icon again while the window is being shown, after SourceInitialized. Call this once the window is
+    // on screen so the taskbar button uses the exe icon, and ask the taskbar to add the button if it skipped the window.
+    public static void Show(nint window)
+    {
+        string? exe = Environment.ProcessPath;
+        if (window == 0 || exe is null) return;
+        SetIcons(window, exe);
+        try
+        {
+            var taskbar = (ITaskbarList)new TaskbarList();
+            taskbar.HrInit();
+            taskbar.AddTab(window);
+            Marshal.ReleaseComObject(taskbar);
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException or InvalidComObjectException) { }
+    }
+
     // WPF's Window.Icon left the taskbar's small icon unset, so the button drew blank. Use the exe's own large and small icons.
     private static nint _large, _small;
     private static void SetIcons(nint window, string exe)
@@ -40,22 +57,34 @@ internal static class WindowTaskbarIdentity
     private static void Set(IPropertyStore store, uint property, string value)
     {
         var key = new PropertyKey { Format = AppUserModel, Id = property };
+        // PROPVARIANT is 24 bytes on x64. A shorter struct lets SetValue read past it, and the taskbar then drops the window.
         var variant = new PropVariant { Type = 31, Pointer = Marshal.StringToCoTaskMemUni(value) }; // VT_LPWSTR
         try { store.SetValue(ref key, ref variant); }
-        finally { Marshal.FreeCoTaskMem(variant.Pointer); }
+        finally { PropVariantClear(ref variant); }
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 4)] private struct PropertyKey { public Guid Format; public uint Id; }
-    [StructLayout(LayoutKind.Explicit)] private struct PropVariant { [FieldOffset(0)] public ushort Type; [FieldOffset(8)] public nint Pointer; }
+    [StructLayout(LayoutKind.Explicit, Size = 24)] private struct PropVariant { [FieldOffset(0)] public ushort Type; [FieldOffset(8)] public nint Pointer; }
 
     [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IPropertyStore
     {
-        void GetCount(out uint count);
-        void GetAt(uint index, out PropertyKey key);
-        void GetValue(ref PropertyKey key, out PropVariant value);
-        void SetValue(ref PropertyKey key, ref PropVariant value);
-        void Commit();
+        [PreserveSig] int GetCount(out uint count);
+        [PreserveSig] int GetAt(uint index, out PropertyKey key);
+        [PreserveSig] int GetValue(ref PropertyKey key, out PropVariant value);
+        [PreserveSig] int SetValue(ref PropertyKey key, ref PropVariant value);
+        [PreserveSig] int Commit();
+    }
+
+    [ComImport, Guid("56FDF344-FD6D-11d0-958A-006097C9A090")] private class TaskbarList;
+    [ComImport, Guid("56FDF342-FD6D-11d0-958A-006097C9A090"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ITaskbarList
+    {
+        void HrInit();
+        void AddTab(nint window);
+        void DeleteTab(nint window);
+        void ActivateTab(nint window);
+        void SetActiveAlt(nint window);
     }
 
     [DllImport("shell32.dll")] private static extern int SHGetPropertyStoreForWindow(nint window, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IPropertyStore? store);
