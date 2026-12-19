@@ -429,7 +429,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         if (page == WeatherSettingsPage) PageHeader(head, Loc.T("天气地点、温度单位和外观。", "The weather's place, temperature unit and look."));
         if (page == SensorsPage) PageHeader(head, Loc.T("安装并启用 PawnIO 后，可读取 CPU 温度和其他增强传感器。", "With PawnIO installed and this turned on, the CPU's temperature and other enhanced sensors can be read."));
         if (page == AgendaSettingsPage) PageHeader(head, Loc.T("计划页的月份、事件、待办事项和每日笔记。", "The planner page's month, events, to-dos and daily notes."));
-        if (page == AgentsSettingsPage) PageHeader(head, Loc.T("启用工具后，灵动岛会显示会话状态，并在需要关注时提醒你。", "Once a tool is turned on, the island shows its sessions' state and tells you when a turn needs attention."));
+        if (page == AgentsSettingsPage) PageHeader(head, Loc.T("启用工具后，灵动岛会显示会话状态，并在需要关注时提醒你。", "Once a tool is turned on, the island shows its sessions’ state and tells you when a turn finishes. The table shows whether each tool’s approvals and questions can be answered on the island."));
         if (page == MailSettingsPage) PageHeader(head, Loc.T("连接邮箱后，新邮件会显示在通知页和灵动岛上。", "Once a mailbox is connected, its new mail shows on the notices page and the island."));
         if (page == MiniAppsPage) PageHeader(head, Loc.T("倒计时、番茄钟和秒表的设置。", "Settings for countdown, Pomodoro and stopwatch."));
         if (page == 7) PageHeader(head, Loc.T("Windows 顶部悬浮面板。", "A floating panel at the top of the Windows screen."));
@@ -456,20 +456,12 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     }
     private void ArrangeReferenceCards()
     {
-        int weatherCard = 0;
         for (int i = 0; i < _content.Children.Count; i++)
         {
             if (_content.Children[i] is not Border { Tag: var tag } || !ReferenceEquals(tag, ReferenceCardTag)) continue;
-            if (_page == WeatherSettingsPage)
-            {
-                weatherCard++;
-                if (weatherCard == 1 || weatherCard > 3) continue;
-            }
             var cards = new List<Border>();
-            while (i < _content.Children.Count && (_page != WeatherSettingsPage || cards.Count < 2)
-                && _content.Children[i] is Border { Tag: var next } card && ReferenceEquals(next, ReferenceCardTag))
+            while (i < _content.Children.Count && _content.Children[i] is Border { Tag: var next } card && ReferenceEquals(next, ReferenceCardTag))
             { _content.Children.RemoveAt(i); cards.Add(card); }
-            if (_page == WeatherSettingsPage) weatherCard += cards.Count - 1;
             if (cards.Count == 1) { _content.Children.Insert(i++, cards[0]); continue; }
             var grid = new WrapPanel();
             foreach (var card in cards) grid.Children.Add(card);

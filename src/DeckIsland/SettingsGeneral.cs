@@ -68,6 +68,12 @@ public partial class SettingsWindow
             if (description.Length > 0) text.Children.Add(about);
             var header = new DockPanel { Margin = _referenceLayout ? new Thickness(24, 20, 24, 18) : new Thickness(20, 16, 20, 14) };
             if (action is not null) { DockPanel.SetDock(action, Dock.Right); action.VerticalAlignment = VerticalAlignment.Center; action.Margin = new Thickness(16, 0, 0, 0); header.Children.Add(action); }
+            if (_referenceLayout && ReferenceSectionIcon(title) is { } icon)
+            {
+                DockPanel.SetDock(icon, Dock.Left);
+                header.Children.Add(icon);
+                text.VerticalAlignment = VerticalAlignment.Center;
+            }
             header.Children.Add(text);
             frame.Children.Add(header);
             if (!empty) frame.Children.Add(new Border { Height = 1, Background = UI.Brush(Divider), Margin = new Thickness(0, 0, 0, 16) });
@@ -76,10 +82,23 @@ public partial class SettingsWindow
         Outer.Children.Add(new Border
         {
             Background = UI.Brush(_palette.Card), BorderBrush = UI.Brush(_palette.Border), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(_referenceLayout ? 16 : 12),
-            Margin = new Thickness(0, 0, 0, _referenceLayout ? 24 : 20), Child = frame, Tag = _referenceLayout ? ReferenceCardTag : null
+            Margin = new Thickness(0, 0, 0, _referenceLayout ? 24 : 20), Child = frame, Tag = _referenceLayout && ReferenceCardCanShareRow(title) ? ReferenceCardTag : null
         });
         return rows;
     }
+
+    private bool ReferenceCardCanShareRow(string title) => _page switch
+    {
+        WeatherSettingsPage => title == Loc.T("位置", "Location") || title == Loc.T("显示", "Display"),
+        AgendaSettingsPage => title == Loc.T("月历", "Month") || title == Loc.T("日程", "Events")
+            || title == Loc.T("待办", "To-dos") || title == Loc.T("通知", "Notices"),
+        ClipboardSettingsPage => title == Loc.T("剪贴板工具", "Clipboard tools") || title == Loc.T("分类", "Categories"),
+        DevicesSettingsPage => title == Loc.T("收起时", "When collapsed") || title == Loc.T("电量阈值", "Battery thresholds"),
+        InputMethodsPage => title == Loc.T("工作模式", "Mode") || title == Loc.T("快捷切换", "Quick switching"),
+        NoticesSettingsPage => title == Loc.T("闪现", "Flash") || title == Loc.T("停留", "Stay")
+            || title == Loc.T("提示音", "Sounds") || title == Loc.T("免打扰", "Quiet times"),
+        _ => true
+    };
 
     // Rows join a card's body with a thin line before each; a hidden row hides its line too.
     private void CardRows(StackPanel body, IEnumerable<FrameworkElement> rows)

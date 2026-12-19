@@ -111,7 +111,6 @@ public sealed partial class SettingsWindow
         if (_app.DockReplacement.Error is { } error) DockCard([Row(error, new TextBlock())]);
     }
 
-    // General, after Crest's: one card, each setting a label with its description beneath and the control at the right.
     private void DockGeneral(DockReplacementSettings d)
     {
         var session = _app.DockReplacement;
@@ -151,19 +150,20 @@ public sealed partial class SettingsWindow
                 "Win+1 to Win+9 and Win+0 open the bar's apps, Win+T moves to its apps and Win+B to the notification area. Turning this on or off restarts Windows Explorer, which may close open File Explorer windows.")));
         if (d.WindowsKeys && _app.DockKeysFailed)
             rows.Add(DockCaution(Loc.T("DeckIsland 无法接管这些按键，它们仍归 Windows。", "DeckIsland could not take these keys; they stay with Windows.")));
-        rows.Add(DockSwitch(Loc.T("在所有显示器上显示", "Show on all displays"), d.Displays == DockDisplays.All,
+        var displays = new List<FrameworkElement>();
+        displays.Add(DockSwitch(Loc.T("在所有显示器上显示", "Show on all displays"), d.Displays == DockDisplays.All,
             v => d.Displays = v ? DockDisplays.All : DockDisplays.Main,
             Loc.T("关闭后只在主显示器上显示。", "Off, the bar is only on the main display."), rebuild: true));
         if (d.Displays == DockDisplays.All)
         {
-            rows.Add(DockChoice(Loc.T("应用显示位置", "Show apps on"), d.AppsOn, v => d.AppsOn = v,
+            displays.Add(DockChoice(Loc.T("应用显示位置", "Show apps on"), d.AppsOn, v => d.AppsOn = v,
                 Loc.T("每个栏显示哪些显示器上的应用。", "Whose apps each bar shows."), a => a switch
                 {
                     DockAppsOn.OwnMonitor => Loc.T("窗口所在屏幕", "Own monitor"),
                     DockAppsOn.MainAndOwnMonitor => Loc.T("主屏幕和窗口所在屏幕", "Main and own monitor"),
                     _ => Loc.T("所有屏幕", "All monitors"),
                 }));
-            rows.Add(DockSwitch(Loc.T("所有栏上显示时钟", "Clock on every taskbar"), d.ClockOnAllBars, v => d.ClockOnAllBars = v,
+            displays.Add(DockSwitch(Loc.T("所有栏上显示时钟", "Clock on every taskbar"), d.ClockOnAllBars, v => d.ClockOnAllBars = v,
                 Loc.T("关闭后只有主显示器的栏显示时钟。", "Off, only the main display's bar shows the clock.")));
         }
         rows.Add(DockSwitch(Loc.T("应用闪烁提示", "Show flashing on apps"), d.Flashing, v => d.Flashing = v,
@@ -171,19 +171,24 @@ public sealed partial class SettingsWindow
         rows.Add(DockSwitch(Loc.T("鼠标滚轮调节音量", "Mouse wheel changes the volume"), d.WheelVolume, v => d.WheelVolume = v,
             Loc.T("在应用上调节它自己的音量，其他位置调节 Windows 音量。在状态上始终调节 Windows 音量。",
                 "Over an app its own, elsewhere Windows' volume. Over Status always.")));
-        rows.Add(DockSwitch(Loc.T("电池百分比", "Battery percentage"), d.BatteryPercentage, v => d.BatteryPercentage = v,
-            Loc.T("显示在状态中的电池旁，以及电池小组件的经典样式中。", "Beside the battery in Status and in the Battery widget's Classic version.")));
-        rows.Add(DockChoice(Loc.T("Wi-Fi", "Wi-Fi"), d.StatusIcons.Network, v => d.StatusIcons = d.StatusIcons with { Network = v }, Loc.T("状态图标", "Status icons"), Style));
-        rows.Add(DockChoice(Loc.T("音量", "Volume"), d.StatusIcons.Sound, v => d.StatusIcons = d.StatusIcons with { Sound = v }, Loc.T("状态图标", "Status icons"), Style));
-        rows.Add(DockChoice(Loc.T("电池", "Battery"), d.StatusIcons.Battery, v => d.StatusIcons = d.StatusIcons with { Battery = v }, Loc.T("状态图标", "Status icons"), Style));
         rows.Add(DockChoice(Loc.T("双击空白区域", "Double click on empty space"), d.EmptySpaceDoubleClick, v => d.EmptySpaceDoubleClick = v, null, a => a switch
         {
             DockEmptySpaceAction.ShowDesktop => Loc.T("显示桌面", "Show desktop"),
             DockEmptySpaceAction.TaskManager => Loc.T("任务管理器", "Task Manager"),
             _ => Loc.T("无", "Nothing"),
         }));
-        rows.Add(Row(Loc.T("使用 Win+A 和 Win+N 可打开音量、网络、电池和通知。", "Volume, network, battery and notifications are on Win+A and Win+N."), new TextBlock()));
-        DockCard(rows);
+        var status = new List<FrameworkElement>();
+        status.Add(DockSwitch(Loc.T("电池百分比", "Battery percentage"), d.BatteryPercentage, v => d.BatteryPercentage = v,
+            Loc.T("显示在状态中的电池旁，以及电池小组件的经典样式中。", "Beside the battery in Status and in the Battery widget's Classic version.")));
+        status.Add(DockChoice(Loc.T("Wi-Fi", "Wi-Fi"), d.StatusIcons.Network, v => d.StatusIcons = d.StatusIcons with { Network = v }, Loc.T("状态图标", "Status icons"), Style));
+        status.Add(DockChoice(Loc.T("音量", "Volume"), d.StatusIcons.Sound, v => d.StatusIcons = d.StatusIcons with { Sound = v }, Loc.T("状态图标", "Status icons"), Style));
+        status.Add(DockChoice(Loc.T("电池", "Battery"), d.StatusIcons.Battery, v => d.StatusIcons = d.StatusIcons with { Battery = v }, Loc.T("状态图标", "Status icons"), Style));
+        status.Add(Row(Loc.T("使用 Win+A 和 Win+N 可打开音量、网络、电池和通知。", "Volume, network, battery and notifications are on Win+A and Win+N."), new TextBlock()));
+
+        DockCard([rows[0]]);
+        DockGeneralSection(Loc.T("行为", "Behaviour"), Loc.T("栏如何移动、播放动画和响应。", "How the bar moves, animates and reacts."), rows.Skip(1));
+        DockGeneralSection(Loc.T("显示器", "Displays"), Loc.T("哪些显示器显示栏、应用与时钟。", "Which monitors show the bar, its apps and the clock."), displays);
+        DockGeneralSection(Loc.T("状态图标", "Status icons"), Loc.T("状态中 Wi-Fi、音量和电池的外观。", "The look of Wi-Fi, volume and battery in Status."), status);
         Group(ActionButton(Loc.T("恢复默认", "Restore defaults"), () =>
         {
             if (!Confirm(Loc.T("恢复默认", "Restore defaults"),
@@ -195,6 +200,21 @@ public sealed partial class SettingsWindow
     }
 
     // Two to four choices side by side, one checked; the Agent Speed pages use them.
+    private void DockGeneralSection(string title, string description, IEnumerable<FrameworkElement> rows)
+    {
+        var body = CardFrame(title, description, null, null, body: true);
+        var tiles = new UniformGrid { Columns = 1 };
+        tiles.SizeChanged += (_, e) => tiles.Columns = e.NewSize.Width >= 690 ? 2 : 1;
+        foreach (var row in rows)
+            tiles.Children.Add(new Border
+            {
+                Child = row, Padding = new Thickness(12, 0, 12, 0), Margin = new Thickness(0, 0, 10, 10),
+                Background = UI.Brush(_palette.Dark ? "#1C1C21" : "#F6F7FA"),
+                BorderBrush = UI.Brush(_palette.RowDivider), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10)
+            });
+        body.Children.Add(tiles);
+    }
+
     private UniformGrid DockChoices<T>(string group, (string Name, T Value)[] choices, T current, Action<T> chosen)
     {
         var grid = new UniformGrid { Columns = choices.Length, Width = 80 * choices.Length };

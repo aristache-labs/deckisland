@@ -349,9 +349,12 @@ public sealed partial class SettingsWindow
             (Loc.T("显示数值", "Value"), 3, ""),
             (Loc.T("显示", "Show"), 4, "")
         });
-        // The names in the rows start at the left of their column, so their heading does too rather than floating in its middle.
+        // Item heads the whole group: drag handle, color markers, and reading name.
         var nameHeading = headings.Children.OfType<FrameworkElement>().First(heading => Grid.GetColumn(heading) == 2);
-        nameHeading.HorizontalAlignment = HorizontalAlignment.Left; nameHeading.Margin = new Thickness(6, 0, 6, 0);
+        Grid.SetColumn(nameHeading, 0);
+        Grid.SetColumnSpan(nameHeading, 3);
+        nameHeading.HorizontalAlignment = HorizontalAlignment.Left;
+        nameHeading.Margin = new Thickness(6, 0, 0, 0);
         var table = new StackPanel();
         table.Children.Add(headings);
         table.Children.Add(new Border { Child = rows, BorderBrush = UI.Brush(_palette.RowDivider), BorderThickness = new Thickness(0, 1, 0, 0) });
