@@ -4,87 +4,135 @@ using System.Windows.Media;
 using DeckIsland.Core;
 using DeckIsland.Core.Agents;
 using DeckIsland.Native;
-using H = DeckIsland.Core.DockReplacementHardware;
 
 namespace DeckIsland;
 
-// The taskbar's AI usage widget ("rings"): the focused AI app's shortest and longest quota as two bars, each with its quota share and
-// the time left to reset. It follows focus between the AI apps' windows, keeps the last one while another window is in front, and
-// is hidden (null face) while none is open. The readings are the same as the island's rings (QuotaRing.Choices).
+// The taskbar quota widget shares its quota sources with the island and its rendering with the Settings preview.
 internal sealed partial class DockReplacementBar
 {
     private ProviderId? _focusedAgent;
+    private ProviderId? _shownQuotaProvider;
 
-    private static ProviderId? ProviderOf(string? appId) => AgentApps.Harness(appId) switch
+    private static ProviderId? ProviderOf(string? harness) => harness switch
     {
         "claude" => ProviderId.Claude, "codex" => ProviderId.Codex, "cursor" => ProviderId.Cursor, "antigravity" => ProviderId.Antigravity,
         "kimi" => ProviderId.Kimi, "opencode" => ProviderId.OpenCode, "zcode" => ProviderId.ZCode, "commandcode" => ProviderId.CommandCode,
         "workbuddy" => ProviderId.WorkBuddy, _ => null,
     };
 
-    // shortcut: only desktop apps with a registered app id count as open; a CLI in a terminal does not, add its process name when wanted.
-    private string? _focusedAppId;
-
-    private ProviderId? FocusedAgent()
-    {
-        var windows = DockAppWindows.Collect();
-        long front = DockAppWindows.Foreground;
-        var open = windows.Select(w => (w.Handle, w.AppId, Provider: ProviderOf(w.AppId))).Where(w => w.Provider is not null).ToList();
-        if (open.FirstOrDefault(w => w.Handle == front) is { Provider: { } now } hit) (_focusedAgent, _focusedAppId) = (now, hit.AppId);
-        else if (_focusedAgent is not { } last || !open.Any(w => w.Provider == last)) (_focusedAgent, _focusedAppId) = open.Count > 0 ? (open[0].Provider, open[0].AppId) : Showcase.On ? (ProviderId.Claude, null) : (null, null);
-        return _focusedAgent;
-    }
-
     private (FrameworkElement?, string?, string) AgentQuotaFace()
     {
-        if (Application.Current is not App { Deck: { } deck } app || FocusedAgent() is not { } provider) return (null, null, "");
-        var entry = app.DataSettings().EnabledApps.FirstOrDefault(a => a.QuotaSource == provider);
-        if (entry is null) return (null, null, "");
+        if (Application.Current is not App { Deck: { } deck } app) return (null, null, "");
+        var apps = app.DataSettings().EnabledApps;
+        var windows = DockAppWindows.Collect().Select(w => (Window: w, Provider: ProviderOf(AgentApps.Harness(w.AppId))))
+            .Where(w => w.Provider is not null).ToList();
+        var working = _settings.UsageWidgetHideIdle
+            ? app.Agents.Active.Where(a => a.State is AgentState.Working or AgentState.Approval or AgentState.Question)
+                .Select(a => ProviderOf(a.Harness)).OfType<ProviderId>().ToHashSet()
+            : null;
+        var front = DockAppWindows.Foreground;
+        _focusedAgent = windows.FirstOrDefault(w => w.Window.Handle == front).Provider ?? _focusedAgent
+            ?? windows.FirstOrDefault().Provider;
+        var entry = _settings.UsageWidgetProvider is { } pinned
+            ? apps.FirstOrDefault(a => a.QuotaSource == pinned)
+            : apps.FirstOrDefault(a => a.QuotaSource == _focusedAgent && (working is null || working.Contains(a.QuotaSource)))
+                ?? apps.FirstOrDefault(a => working is null || working.Contains(a.QuotaSource));
+        _shownQuotaProvider = _settings.UsageWidgetProvider ?? entry?.QuotaSource;
+
+        if (working is not null && (_shownQuotaProvider is not { } running || !working.Contains(running))) return (null, null, "");
+        if (entry is null) return MissingQuota(_shownQuotaProvider);
         var snapshot = DashboardUsage.Quota(entry, deck.Snapshots);
-        var rows = QuotaRing.Choices(snapshot).Take(2).Where(m => QuotaRing.Used(m, entry) is not null).ToList();
-        if (rows.Count == 0) return (null, null, "");
-        // icon | the two rows, the icon centred against both.
-        var grid = new Grid { VerticalAlignment = VerticalAlignment.Center };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        if (DockAppWindows.AppIdIcon(_focusedAppId, 96) is { } icon)
-            grid.Children.Add(new Image { Source = icon, Width = 24 * K, Height = 24 * K, SnapsToDevicePixels = true, Margin = new Thickness(0, 0, 8 * K, 0), VerticalAlignment = VerticalAlignment.Center });
-        if (grid.Children.Count > 0 && grid.Children[0] is Image img) RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+        var metrics = QuotaRing.Choices(snapshot).Where(metric => QuotaRing.Used(metric, entry) is not null).ToList();
+        var shortQuota = metrics.FirstOrDefault(metric => metric.Window is <= 1440)
+            ?? metrics.FirstOrDefault(metric => metric.Window is null);
+        var longQuota = metrics.FirstOrDefault(metric => metric.Window is > 1440)
+            ?? metrics.FirstOrDefault(metric => metric.Window is null && metric != shortQuota);
+        var rows = new[] { _settings.UsageWidgetSession ? shortQuota : null, _settings.UsageWidgetWeekly ? longQuota : null }
+            .OfType<UsageMetric>().ToList();
+        if (rows.Count == 0) return MissingQuota(entry.QuotaSource);
+
+        var appId = windows.FirstOrDefault(w => w.Provider == entry.QuotaSource && w.Window.Handle == front).Window?.AppId
+            ?? windows.FirstOrDefault(w => w.Provider == entry.QuotaSource).Window?.AppId;
+        var row = Row(8 * K);
+        row.Children.Add(QuotaIcon(entry.QuotaSource, appId));
         var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetColumn(column, 1);
-        grid.Children.Add(column);
-        bool remaining = _settings.UsageWidgetRemaining;
+        row.Children.Add(column);
         var words = new List<string>();
+        var levels = new List<int>();
         foreach (var metric in rows)
         {
             double used = QuotaRing.Used(metric, entry)!.Value;
-            string label = WindowLabel(metric), reset = ResetLeft(metric.ResetAt);
-            double shown = remaining ? 100 - used : used;
-            column.Children.Add(QuotaBar(label + (reset.Length > 0 ? $" ({reset})" : ""), used, shown));
-            string percent = remaining ? Loc.T($"剩余 {shown:0}%", $"{shown:0}% left") : Loc.T($"已用 {shown:0}%", $"{shown:0}% used");
+            string label = WindowLabel(metric);
+            string reset = _settings.UsageWidgetResetTime ? ResetLeft(metric.ResetAt) : "";
+            double shown = _settings.UsageWidgetRemaining ? 100 - used : used;
+            int level = QuotaWarningLevel(_settings, used);
+            column.Children.Add(QuotaBar(label + (reset.Length > 0 ? $" ({reset})" : ""), shown, level));
+            string percent = _settings.UsageWidgetRemaining ? Loc.T($"剩余 {shown:0}%", $"{shown:0}% left") : Loc.T($"已用 {shown:0}%", $"{shown:0}% used");
             words.Add($"{label} {percent}" + (reset.Length > 0 ? " · " + reset : ""));
+            levels.Add(level);
         }
-        grid.Opacity = snapshot.LastSeenAt is not null ? 0.5 : 1;
-        string key = $"{provider}|{remaining}|" + string.Join("|", rows.Select(m => $"{Math.Round(QuotaRing.Used(m, entry)!.Value)}{ResetLeft(m.ResetAt)}"));
-        return (grid, entry.Name + ": " + string.Join(", ", words), key);
+        bool stale = snapshot.LastSeenAt is not null;
+        row.Opacity = stale ? 0.5 : 1;
+        string detail = entry.Name + ": " + string.Join(", ", words);
+        return (row, detail, $"{entry.QuotaSource}|{appId}|{stale}|{string.Join(",", levels)}|{detail}");
     }
 
-    private FrameworkElement SampleAgentQuota(bool remaining)
+    private FrameworkElement QuotaIcon(ProviderId? provider, string? appId = null)
+    {
+        if (DockAppWindows.AppIdIcon(appId, 96) is { } icon)
+        {
+            var image = new Image { Source = icon, Width = 24 * K, Height = 24 * K, SnapsToDevicePixels = true, VerticalAlignment = VerticalAlignment.Center };
+            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+            return image;
+        }
+        return provider is { } id
+            ? Small(AppPresets.Name(id), 11, _ink, FontWeights.SemiBold)
+            : MediaGlyph(DockItemInfo.Glyph("rings"), 18 * K);
+    }
+
+    private (FrameworkElement?, string?, string) MissingQuota(ProviderId? provider)
+    {
+        var row = Row(6 * K);
+        row.Children.Add(QuotaIcon(provider));
+        string message = Loc.T("配额不可用", "Quota unavailable");
+        row.Children.Add(Small("–", 11, _ink));
+        return (row, provider is { } id ? AppPresets.Name(id) + " · " + message : message, $"none|{provider}");
+    }
+
+    public void AgentQuotaClick(FrameworkElement from)
+    {
+        if (_settings.UsageWidgetClick == DockQuotaClick.Usage) { ToggleUsage(from); return; }
+        if (_settings.UsageWidgetClick != DockQuotaClick.App || _shownQuotaProvider is not { } provider) return;
+
+        var window = DockAppWindows.Collect().FirstOrDefault(w => ProviderOf(AgentApps.Harness(w.AppId)) == provider);
+        if (window is not null) DockAppWindows.Focus((nint)window.Handle);
+        else if (AgentApps.Ids(provider.ToString().ToLowerInvariant()).FirstOrDefault() is { } appId)
+            DockAppWindows.Launch(@"shell:AppsFolder" + appId);
+    }
+
+    private FrameworkElement SampleAgentQuota(DockReplacementSettings settings)
     {
         var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        column.Children.Add(QuotaBar(Loc.T("会话 (1h)", "Session (1h)"), 51, remaining ? 49 : 51));
-        column.Children.Add(QuotaBar(Loc.T("每周 (5d2h)", "Weekly (5d2h)"), 71, remaining ? 29 : 71));
+        void Add(string label, string reset, double used) => column.Children.Add(QuotaBar(
+            settings.UsageWidgetResetTime ? $"{label} ({reset})" : label,
+            settings.UsageWidgetRemaining ? 100 - used : used, QuotaWarningLevel(settings, used)));
+
+        if (settings.UsageWidgetSession) Add(Loc.T("会话", "Session"), "1h", 51);
+        if (settings.UsageWidgetWeekly) Add(Loc.T("每周", "Weekly"), "5d2h", 78);
         var row = Row(8);
-        row.Children.Add(MediaGlyph(DockItemInfo.Glyph("rings"), 22));
+        row.Children.Add(QuotaIcon(settings.UsageWidgetProvider ?? ProviderId.Claude));
         row.Children.Add(column);
         return row;
     }
 
-    // Keep warning colors tied to consumption when the bar shows the remaining share.
-    private FrameworkElement QuotaBar(string label, double used, double shown)
+    private static int QuotaWarningLevel(DockReplacementSettings settings, double used) =>
+        !settings.UsageWidgetWarningColors || used < settings.UsageWidgetWarnAt ? 0
+            : used >= Math.Max(90, settings.UsageWidgetWarnAt + 5) ? 2 : 1;
+
+    private FrameworkElement QuotaBar(string label, double shown, int level)
     {
         double width = 60 * K, height = 5 * K;
-        var ink = Level(H.OfShare(used));
+        var ink = Level(level);
         var bar = new Grid { Width = width, Height = height, VerticalAlignment = VerticalAlignment.Center };
         bar.Children.Add(new Border { Background = _ink, Opacity = 0.2, CornerRadius = new CornerRadius(height / 2) });
         bar.Children.Add(new Border { Background = ink, Width = width * shown / 100, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(height / 2) });
@@ -95,7 +143,7 @@ internal sealed partial class DockReplacementBar
         return row;
     }
 
-    // "Session" for a window of a day or less, "Weekly" for a longer one; a source without a window keeps its own label's first word.
+    // Windowless quotas keep their provider's label.
     private static string WindowLabel(UsageMetric metric) => metric.Window switch
     {
         { } minutes when minutes <= 1440 => Loc.T("会话", "Session"),

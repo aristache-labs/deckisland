@@ -34,7 +34,9 @@ internal static class DockReplacementSettingsTests
         defaults.WidgetVariants["weather"] = "hours";
         defaults.UsageWidgetRemaining = true;
         check("Existing Dock settings display used quota by default",
-            JsonSerializer.Deserialize<DockReplacementSettings>("{}") is { UsageWidgetRemaining: false });
+            JsonSerializer.Deserialize<DockReplacementSettings>("{}") is
+                { UsageWidgetRemaining: false, UsageWidgetSession: true, UsageWidgetWeekly: true, UsageWidgetResetTime: true,
+                    UsageWidgetWarningColors: true, UsageWidgetClick: DockQuotaClick.Usage });
         var fresh = new DockReplacementSettings();
         check("Replacement Dock instances own their mutable defaults",
             fresh.Zones.Center.SequenceEqual(["start", "apps"]) && fresh.WidgetVariants.Count == 0);
@@ -154,9 +156,20 @@ internal static class DockReplacementSettingsTests
             var next = store.Load();
             next.Pins = [new DockPin("Example.exe", "Example")];
             next.Shape = DockBarShape.Capsule;
+            next.UsageWidgetProvider = ProviderId.Codex;
+            next.UsageWidgetSession = false;
+            next.UsageWidgetResetTime = false;
+            next.UsageWidgetHideIdle = true;
+            next.UsageWidgetWarningColors = false;
+            next.UsageWidgetWarnAt = 90;
+            next.UsageWidgetClick = DockQuotaClick.App;
             store.Save(next);
             check("Replacement Dock settings survive reload",
                 store.Load().Shape == DockBarShape.Capsule && store.Load().Pins?.Single().Path == "Example.exe");
+            check("Dock quota settings survive reload", store.Load() is
+                { UsageWidgetProvider: ProviderId.Codex, UsageWidgetSession: false, UsageWidgetWeekly: true,
+                    UsageWidgetResetTime: false, UsageWidgetHideIdle: true, UsageWidgetWarningColors: false,
+                    UsageWidgetWarnAt: 90, UsageWidgetClick: DockQuotaClick.App });
             // A file saved before Import was removed still loads; its imported layouts are simply not read.
             File.WriteAllText(store.FilePath, File.ReadAllText(store.FilePath).Replace("\"Folders\"", "\"ImportedProfiles\": [], \"Folders\""));
             check("Replacement Dock reads a file that still lists imported layouts", store.Load().Shape == DockBarShape.Capsule);

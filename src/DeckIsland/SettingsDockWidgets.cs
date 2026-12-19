@@ -134,19 +134,10 @@ public partial class SettingsWindow
                 overview.Children.Add(DockStaticTile(during, Loc.T("下载时", "During a download")));
                 overview.Children.Add(DockStaticTile(idle, Loc.T("没有下载", "No download")));
             }
-            else if (VersionSample(id, null, quotaRemaining: d.UsageWidgetRemaining) is { } sample)
+            else if (VersionSample(id, null, quotaSettings: d) is { } sample)
             {
-                var preview = DockStaticTile(sample, DockItemInfo.Name(id));
-                overview.Children.Add(preview);
-                if (id == "rings")
-                {
-                    rows.Add(MusicChoice(Loc.T("显示已用或剩余", "Used or left"), d.UsageWidgetRemaining,
-                        [(false, Loc.T("已用额度", "Used")), (true, Loc.T("剩余额度", "Left"))], remaining =>
-                        {
-                            DockEdit(s => s.UsageWidgetRemaining = remaining);
-                            preview.Content = VersionSample(id, null, quotaRemaining: remaining);
-                        }, help: Loc.T("在 Dock 小组件中显示已用额度或剩余额度。颜色表示已用额度。", "Show used or remaining quota on the Dock widget. Colors indicate how much has been used."), width: 160));
-                }
+                overview.Children.Add(DockStaticTile(sample, DockItemInfo.Name(id)));
+                if (id == "rings") rows.AddRange(DockQuotaOptions(d));
             }
             if (id == DockSearchWidget)
                 rows.Add(DockSwitch(Loc.T("搜索框彩色像素", "Coloured pixels in the search box"), d.SearchGlow, v => d.SearchGlow = v));
@@ -189,6 +180,44 @@ public partial class SettingsWindow
         if (buttons.Count > 0) DockWindowsButtonsCard(d, buttons);
         if (ids.Count == 0 && buttons.Count == 0)
             DockCard([DockNote(Loc.T("没有匹配的小组件", "No matching widgets"), Loc.T("换个词或选择其他类别。", "Try another search or category."))]);
+    }
+
+    private IEnumerable<FrameworkElement> DockQuotaOptions(DockReplacementSettings d)
+    {
+        FrameworkElement Choice<T>(string title, string description, T selected, (T Value, string Label)[] options,
+            Action<DockReplacementSettings, T> set, bool enabled = true)
+        {
+            int index = Array.FindIndex(options, option => EqualityComparer<T>.Default.Equals(option.Value, selected));
+            var combo = ProfileCombo(title, options.Select(option => option.Label).ToList(), index,
+                i => DockEdit(s => set(s, options[i].Value), rebuild: true));
+            combo.IsEnabled = enabled;
+            return Row(title, combo, DockCaption(description));
+        }
+
+        yield return MusicChoice(Loc.T("配额显示方式", "Show quota as"), d.UsageWidgetRemaining,
+            [(false, Loc.T("已用额度", "Used")), (true, Loc.T("剩余额度", "Left"))],
+            remaining => DockEdit(s => s.UsageWidgetRemaining = remaining, rebuild: true), width: 200,
+            help: Loc.T("已用比例随用量增加，剩余比例随用量减少。", "Used counts up as you consume quota. Left shows what remains."));
+        yield return Choice<ProviderId?>(Loc.T("跟随的应用", "App to follow"),
+            Loc.T("跟随最近使用的 AI 应用，或固定显示一个应用。", "Follow the last active AI app or pin a provider."),
+            d.UsageWidgetProvider, [(null, Loc.T("活动 AI 应用", "Active AI app")), (ProviderId.Claude, "Claude"), (ProviderId.Codex, "Codex")],
+            (s, provider) => s.UsageWidgetProvider = provider);
+        yield return DockSwitch(Loc.T("会话限额", "Session limit"), d.UsageWidgetSession, v => d.UsageWidgetSession = v,
+            Loc.T("显示较短的滚动配额。", "Show the short rolling quota."), rebuild: true, enabled: !d.UsageWidgetSession || d.UsageWidgetWeekly);
+        yield return DockSwitch(Loc.T("每周限额", "Weekly limit"), d.UsageWidgetWeekly, v => d.UsageWidgetWeekly = v,
+            Loc.T("显示较长的配额窗口。", "Show the longer quota window."), rebuild: true, enabled: !d.UsageWidgetWeekly || d.UsageWidgetSession);
+        yield return DockSwitch(Loc.T("距重置时间", "Time until reset"), d.UsageWidgetResetTime, v => d.UsageWidgetResetTime = v,
+            Loc.T("在配额名称旁显示倒计时。", "Show the countdown next to each quota."), rebuild: true);
+        yield return DockSwitch(Loc.T("空闲时隐藏", "Hide when idle"), d.UsageWidgetHideIdle, v => d.UsageWidgetHideIdle = v,
+            Loc.T("仅在代理报告正在工作或等待你的回复时显示。", "Show only while an agent reports work or is waiting for your input."), rebuild: true);
+        yield return DockSwitch(Loc.T("警告颜色", "Warning colours"), d.UsageWidgetWarningColors, v => d.UsageWidgetWarningColors = v,
+            Loc.T("接近限额时用琥珀色和红色标记。", "Use amber and red as usage approaches the limit."), rebuild: true);
+        yield return Choice(Loc.T("警告阈值", "Warn at"), Loc.T("达到此已用比例时开始警告。", "Start warning when this much quota is used."),
+            d.UsageWidgetWarnAt, [(75, Loc.T("已用 75%", "75% used")), (80, Loc.T("已用 80%", "80% used")), (90, Loc.T("已用 90%", "90% used"))],
+            (s, threshold) => s.UsageWidgetWarnAt = threshold, enabled: d.UsageWidgetWarningColors);
+        yield return Choice(Loc.T("点击时打开", "Click opens"), Loc.T("点击 Dock 上的小组件时执行的操作。", "Choose what a click on the Dock widget does."),
+            d.UsageWidgetClick, [(DockQuotaClick.Usage, Loc.T("配额与用量", "Quotas and usage")), (DockQuotaClick.App, Loc.T("AI 应用", "The AI app")),
+                (DockQuotaClick.Nothing, Loc.T("无操作", "Nothing"))], (s, action) => s.UsageWidgetClick = action);
     }
 
     private const string DockOnBarGreen = "#3ECF8E";
@@ -505,12 +534,12 @@ public partial class SettingsWindow
     }
 
     // A version's face with a sample, as Crest's Widgets page draws it; null where the card still shows the widget's icon.
-    private static FrameworkElement? VersionSample(string id, string? variant, bool date = true, bool quotaRemaining = false) => id switch
+    private static FrameworkElement? VersionSample(string id, string? variant, bool date = true, DockReplacementSettings? quotaSettings = null) => id switch
     {
         "github" when variant == "overview" => DockGithubFaces.Overview(1240, 3, 18, Brushes.White, 1),
         "github" => DockGithubFaces.Today(7, 2, Brushes.White, 1, false),
         "currency" => DockCurrencyFace.Build(DeckIsland.Core.DockReplacementCurrency.RateText(1.18354m, System.Globalization.CultureInfo.CurrentCulture), "GBP", "EUR", Brushes.White, 1),
-        _ => DockReplacementBar.SampleFace(id, variant, date, quotaRemaining),
+        _ => DockReplacementBar.SampleFace(id, variant, date, quotaSettings),
     } is { } face ? face.Also(f => { f.HorizontalAlignment = HorizontalAlignment.Center; f.VerticalAlignment = VerticalAlignment.Center; }) : null;
 
     // A text row saved on Enter or on leaving it, as `clean` makes it; null from `clean` keeps the saved text and says it is not valid.
