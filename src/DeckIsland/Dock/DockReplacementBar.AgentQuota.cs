@@ -8,7 +8,7 @@ using H = DeckIsland.Core.DockReplacementHardware;
 
 namespace DeckIsland;
 
-// The taskbar's AI usage widget ("rings"): the focused AI app's shortest and longest quota as two bars, each with its used share and
+// The taskbar's AI usage widget ("rings"): the focused AI app's shortest and longest quota as two bars, each with its quota share and
 // the time left to reset. It follows focus between the AI apps' windows, keeps the last one while another window is in front, and
 // is hidden (null face) while none is open. The readings are the same as the island's rings (QuotaRing.Choices).
 internal sealed partial class DockReplacementBar
@@ -53,31 +53,45 @@ internal sealed partial class DockReplacementBar
         var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(column, 1);
         grid.Children.Add(column);
+        bool remaining = _settings.UsageWidgetRemaining;
         var words = new List<string>();
         foreach (var metric in rows)
         {
             double used = QuotaRing.Used(metric, entry)!.Value;
             string label = WindowLabel(metric), reset = ResetLeft(metric.ResetAt);
-            column.Children.Add(QuotaBar(label + (reset.Length > 0 ? $" ({reset})" : ""), used));
-            words.Add($"{label} {Math.Round(used)}%" + (reset.Length > 0 ? " · " + reset : ""));
+            double shown = remaining ? 100 - used : used;
+            column.Children.Add(QuotaBar(label + (reset.Length > 0 ? $" ({reset})" : ""), used, shown));
+            string percent = remaining ? Loc.T($"剩余 {shown:0}%", $"{shown:0}% left") : Loc.T($"已用 {shown:0}%", $"{shown:0}% used");
+            words.Add($"{label} {percent}" + (reset.Length > 0 ? " · " + reset : ""));
         }
         grid.Opacity = snapshot.LastSeenAt is not null ? 0.5 : 1;
-        string key = $"{provider}|" + string.Join("|", rows.Select(m => $"{Math.Round(QuotaRing.Used(m, entry)!.Value)}{ResetLeft(m.ResetAt)}"));
+        string key = $"{provider}|{remaining}|" + string.Join("|", rows.Select(m => $"{Math.Round(QuotaRing.Used(m, entry)!.Value)}{ResetLeft(m.ResetAt)}"));
         return (grid, entry.Name + ": " + string.Join(", ", words), key);
     }
 
-    // "Session (2h)  ▬▬▬  62%"
-    private FrameworkElement QuotaBar(string label, double used)
+    private FrameworkElement SampleAgentQuota(bool remaining)
+    {
+        var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        column.Children.Add(QuotaBar(Loc.T("会话 (1h)", "Session (1h)"), 51, remaining ? 49 : 51));
+        column.Children.Add(QuotaBar(Loc.T("每周 (5d2h)", "Weekly (5d2h)"), 71, remaining ? 29 : 71));
+        var row = Row(8);
+        row.Children.Add(MediaGlyph(DockItemInfo.Glyph("rings"), 22));
+        row.Children.Add(column);
+        return row;
+    }
+
+    // Keep warning colors tied to consumption when the bar shows the remaining share.
+    private FrameworkElement QuotaBar(string label, double used, double shown)
     {
         double width = 60 * K, height = 5 * K;
         var ink = Level(H.OfShare(used));
         var bar = new Grid { Width = width, Height = height, VerticalAlignment = VerticalAlignment.Center };
         bar.Children.Add(new Border { Background = _ink, Opacity = 0.2, CornerRadius = new CornerRadius(height / 2) });
-        bar.Children.Add(new Border { Background = ink, Width = Math.Max(height, width * Math.Clamp(used, 0, 100) / 100), HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(height / 2) });
+        bar.Children.Add(new Border { Background = ink, Width = width * shown / 100, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(height / 2) });
         var row = Row(6 * K);
         row.Children.Add(Small(label, 11, _ink, null, 92 * K));
         row.Children.Add(bar);
-        row.Children.Add(Small($"{Math.Round(used)}%", 11, ink, FontWeights.Medium, 32 * K));
+        row.Children.Add(Small($"{shown:0}%", 11, ink, FontWeights.Medium, 32 * K));
         return row;
     }
 

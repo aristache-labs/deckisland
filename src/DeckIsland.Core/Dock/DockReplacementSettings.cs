@@ -72,6 +72,7 @@ public sealed class DockReplacementSettings
     public bool WindowsKeys { get; set; }
     public DockEmptySpaceAction EmptySpaceDoubleClick { get; set; } = DockEmptySpaceAction.None;
     public bool SearchGlow { get; set; } = true;
+    public bool UsageWidgetRemaining { get; set; }
     /// <summary>The Hardware widget's readings, as Crest's: CPU, RAM and GPU on, the network off; at least one stays on.</summary>
     public bool ReadCpu { get; set; } = true;
     public bool ReadRam { get; set; } = true;

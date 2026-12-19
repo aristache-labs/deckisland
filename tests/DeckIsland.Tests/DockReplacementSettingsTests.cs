@@ -32,6 +32,9 @@ internal static class DockReplacementSettingsTests
 
         defaults.Zones.Center.Add("searchbox");
         defaults.WidgetVariants["weather"] = "hours";
+        defaults.UsageWidgetRemaining = true;
+        check("Existing Dock settings display used quota by default",
+            JsonSerializer.Deserialize<DockReplacementSettings>("{}") is { UsageWidgetRemaining: false });
         var fresh = new DockReplacementSettings();
         check("Replacement Dock instances own their mutable defaults",
             fresh.Zones.Center.SequenceEqual(["start", "apps"]) && fresh.WidgetVariants.Count == 0);
@@ -39,7 +42,7 @@ internal static class DockReplacementSettingsTests
         var restored = JsonSerializer.Deserialize<DockReplacementSettings>(JsonSerializer.Serialize(defaults))!;
         check("Replacement Dock settings round trip with their schema version",
             restored.SchemaVersion == DockReplacementSettings.CurrentSchemaVersion &&
-            restored.Zones.Center.SequenceEqual(defaults.Zones.Center) && restored.WidgetVariants["weather"] == "hours");
+            restored.Zones.Center.SequenceEqual(defaults.Zones.Center) && restored.WidgetVariants["weather"] == "hours" && restored.UsageWidgetRemaining);
 
         check("Replacement Dock keeps applications centered with room on both sides",
             DockReplacementLayout.CenterStart(1200, 0, 160, 300) == 520);

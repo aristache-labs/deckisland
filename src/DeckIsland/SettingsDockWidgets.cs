@@ -8,87 +8,145 @@ using G = DeckIsland.Core.DockReplacementWidgetGallery;
 
 namespace DeckIsland;
 
-// Settings → Dock → Widgets (Step 24), after Crest's WidgetsPage.tsx: a search over the widgets; the search box first, with its glow;
-// every widget with Add (to a zone) or Remove and its versions as cards, the saved one ringed, the arrows moving between them; then
-// Windows' own buttons. Picking saves at once and the bar redraws, as the other Dock pages. Each card shows the widget's icon on the
-// bar's surface until its own face comes with its step (25-31).
 public partial class SettingsWindow
 {
+    private const string DockSearchWidget = DockReplacementItems.WindowsPrefix + "searchbox";
     private string _widgetQuery = "";
+    private string _widgetCategory = "all";
 
     private void DockWidgetsPageRows(DockReplacementSettings d)
     {
-        var search = new TextBox { Style = (Style)FindResource("SettingsField"), Text = _widgetQuery, Margin = new Thickness(0, 0, 0, 16), Height = 32 };
-        AutomationProperties.SetName(search, Loc.T("搜索小组件", "Search widgets"));
-        Outer.Children.Add(search);
+        string searchName = Loc.T("搜索小组件", "Search widgets");
+        var search = new TextBox
+        {
+            Style = (Style)FindResource("SettingsField"), Text = _widgetQuery,
+            Height = 38, Padding = new Thickness(38, 0, 12, 0), VerticalContentAlignment = VerticalAlignment.Center,
+        };
+        AutomationProperties.SetName(search, searchName);
+        var icon = new TextBlock
+        {
+            Text = DockItemInfo.Glyph(DockSearchWidget), FontFamily = DockSymbols, FontSize = 15,
+            Foreground = UI.Brush(TextSecondary), VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(13, 0, 0, 0), IsHitTestVisible = false,
+        };
+        var placeholder = TextLine(searchName, 13, TextSecondary);
+        placeholder.VerticalAlignment = VerticalAlignment.Center;
+        placeholder.Margin = new Thickness(38, 0, 12, 0);
+        placeholder.IsHitTestVisible = false;
+        Outer.Children.Add(new Grid { Margin = new Thickness(0, 0, 0, 12), Children = { search, icon, placeholder } });
+
+        var tabs = new WrapPanel { Margin = new Thickness(0, 0, 0, 14) };
+        AutomationProperties.SetName(tabs, Loc.T("小组件类别", "Widget categories"));
+        Outer.Children.Add(tabs);
         var list = new StackPanel();
         Outer.Children.Add(list);
         void Fill()
         {
+            placeholder.Visibility = search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             list.Children.Clear();
             var previous = _target;
-            // The cards go into the list, not the page, so typing keeps the search box.
             _target = list;
-            try { DockWidgetCards(_app.DockReplacement.Settings); }
+            try { DockWidgetCards(d); }
             finally { _target = previous; }
+        }
+
+        (string Id, string Label)[] categories =
+        [
+            ("all", Loc.T("全部", "All")), ("search", Loc.T("搜索", "Search")),
+            ("timer", Loc.T("计时器", "Timer")), ("usage", DockItemInfo.Name("rings")),
+            ("media", Loc.T("媒体", "Media")), ("system", Loc.T("系统", "System")),
+            ("plan", Loc.T("时间与计划", "Time & plan")), ("tools", Loc.T("工具", "Tools")), ("windows", "Windows"),
+        ];
+        foreach (var (id, label) in categories)
+        {
+            var tab = new RadioButton
+            {
+                Style = (Style)FindResource("SettingsQuickSize"), GroupName = "DockWidgetCategories", Content = label,
+                IsChecked = id == _widgetCategory, Margin = new Thickness(0, 0, 6, 6), Padding = new Thickness(12, 5, 12, 5),
+            };
+            tab.Checked += (_, _) => { _widgetCategory = id; Fill(); };
+            tabs.Children.Add(tab);
         }
         search.TextChanged += (_, _) => { _widgetQuery = search.Text; Fill(); };
         Fill();
-        if (_widgetQuery.Length > 0) Dispatcher.BeginInvoke(() => { search.Focus(); search.CaretIndex = search.Text.Length; });
     }
+
+    private static string DockWidgetCategory(string id) => id switch
+    {
+        DockSearchWidget or "sys:search" => "search",
+        "timer" or "stopwatch" => "timer",
+        "rings" => "usage",
+        "title" or "mic" => "media",
+        "readings" or "disk" or "processes" or "battery" or "temps" or "cpuram" or "bluetooth" or "keepawake" => "system",
+        "clock" or "calendar" or "weather" or "todo" or "progress" or "date" or "world" => "plan",
+        _ when id.StartsWith(DockReplacementItems.WindowsPrefix, StringComparison.Ordinal) => "windows",
+        _ => "tools",
+    };
 
     private void DockWidgetCards(DockReplacementSettings d)
     {
-        var rows = new List<FrameworkElement>();
-        string box = DockReplacementItems.WindowsPrefix + "searchbox";
-        if (G.Matches(box, DockItemInfo.Name(box), _widgetQuery, Loc.T))
+        bool Matches(string id) => (_widgetCategory == "all" || DockWidgetCategory(id) == _widgetCategory) &&
+            G.Matches(id, DockItemInfo.Name(id), _widgetQuery, Loc.T);
+
+        var ids = DockReplacementItems.Widgets.Prepend(DockSearchWidget).Where(Matches).ToList();
+        foreach (var id in ids)
         {
-            rows.Add(DockWidgetRow(d, box, Loc.T("应用、文件、计算和设置", "Apps, files, sums and settings")));
-            if (VersionSample(box, null) is { } sample)
-                rows.Add(new Border
-                {
-                    Height = 44, CornerRadius = new CornerRadius(10), Background = UI.Brush("#1C1C1E"), Padding = new Thickness(12, 0, 12, 0),
-                    Margin = new Thickness(30, 0, 0, 12), HorizontalAlignment = HorizontalAlignment.Left, Child = sample,
-                });
-            rows.Add(DockSwitch(Loc.T("搜索框彩色像素", "Coloured pixels in the search box"), d.SearchGlow, v => d.SearchGlow = v));
-        }
-        foreach (var id in DockReplacementItems.Widgets.Where(id => G.Matches(id, DockItemInfo.Name(id), _widgetQuery, Loc.T)))
-        {
-            var block = new StackPanel();
-            block.Children.Add(DockWidgetRow(d, id, WidgetNeeds(d, id)));
-            if (G.HasVersions(id)) block.Children.Add(DockVersions(d, id));
-            // Downloads shows itself during a download and with none, as Crest's: between downloads the bar draws its dimmed icon.
+            var hint = id switch
+            {
+                DockSearchWidget => Loc.T("应用、文件、计算和设置", "Apps, files, sums and settings"),
+                "rings" => Loc.T("跟随当前 AI 应用的会话和每周额度", "Session and weekly quota for the active AI app"),
+                _ => WidgetNeeds(d, id),
+            };
+            var overview = new StackPanel { Children = { DockWidgetRow(d, id, hint) } };
+            var rows = new List<FrameworkElement> { overview };
+            if (G.HasVersions(id)) overview.Children.Add(DockVersions(d, id));
             else if (id == "downloads" && VersionSample(id, null) is { } during)
             {
-                var pair = new WrapPanel { Margin = new Thickness(30, 0, 0, 12) };
-                var idle = new TextBlock { Text = DockItemInfo.Glyph(id), FontFamily = DockSymbols, FontSize = 18, Foreground = Brushes.White, Opacity = DockReplacementWindowsButtons.Dim, VerticalAlignment = VerticalAlignment.Center };
+                var pair = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
+                var idle = new TextBlock
+                {
+                    Text = DockItemInfo.Glyph(id), FontFamily = DockSymbols, FontSize = 18, Foreground = Brushes.White,
+                    Opacity = DockReplacementWindowsButtons.Dim, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
+                };
                 foreach (var (face, caption) in new[] { (during, Loc.T("下载时", "During a download")), ((FrameworkElement)idle, Loc.T("没有下载", "No download")) })
                 {
-                    var label = TextLine(caption, 11.5, TextSecondary); label.HorizontalAlignment = HorizontalAlignment.Center; label.Margin = new Thickness(0, 4, 0, 0);
+                    var label = TextLine(caption, 12, TextSecondary);
+                    label.HorizontalAlignment = HorizontalAlignment.Center;
+                    label.Margin = new Thickness(0, 6, 0, 0);
                     pair.Children.Add(new StackPanel
                     {
-                        Margin = new Thickness(0, 0, 12, 0),
-                        Children = { new Border { Height = 44, MinWidth = 56, CornerRadius = new CornerRadius(10), Background = UI.Brush("#1C1C1E"), Padding = new Thickness(12, 0, 12, 0), Child = face }, label },
+                        Margin = new Thickness(0, 0, 10, 0), Children = { DockPreviewSurface(face), label },
                     });
                 }
-                block.Children.Add(pair);
+                overview.Children.Add(pair);
             }
-            // A widget with one look shows it once, on the bar's surface, with a sample.
-            else if (VersionSample(id, null) is { } sample)
-                block.Children.Add(new Border
+            else if (VersionSample(id, null, quotaRemaining: d.UsageWidgetRemaining) is { } sample)
+            {
+                var preview = DockPreviewSurface(sample);
+                preview.HorizontalAlignment = HorizontalAlignment.Left;
+                preview.Margin = new Thickness(0, 0, 0, 12);
+                overview.Children.Add(preview);
+                if (id == "rings")
                 {
-                    Height = 44, CornerRadius = new CornerRadius(10), Background = UI.Brush("#1C1C1E"), Padding = new Thickness(12, 0, 12, 0),
-                    Margin = new Thickness(30, 0, 0, 12), HorizontalAlignment = HorizontalAlignment.Left, Child = sample,
-                });
+                    rows.Add(MusicChoice(Loc.T("显示已用或剩余", "Used or left"), d.UsageWidgetRemaining,
+                        [(false, Loc.T("已用额度", "Used")), (true, Loc.T("剩余额度", "Left"))], remaining =>
+                        {
+                            DockEdit(s => s.UsageWidgetRemaining = remaining);
+                            preview.Child = VersionSample(id, null, quotaRemaining: remaining);
+                        }, help: Loc.T("在 Dock 小组件中显示已用额度或剩余额度。颜色表示已用额度。", "Show used or remaining quota on the Dock widget. Colors indicate how much has been used."), width: 160));
+                }
+            }
+            if (id == DockSearchWidget)
+                rows.Add(DockSwitch(Loc.T("搜索框彩色像素", "Coloured pixels in the search box"), d.SearchGlow, v => d.SearchGlow = v));
             if (id == "wallpaper")
             {
-                block.Children.Add(DockField(Loc.T("Pixabay API 密钥", "Pixabay API key"), DockWallpapers.Key, "key", v => v.Length <= 120 && v.All(c => c is not (' ' or '"' or '&')) ? v : null,
+                rows.Add(DockField(Loc.T("Pixabay API 密钥", "Pixabay API key"), DockWallpapers.Key, "key", v => v.Length <= 120 && v.All(c => c is not (' ' or '"' or '&')) ? v : null,
                     v => DockWallpapers.SetKey(v), Loc.T("图库需要你自己的免费密钥：在 pixabay.com/api/docs 登录后可见。普通密钥下载 1280 像素宽的图片，申请完整 API 权限可得原图。密钥加密保存在这台电脑上。",
                         "The Collection needs a free key of your own, shown at pixabay.com/api/docs once you sign in. A plain key downloads 1280 px wide pictures; ask Pixabay for full API access for the originals. The key is kept encrypted on this PC.")));
                 var wall = DockWallpapers.State;
-                block.Children.Add(Row(Loc.T("图库内容", "Collection shows"), ProfileCombo(Loc.T("图库内容", "Collection shows"), [.. DockWallpapers.Feeds.Select(f => Loc.T(f.Zh, f.En))],
+                rows.Add(Row(Loc.T("图库内容", "Collection shows"), ProfileCombo(Loc.T("图库内容", "Collection shows"), [.. DockWallpapers.Feeds.Select(f => Loc.T(f.Zh, f.En))],
                     Math.Max(0, Array.FindIndex(DockWallpapers.Feeds, f => f.Code == wall.Feed)), i => DockWallpapers.Save(DockWallpapers.State with { Feed = DockWallpapers.Feeds[i].Code })), null));
-                block.Children.Add(Row(Loc.T("图库分类", "Category"), ProfileCombo(Loc.T("图库分类", "Category"), [.. DockWallpapers.Categories.Select(c => Loc.T(c.Zh, c.En))],
+                rows.Add(Row(Loc.T("图库分类", "Category"), ProfileCombo(Loc.T("图库分类", "Category"), [.. DockWallpapers.Categories.Select(c => Loc.T(c.Zh, c.En))],
                     Math.Max(0, Array.FindIndex(DockWallpapers.Categories, c => c.Code == wall.Category)), i => DockWallpapers.Save(DockWallpapers.State with { Category = DockWallpapers.Categories[i].Code })), null));
             }
             // The widget's own switches, with Crest's notes under the first.
@@ -96,52 +154,74 @@ public partial class SettingsWindow
             for (int i = 0; i < toggles.Count; i++)
             {
                 var (name, value, set, enabled) = toggles[i];
-                block.Children.Add(DockSwitch(name, value, set, i == 0 ? ToggleNote(id) : null, rebuild: true, enabled: enabled));
+                rows.Add(DockSwitch(name, value, set, i == 0 ? ToggleNote(id) : null, rebuild: true, enabled: enabled));
             }
             if (id == "unread")
                 foreach (var app in UnreadChoices(d))
-                    block.Children.Add(DockSwitch(app.Name, app.On, on => d.UnreadApps = UnreadPick(d.UnreadApps, app.Id, on),
+                    rows.Add(DockSwitch(app.Name, app.On, on => d.UnreadApps = UnreadPick(d.UnreadApps, app.Id, on),
                         app.First ? Loc.T("最多三个。通知中心里还在的通知会被计数。", "Up to three. What is still in the notification centre counts.") : null, rebuild: true,
                         enabled: app.On || d.UnreadApps.Count < MaxUnread));
             if (id == "github")
             {
-                block.Children.Add(DockField(Loc.T("用户名", "Username"), d.GithubUser, "octocat", v => DeckIsland.Core.DockReplacementGithub.ValidUser(v) || v.Length == 0 ? v : null,
+                rows.Add(DockField(Loc.T("用户名", "Username"), d.GithubUser, "octocat", v => DeckIsland.Core.DockReplacementGithub.ValidUser(v) || v.Length == 0 ? v : null,
                     v => d.GithubUser = v, Loc.T("每小时读取一次公开的贡献页面。", "Reads the public contributions page once an hour.")));
-                block.Children.Add(DockField(Loc.T("概览的仓库", "Repository for the overview"), d.GithubRepo, Loc.T("你的全部仓库", "All your repositories"),
+                rows.Add(DockField(Loc.T("概览的仓库", "Repository for the overview"), d.GithubRepo, Loc.T("你的全部仓库", "All your repositories"),
                     v => v.Length == 0 ? "" : DeckIsland.Core.DockReplacementGithub.CleanRepo(v) is { Length: > 0 } r ? r : null,
                     v => d.GithubRepo = v, Loc.T("概览版本的星标、拉取请求和议题。留空：你的全部仓库。", "Stars, pull requests and issues for the Overview version. Empty: all your repositories.")));
             }
-            rows.Add(block);
+            DockCard(rows);
         }
-        if (rows.Count > 0) DockCard(rows);
 
-        var buttons = DockReplacementItems.WindowsButtons.Where(b => b != "searchbox").Select(b => DockReplacementItems.WindowsPrefix + b)
-            .Where(id => G.Matches(id, DockItemInfo.Name(id), _widgetQuery, Loc.T)).Select(id => DockWidgetRow(d, id, null)).ToList();
+        var buttons = DockReplacementItems.WindowsButtons.Select(b => DockReplacementItems.WindowsPrefix + b)
+            .Where(id => id != DockSearchWidget && Matches(id)).Select(id => DockWidgetRow(d, id, null)).ToList();
         if (buttons.Count > 0)
         {
             SectionTitle(Loc.T("Windows 按钮", "Windows buttons"));
             DockCard(buttons);
         }
-        if (rows.Count == 0 && buttons.Count == 0) DockCard([DockNote(Loc.T("没有结果", "No results"), Loc.T("换个词试试。", "Try another word."))]);
+        if (ids.Count == 0 && buttons.Count == 0)
+            DockCard([DockNote(Loc.T("没有匹配的小组件", "No matching widgets"), Loc.T("换个词或选择其他类别。", "Try another search or category."))]);
     }
+
+    private static Border DockPreviewSurface(FrameworkElement face) => new()
+    {
+        Height = 46, MinWidth = 72, CornerRadius = new CornerRadius(8), Background = UI.Brush("#1C1C1E"),
+        Padding = new Thickness(12, 0, 12, 0), Child = face,
+    };
 
     // A widget's icon and name, and Remove while it is on the bar or Add with the three zones while it is not.
     private FrameworkElement DockWidgetRow(DockReplacementSettings d, string id, string? hint)
     {
-        Control action;
-        if (DockReplacementItems.OnBar(d.Zones, id))
-            action = DockGlyphButton("", Loc.T("移除", "Remove"), true, () => DockEdit(s => s.Zones = DockReplacementItems.Remove(s.Zones, id), rebuild: true));
-        else
-            action = DockMenuButton(Loc.T("添加", "Add"), Enum.GetValues<DockZone>().Select(z => (DockZoneName(z),
+        string name = DockItemInfo.Name(id);
+        bool onBar = DockReplacementItems.OnBar(d.Zones, id);
+        string actionLabel = onBar ? Loc.T("移除", "Remove") : Loc.T("添加", "Add");
+        var action = onBar
+            ? ActionButton(actionLabel, () => DockEdit(s => s.Zones = DockReplacementItems.Remove(s.Zones, id), rebuild: true))
+            : DockMenuButton(actionLabel, Enum.GetValues<DockZone>().Select(z => (DockZoneName(z),
                 (Action)(() => DockEdit(s => s.Zones = DockReplacementItems.Add(s.Zones, id, z), rebuild: true)))).ToList());
-        var row = new Grid { MinHeight = 44 };
+        action.Style = (Style)FindResource("SettingsOutlineButton");
+        AutomationProperties.SetAutomationId(action, "dock-widget-action:" + id);
+        AutomationProperties.SetName(action, Loc.T($"{actionLabel}{name}", $"{actionLabel} {name}"));
+        var row = new Grid { MinHeight = 62 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var glyph = new TextBlock { Text = DockItemInfo.Glyph(id), FontFamily = DockSymbols, FontSize = 16, Foreground = UI.Brush(TextSecondary), Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
-        row.Children.Add(glyph);
-        var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 6, 12, 6) };
-        labels.Children.Add(TextLine(DockItemInfo.Name(id), 13, TextPrimary));
+        var glyph = new TextBlock
+        {
+            Text = DockItemInfo.Glyph(id), FontFamily = DockSymbols, FontSize = 22,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        };
+        glyph.SetResourceReference(TextBlock.ForegroundProperty, "SettingsAccentText");
+        row.Children.Add(new Border
+        {
+            Width = 40, Height = 40, CornerRadius = new CornerRadius(10), Background = UI.Brush(Inset),
+            Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center, Child = glyph,
+        });
+        var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 8, 12, 8) };
+        var title = TextLine(name, 16, TextPrimary, FontWeights.SemiBold);
+        title.TextWrapping = TextWrapping.Wrap;
+        AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
+        labels.Children.Add(title);
         if (hint is not null) labels.Children.Add(DockCaption(hint));
         Grid.SetColumn(labels, 1);
         row.Children.Add(labels);
@@ -221,60 +301,56 @@ public partial class SettingsWindow
     private static List<string> UnreadPick(List<string> picks, string id, bool on)
         => on ? picks.Where(x => x != id).Append(id).Take(MaxUnread).ToList() : picks.Where(x => x != id).ToList();
 
-    // A widget's versions as a radio group: a card each, the saved one ringed in the accent; a click or the arrows pick.
+    // Each widget has its own radio group so selecting a variant keeps the other widgets' selections.
     private FrameworkElement DockVersions(DockReplacementSettings d, string id)
     {
         var choices = G.Choices(id, zones: (_app.Settings.DockWorldCities ?? _app.Settings.WorldClocks).Count > 0);
         int chosen = G.Chosen(id, d.WidgetVariants, d.ClockDate, zones: (_app.Settings.DockWorldCities ?? _app.Settings.WorldClocks).Count > 0);
-        var group = new WrapPanel { Margin = new Thickness(28, 0, 0, 12) };
+        var group = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
         AutomationProperties.SetName(group, Loc.T($"{DockItemInfo.Name(id)}版本", $"{DockItemInfo.Name(id)} version"));
         void Pick(int i) => DockEdit(s =>
         {
             if (G.Apply(s.WidgetVariants, s.ClockDate, id, choices[i]) is { } next) { s.WidgetVariants = next.Variants; s.ClockDate = next.Date; }
         }, rebuild: true);
-        var accent = (Brush)FindResource("SettingsAccent");
         for (int i = 0; i < choices.Count; i++)
         {
             int at = i;
             string label = G.Label(choices[i], Loc.T);
-            var surface = new Border
+            var face = VersionSample(id, choices[i].Variant, choices[i].Date != false) ?? new TextBlock
             {
-                Height = 44, MinWidth = 72, CornerRadius = new CornerRadius(10), Background = UI.Brush("#1C1C1E"), Padding = new Thickness(14, 0, 14, 0),
-                Child = VersionSample(id, choices[i].Variant, choices[i].Date != false) ?? new TextBlock { Text = DockItemInfo.Glyph(id), FontFamily = DockSymbols, FontSize = 18, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                Text = DockItemInfo.Glyph(id), FontFamily = DockSymbols, FontSize = 18,
+                Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             };
-            if (surface.Child is not TextBlock) { surface.MinWidth = 0; surface.Padding = new Thickness(12, 0, 12, 0); }
-            var caption = TextLine(label, 11.5, at == chosen ? TextPrimary : TextSecondary);
+            var caption = TextLine(label, 12, TextPrimary, at == chosen ? FontWeights.SemiBold : FontWeights.Normal);
             caption.HorizontalAlignment = HorizontalAlignment.Center;
-            caption.Margin = new Thickness(6, 4, 6, 4);
-            var card = new Border
+            caption.Margin = new Thickness(0, 6, 0, 0);
+            var card = new RadioButton
             {
-                CornerRadius = new CornerRadius(12), Padding = new Thickness(2), Margin = new Thickness(0, 0, 10, 10), Cursor = Cursors.Hand,
-                BorderThickness = new Thickness(2), BorderBrush = at == chosen ? accent : Brushes.Transparent, Background = Brushes.Transparent,
-                Focusable = true, FocusVisualStyle = null, Child = new StackPanel { Children = { surface, caption } },
+                Style = (Style)FindResource("SettingsTile"), GroupName = "DockWidgetVariant:" + id, IsChecked = at == chosen,
+                Margin = new Thickness(0, 0, 8, 8),
+                Content = new StackPanel { Children = { DockPreviewSurface(face), caption } },
             };
-            AutomationProperties.SetName(card, label);
-            AutomationProperties.SetItemStatus(card, at == chosen ? Loc.T("已选择", "Selected") : "");
-            KeyboardNavigation.SetIsTabStop(card, at == chosen);
-            card.MouseLeftButtonUp += (_, _) => Pick(at);
-            card.KeyDown += (_, e) =>
+            AutomationProperties.SetName(card, Loc.T($"{DockItemInfo.Name(id)}：{label}", $"{DockItemInfo.Name(id)}, {label}"));
+            card.Checked += (_, _) => Pick(at);
+            card.PreviewKeyDown += (_, e) =>
             {
-                if (e.Key is Key.Enter or Key.Space) { Pick(at); e.Handled = true; return; }
-                if (G.Step(e.Key.ToString(), at, choices.Count) is { } next) { Pick(next); e.Handled = true; }
+                if (G.Step(e.Key.ToString(), at, choices.Count) is not { } next) return;
+                ((RadioButton)group.Children[next]).Focus();
+                ((RadioButton)group.Children[next]).IsChecked = true;
+                e.Handled = true;
             };
-            card.GotKeyboardFocus += (_, _) => card.BorderBrush = accent;
-            card.LostKeyboardFocus += (_, _) => card.BorderBrush = at == chosen ? accent : Brushes.Transparent;
             group.Children.Add(card);
         }
         return group;
     }
 
     // A version's face with a sample, as Crest's Widgets page draws it; null where the card still shows the widget's icon.
-    private static FrameworkElement? VersionSample(string id, string? variant, bool date = true) => id switch
+    private static FrameworkElement? VersionSample(string id, string? variant, bool date = true, bool quotaRemaining = false) => id switch
     {
         "github" when variant == "overview" => DockGithubFaces.Overview(1240, 3, 18, Brushes.White, 1),
         "github" => DockGithubFaces.Today(7, 2, Brushes.White, 1, false),
         "currency" => DockCurrencyFace.Build(DeckIsland.Core.DockReplacementCurrency.RateText(1.18354m, System.Globalization.CultureInfo.CurrentCulture), "GBP", "EUR", Brushes.White, 1),
-        _ => DockReplacementBar.SampleFace(id, variant, date),
+        _ => DockReplacementBar.SampleFace(id, variant, date, quotaRemaining),
     } is { } face ? face.Also(f => { f.HorizontalAlignment = HorizontalAlignment.Center; f.VerticalAlignment = VerticalAlignment.Center; }) : null;
 
     // A text row saved on Enter or on leaving it, as `clean` makes it; null from `clean` keeps the saved text and says it is not valid.
