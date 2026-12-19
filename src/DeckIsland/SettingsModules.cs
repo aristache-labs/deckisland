@@ -89,6 +89,21 @@ public sealed partial class SettingsWindow
         long? revision = entry.Value is IModuleVersionedSettings versioned
             ? _app.Modules.Invoke(entry.ModuleId, "settings revision", () => versioned.GetSnapshot())?.Revision : null;
         if (entry.Value is IModuleVersionedSettings && revision is null) return;
+        if (_referenceLayout && ModuleSettingsId(_page) == id)
+        {
+            switch (id)
+            {
+                case "timers:pomodoro":
+                    SectionTitle(Loc.T("时长", "Durations"), description: Loc.T("各阶段的持续时间。", "How long each part lasts."));
+                    break;
+                case "timers:countdown":
+                    SectionTitle(Loc.T("起始时间", "Starting time"), description: Loc.T("新倒计时的默认时长。", "Default duration for a new countdown."));
+                    break;
+                case "timers:stopwatch":
+                    SectionTitle(Loc.T("计圈", "Laps"), description: Loc.T("记录和显示计圈。", "Recording and showing laps."));
+                    break;
+            }
+        }
         foreach (var group in fields.GroupBy(item => (item.Definition.Group, item.Definition.GroupEn)))
         {
             if (group.Key.Group.Length > 0) SectionTitle(Loc.T(group.Key.Group, group.Key.GroupEn));
@@ -140,7 +155,9 @@ public sealed partial class SettingsWindow
             AutomationProperties.SetName(button, (string)button.Content); AutomationProperties.SetAutomationId(button, "module-tab-" + tab);
             button.Checked += (_, _) => { if (_moduleTab != tab) { _moduleTab = tab; _keptOffset = 0; _scroll.ScrollToTop(); ShowPage(ModulesPage); } }; tabs.Children.Add(button);
         }
-        var segments = SegmentBorder(tabs); segments.HorizontalAlignment = HorizontalAlignment.Left; segments.Margin = new Thickness(0, 0, 0, 20); _content.Children.Add(segments);
+        var segments = SegmentBorder(tabs);
+        segments.HorizontalAlignment = HorizontalAlignment.Left;
+        Card(Loc.T("视图", "View"), Loc.T("切换模组管理和性能监控。", "Switch between managing modules and their performance."), null, null, segments);
         if (_moduleTab == 0 || !S.Modules.Enabled) ModuleManagementPage(); else ModulePerformancePage();
         UpdateModuleMonitoring();
     }
@@ -184,13 +201,13 @@ public sealed partial class SettingsWindow
             }
             _content.Children.Add(ModuleCard(orphanBody));
         }
-        var subtitle = TextLine(Loc.T("统一管理内置与外部模组，关闭后保留设置和进度。", "Manage built-in and external modules; keep settings and progress when off."), 11.5, TextSecondary); subtitle.TextWrapping = TextWrapping.Wrap; subtitle.Margin = new Thickness(0, 5, 0, 0);
+        string subtitle = Loc.T("统一管理内置与外部模组，关闭后保留设置和进度。", "Manage built-in and external modules; keep settings and progress when off.");
         var toggle = ModuleToggle(Loc.T("启用插件系统", "Enable plugins"), S.Modules.Enabled, value => Change(s => s.Modules.Enabled = value));
         toggle.IsEnabled = !_app.ModuleFilesBusy;
         AutomationProperties.SetAutomationId(toggle, "module-system-enabled");
-        _content.Children.Add(ModuleCard(Row(Loc.T("插件系统", "Plugin system"), toggle, subtitle), new Thickness(18, 8, 18, 8)));
-        var toolbar = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 8, 0, 12) };
-        var actions = new StackPanel { Orientation = Orientation.Horizontal };
+        Card(Loc.T("插件系统", "Plugin system"), subtitle, null, null, Row(Loc.T("启用插件系统", "Enable plugins"), toggle));
+        var toolbar = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
+        var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
         actions.Children.Add(ModuleLink(Loc.T("安装插件", "Install plugin"), InstallPluginFolder));
         actions.Children.Add(ModuleLink(Loc.T("打开插件文件夹", "Open plugin folder"), () =>
         {
@@ -207,15 +224,16 @@ public sealed partial class SettingsWindow
             });
             restore.IsEnabled = !_app.ModuleFilesBusy; actions.Children.Add(restore);
         }
-        DockPanel.SetDock(actions, Dock.Right); toolbar.Children.Add(actions);
+        toolbar.Children.Add(actions);
         var modules = _app.Modules.Modules;
-        var count = TextLine("", 11.5, TextSecondary); toolbar.Children.Add(count);
+        var count = TextLine("", 13, TextSecondary);
         AddModuleMetricRefresh(_ => { var current = _app.Modules.Modules; SetMetricText(count, Loc.T($"{current.Count} 个模组 · {current.Count(m => m.Status == ModuleStatus.Ready)} 个运行中", $"{current.Count} modules · {current.Count(m => m.Status == ModuleStatus.Ready)} running")); });
-        _content.Children.Add(toolbar);
-        if (_moduleActionMessage is not null) { var note = TextLine(_moduleActionMessage, 11.5, TextSecondary); note.Margin = new Thickness(0, 0, 0, 12); _content.Children.Add(note); }
+        var installed = CardFrame(Loc.T("已安装的模组", "Installed modules"), "", count, null, true);
+        installed.Children.Add(toolbar);
+        if (_moduleActionMessage is not null) { var note = TextLine(_moduleActionMessage, 11.5, TextSecondary); note.Margin = new Thickness(0, 0, 0, 12); installed.Children.Add(note); }
         var search = new TextBox { Style = (Style)FindResource("SettingsField"), Text = _moduleSearch, Height = 30, Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 0, 12) };
-        AutomationProperties.SetName(search, Loc.T("搜索插件", "Search plugins")); _content.Children.Add(search);
-        var list = new StackPanel(); _content.Children.Add(list);
+        AutomationProperties.SetName(search, Loc.T("搜索插件", "Search plugins")); installed.Children.Add(search);
+        var list = new StackPanel(); installed.Children.Add(list);
         if (!S.Modules.Enabled)
         {
             search.Visibility = Visibility.Collapsed;

@@ -13,6 +13,43 @@ public sealed partial class SettingsWindow
 {
     private const string DockWarning = "#F5C400";
 
+    private FrameworkElement DockOptionPreview(Enum option, string label)
+    {
+        var scene = new Grid { Width = 86, Height = 44, ClipToBounds = true };
+        var strip = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        if (option is DockBarShape shape)
+        {
+            bool flush = shape == DockBarShape.Docked;
+            scene.Children.Add(new Border
+            {
+                Height = 10, Width = flush ? 86 : shape == DockBarShape.Capsule ? 44 : 76,
+                CornerRadius = new CornerRadius(flush ? 0 : 5), VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, 0, flush ? 0 : 4), Child = strip,
+                Background = shape == DockBarShape.Tiles ? Brushes.Transparent : UI.Brush("#323B4C")
+            });
+            for (int i = 0; i < 5; i++)
+                strip.Children.Add(new Border { Width = 5, Height = 5, Margin = new Thickness(1), CornerRadius = new CornerRadius(1), Background = UI.Brush("#B0BED7") });
+        }
+        else if (option is DockIndicator marker)
+        {
+            strip.VerticalAlignment = VerticalAlignment.Center;
+            scene.Children.Add(strip);
+            foreach (var color in new[] { "#508BFF", "#AF76ED", "#3BCE97" })
+            {
+                var app = new StackPanel { Margin = new Thickness(3) };
+                app.Children.Add(new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(5), Background = UI.Brush(color) });
+                double size = marker == DockIndicator.LargeDot ? 5 : 3;
+                app.Children.Add(new Border { Width = marker == DockIndicator.Line ? 14 : size, Height = size,
+                    Margin = new Thickness(0, 4, 0, 0), CornerRadius = new CornerRadius(3), Background = Brushes.White });
+                strip.Children.Add(app);
+            }
+        }
+        return new StackPanel { Children = {
+            new Border { Child = scene, CornerRadius = new CornerRadius(6), Background = UI.Brush("#101520"), Margin = new Thickness(0, 0, 0, 6) },
+            TextLine(label, 12, TextSecondary)
+        } };
+    }
+
     private void DockAppearance(DockReplacementSettings d)
     {
         var rows = new List<FrameworkElement>
@@ -150,8 +187,8 @@ public sealed partial class SettingsWindow
     private FrameworkElement DockStartIcons(DockReplacementSettings d)
     {
         var panel = new StackPanel { Margin = new Thickness(0, 10, 0, 12) };
-        panel.Children.Add(TextLine(Loc.T("开始图标", "Start icon"), 13, TextPrimary));
-        var tiles = new UniformGrid { Columns = 3, Margin = new Thickness(-4, 8, -4, 0) };
+        var tiles = new UniformGrid { Columns = 3, Margin = new Thickness(-4, 0, -4, 0) };
+        tiles.SizeChanged += (_, e) => tiles.Columns = e.NewSize.Width >= 660 ? 6 : 3;
         var ink = UI.Brush(TextPrimary);
         foreach (var icon in Enum.GetValues<DockStartIcon>())
         {
@@ -160,7 +197,7 @@ public sealed partial class SettingsWindow
                 DockStartIcon.Windows => "Windows", DockStartIcon.Dots => Loc.T("圆点", "Dots"), DockStartIcon.Rocket => Loc.T("火箭", "Rocket"),
                 DockStartIcon.Sparkle => Loc.T("闪光", "Sparkle"), _ => Loc.T("星星", "Star"),
             };
-            var bar = new Border { Height = 28, CornerRadius = new CornerRadius(6), Background = UI.Brush(_palette.RowDivider), Child = DockReplacementBar.StartMark(icon, 16, ink) };
+            var bar = new Border { Width = 72, Height = 42, CornerRadius = new CornerRadius(6), Background = UI.Brush(_palette.Dark ? "#101014" : _palette.RowDivider), Child = DockReplacementBar.StartMark(icon, 20, ink) };
             var label = TextLine(name, 12, TextSecondary); label.HorizontalAlignment = HorizontalAlignment.Center; label.Margin = new Thickness(0, 6, 0, 0);
             var tile = new RadioButton
             {

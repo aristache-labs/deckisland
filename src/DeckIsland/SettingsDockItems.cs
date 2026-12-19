@@ -25,48 +25,42 @@ public sealed partial class SettingsWindow
 
     private void DockItems(DockReplacementSettings d)
     {
-        var rows = new List<FrameworkElement>();
         foreach (var zone in Enum.GetValues<DockZone>())
         {
             var ids = DockReplacementItems.Of(d.Zones, zone);
-            rows.Add(DockZoneHeader(d.Zones, zone, ids.Count));
+            var body = CardFrame(DockZoneName(zone), ids.Count > 1 ? Loc.T("拖动以排序", "Drag to reorder") : "", null, null, body: true);
+            if (body.Parent is StackPanel frame && frame.Children[0] is DockPanel heading)
+            {
+                frame.Children.RemoveAt(0);
+                var target = new Grid { Background = Brushes.Transparent, AllowDrop = true, Children = { heading } };
+                frame.Children.Insert(0, target);
+                AttachDrop(target, DockItemFormat, top: true, (dragged, _) =>
+                    DockEdit(s => s.Zones = DockReplacementItems.MoveBefore(s.Zones, dragged, zone, ids.Count > 0 ? ids[0] : null), rebuild: true));
+            }
+            var rows = new List<FrameworkElement>();
             for (int i = 0; i < ids.Count; i++) rows.Add(DockItemRow(zone, ids[i], i == 0, i == ids.Count - 1));
+            if (rows.Count > 0) body.Children.Add(DockTiles(rows));
+            body.Children.Add(DockZoneActions(d.Zones, zone));
         }
         if (d.Shape == DockBarShape.Capsule)
-            rows.Add(DockNote(Loc.T("胶囊", "Capsule"), Loc.T("胶囊形状会把三个区域在中间排成一行：左、中、右。这里的区域保持不变。",
-                "As a capsule, the taskbar lines the three areas up in the middle: left, center, right. The areas here stay as they are.")));
-        DockCard(rows);
+            DockCard([DockNote(Loc.T("胶囊", "Capsule"), Loc.T("胶囊形状会把三个区域在中间排成一行：左、中、右。这里的区域保持不变。",
+                "As a capsule, the taskbar lines the three areas up in the middle: left, center, right. The areas here stay as they are."))]);
     }
 
-    private FrameworkElement DockZoneHeader(DockZones zones, DockZone zone, int count)
+    private FrameworkElement DockZoneActions(DockZones zones, DockZone zone)
     {
-        var row = new Grid { MinHeight = 48, Background = Brushes.Transparent, AllowDrop = true };
-        row.ColumnDefinitions.Add(new ColumnDefinition());
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 8, 12, 8) };
-        labels.Children.Add(TextLine(DockZoneName(zone), 13, TextPrimary, FontWeights.SemiBold));
-        if (count > 1) labels.Children.Add(DockCaption(Loc.T("拖动以排序", "Drag to reorder")));
-        row.Children.Add(labels);
-
-        var adds = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        var adds = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
         AddMenu(Loc.T("添加小组件", "Add widget"), DockReplacementItems.AddableWidgets(zones));
         AddMenu(Loc.T("添加工具", "Add tool"), DockReplacementItems.AddableTools(zones, id => DockReplacementTools.Shown(id, _app.Settings)));
         AddMenu(Loc.T("添加 Windows 按钮", "Add Windows button"), DockReplacementItems.AddableWindowsButtons(zones));
-        Grid.SetColumn(adds, 1);
-        row.Children.Add(adds);
-
-        // A row dropped on the zone's header goes first in the zone (an empty zone has only its header).
-        var ids = DockReplacementItems.Of(zones, zone);
-        AttachDrop(row, DockItemFormat, top: true, (dragged, _) =>
-            DockEdit(s => s.Zones = DockReplacementItems.MoveBefore(s.Zones, dragged, zone, ids.Count > 0 ? ids[0] : null), rebuild: true));
-        return row;
+        return adds;
 
         void AddMenu(string title, IReadOnlyList<string> offered)
         {
             if (offered.Count == 0) return;
             var button = DockMenuButton(title, offered.Select(id => (DockItemInfo.Name(id), (Action)(() =>
                 DockEdit(s => s.Zones = DockReplacementItems.Add(s.Zones, id, zone), rebuild: true)))).ToList());
-            button.Margin = new Thickness(8, 3, 0, 3);
+            button.Margin = new Thickness(0, 3, 8, 3);
             adds.Children.Add(button);
         }
     }

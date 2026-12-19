@@ -90,11 +90,19 @@ public sealed partial class SettingsWindow
                 ("M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4", "#1F4ADE80", "#4C4ADE80", "#6ee79a"),
             MailSettingsPage when title == "Calendar" || title == "日历" =>
                 ("M4 6h16v14H4zM4 10h16M8 3v4M16 3v4", "#1FFFB547", "#4CFFB547", "#ffb547"),
-            ModulesPage when title == "View" =>
+            _ when _page >= _pages.Length && title is "Durations" or "时长" or "Pomodoro" or "番茄钟" =>
+                ("M12 6a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM12 6c0-2 1-3 3-3", "#1FF87171", "#4CF87171", "#ff8585"),
+            _ when _page >= _pages.Length && title is "Starting time" or "起始时间" or "Countdown" or "倒计时" =>
+                ("M6 3h12M6 21h12M7 3c0 5 10 7 10 18M17 3c0 5-10 7-10 18", "#1FFFB547", "#4CFFB547", "#ffb547"),
+            _ when _page >= _pages.Length && title is "Laps" or "计圈" or "Stopwatch" or "秒表" =>
+                ("M12 9v4M9 2h6M12 5a8 8 0 1 0 0 16a8 8 0 0 0 0-16z", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
+            _ when _page >= _pages.Length && title is "Mini apps" or "小应用" or "Timers" or "计时器" =>
+                ("M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
+            ModulesPage when title is "View" or "视图" =>
                 ("M4 6h16M4 12h16M4 18h10", "#1F94A3B8", "#4C94A3B8", "#c2ccd9"),
             ModulesPage when title == "Plugin system" || title == "插件系统" =>
                 ("M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14v6M14 17h6", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
-            ModulesPage when title == "Installed modules" =>
+            ModulesPage when title is "Installed modules" or "已安装的模组" =>
                 ("M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
             ModulesPage when title == "Overview" =>
                 ("M3 12h4l3-8 4 16 3-8h4", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),

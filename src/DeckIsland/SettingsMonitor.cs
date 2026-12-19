@@ -30,12 +30,12 @@ public sealed partial class SettingsWindow
             var swatch = SwatchCell(RoleName(role), RoleHelp(role), () => RoleSwatch(role, Refresh), refresh);
             roles.Children.Add(MonitorOptionTile(swatch, new Thickness(10, 0, 10, 0)));
         }
-        roles.SizeChanged += (_, e) => roles.Columns = Math.Clamp((int)(e.NewSize.Width / 145), 1, 8);
+        roles.SizeChanged += (_, e) => roles.Columns = Math.Clamp((int)(e.NewSize.Width / 188), 1, roles.Children.Count);
         // Quick presets under the colors, as under the collapsed readings' table: one sets every color, and the one the colors
         // match is lit, else none (the colors are then the user's own). Each is shown by its CPU, memory and GPU colors as the
         // panel draws them with the panel theme in use. Each segment fits its three dots and "跟随主题" inside its padding; at 97
         // DIPs the centred content overflowed and lost the first dot's left edge.
-        var presets = KeepPreview(new UniformGrid { Columns = 4, Width = 296 });
+        var presets = KeepPreview(new UniformGrid { Columns = 2, Width = 248 });
         foreach (var palette in Enum.GetValues<MonitorPalette>().Where(palette => palette != MonitorPalette.Custom))
         {
             var colors = MonitorThemeColors.For(palette, S.MonitorCustomColors);

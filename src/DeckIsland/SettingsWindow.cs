@@ -329,7 +329,8 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         if (_settingsSidebar is null || _pageHost is null) return;
         bool narrow = ActualWidth > 0 && ActualWidth < 950;
         _settingsSidebar.Width = new GridLength(_referenceLayout && !narrow ? 232 : 190);
-        _pageHost.Margin = _referenceLayout ? new Thickness(narrow ? 20 : 24, 48, narrow ? 20 : 24, 22) : new Thickness(32, 56, 32, 22);
+        // The focus inset (4) and scrollbar padding (4 right) count toward the 24 DIP gutters.
+        _pageHost.Margin = _referenceLayout ? new Thickness(20, 44, 16, 22) : new Thickness(32, 56, 32, 22);
     }
     private void ShowPageCore(int page, WidgetKind? card = null)
     {
@@ -364,7 +365,8 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             or NoticesSettingsPage or ShelfLayoutSettingsPage
             || moduleSettingsId is "timers:countdown" or "timers:pomodoro" or "timers:stopwatch" or "plugin/timers";
         UpdateReferenceWidth();
-        _pageHost.MaxWidth = _referenceLayout || page == DockWidgetsPage ? double.PositiveInfinity : 858;
+        _content.Margin = _referenceLayout ? new Thickness(4, 4, 4, 74) : new Thickness(4);
+        _pageHost.MaxWidth = _referenceLayout ? 1560 + 12 : page == DockWidgetsPage ? double.PositiveInfinity : 858;
         BuildSettingsNavigation(page);
         if (_referenceLayout && page != 7)
         {
@@ -1485,7 +1487,16 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     private void About()
     {
         SectionTitle(Loc.T("软件更新", "Software update"), description: Loc.T("检查并安装新版本。", "Check for and install new versions."));
-        _aboutUpdateView = CreateUpdateView(true); Group(_aboutUpdateView.Root);
+        var updates = _app.Updates;
+        _aboutUpdateView = CreateUpdateView(true);
+        Group(_aboutUpdateView.Root,
+            Toggle(Loc.T("自动检查更新", "Check for updates automatically"), updates.AutoCheck, value => updates.AutoCheck = value),
+            Toggle(Loc.T("接收测试版更新", "Receive beta updates"), updates.Beta, value =>
+            {
+                updates.Beta = value;
+                if (value) _ = updates.CheckAsync(true, _app.Lifetime.Token);
+            }, help: Loc.T("接收正式版更新的同时，也接收测试版更新。测试版可能不够稳定。",
+                "Receives beta updates as well as releases. Betas may be less stable.")));
         SectionTitle(Loc.T("项目信息", "Project"), description: Loc.T("版本、许可证和联系方式。", "Version, license and where to reach us."));
         // What's new sits beside the version number, where someone looking for this version's changes looks first.
         var version = new StackPanel { Orientation = Orientation.Horizontal };
