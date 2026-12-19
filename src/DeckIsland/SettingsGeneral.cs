@@ -57,7 +57,7 @@ public partial class SettingsWindow
     private StackPanel CardFrame(string title, string description, FrameworkElement? action, Func<string>? help, bool body)
     {
         var rows = new StackPanel { Margin = new Thickness(_referenceLayout ? 24 : 20, 2, _referenceLayout ? 24 : 20, 2) };
-        var frame = new StackPanel();
+        var frame = new StackPanel { Margin = new Thickness(1) };
         bool empty = !body;
         if (title.Length > 0)
         {
@@ -79,10 +79,20 @@ public partial class SettingsWindow
             if (!empty) frame.Children.Add(new Border { Height = 1, Background = UI.Brush(Divider), Margin = new Thickness(0, 0, 0, 16) });
         }
         if (!empty) frame.Children.Add(rows);
+        // CornerRadius on a Border clips descendants, which hid the Agents flyout. The chrome draws the round card; the
+        // outer Border stays square so an overlay can hang past the card.
+        var chrome = new Border
+        {
+            Background = UI.Brush(_palette.Card), BorderBrush = UI.Brush(_palette.Border), BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(_referenceLayout ? 16 : 12)
+        };
+        var shell = new Grid();
+        shell.Children.Add(chrome);
+        shell.Children.Add(frame);
         Outer.Children.Add(new Border
         {
-            Background = UI.Brush(_palette.Card), BorderBrush = UI.Brush(_palette.Border), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(_referenceLayout ? 16 : 12),
-            Margin = new Thickness(0, 0, 0, _referenceLayout ? 24 : 20), Child = frame, Tag = _referenceLayout && ReferenceCardCanShareRow(title) ? ReferenceCardTag : null
+            Background = Brushes.Transparent, Child = shell,
+            Margin = new Thickness(0, 0, 0, _referenceLayout ? 24 : 20), Tag = _referenceLayout && ReferenceCardCanShareRow(title) ? ReferenceCardTag : null
         });
         return rows;
     }
@@ -108,9 +118,12 @@ public partial class SettingsWindow
             if (_referenceLayout)
             {
                 if (row is Grid) row.Margin = new Thickness(0);
-                var tile = new Border { Child = row, Padding = new Thickness(14), Margin = new Thickness(0, 0, 0, 10),
-                    Background = UI.Brush(_palette.Dark ? "#1C1C21" : "#F6F7FA"), BorderBrush = UI.Brush(_palette.RowDivider),
+                // Same clip rule as the card: the round tile is chrome only, so a row overlay can paint over the rows below.
+                var chrome = new Border { Background = UI.Brush(_palette.Dark ? "#1C1C21" : "#F6F7FA"), BorderBrush = UI.Brush(_palette.RowDivider),
                     BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10) };
+                var tile = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+                tile.Children.Add(chrome);
+                tile.Children.Add(new Border { Child = row, Padding = new Thickness(14), Margin = new Thickness(1) });
                 tile.SetBinding(VisibilityProperty, new System.Windows.Data.Binding(nameof(Visibility)) { Source = row });
                 body.Children.Add(tile);
                 continue;

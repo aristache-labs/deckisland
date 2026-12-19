@@ -73,11 +73,11 @@ public sealed partial class SettingsWindow
         foreach (var harness in found) rows.Add(AgentToolRow(harness, states[harness.Id], brim));
         Group([.. rows]);
         // An open card hangs over the sections below the table.
-        if (Target.Children[^1] is Border group)
-        {
-            Panel.SetZIndex(group, 1);
-            group.SizeChanged += (_, e) => FitAgentColumns(e.NewSize.Width);
-        }
+        if (Target.Children.Count > 0 && Target.Children[^1] is FrameworkElement last)
+            last.SizeChanged += (_, e) => FitAgentColumns(e.NewSize.Width);
+        for (FrameworkElement? node = Target; node is not null; node = node.Parent as FrameworkElement)
+            if (node.Parent is Panel panel && (panel == _content || panel == Outer))
+            { Panel.SetZIndex(node, 1); break; }
     }
 
     // Nothing looked for yet, or nothing found: what is supported, and the button that looks.
@@ -189,14 +189,21 @@ public sealed partial class SettingsWindow
         layer.Children.Add(card);
         host.Children.Add(layer);
         var statusButton = status?.Tag as Button;
+        void Raise(bool open)
+        {
+            Panel.SetZIndex(host, open ? 1 : 0);
+            for (FrameworkElement? node = host; node?.Parent is FrameworkElement parent; node = parent)
+                if (parent is StackPanel) { Panel.SetZIndex(node, open ? 1 : 0); break; }
+        }
         void Show(bool open)
         {
             card.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-            Panel.SetZIndex(host, open ? 1 : 0);
+            Raise(open);
             if (statusButton is not null) AutomationProperties.SetItemStatus(statusButton, open ? Loc.T("已展开", "Expanded") : Loc.T("已收起", "Collapsed"));
             if (open) { _agentFlyout = harness.Id; _agentFlyoutCard = card; _agentFlyoutAnchor = statusButton; }
             else if (_agentFlyoutCard == card) { _agentFlyout = null; _agentFlyoutCard = null; _agentFlyoutAnchor = null; }
         }
+        host.Loaded += (_, _) => Raise(card.Visibility == Visibility.Visible);
         card.Tag = (Action<bool>)Show;
         if (statusButton is not null) statusButton.Click += (_, _) =>
         {
