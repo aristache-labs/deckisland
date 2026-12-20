@@ -37,7 +37,7 @@ internal sealed partial class DockReplacementBar
         }),
         _ => TimeItem(id, WallpaperFace, present: on =>
         {
-            if (on) { SystemEvents.UserPreferenceChanged += WallpaperChanged; DockWallpapers.Configure(); } else SystemEvents.UserPreferenceChanged -= WallpaperChanged;
+            if (on) SystemEvents.UserPreferenceChanged += WallpaperChanged; else SystemEvents.UserPreferenceChanged -= WallpaperChanged;
         }),
     };
 

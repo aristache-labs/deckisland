@@ -13,7 +13,7 @@ namespace DeckIsland;
 // code, and the same link used by an iOS Shortcut. See ClipboardSyncService.Phone.cs.
 public sealed partial class SettingsWindow
 {
-    private void AddPhoneCard()
+    private void AddPhoneCard(Panel? host = null)
     {
         var service = _app.ClipboardSync;
         bool enabled = S.PhoneClipboardSync && S.PhoneSyncToken.Length > 0;
@@ -71,7 +71,7 @@ public sealed partial class SettingsWindow
         var card = new Border { Child = content, CornerRadius = new CornerRadius(8), Padding = new Thickness(16, 14, 16, 8), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 10) };
         card.SetResourceReference(Border.BackgroundProperty, "SettingsSurface");
         card.SetResourceReference(Border.BorderBrushProperty, "SettingsBorder");
-        Target.Children.Add(card);
+        (host ?? Target).Children.Add(card);
     }
 
     // Black on white, with its quiet border, so a phone's camera reads it on any panel colour.

@@ -34,11 +34,6 @@ public sealed partial class SettingsWindow
 
     private void AgentsSettings()
     {
-        var intro = TextLine(Loc.T("开启后，岛上显示工具的会话状态，并在每轮对话完成时发出通知。审批与提问能否在岛上处理，见下表。",
-            "Once a tool is turned on, the island shows its sessions’ state and tells you when a turn finishes. The table shows whether each tool’s approvals and questions can be answered on the island."), 12.5, TextSecondary);
-        intro.TextWrapping = TextWrapping.Wrap; intro.Margin = new Thickness(0, 0, 0, 24);
-        _content.Children.Add(intro);
-
         bool brim = AgentBrimPresent();
         var found = S.AgentHarnessesFound.Select(AgentHarnesses.Find).OfType<AgentHarness>().ToList();
         var states = found.ToDictionary(h => h.Id, AgentHookState);

@@ -33,9 +33,9 @@ internal sealed partial class DockReplacementBar
     }
 
     /// <summary>A widget's face in `variant` with sample readings, white on the card's dark surface; null where it has none to draw.</summary>
-    internal static FrameworkElement? SampleFace(string id, string? variant, bool date = true)
+    internal static FrameworkElement? SampleFace(string id, string? variant, bool date = true, DockReplacementSettings? quotaSettings = null)
     {
-        try { return Sampled(id, variant, date); }
+        try { return Sampled(id, variant, date, quotaSettings); }
         // A card that cannot draw its sample keeps the widget's icon rather than breaking the page.
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IndexOutOfRangeException or NullReferenceException or FormatException)
         {
@@ -44,12 +44,13 @@ internal sealed partial class DockReplacementBar
         }
     }
 
-    private static FrameworkElement? Sampled(string id, string? variant, bool date = true)
+    private static FrameworkElement? Sampled(string id, string? variant, bool date = true, DockReplacementSettings? quotaSettings = null)
     {
         var bar = new DockReplacementBar(variant);
         FrameworkElement? body = id switch
         {
             _ when IsHardware(id) => bar.HardwareFace(id).Body,
+            "rings" => bar.SampleAgentQuota(quotaSettings ?? bar._settings),
             _ when IsMedia(id) => bar.MediaFace(id).Body,
             "clock" => bar.SampleClock(variant, date),
             "progress" => bar.ProgressFace().Item1,
@@ -111,7 +112,7 @@ internal sealed partial class DockReplacementBar
         return row;
     }
 
-    private FrameworkElement SampleClock(string? variant, bool date = true)
+    private FrameworkElement SampleClock(string? variant, bool date = true, DockReplacementSettings? quotaSettings = null)
     {
         var now = DateTime.Now;
         switch (variant)

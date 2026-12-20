@@ -12,7 +12,7 @@ namespace DeckIsland;
 // first, more as it scrolls) or Your folder, a click on a picture to set it on every screen, the fit and the automatic change.
 internal sealed partial class DockReplacementBar
 {
-    private const double WallWidth = 616, WallHeight = 404, WallTileWidth = 140, WallTileHeight = 79;
+    private const double WallWidth = 616, WallHeight = 436, WallTileWidth = 140, WallTileHeight = 79;
     private static readonly Dictionary<string, ImageSource> WallThumbs = [];
     private static bool _wallBusy;
     private FrameworkElement? _wallFrom;
@@ -42,7 +42,7 @@ internal sealed partial class DockReplacementBar
         var state = DockWallpapers.State;
         bool collection = state.Source != "folder";
         var root = new Grid();
-        foreach (double h in new[] { 30, 38, -1, 42 }) root.RowDefinitions.Add(new RowDefinition { Height = h < 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(h) });
+        foreach (double h in new[] { 30, 38, -1, 32, 42 }) root.RowDefinitions.Add(new RowDefinition { Height = h < 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(h) });
         var title = UI.Centered(Loc.T("壁纸", "Wallpapers"), 15, look.Primary, FontWeights.SemiBold);
         title.HorizontalAlignment = HorizontalAlignment.Left; title.Margin = new Thickness(2, 0, 0, 0);
         root.Children.Add(title);
@@ -87,14 +87,26 @@ internal sealed partial class DockReplacementBar
         if (collection && DockWallpapers.Key.Length == 0) { scroll.Content = WallKeyCard(look); }
         else if (collection) FillCollection(tiles, scroll, state, look, token, say); else FillFolder(tiles, state, look, token);
 
-        var foot = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        foot.Children.Add(UI.Centered(Loc.T("图片适应", "Picture fit"), 12, look.Tertiary).Also(t => t.Margin = new Thickness(2, 0, 8, 0)));
+        var fit = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        fit.Children.Add(UI.Centered(Loc.T("图片适应", "Picture fit"), 12, look.Tertiary).Also(t => t.Margin = new Thickness(2, 0, 8, 0)));
         string[] fits = ["fill", "fit", "span"];
-        foot.Children.Add(WallSegments([Loc.T("填充", "Fill"), Loc.T("适应", "Fit"), Loc.T("跨屏", "Span")], Math.Max(0, Array.IndexOf(fits, state.Fit)), i => DockWallpapers.SetFit(fits[i]), look));
-        foot.Children.Add(UI.Centered(Loc.T("自动更换", "Change automatically"), 12, look.Tertiary).Also(t => t.Margin = new Thickness(18, 0, 8, 0)));
-        foot.Children.Add(WallSegments([Loc.T("关", "Off"), Loc.T("15 分钟", "15 min"), Loc.T("1 小时", "1 h"), Loc.T("每天", "Every day")], Math.Max(0, Array.IndexOf(DockWallpapers.Intervals, state.Every)),
+        fit.Children.Add(WallSegments([Loc.T("填充", "Fill"), Loc.T("适应", "Fit"), Loc.T("跨屏", "Span")], Math.Max(0, Array.IndexOf(fits, state.Fit)), i => DockWallpapers.SetFit(fits[i]), look));
+        Grid.SetRow(fit, 3); root.Children.Add(fit);
+
+        var rotation = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        rotation.Children.Add(UI.Centered(Loc.T("自动更换", "Change automatically"), 12, look.Tertiary).Also(t => t.Margin = new Thickness(2, 0, 8, 0)));
+        rotation.Children.Add(WallSegments([Loc.T("关", "Off"), Loc.T("15 分钟", "15 min"), Loc.T("1 小时", "1 h"), Loc.T("每天", "Every day")], Math.Max(0, Array.IndexOf(DockWallpapers.Intervals, state.Every)),
             i => DockWallpapers.Save(DockWallpapers.State with { Every = DockWallpapers.Intervals[i] }), look));
-        Grid.SetRow(foot, 3); root.Children.Add(foot);
+        var random = new CheckBox
+        {
+            Content = Loc.T("随机", "Random"), IsChecked = state.RandomOrder, IsEnabled = state.Every > 0,
+            Foreground = UI.Brush(look.Primary), FontSize = 12, Margin = new Thickness(12, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            ToolTip = Loc.T("自动随机选择下一张壁纸。", "Pick the next wallpaper at random during automatic rotation."),
+        };
+        random.Click += (_, _) => DockWallpapers.Save(DockWallpapers.State with { RandomOrder = random.IsChecked == true });
+        rotation.Children.Add(random);
+        Grid.SetRow(rotation, 4); root.Children.Add(rotation);
         return root;
     }
 

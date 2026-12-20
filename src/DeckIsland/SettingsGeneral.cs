@@ -33,11 +33,11 @@ public partial class SettingsWindow
     {
         var title = head.Children[^1];
         head.Children.Remove(title);
-        var about = TextLine(line, 13, TextSecondary);
-        about.Margin = new Thickness(0, 4, 0, 0); about.TextWrapping = TextWrapping.Wrap;
+        var about = TextLine(line, _referenceLayout ? 14 : 13, TextSecondary);
+        about.Margin = new Thickness(0, _referenceLayout ? 6 : 4, 0, 0); about.TextWrapping = TextWrapping.Wrap;
         head.Children.Add(new StackPanel { Children = { title, about } });
-        head.Margin = new Thickness(0, 0, 0, 18);
-        _content.Children.Add(new Border { Height = 1, Background = UI.Brush(Divider), Margin = new Thickness(0, 0, 0, 24) });
+        head.Margin = new Thickness(0, 0, 0, _referenceLayout ? 20 : 18);
+        _content.Children.Add(new Border { Height = 1, Background = UI.Brush(Divider), Margin = new Thickness(0, 0, 0, _referenceLayout ? 30 : 24) });
     }
 
     // A section: its title and what it is for in a header, a line, then the rows with a thin line between them.
@@ -49,43 +49,119 @@ public partial class SettingsWindow
     private StackPanel Card(string title, string description, FrameworkElement? action, Func<string>? help, params FrameworkElement[] rows)
     {
         var body = CardFrame(title, description, action, help, rows.Length > 0);
-        CardRows(body, rows);
+        CardRows(body, rows, title);
         return body;
     }
 
     // The card's frame, added where sections go (Outer), and its body, empty, for what goes under the header.
     private StackPanel CardFrame(string title, string description, FrameworkElement? action, Func<string>? help, bool body)
     {
-        var rows = new StackPanel { Margin = new Thickness(20, 2, 20, 2) };
-        var frame = new StackPanel();
+        var rows = new StackPanel { Margin = new Thickness(_referenceLayout ? 24 : 20, 2, _referenceLayout ? 24 : 20, 2) };
+        var frame = new StackPanel { Margin = new Thickness(1) };
         bool empty = !body;
         if (title.Length > 0)
         {
-            var about = TextLine(description, 12.5, TextSecondary);
+            var about = TextLine(description, _referenceLayout ? 13 : 12.5, TextSecondary);
             about.TextWrapping = TextWrapping.Wrap; about.Margin = new Thickness(0, 3, 0, 0);
-            var name = TextLine(title, 15, TextPrimary, FontWeights.SemiBold);
+            var name = TextLine(title, _referenceLayout ? 18 : 15, TextPrimary, FontWeights.SemiBold);
             var text = new StackPanel { Children = { help is null ? name : new HelpHeading(name, HelpIcon(title, help, 14)) { HorizontalAlignment = HorizontalAlignment.Left } } };
             if (description.Length > 0) text.Children.Add(about);
-            var header = new DockPanel { Margin = new Thickness(20, 16, 20, 14) };
+            var header = new DockPanel { Margin = _referenceLayout ? new Thickness(24, 20, 24, 18) : new Thickness(20, 16, 20, 14) };
             if (action is not null) { DockPanel.SetDock(action, Dock.Right); action.VerticalAlignment = VerticalAlignment.Center; action.Margin = new Thickness(16, 0, 0, 0); header.Children.Add(action); }
+            if (_referenceLayout && ReferenceSectionIcon(title) is { } icon)
+            {
+                DockPanel.SetDock(icon, Dock.Left);
+                header.Children.Add(icon);
+                text.VerticalAlignment = VerticalAlignment.Center;
+            }
             header.Children.Add(text);
             frame.Children.Add(header);
-            if (!empty) frame.Children.Add(new Border { Height = 1, Background = UI.Brush(Divider) });
+            if (!empty) frame.Children.Add(new Border { Height = 1, Background = UI.Brush(Divider), Margin = new Thickness(0, 0, 0, 16) });
         }
         if (!empty) frame.Children.Add(rows);
+        // CornerRadius on a Border clips descendants, which hid the Agents flyout. The chrome draws the round card; the
+        // outer Border stays square so an overlay can hang past the card.
+        var chrome = new Border
+        {
+            Background = UI.Brush(_palette.Card), BorderBrush = UI.Brush(_palette.Border), BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(_referenceLayout ? 16 : 12)
+        };
+        var shell = new Grid();
+        shell.Children.Add(chrome);
+        shell.Children.Add(frame);
         Outer.Children.Add(new Border
         {
-            Background = UI.Brush(_palette.Card), BorderBrush = UI.Brush(_palette.Border), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12),
-            Margin = new Thickness(0, 0, 0, 20), Child = frame
+            Background = Brushes.Transparent, Child = shell,
+            Margin = new Thickness(0, 0, 0, _referenceLayout ? 24 : 20), Tag = _referenceLayout && ReferenceCardCanShareRow(title) ? ReferenceCardTag : null
         });
         return rows;
     }
 
-    // Rows join a card's body with a thin line before each; a hidden row hides its line too.
-    private void CardRows(StackPanel body, IEnumerable<FrameworkElement> rows)
+    private bool ReferenceCardCanShareRow(string title) => _page switch
     {
+        0 => false,
+        3 => title == Loc.T("提示", "Notifications") || title == Loc.T("配额预测", "Quota forecast")
+            || title == Loc.T("数据来源", "Data sources") || title == Loc.T("同步", "Sync"),
+        5 => title == Loc.T("通用", "General") || title == Loc.T("音乐卡片", "Music card"),
+        HotkeysPage => title == Loc.T("展开与显示", "Expand and show") || title == Loc.T("位置与大小", "Position and size"),
+        WidgetsSettingsPage => title == WidgetLayout.Name(WidgetKind.Monitor) || title == WidgetLayout.Name(WidgetKind.ScreenTime)
+            || title == Loc.T("换算", "Converter") || title == Loc.T("终端", "Terminal"),
+        1 => title == Loc.T("快捷操作", "Shortcuts") || title == Loc.T("通知", "Notices"),
+        WeatherSettingsPage => title == Loc.T("位置", "Location") || title == Loc.T("显示", "Display"),
+        AgendaSettingsPage => title == Loc.T("月历", "Month") || title == Loc.T("日程", "Events")
+            || title == Loc.T("待办", "To-dos") || title == Loc.T("通知", "Notices"),
+        ClipboardSettingsPage => title == Loc.T("剪贴板工具", "Clipboard tools") || title == Loc.T("分类", "Categories"),
+        DevicesSettingsPage => title == Loc.T("收起时", "When collapsed") || title == Loc.T("电量阈值", "Battery thresholds"),
+        InputMethodsPage => title == Loc.T("工作模式", "Mode") || title == Loc.T("快捷切换", "Quick switching"),
+        NoticesSettingsPage => title == Loc.T("闪现", "Flash") || title == Loc.T("停留", "Stay")
+            || title == Loc.T("提示音", "Sounds") || title == Loc.T("免打扰", "Quiet times"),
+        _ => true
+    };
+
+    // Rows join a card's body with a thin line before each; a hidden row hides its line too.
+    private void CardRows(StackPanel body, IEnumerable<FrameworkElement> rows, string title = "")
+    {
+        if (_referenceLayout && _page is 0 or CallsSettingsPage or HudSettingsPage)
+        {
+            var grid = new WrapPanel();
+            body.Children.Add(grid);
+            foreach (var row in rows.Select(Reflow))
+            {
+                if (row.Tag as string == NoDivider || (_page == HudSettingsPage && row is StackPanel)) { body.Children.Add(row); continue; }
+                if (title == Loc.T("主题", "Theme")) { body.Children.Add(row); continue; }
+                if (row is Grid) row.Margin = new Thickness(0);
+                var chrome = new Border { Background = UI.Brush(_palette.Dark ? "#1C1C21" : "#F6F7FA"), BorderBrush = UI.Brush(_palette.RowDivider),
+                    BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10) };
+                var tile = new Grid { Margin = new Thickness(0, 0, 10, 10) };
+                tile.Children.Add(chrome);
+                tile.Children.Add(new Border { Child = row, Padding = new Thickness(14), Margin = new Thickness(1) });
+                tile.SetBinding(VisibilityProperty, new System.Windows.Data.Binding(nameof(Visibility)) { Source = row });
+                grid.Children.Add(tile);
+            }
+            void Resize()
+            {
+                if (body.ActualWidth <= 0) return;
+                grid.ItemWidth = body.ActualWidth >= (_page == 0 ? 1060 : 730) ? body.ActualWidth / 2 : body.ActualWidth;
+            }
+            body.SizeChanged += (_, _) => Resize();
+            grid.Loaded += (_, _) => Resize();
+            return;
+        }
         foreach (var row in rows.Select(Reflow))
         {
+            if (_referenceLayout)
+            {
+                if (row is Grid) row.Margin = new Thickness(0);
+                // Same clip rule as the card: the round tile is chrome only, so a row overlay can paint over the rows below.
+                var chrome = new Border { Background = UI.Brush(_palette.Dark ? "#1C1C21" : "#F6F7FA"), BorderBrush = UI.Brush(_palette.RowDivider),
+                    BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10) };
+                var tile = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+                tile.Children.Add(chrome);
+                tile.Children.Add(new Border { Child = row, Padding = new Thickness(14), Margin = new Thickness(1) });
+                tile.SetBinding(VisibilityProperty, new System.Windows.Data.Binding(nameof(Visibility)) { Source = row });
+                body.Children.Add(tile);
+                continue;
+            }
             if (body.Children.Count > 0 && row.Tag as string != NoDivider)
             {
                 var line = Divide();
@@ -113,7 +189,8 @@ public partial class SettingsWindow
                     if (Grid.GetColumn(child) == 1)
                     {
                         // A control marked to fill its column (a hotkey box with its message after it) keeps the column's width.
-                        if (child.Tag as string != StretchControl) child.HorizontalAlignment = HorizontalAlignment.Left;
+                        if (child.Tag as string != StretchControl)
+                            child.HorizontalAlignment = child is CheckBox || child.Tag as string == "right-control" ? HorizontalAlignment.Right : HorizontalAlignment.Left;
                         // A wide control (the double-click choices) narrows its row's label column instead of being cut off at the
                         // narrowest window.
                         child.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -124,6 +201,7 @@ public partial class SettingsWindow
                     Wrap(child);
                     if (child is StackPanel labels && AutomationProperties.GetHelpText(grid) is { Length: > 0 } text) labels.Children.Add(Description(text));
                 }
+                FitReferenceRow(grid);
                 return grid;
             // A size slider (SizeRow): its slider and number chip move into the control column together, and its note stays under them.
             case Grid { ColumnDefinitions.Count: 3, RowDefinitions.Count: 2 } size when size.Children.OfType<Slider>().FirstOrDefault() is { } slider:
@@ -152,10 +230,11 @@ public partial class SettingsWindow
                 var labelStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 20, 0), Children = { SettingLabel(AutomationProperties.GetName(toggle)) } };
                 Wrap(labelStack);
                 if (AutomationProperties.GetHelpText(frame) is { Length: > 0 } help) labelStack.Children.Add(Description(help));
-                toggle.HorizontalAlignment = HorizontalAlignment.Left; toggle.VerticalAlignment = VerticalAlignment.Center;
+                toggle.HorizontalAlignment = HorizontalAlignment.Right; toggle.VerticalAlignment = VerticalAlignment.Center;
                 Grid.SetColumn(toggle, 1);
                 reshaped.Children.Add(labelStack); reshaped.Children.Add(toggle);
                 Columns(reshaped);
+                FitReferenceRow(reshaped);
                 reshaped.Visibility = frame.Visibility;
                 return reshaped;
             case StackPanel panel:
@@ -175,9 +254,56 @@ public partial class SettingsWindow
     private static void Columns(Grid row)
     {
         row.ColumnDefinitions.Clear();
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MaxWidth = LabelColumnMax });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+        bool hasSwitch = row.Children.OfType<CheckBox>().Any(child => Grid.GetColumn(child) == 1);
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MaxWidth = hasSwitch ? double.PositiveInfinity : LabelColumnMax });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = hasSwitch ? GridLength.Auto : new GridLength(3, GridUnitType.Star) });
         row.MinHeight = 48; row.Height = double.NaN; row.Margin = new Thickness(0, 12, 0, 12);
+    }
+
+    // HTML tiles keep the label at least 180px and wrap the control under it when the row is narrower.
+    private void FitReferenceRow(Grid grid)
+    {
+        if (!_referenceLayout) return;
+        var label = grid.Children.OfType<FrameworkElement>().FirstOrDefault(child => Grid.GetColumn(child) == 0);
+        var control = grid.Children.OfType<FrameworkElement>().FirstOrDefault(child => Grid.GetColumn(child) == 1);
+        if (label is null || control is null or CheckBox) return;
+        control.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        double need = 180 + 16 + control.DesiredSize.Width;
+        bool stacked = false, ready = false;
+        void Fit()
+        {
+            if (grid.ActualWidth <= 0) return;
+            bool stack = grid.ActualWidth < need;
+            if (ready && stack == stacked) return;
+            ready = true;
+            stacked = stack;
+            if (stack)
+            {
+                grid.ColumnDefinitions.Clear();
+                grid.RowDefinitions.Clear();
+                grid.ColumnDefinitions.Add(new ColumnDefinition());
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                Grid.SetColumn(label, 0); Grid.SetRow(label, 0);
+                Grid.SetColumn(control, 0); Grid.SetRow(control, 1);
+                label.Margin = new Thickness(0, 0, 0, 8);
+                control.Margin = new Thickness(0);
+            }
+            else
+            {
+                grid.RowDefinitions.Clear();
+                Columns(grid);
+                grid.ColumnDefinitions[0].MinWidth = 180;
+                grid.ColumnDefinitions[1].MinWidth = control.DesiredSize.Width;
+                Grid.SetRow(label, 0); Grid.SetColumn(label, 0);
+                Grid.SetRow(control, 0); Grid.SetColumn(control, 1);
+                label.Margin = new Thickness(0, 0, 20, 0);
+                control.Margin = new Thickness(0);
+                grid.Margin = new Thickness(0);
+            }
+        }
+        grid.Loaded += (_, _) => Fit();
+        grid.SizeChanged += (_, _) => Fit();
     }
 
     // A long setting name breaks onto a second line in the label column instead of ending in an ellipsis.
@@ -247,14 +373,15 @@ public partial class SettingsWindow
     // System, Light and Dark as three small pictures of a window, the chosen one ringed and ticked (SettingsChoice).
     private FrameworkElement ThemeCards()
     {
-        var cards = new StackPanel { Orientation = Orientation.Horizontal };
+        var cards = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3 };
         foreach (var theme in Enum.GetValues<SettingsTheme>())
         {
             string name = theme switch { SettingsTheme.System => Loc.T("跟随系统", "System"), SettingsTheme.Light => Loc.T("浅色", "Light"), _ => Loc.T("深色", "Dark") };
             var card = new RadioButton
             {
                 Style = (Style)FindResource("SettingsChoice"), Content = ThemePreview(theme), Tag = name, GroupName = "Theme", IsChecked = S.Theme == theme,
-                Width = ThemeCardWidth, Margin = new Thickness(0, 0, cards.Children.Count < 2 ? 8 : 0, 0)
+                Width = _page == 0 ? double.NaN : ThemeCardWidth,
+                Margin = new Thickness(0, 0, cards.Children.Count < 2 ? 8 : 0, 0)
             };
             AutomationProperties.SetName(card, name);
             card.Checked += (_, _) => { Change(s => s.Theme = theme); RebuildTheme(); };

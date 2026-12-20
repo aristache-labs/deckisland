@@ -32,6 +32,11 @@ internal static class DockReplacementSettingsTests
 
         defaults.Zones.Center.Add("searchbox");
         defaults.WidgetVariants["weather"] = "hours";
+        defaults.UsageWidgetRemaining = true;
+        check("Existing Dock settings display used quota by default",
+            JsonSerializer.Deserialize<DockReplacementSettings>("{}") is
+                { UsageWidgetRemaining: false, UsageWidgetSession: true, UsageWidgetWeekly: true, UsageWidgetResetTime: true,
+                    UsageWidgetWarningColors: true, UsageWidgetClick: DockQuotaClick.Usage });
         var fresh = new DockReplacementSettings();
         check("Replacement Dock instances own their mutable defaults",
             fresh.Zones.Center.SequenceEqual(["start", "apps"]) && fresh.WidgetVariants.Count == 0);
@@ -39,7 +44,7 @@ internal static class DockReplacementSettingsTests
         var restored = JsonSerializer.Deserialize<DockReplacementSettings>(JsonSerializer.Serialize(defaults))!;
         check("Replacement Dock settings round trip with their schema version",
             restored.SchemaVersion == DockReplacementSettings.CurrentSchemaVersion &&
-            restored.Zones.Center.SequenceEqual(defaults.Zones.Center) && restored.WidgetVariants["weather"] == "hours");
+            restored.Zones.Center.SequenceEqual(defaults.Zones.Center) && restored.WidgetVariants["weather"] == "hours" && restored.UsageWidgetRemaining);
 
         check("Replacement Dock keeps applications centered with room on both sides",
             DockReplacementLayout.CenterStart(1200, 0, 160, 300) == 520);
@@ -116,6 +121,11 @@ internal static class DockReplacementSettingsTests
         check("Dock Start and apps cannot be removed",
             ReferenceEquals(DockReplacementItems.Remove(zones, "start"), zones) &&
             !DockReplacementItems.Remove(zones, "weather").Right.Contains("weather"));
+        var withoutStatus = DockReplacementItems.Remove(zones, "status");
+        check("Dock status demand follows removal and re-add in another zone",
+            DockReplacementItems.OnBar(zones, "status") &&
+            !DockReplacementItems.OnBar(withoutStatus, "status") &&
+            DockReplacementItems.OnBar(DockReplacementItems.Add(withoutStatus, "status", DockZone.Left), "status"));
         var stepped = DockReplacementItems.Step(zones, "tray", -1);
         check("Dock items step up and down within their zone and stop at the ends",
             stepped.Right.SequenceEqual(["tray", "weather", "status", "clock", "deckisland"]) &&
@@ -146,9 +156,20 @@ internal static class DockReplacementSettingsTests
             var next = store.Load();
             next.Pins = [new DockPin("Example.exe", "Example")];
             next.Shape = DockBarShape.Capsule;
+            next.UsageWidgetProvider = ProviderId.Codex;
+            next.UsageWidgetSession = false;
+            next.UsageWidgetResetTime = false;
+            next.UsageWidgetHideIdle = true;
+            next.UsageWidgetWarningColors = false;
+            next.UsageWidgetWarnAt = 90;
+            next.UsageWidgetClick = DockQuotaClick.App;
             store.Save(next);
             check("Replacement Dock settings survive reload",
                 store.Load().Shape == DockBarShape.Capsule && store.Load().Pins?.Single().Path == "Example.exe");
+            check("Dock quota settings survive reload", store.Load() is
+                { UsageWidgetProvider: ProviderId.Codex, UsageWidgetSession: false, UsageWidgetWeekly: true,
+                    UsageWidgetResetTime: false, UsageWidgetHideIdle: true, UsageWidgetWarningColors: false,
+                    UsageWidgetWarnAt: 90, UsageWidgetClick: DockQuotaClick.App });
             // A file saved before Import was removed still loads; its imported layouts are simply not read.
             File.WriteAllText(store.FilePath, File.ReadAllText(store.FilePath).Replace("\"Folders\"", "\"ImportedProfiles\": [], \"Folders\""));
             check("Replacement Dock reads a file that still lists imported layouts", store.Load().Shape == DockBarShape.Capsule);

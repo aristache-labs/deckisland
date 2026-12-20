@@ -153,7 +153,7 @@ public partial class App
             decor[handle] = new DockDecor(handle, progress, overlay, w.OverlayIconDescription ?? "");
             if (overlay) overlays[handle] = (w.OverlayIcon!, w.OverlayIconDescription ?? "");
         }
-        foreach (var (handle, progress) in _explorerOps)
+        foreach (var (handle, progress) in _explorerOps.Current)
             decor[handle] = decor.TryGetValue(handle, out var d) ? d with { Progress = progress } : new DockDecor(handle, progress, false, "");
         return (decor, overlays);
     }

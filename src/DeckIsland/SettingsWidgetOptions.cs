@@ -88,8 +88,10 @@ public sealed partial class SettingsWindow
 
     private Border OptionsCard(FrameworkElement? titleIcon, string title, string note, params FrameworkElement[] fields)
     {
-        var name = TextLine(title, 15, TextPrimary, FontWeights.SemiBold);
-        var about = TextLine(note, 12.5, TextSecondary);
+        titleIcon ??= _referenceLayout ? ReferenceSectionIcon(title) : null;
+        var name = TextLine(title, _referenceLayout ? 18 : 15, TextPrimary, FontWeights.SemiBold);
+        var about = TextLine(note, _referenceLayout ? 13 : 12.5, TextSecondary);
+        about.TextWrapping = TextWrapping.Wrap;
         about.Margin = new Thickness(0, 3, 0, 0);
         FrameworkElement heading = name;
         if (titleIcon is not null)
@@ -105,7 +107,8 @@ public sealed partial class SettingsWindow
         foreach (var field in fields) form.Children.Add(field);
         return new Border
         {
-            Background = UI.Brush(_palette.Card), CornerRadius = new CornerRadius(12), BorderBrush = UI.Brush(_palette.Border), BorderThickness = new Thickness(1),
+            Tag = _referenceLayout && ReferenceCardCanShareRow(title) ? ReferenceCardTag : null,
+            Background = UI.Brush(_palette.Card), CornerRadius = new CornerRadius(_referenceLayout ? 16 : 12), BorderBrush = UI.Brush(_palette.Border), BorderThickness = new Thickness(1),
             Margin = new Thickness(0, 0, 0, 20), Child = new StackPanel { Children = { head, new Border { Height = 1, Background = UI.Brush(Divider) }, form } }
         };
     }

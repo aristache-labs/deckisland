@@ -43,9 +43,16 @@ public sealed partial class SettingsWindow
         if (module is null) { Group(TextLine(Loc.T("插件当前不可用，已保留偏好。", "Plugin unavailable; preferences were kept."), 12, TextSecondary)); return; }
         var package = _app.ExternalModules.FirstOrDefault(m => m.Manifest.Id == id);
         var body = new StackPanel();
-        body.Children.Add(TextLine(module.Name + " · v" + module.Version, 16, TextPrimary, FontWeights.SemiBold));
-        body.Children.Add(TextLine(ModuleStateLabel(module), 12, TextSecondary));
-        ModuleManagementDetails(module, package, body, includeSettingsLinks: false); _content.Children.Add(ModuleCard(body));
+        bool timers = _referenceLayout && id == "timers";
+        string heading = module.Name + " · v" + module.Version;
+        if (!timers)
+        {
+            body.Children.Add(TextLine(heading, 16, TextPrimary, FontWeights.SemiBold));
+            body.Children.Add(TextLine(ModuleStateLabel(module), 12, TextSecondary));
+        }
+        ModuleManagementDetails(module, package, body, includeSettingsLinks: false);
+        var details = timers ? Card(heading, ModuleStateLabel(module), null, null, body) : _content;
+        if (!timers) _content.Children.Add(ModuleCard(body));
         var actions = new WrapPanel();
         actions.Children.Add(ModuleLink(Loc.T("重新加载此插件", "Reload this plugin"), async () =>
         {
@@ -57,13 +64,13 @@ public sealed partial class SettingsWindow
         {
             _app.RevokeModulePermissions(id); SaveStatus(Loc.T("敏感能力授权已撤销，旧句柄和排队操作立即失效。", "Sensitive permissions revoked; old handles and queued operations are no longer authorized."), false);
         }));
-        _content.Children.Add(actions);
+        details.Children.Add(actions);
         foreach (var page in _app.Modules.Registry.List<ModulePage>().Where(p => p.ModuleId == id))
         {
             string title = Loc.T(page.Value.Title, page.Value.TitleEn);
             if (page.Value.SupportsLocalTheme)
-                _content.Children.Add(ModuleLink(Loc.T("预览：", "Preview: ") + title, () => new ModulePreviewWindow(_app.Modules, page, this) { Owner = this }.Show()));
-            else _content.Children.Add(TextLine(title + Loc.T("：此旧页面未声明支持局部主题预览。", ": this legacy page does not declare local theme preview support."), 12, TextSecondary));
+                details.Children.Add(ModuleLink(Loc.T("预览：", "Preview: ") + title, () => new ModulePreviewWindow(_app.Modules, page, this) { Owner = this }.Show()));
+            else details.Children.Add(TextLine(title + Loc.T("：此旧页面未声明支持局部主题预览。", ": this legacy page does not declare local theme preview support."), 12, TextSecondary));
         }
         if (package is not null)
         {
@@ -84,17 +91,30 @@ public sealed partial class SettingsWindow
                 }));
         }
         var widgets = ModuleWidgetEntries(id);
-        if (widgets.Count > 0) RenderModuleWidgets(widgets);
+        if (widgets.Count > 0)
+        {
+            if (timers) SectionTitle(Loc.T("小应用", "Mini apps"), description: Loc.T("拖动或使用箭头调整顺序。", "Drag or use the arrows to reorder."));
+            RenderModuleWidgets(widgets);
+        }
         var settingsEntries = ModuleSettingsEntries().Where(e => e.Contribution.ModuleId == id && e.Visible).ToArray();
         foreach (var entry in settingsEntries)
         {
             var settings = entry.Contribution;
-            SectionTitle(_app.Modules.Invoke(id, "settings title", () => Loc.T(settings.Value.Name, settings.Value.NameEn)) ?? settings.Id);
-            _content.Children.Add(ModuleLink(Loc.T("恢复当前设置默认值", "Reset these settings"), () =>
+            string name = _app.Modules.Invoke(id, "settings title", () => Loc.T(settings.Value.Name, settings.Value.NameEn)) ?? settings.Id;
+            var reset = ModuleLink(Loc.T("恢复当前设置默认值", "Reset these settings"), () =>
             {
                 if (!Confirm(Loc.T("恢复插件设置", "Reset plugin settings"), Loc.T("只重置当前设置分组，不删除业务数据、展示偏好或授权。", "Reset only this settings group, not business data, presentation preferences or permissions."), Loc.T("恢复默认", "Reset"))) return;
                 _app.Modules.Invoke(id, "reset settings", () => { settings.Value.Reset(); return true; }); ShowPage(_page);
-            }));
+            });
+            if (timers)
+                SectionTitle(name, reset, description: settings.Id switch
+                {
+                    "timers:pomodoro" => Loc.T("专注和休息时长。", "Focus and break lengths."),
+                    "timers:countdown" => Loc.T("起始时间。", "The starting time."),
+                    "timers:stopwatch" => Loc.T("计圈和精度。", "Laps and precision."),
+                    _ => Loc.T("小组件默认打开的计时器。", "Which timer the widget opens with.")
+                });
+            else { SectionTitle(name); _content.Children.Add(reset); }
             RenderModuleSettings(settings.Id);
         }
         UpdateModuleMonitoring();

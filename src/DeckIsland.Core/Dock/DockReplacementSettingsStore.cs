@@ -36,6 +36,8 @@ public sealed class DockReplacementSettingsStore(string directory)
         if (saved.SchemaVersion != DockReplacementSettings.CurrentSchemaVersion)
             throw new JsonException("This version of DeckIsland cannot read the saved Dock settings.");
 
+        if (!saved.UsageWidgetSession && !saved.UsageWidgetWeekly) saved.UsageWidgetSession = true;
+        if (saved.UsageWidgetWarnAt is not (75 or 80 or 90)) saved.UsageWidgetWarnAt = 75;
         saved.Height = Math.Clamp(saved.Height, DockReplacementLayout.MinHeight, DockReplacementLayout.MaxHeight);
         saved.IconSize = Math.Clamp(saved.IconSize, DockReplacementLayout.MinIconSize, DockReplacementLayout.MaxIconSize);
         saved.WidgetScale = Math.Clamp(saved.WidgetScale, DockReplacementLayout.MinWidgetScale, DockReplacementLayout.MaxWidgetScale);

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
@@ -19,6 +20,10 @@ namespace DeckIsland;
 internal sealed partial class DockReplacementBar
 {
     private static readonly Brush Yellow = Frozen(Color.FromRgb(0xFF, 0xD6, 0x0A)), Red = Frozen(Color.FromRgb(0xFF, 0x45, 0x3A)), Green = Frozen(Color.FromRgb(0x30, 0xD1, 0x58));
+    private static readonly (Brush OnDark, Brush OnLight) LoadCpu = (UI.Brush("#FF6961"), UI.Brush("#B62924")),
+        LoadMemory = (UI.Brush("#AE8BFA"), UI.Brush("#6840A9")), LoadGpu = (UI.Brush("#2DC6A7"), UI.Brush("#007560")),
+        LoadDownload = (UI.Brush("#38BEF5"), UI.Brush("#006D9D")), LoadUpload = (UI.Brush("#F472BC"), UI.Brush("#AB286B"));
+
     private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
     private readonly HashSet<string> _hardwareShown = [];
     private IReadOnlyList<double?> _cpuTemps = [], _gpuTemps = [];
@@ -99,7 +104,7 @@ internal sealed partial class DockReplacementBar
                 {
                     var line = Row(4 * K);
                     line.Margin = new Thickness(0, parts.Count > 2 ? 1 : 2, 0, parts.Count > 2 ? 1 : 2);
-                    var ink = Level(H.OfShare(share));
+                    var ink = LoadInk(letter);
                     line.Children.Add(Small(letter, 8, ink, FontWeights.Bold, 6));
                     line.Children.Add(Meter(share / 100, 34 * K, 4 * K, ink));
                     column.Children.Add(line);
@@ -107,21 +112,20 @@ internal sealed partial class DockReplacementBar
                 row.Children.Add(column);
                 return (row, words);
             case "line" when s.Cpu.OrDefault is { } cpu:
-                var ink2 = Level(H.OfShare(cpu.Usage * 100));
+                double cpuShare = cpu.Usage * 100;
                 // The ring is only the CPU's mark here: its figure follows the line, as Crest's.
-                row.Children.Add(Dial("C", cpu.Usage * 100, figure: false));
-                row.Children.Add(Line(H.LinePoints([.. s.CpuHistory.TakeLast(H.SparkPoints).Select(v => (double?)(v * 100))], 100), ink2, null));
-                row.Children.Add(Small($"{Math.Round(cpu.Usage * 100)}%", 11, ink2, FontWeights.Medium, 30 * K));
+                row.Children.Add(Dial("C", cpuShare, figure: false));
+                row.Children.Add(Line(H.LinePoints([.. s.CpuHistory.TakeLast(H.SparkPoints).Select(v => (double?)(v * 100))], 100), LoadInk("C"), null));
+                row.Children.Add(Small($"{Math.Round(cpuShare)}%", 11, Level(H.OfShare(cpuShare)), FontWeights.Medium, 30 * K));
                 foreach (var (letter, share) in parts.Where(p => p.Letter != "C")) row.Children.Add(Dial(letter, share));
                 return (row, words);
             case "net" when s.Network.OrDefault is { } net:
                 var down = s.DownHistory.TakeLast(H.SparkPoints).Select(v => (double?)v).ToList();
                 var up = s.UpHistory.TakeLast(H.SparkPoints).Select(v => (double?)v).ToList();
                 double max = H.NetMax(down, up);
-                var netInk = Level(H.OfRate(Math.Max(net.DownBytesPerSecond, net.UpBytesPerSecond)));
-                row.Children.Add(Line(H.LinePoints(down, max), netInk, H.LinePoints(up, max)));
-                row.Children.Add(Small("↓" + Rate(net.DownBytesPerSecond), 11, netInk, FontWeights.Medium));
-                row.Children.Add(Small("↑" + Rate(net.UpBytesPerSecond), 11, _ink, FontWeights.Medium));
+                row.Children.Add(Line(H.LinePoints(down, max), LoadInk("↓"), H.LinePoints(up, max), LoadInk("↑")));
+                row.Children.Add(LoadRate("↓", net.DownBytesPerSecond));
+                row.Children.Add(LoadRate("↑", net.UpBytesPerSecond));
                 foreach (var (letter, share) in parts) row.Children.Add(Dial(letter, share));
                 return (row, $"{Loc.T("下载", "Download")} {Rate(net.DownBytesPerSecond)}/s, {Loc.T("上传", "Upload")} {Rate(net.UpBytesPerSecond)}/s");
         }
@@ -130,8 +134,8 @@ internal sealed partial class DockReplacementBar
         if (parts.Count == 0 && !showNet) return (null, null);
         if (showNet && s.Network.OrDefault is { } rates)
         {
-            row.Children.Add(Small("↓" + Rate(rates.DownBytesPerSecond), 11, _ink, FontWeights.Medium));
-            row.Children.Add(Small("↑" + Rate(rates.UpBytesPerSecond), 11, _ink, FontWeights.Medium));
+            row.Children.Add(LoadRate("↓", rates.DownBytesPerSecond));
+            row.Children.Add(LoadRate("↑", rates.UpBytesPerSecond));
             words = string.Join(", ", new[] { $"{Loc.T("下载", "Download")} {Rate(rates.DownBytesPerSecond)}/s, {Loc.T("上传", "Upload")} {Rate(rates.UpBytesPerSecond)}/s", words }.Where(w => w.Length > 0));
         }
         foreach (var (letter, share) in parts) row.Children.Add(Dial(letter, share));
@@ -142,10 +146,29 @@ internal sealed partial class DockReplacementBar
     private static string Rate(double bytes) => bytes >= 1e6 ? (bytes / 1e6).ToString(bytes >= 1e7 ? "0" : "0.0", CultureInfo.CurrentCulture) + "M"
         : (bytes / 1e3).ToString("0", CultureInfo.CurrentCulture) + "K";
 
-    // A dial: its letter inside a ring filled to the share, the figure after it, in the level's colour.
+    private Brush LoadInk(string mark)
+    {
+        if (_highContrast) return _ink;
+        var (onDark, onLight) = mark switch
+        {
+            "C" => LoadCpu, "M" => LoadMemory, "G" => LoadGpu, "↓" => LoadDownload, "↑" => LoadUpload, _ => (_ink, _ink),
+        };
+        bool light = 0.2126 * _tint.ScR + 0.7152 * _tint.ScG + 0.0722 * _tint.ScB > 0.3;
+        return light ? onLight : onDark;
+    }
+
+    private TextBlock LoadRate(string arrow, double bytes)
+    {
+        var label = Small("", 11, _ink, FontWeights.Medium);
+        label.Inlines.Add(new Run(arrow) { Foreground = LoadInk(arrow) });
+        label.Inlines.Add(Rate(bytes));
+        return label;
+    }
+
+    // The ring identifies the metric. The percentage still shows its warning color.
     private FrameworkElement Dial(string letter, double share, bool figure = true)
     {
-        var ink = Level(H.OfShare(share));
+        var ink = LoadInk(letter);
         double d = 16 * K;
         var dial = new Grid { Width = d, Height = d };
         dial.Children.Add(new Ellipse { Stroke = ink, StrokeThickness = 2 * K, Opacity = 0.25 });
@@ -153,7 +176,7 @@ internal sealed partial class DockReplacementBar
         dial.Children.Add(Small(letter, 7.5, ink, FontWeights.Bold));
         var row = Row(3 * K);
         row.Children.Add(dial);
-        if (figure) row.Children.Add(Small($"{Math.Round(share)}%", 11, ink, FontWeights.Medium, 28 * K));
+        if (figure) row.Children.Add(Small($"{Math.Round(share)}%", 11, Level(H.OfShare(share)), FontWeights.Medium, 28 * K));
         return row;
     }
 
@@ -172,7 +195,7 @@ internal sealed partial class DockReplacementBar
     }
 
     // A line in a 40 x 16 box over its faint area; `behind` a fainter second line (the upload, the GPU).
-    private FrameworkElement Line(IReadOnlyList<(double X, double Y)> points, Brush ink, IReadOnlyList<(double X, double Y)>? behind)
+    private FrameworkElement Line(IReadOnlyList<(double X, double Y)> points, Brush ink, IReadOnlyList<(double X, double Y)>? behind, Brush? behindInk = null)
     {
         double w = 40, h = 16;
         var canvas = new Canvas { Width = w, Height = h, LayoutTransform = new ScaleTransform(K, K), VerticalAlignment = VerticalAlignment.Center };
@@ -184,7 +207,7 @@ internal sealed partial class DockReplacementBar
             area.Points.Add(new Point(points[^1].X, h));
             canvas.Children.Add(area);
         }
-        if (behind is { Count: > 1 }) canvas.Children.Add(Poly(behind, ink, 1.25, 0.55));
+        if (behind is { Count: > 1 }) canvas.Children.Add(Poly(behind, behindInk ?? ink, 1.25, 0.55));
         if (points.Count > 1) canvas.Children.Add(Poly(points, ink, 1.5, 1));
         return canvas;
     }

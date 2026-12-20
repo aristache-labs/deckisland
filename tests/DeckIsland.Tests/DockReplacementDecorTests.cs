@@ -22,5 +22,20 @@ internal static class DockReplacementDecorTests
         Is("tbpflag", DockReplacementDecor.Progress(0, 50) is null && Math.Abs(DockReplacementDecor.Progress(2, 32768)!.Value - 0.5) < 0.001
             && DockReplacementDecor.Progress(8, 70000)?.Value == 1 && DockReplacementDecor.Progress(4, 0)?.State == DockProgressState.Error
             && DockReplacementDecor.Progress(1, 0)?.State == DockProgressState.Indeterminate && DockReplacementDecor.Progress(3, 10) is null);
+
+        var explorer = new DockExplorerProgress();
+        long oldRead = explorer.Generation;
+        var oldProgress = new Dictionary<long, DockProgress> { [1] = p };
+        Is("Explorer progress is visible while Tray is active", explorer.Complete(oldRead, oldProgress));
+        Is("stopping Tray clears Explorer progress", explorer.Stop() && explorer.Current.Count == 0);
+
+        long newRead = explorer.Generation;
+        Is("a pending read from before Tray stopped cannot repopulate progress",
+            !explorer.Complete(oldRead, oldProgress) && explorer.Current.Count == 0);
+        var freshProgress = new Dictionary<long, DockProgress> { [1] = new(DockProgressState.Normal, 0.8) };
+        Is("a fresh read after re-enabling Tray publishes progress",
+            explorer.Complete(newRead, freshProgress) && explorer.Current[1] == freshProgress[1]);
+        Is("a late old read cannot overwrite current progress",
+            !explorer.Complete(oldRead, oldProgress) && explorer.Current[1] == freshProgress[1]);
     }
 }

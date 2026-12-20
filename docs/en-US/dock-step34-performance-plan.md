@@ -1,6 +1,6 @@
-# Step 34 execution plan: Dock performance and reliability
+# Step 34 Dock performance and reliability plan
 
-This plan is for an agent (Codex) carrying out Step 34 of `dock-crest-migration-plan.md`. It turns the 14 Step 34 boxes into repeatable measurements and tests, each with evidence, pass criteria and a report. Read it whole before starting.
+This plan expands the 14 checks in [the Dock migration plan](dock-crest-migration-plan.md). The goal is to quantify the cost of enabling the Dock, reduce verified waste, and show that the Windows taskbar recovers reliably. Use the [parity checklist](dock-crest-parity.md) to track shell behavior. This is a proposed execution plan. The budgets and implementation still require review.
 
 ## 0. Rules (non-negotiable)
 
@@ -10,7 +10,7 @@ This plan is for an agent (Codex) carrying out Step 34 of `dock-crest-migration-
 - Keep the Dock light on CPU, battery and RAM: that is the point of this step. A fix that trades user-visible behaviour for speed needs the user's approval.
 - DeckIsland is Apache-2.0, Crest is GPL-3.0: compare behaviour and numbers, never copy code.
 - Work on one item at a time. After each item: report numbers, what passed, what failed, what was not measured, and wait for the user before fixing anything the user already validated.
-- Stop every process, trace session and server you start. Leave no WPR session running (`wpr -cancel`).
+- Stop processes and servers started for the run. Check for an existing WPR session before recording. Stop your own trace after collecting evidence and cancel it if the run aborts.
 - Do not put personal data in reports (user name, file paths under the user's profile, window titles of the user's apps, API keys shown in Settings).
 
 ## 1. What already exists (reuse it, do not rewrite it)
@@ -18,8 +18,8 @@ This plan is for an agent (Codex) carrying out Step 34 of `dock-crest-migration-
 | Tool | Use |
 |---|---|
 | `scripts/Measure-DeckIsland.ps1` | Per-second CSV of the DeckIsland process: CPU, working set, private bytes, threads, handles, GDI and USER objects, I/O, optional GPU (`-Gpu`). Labels phases through `-MarkerFile`. |
-| `scripts/Invoke-DeckIslandPerformance.ps1` | Harness for a dedicated test account: `Configure`, `Startup`, `AppOff`, `Idle`, `Interaction`, `Settings` actions, Saver/Balanced/Smooth modes. Refuses to run outside a dedicated account with a fresh profile. |
-| `wpr.exe` / WPA (built in) | ETW traces: CPU sampling, context switches, GPU, DWM, for root cause when a number is over budget. |
+| `scripts/Invoke-DeckIslandPerformance.ps1` | Dedicated-account harness for Dock-off fixtures. Use `Configure` for fixture setup, `Startup` for Dock-off startup, and `AppOff` only for an optional DeckIsland-free control. Use the collector directly for Dock-on scenarios. |
+| WPR / WPA | Use ETW traces to attribute CPU, scheduling and GPU activity. Verify available WPR profiles locally and check whether WPA is installed before relying on it. |
 | `typeperf` (built in) | `\GPU Engine(pid_<PID>*)\Utilization Percentage`, `\GPU Process Memory(pid_<PID>*)\*` for GPU when `-Gpu` is not enough. |
 | `--dock-watchdog <pid>` | The watchdog process that restores Windows' taskbar when DeckIsland dies. |
 | `%LOCALAPPDATA%\DeckIsland\dock-taskbar-state.json` | Present while the Dock has changed Windows' taskbar: `Original` auto-hide flags, `Complete`, `Pid`. Gone after a clean restore. |
@@ -41,15 +41,33 @@ Configurations to measure (the matrix):
 
 | ID | Dock | Look | Items |
 |---|---|---|---|
-| A | Off (Settings → Dock off) | Windows taskbar | — (baseline) |
+| A | DeckIsland running with Dock off | Windows taskbar | — (baseline) |
 | B | On | Crest default: Floating, Island, Dot, Glass off | Default items |
 | C | On | Docked, Theme | Representative: AI usage, System load, Weather, Now Playing, clock, tray, status |
 | D | On | As C, Glass on (Glass FPS 10 and 30) | As C |
 | E | On | As C, Liquid Glass + | As C |
 
-Run each on one monitor and on two monitors where the item says *multi-monitor*. The number that matters is the **Dock's cost = configuration − A**.
+Match each Dock-on run to an A run with the same monitor layout, power mode, Island settings, input and background workload. Run A again after the group to catch drift. Record the display and refresh rate used for each glass run. If a VM cannot reproduce physical sleep, hotplug or GPU composition, use its results only for the scenarios it supports.
 
-## 3. Budgets (proposed; confirm with the user before judging)
+### Collector procedure
+
+1. Build the Release binary to the scratch folder and record its commit and working-tree state. Use the same binary for A–E. Apply one fixture at a time through Settings and record the actual bar count, clock seconds, glass mode, FPS and auto-hide state.
+2. Select the PID of the DeckIsland UI process in the test session. Record each run under its own output directory. Set `$runDir` to that directory, `$dockAppPid` to the selected PID and `$scenario` to a label such as `idle-C-r1`.
+
+   ```powershell
+   .\scripts\Measure-DeckIsland.ps1 -OutputDirectory $runDir -TargetProcessId $dockAppPid -Scenario $scenario -DurationSeconds 1200 -IntervalSeconds 1
+   ```
+
+3. Keep the 5 min settle time outside the capture. Use the same warm-up for each paired run. Add `-Gpu` to both halves of a GPU comparison. Use `-MarkerFile` for timed interactions and compute idle statistics only from the idle phase.
+4. Inspect the CSV and metadata after each run. Record valid sample count and elapsed time. Treat missing CPU/GPU data as unavailable, discard intervals spanning unexpected input or process changes, and rerun if the capture has a gap that changes the verdict. Investigate observer overhead if collection itself changes the result.
+5. Convert `app_cpu_core` from core fraction to percent of one logical core by multiplying by 100. Report absolute median, p95 and max for each run. Calculate Dock overhead by subtracting the matched A statistic from the corresponding Dock-on statistic. Report max and spike counts separately. Repeat any result near a budget or outside it with two matched runs. Keep and explain outliers.
+6. Record private bytes in MiB and retain working set as context. For long runs compare medians of the first and last five minutes and inspect the intervening trend. For DWM or Explorer work report their measured process totals separately and compare against A under the same playback or interaction workload.
+
+## 3. Set budgets after the baseline
+
+The first round is for measurement. Run the matched A/B/C captures in Section 7 and collect baseline data for startup, glass and multiple monitors before setting budgets for those scenarios. Record repeat-to-repeat variation and missing counters. Use the table below as a starting point for proposing thresholds once the measurements are available.
+
+Review the proposed thresholds with the user and record the agreed values and the baseline runs they came from. Until then, report performance results as measured with the verdict pending. Apply the functional recovery checks as written. Once thresholds are agreed, keep them fixed for before-and-after comparisons.
 
 | Metric | Budget for the Dock's cost, Release, idle, plugged in |
 |---|---|
@@ -62,14 +80,14 @@ Run each on one monitor and on two monitors where the item says *multi-monitor*.
 | Startup | Dock bars visible ≤ 1.5 s after the main window is up (warm start), excluding the one-time Explorer restart |
 | Handles, GDI, USER objects | flat after 50 activation cycles (end − start ≤ 2 % and no linear slope) |
 
-If a budget is missed, stop and report with a trace (section 5) before changing code.
+If an agreed budget is missed, collect a trace and report the evidence before changing code (Section 5).
 
 ## 4. Work items (one per Step 34 box)
 
 Each item lists: method → procedure → evidence → pass.
 
 ### 4.1 Measure idle CPU usage
-- Method: `Measure-DeckIsland.ps1 -DurationSeconds 1200 -IntervalSeconds 1 -Scenario idle-<ID>` for A, B, C, D, E (Invoke harness `-Action Idle` in the test account).
+- Method: use the collector procedure for A, B and C first. Collect D and E during the glass work in 4.5.
 - Procedure: sign in, wait 5 min, no input during the run (the script records input idle time; discard runs with input). Do one run with the clock showing seconds and one without.
 - Evidence: CSVs under `artifacts/perf/step34/<date>/` (git-ignored), summary table: median, p95, max, spike count.
 - Pass: section 3. If over: WPR `-start CPU -start GeneralProfile`, 60 s, open in WPA, CPU Usage (Sampled) by stack for DeckIsland.exe; name the hot functions and the timers that wake.
@@ -82,12 +100,12 @@ Each item lists: method → procedure → evidence → pass.
 ### 4.3 Measure GPU usage
 - Method: `-Gpu` on the collector, or `typeperf` GPU Engine counters filtered on the DeckIsland PID; PresentMon if approved.
 - Procedure: B, C idle; D at 10 and 30 fps with a still desktop and with a video playing behind the bar; E the same; a panel opening and closing 20 times.
-- Pass: B/C ~0 % at idle; D/E within budget; no GPU work while nothing changes behind a glass bar (the bar should drop to about 4 looks a second when still).
+- Pass: B/C near the paired baseline at idle. For D/E record the steady-state capture cadence and GPU use on a still desktop, then check the CPU budget under motion. Expect a low-rate probe on a still desktop if that is how the glass implementation detects changes. Record missing GPU counters as unavailable.
 
 ### 4.4 Measure startup overhead
-- Method: `Invoke-DeckIslandPerformance.ps1 -Action Startup` (cold: after sign-in; warm: second launch), 10 runs each, A vs C.
-- Procedure: time from process start to the first bar window visible (find the `DeckIsland Dock` window by title with a poll every 50 ms), and to work areas settled. Record separately the first start that restarts Explorer (auto-hide was off) and later starts.
-- Pass: section 3; the Explorer restart happens at most once per start and never on a start where auto-hide was already on.
+- Method: use `Invoke-DeckIslandPerformance.ps1 -Action Startup` for A. For C use a scratch observer with the same clock and window readiness checks. Count only live Dock windows owned by the launched PID. Capture first launch after sign-in separately from 10 warm launches per configuration.
+- Procedure: record process start, main window responsive, first and last expected Dock bar visible, and work areas settled. Record Explorer PID before and after each run. Separate runs where startup changed Explorer's auto-hide state from the ordinary warm series. Save timeouts as failures with their last observed milestone.
+- Pass: section 3. Report Explorer restarts against the current trigger (original auto-hide off with a secondary taskbar present). A warm launch with auto-hide already enabled should leave the Explorer PID unchanged.
 
 ### 4.5 Measure advanced glass rendering
 - Method: configurations D (Glass, Refraction/Frost/Rim at defaults and at maximum) and E (Liquid Glass +), Glass FPS 10/30. Measure CPU of DeckIsland.exe and of dwm.exe, GPU, and frame pacing (PresentMon or WPR `-start GPU`).
@@ -101,8 +119,8 @@ Each item lists: method → procedure → evidence → pass.
 
 ### 4.7 Verify inactive-widget resource usage
 - Method: for each data widget (System load/CPU-RAM readings, Network, GPU, Weather, Now Playing, AI usage, GitHub, Exchange rate, Downloads, Screen time), measure idle CPU and wake-ups with the widget **removed** from the bar vs **on** the bar, and with the bar hidden (auto-hide) vs shown.
-- Procedure: grep the code for the widget's poller (timers, `DispatcherTimer`, sensor readers) and confirm it starts only when the widget is on a bar and stops when removed; verify by measurement (CPU and handle counts return to the "removed" level within 30 s).
-- Pass: a removed widget costs nothing; a hidden bar does not redraw (readings may still be read if the island needs them — report which).
+- Procedure: trace each producer through the Dock and Island callers. With only one widget changed, compare absent, visible and hidden states. Record the polling interval and any other active consumer. For long polling intervals, observe at least two expected refresh windows or confirm teardown with lifetime evidence.
+- Pass: removal ends Dock-owned polling, subscriptions and redraws. A hidden bar stops drawing, while shared producers may continue serving other consumers. Check re-add and reveal for fresh values and duplicate subscriptions.
 
 ### 4.8 Verify native resource cleanup
 - Method: handles, GDI, USER, threads from the collector; WinEvent hooks, AppBar registrations (`SHAppBarMessage`), tray host, timers.
@@ -111,10 +129,10 @@ Each item lists: method → procedure → evidence → pass.
 
 ### 4.9 Test repeated activation and deactivation
 - Procedure: toggle Settings → Dock off/on 50 times (UI Automation, 3 s apart; script it, do not click by hand). After each cycle check: bar windows count, Windows taskbar visible when off / hidden when on, auto-hide flag (`ABM_GETSTATE`) equals the user's original when off, `dock-taskbar-state.json` absent when off, work areas correct.
-- Pass: 50/50 correct; handles/GDI/USER/private bytes flat (4.8 criteria); Explorer restarted at most on the first activation.
+- Pass: 50/50 correct and handles/GDI/USER/private bytes stable. Record Explorer PID changes per cycle. Restoring auto-hide to off can make a later activation eligible for another Explorer restart when a secondary taskbar is present.
 
 ### 4.10 Test sleep and wake (*main session allowed with approval*)
-- Procedure: `rundll32.exe powrprof.dll,SetSuspendState 0,1,0` (or user presses sleep), 10 cycles of 1–2 min sleep, on battery and plugged in if a laptop; once with a monitor unplugged during sleep.
+- Procedure: use the Windows Sleep action. Run 10 cycles of 1–2 min sleep, covering plugged-in and battery modes on a laptop. Unplug the second monitor during one cycle. Record separately if the environment cannot enter the intended sleep state.
 - Check after each wake: bars present and placed, clock correct within 2 s, readings resume, no CPU burst lasting > 10 s, taskbar still hidden, auto-hide still on.
 - Pass: 10/10.
 
@@ -140,14 +158,14 @@ Each item lists: method → procedure → evidence → pass.
 ## 5. Diagnosing an over-budget result
 
 1. Reproduce with the smallest configuration that shows it.
-2. Record a WPR trace: `wpr -start GeneralProfile -start CPU -filemode` (add `-start GPU` for glass), 60 s, `wpr -stop <scratch>\trace.etl`.
+2. Check `wpr -profiles` and select the CPU or GPU profile supported by the test machine. Start one trace, mark the workload, capture roughly 60 s, then save it with `wpr -stop <scratch>\trace.etl`. Keep one paired baseline trace if OS or compositor work dominates.
 3. In WPA: CPU Usage (Sampled) → DeckIsland.exe → stacks; Generic Events for timers; GPU Utilization; DWM frames.
 4. Name the cause in one sentence with evidence (stack, timer interval, allocation site).
 5. Propose the smallest fix; ask the user if behaviour changes; implement; re-measure the same scenario; report before/after.
 
 ## 6. Deliverables
 
-- `docs/en-US/dock-step34-results.md`: environment record, the matrix results (tables, no raw dumps), each item's verdict (Pass / Fail / Not measured + why), fixes made with before/after numbers, known limitations awaiting the user's acceptance.
+- [Step 34 results](dock-step34-results.md) records the environment, measurements, verdict for each check, before-and-after results, and remaining gaps.
 - Raw CSVs and traces in `artifacts/perf/step34/<date>/` (ignored by git; say where they are).
 - Update `dock-crest-migration-plan.md` Step 34: replace "Skipped at the user's request" with a status line, tick boxes only for items that passed with evidence, add a short note per box.
 - Update `dock-cursor-handoff.md` State and "Still to do".
@@ -155,12 +173,11 @@ Each item lists: method → procedure → evidence → pass.
 
 ## 7. Order of work
 
-1. Environment record and baseline A (4.1 A only).
-2. 4.1 → 4.2 → 4.3 for B and C (cheap, no risk).
-3. 4.7 and 4.8 (code review plus measurement; likely to find real waste).
-4. 4.4 startup.
-5. 4.5 glass, then 4.6 multi-monitor.
-6. Reliability, test account only: 4.9 → 4.12 → 4.13.
-7. 4.10 and 4.11 (ask before touching the user's session).
-8. 4.14 installer (VM or test account).
-9. Results document, plan update, report.
+1. **Prepare the fixture.** Record the environment, verify counter availability, build Release and run one short A/C capture. Proceed after both captures identify the expected process and contain usable data.
+2. **Measure the default and representative Dock.** Run A/B/C for CPU, memory and GPU (4.1–4.3). Extend C and its matched baseline to an hour. Record absolute values and deltas before investigating a miss.
+3. **Isolate background work and leaks.** Compare one widget or lifecycle scenario at a time (4.7–4.8). If a change is justified, trace the owner, apply the smallest fix, rerun the failing pair and retest a representative configuration. Run the focused regression suite with `dotnet run --project tests/DeckIsland.Tests/DeckIsland.Tests.csproj -c Release -- --dock-replacement` after a Dock code change.
+4. **Measure startup.** Compare A/C milestones and separate Explorer restart runs (4.4). Keep process and window readiness timestamps with the verdict.
+5. **Add glass and then a second monitor.** Complete D/E on one monitor first (4.3, 4.5), then run mixed-DPI C/D (4.6). Compare two-bar overhead against a two-monitor A before comparing it with one-bar overhead. Verify hidden and revealed glass in the same trace.
+6. **Exercise recovery on a disposable fixture.** Run activation, Explorer restart and crash cases (4.9, 4.12, 4.13). Stop the scenario if both taskbars become unusable. Restore and record the original taskbar and work-area state before continuing. Run sleep and lock checks (4.10–4.11) on hardware that supports them and record unsupported cases explicitly.
+7. **Check installation lifecycle.** Use a disposable fixture with a recoverable snapshot or equivalent reset. Check fresh install, upgrade and all uninstall cases (4.14), including taskbar state after the app is gone.
+8. **Close the checkpoint.** Link evidence to each of the 14 checks. A pass requires the applicable performance budget and behavior check. Keep failed or unmeasured checks open with the reason and the evidence needed to close them.

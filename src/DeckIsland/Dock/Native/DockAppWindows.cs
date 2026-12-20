@@ -53,16 +53,23 @@ internal static partial class DockAppWindows
             var window = all[z];
             if (!IsTaskbarWindow(window, allDesktops)) continue;
             GetWindowThreadProcessId(window, out var pid);
-            if (pid == own) continue;
+            // The island, dock bars and notices stay off the bar. Only the Settings window belongs there.
+            if (pid == own && !IsSettingsWindow(window)) continue;
             var exe = AppIdentity.ImagePath((int)pid);
             if (exe.Length == 0) continue;
             (exe, var appId) = WindowApp(window, pid, exe);
+            // Settings is not a registered AppsFolder app. Its own window id would leave the dock with no icon and a launch that starts nothing.
+            if (pid == own) appId = null;
             string key = (appId is null ? exe : AppsFolder + appId).ToLowerInvariant();
             // A showcase names a window by its program, so no document or page title shows.
             found.Add(new DockWindowInfo(window, key, exe, Core.Showcase.On ? Core.Showcase.WindowTitle(exe) : Title(window), IsIconic(window), z, appId));
         }
         return found;
     }
+
+    private static bool IsSettingsWindow(nint window) =>
+        string.Equals(AppIdentity.WindowId(window), "DeckIsland.Desktop.Settings", StringComparison.OrdinalIgnoreCase)
+        || Title(window) is "DeckIsland Settings" or "DeckIsland 设置";
 
     private static bool IsTaskbarWindow(nint window, bool allDesktops)
     {
@@ -220,6 +227,12 @@ internal static partial class DockAppWindows
     {
         foreach (var pid in app.Windows.Select(w => { GetWindowThreadProcessId((nint)w.Handle, out var id); return (int)id; }).Distinct())
         {
+            // Settings shares DeckIsland's process: close that window, and leave the island running.
+            if (pid == Environment.ProcessId)
+            {
+                foreach (var window in app.Windows) Close((nint)window.Handle);
+                continue;
+            }
             try { using var process = Process.GetProcessById(pid); process.Kill(); }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
         }

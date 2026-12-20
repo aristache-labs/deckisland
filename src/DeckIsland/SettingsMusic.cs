@@ -100,9 +100,16 @@ public sealed partial class SettingsWindow
                 Loc.T("沿指示条显示歌曲的进度。", "Fill the line as the song plays.")));
             return;
         }
-        MinimalSettings(style);
         // The rows are in the order the collapsed row shows the parts, left to right; only the cover keeps its place at the left.
-        var rows = new StackPanel();
+        var rows = new WrapPanel();
+        var body = OpenCard()!;
+        void ResizeParts()
+        {
+            double width = body.ActualWidth;
+            if (width > 0) rows.ItemWidth = width >= 800 ? width / 2 : width;
+        }
+        body.SizeChanged += (_, _) => ResizeParts();
+        rows.Loaded += (_, _) => ResizeParts();
         _partOptions.Clear();
         // Focus has no switch: it shows in the collapsed row whenever a session runs. Nor has the date, which only Minimal shows: listed,
         // it fell through to the system monitor's name and showed as a second "System monitor" row.
@@ -127,16 +134,24 @@ public sealed partial class SettingsWindow
                 rows.Children.Add(new Border { Child = row, Height = PartRowHeight, BorderBrush = UI.Brush(_palette.RowDivider), Tag = id, RenderTransform = new TranslateTransform() });
             }
         }
-        UpdateDividers(rows);
-        Group(rows);
+        foreach (var item in rows.Children.OfType<Border>())
+        {
+            item.Margin = new Thickness(0, 0, 8, 8);
+            if (item.Child is Grid line) line.Background = UI.Brush(_palette.Card);
+            item.Padding = new Thickness(10, 0, 10, 0);
+            item.BorderThickness = new Thickness(1);
+            item.CornerRadius = new CornerRadius(10);
+        }
+        body.Children.Add(rows);
+        MinimalSettings(style);
     }
 
-    private const double PartRowHeight = 44, PartHandleWidth = 40;
+    private const double PartRowHeight = 56, PartHandleWidth = 40;
     // The parts whose options are open (the clock, the quota rings), kept while the page is rebuilt or the collapsed style changes.
     private readonly HashSet<CompactPart> _openParts = [];
     private readonly List<(Border Row, Border Options, Button Arrow)> _partOptions = [];
     // One draggable row of the collapsed content: the handle, the name and the switch.
-    private Border PartRow(CompactStyle style, CompactPart part, StackPanel rows)
+    private Border PartRow(CompactStyle style, CompactPart part, Panel rows)
     {
         bool notch = style == CompactStyle.Notch;
         var (title, shown, help) = part switch
@@ -192,7 +207,7 @@ public sealed partial class SettingsWindow
     }
     // Dropped in a new place, the collapsed row takes the new order at once. The open options close when a drag begins, so every
     // row is one line high while they move.
-    private void AttachPartDrag(Border handle, string name, CompactStyle style, StackPanel rows) => AttachDrag(handle, name, () => rows, PartRowHeight, list =>
+    private void AttachPartDrag(Border handle, string name, CompactStyle style, Panel rows) => AttachDrag(handle, name, () => rows, PartRowHeight, list =>
     {
         var order = list.Children.OfType<Border>().Select(b => b.Tag).Where(tag => tag is CompactPart or string).ToArray();
         Change(s => s.ReorderCompactContributions(style, order));
@@ -205,7 +220,7 @@ public sealed partial class SettingsWindow
     // A part with options under it: the handle, the title with its arrow, and the switch, which only turns the part on or off.
     // The title and its arrow open and close the options; the options are dimmed while the part is off. Without padding they lie
     // under the title, a little indented, as the page rows' sizes do; with it, on a card across the row.
-    private Border OptionsPartRow(CompactStyle style, CompactPart part, StackPanel rows, string title, string arrowName, bool shown, Action<bool> turn, FrameworkElement content, Thickness? padding = null)
+    private Border OptionsPartRow(CompactStyle style, CompactPart part, Panel rows, string title, string arrowName, bool shown, Action<bool> turn, FrameworkElement content, Thickness? padding = null)
     {
         var options = padding is { } card ? new Border { Background = UI.Brush(Inset), CornerRadius = new CornerRadius(10), Padding = card, Margin = new Thickness(0, 0, 0, 12), Child = content }
             : new Border { Margin = new Thickness(20, 0, 0, 8), Child = content };

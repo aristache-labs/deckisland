@@ -14,7 +14,7 @@ public sealed partial class SettingsWindow
     private readonly Dictionary<CompactStyle, RadioButton> _styleCards = [];
 
     // The clock's row among the collapsed parts; the switch only turns the clock on or off.
-    private Border ClockRow(CompactStyle style, StackPanel rows)
+    private Border ClockRow(CompactStyle style, Panel rows)
     {
         bool notch = style == CompactStyle.Notch;
         return OptionsPartRow(style, CompactPart.Clock, rows, Loc.T("时间", "Clock"), Loc.T("时间设置", "Clock settings"), S.ShowsClock(style), on =>

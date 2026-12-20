@@ -18,6 +18,8 @@ public sealed record DockStatusIcons(DockStatusStyle Network, DockStatusStyle So
 // A folder on the bar: its apps by pin path, in the folder's order; the apps stay in Pins, which a folder only names (Crest's folderModel).
 public sealed record DockAppFolder(string Id, string Name, List<string> Apps);
 
+public enum DockQuotaClick { Usage, App, Nothing }
+
 // The Dock's settings (dock-replacement.json); DeckSettings.DockEnabled is the master switch.
 public sealed class DockReplacementSettings
 {
@@ -72,6 +74,15 @@ public sealed class DockReplacementSettings
     public bool WindowsKeys { get; set; }
     public DockEmptySpaceAction EmptySpaceDoubleClick { get; set; } = DockEmptySpaceAction.None;
     public bool SearchGlow { get; set; } = true;
+    public bool UsageWidgetRemaining { get; set; }
+    public ProviderId? UsageWidgetProvider { get; set; }
+    public bool UsageWidgetSession { get; set; } = true;
+    public bool UsageWidgetWeekly { get; set; } = true;
+    public bool UsageWidgetResetTime { get; set; } = true;
+    public bool UsageWidgetHideIdle { get; set; }
+    public bool UsageWidgetWarningColors { get; set; } = true;
+    public int UsageWidgetWarnAt { get; set; } = 75;
+    public DockQuotaClick UsageWidgetClick { get; set; }
     /// <summary>The Hardware widget's readings, as Crest's: CPU, RAM and GPU on, the network off; at least one stays on.</summary>
     public bool ReadCpu { get; set; } = true;
     public bool ReadRam { get; set; } = true;

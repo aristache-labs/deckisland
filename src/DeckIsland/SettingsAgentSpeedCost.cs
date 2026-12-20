@@ -15,6 +15,7 @@ public sealed partial class SettingsWindow
     private void AgentSpeedCostSettings()
     {
         _app.EnsureSpeedHistory();
+        CostHeading(Loc.T("货币与单位", "Currency and units"));
         var codes = (_app.Rates.Codes is { Count: > 0 } known ? known : CommonCurrencies)
             .Append("RON").Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
         var baseCode = S.ConverterBaseCurrency;
@@ -117,24 +118,15 @@ public sealed partial class SettingsWindow
     // The look of the Data sources page: its cards, rows, toggles and text sizes.
     private CheckBox CostToggle(bool value, string name, Action<bool> changed) => Toggle(value, name, changed);
 
-    private Border AgentSpeedCard(FrameworkElement content, double gap = 8)
+    private Border AgentSpeedCard(FrameworkElement content, double gap = 10)
     {
-        var card = RowsCard([content]);
+        var card = RowsCard([content], tile: true);
         card.Margin = new Thickness(0, 0, 0, gap);
         return card;
     }
 
     private void CostHeading(string title, string? help = null)
-    {
-        var heading = TextLine(title, 13, TextPrimary, FontWeights.SemiBold);
-        heading.Margin = new Thickness(0, 12, 0, help is null ? 8 : 0);
-        Target.Children.Add(heading);
-        if (help is null) return;
-        var detail = TextLine(help, 12, TextTertiary);
-        detail.TextWrapping = TextWrapping.Wrap;
-        detail.Margin = new Thickness(0, 3, 0, 8);
-        Target.Children.Add(detail);
-    }
+        => SectionTitle(title, description: help ?? "");
 
     private Button AgentSpeedButton(string label, Action click)
     {

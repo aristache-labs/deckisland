@@ -34,14 +34,18 @@ public sealed partial class SettingsWindow
         rows.Add(DockChoice(Loc.T("鼠标中键", "Middle click"), d.MiddleClick, v => d.MiddleClick = v, null,
             m => m switch { DockMiddleClick.NewInstance => Loc.T("新窗口", "New instance"), DockMiddleClick.Close => Loc.T("关闭", "Close"), _ => Loc.T("无", "Nothing") }));
         rows.Add(DockSwitch(Loc.T("显示窗口数量", "Show the number of windows"), d.WindowCount, v => d.WindowCount = v));
-        DockCard(rows);
+        DockGeneralSection(Loc.T("任务栏按钮", "Taskbar buttons"), Loc.T("打开的窗口在栏上的显示方式。", "How open windows are shown on the bar."),
+            rows.Take(2).Concat(rows.Skip(pins.Count + 4)));
+        var pinned = CardFrame(Loc.T("固定的应用", "Pinned apps"), "", null, null, body: true);
+        pinned.Children.Add(rows[2]);
+        if (pins.Count > 0) pinned.Children.Add(DockTiles(rows.Skip(3).Take(pins.Count)));
+        pinned.Children.Add(rows[3 + pins.Count]);
     }
 
     private FrameworkElement DockPinsHeader(IReadOnlyList<DockPin> pins)
     {
         var header = new Grid { MinHeight = 44, Background = Brushes.Transparent, AllowDrop = true };
         var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 8, 12, 8) };
-        labels.Children.Add(TextLine(Loc.T("固定的应用", "Pinned apps"), 13, TextPrimary, FontWeights.SemiBold));
         labels.Children.Add(DockCaption(pins.Count > 0 ? Loc.T("拖动以排序", "Drag to reorder")
             : Loc.T("从开始菜单、在栏上右键点击应用，或把应用拖到栏上来固定。", "Pin from Start, with a right-click on an app on the bar, or by dragging it onto the bar.")));
         header.Children.Add(labels);

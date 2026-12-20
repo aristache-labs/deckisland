@@ -7,7 +7,7 @@ using Windows.Networking.Connectivity;
 
 namespace DeckIsland;
 
-// The network, the volume and the battery the new Dock's status item shows (Step 20), read every two seconds while a bar runs, and
+// The network, the volume and the battery the new Dock's status item shows (Step 20), read every two seconds while the item is enabled, and
 // at once when Windows says the network changed. Crest is told by events; shortcut: polled, upgrade to the audio endpoint's and the
 // power notifications if the two-second lag matters.
 public partial class App
@@ -22,7 +22,7 @@ public partial class App
 
     private void ApplyDockStatus()
     {
-        if (_liveDocks.Count == 0)
+        if (_liveDocks.Count == 0 || !DockReplacementItems.OnBar(DockReplacement.Settings.Zones, "status"))
         {
             _dockStatusTimer?.Stop();
             NetworkInformation.NetworkStatusChanged -= DockNetworkChanged;

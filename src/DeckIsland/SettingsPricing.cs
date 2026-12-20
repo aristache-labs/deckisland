@@ -32,7 +32,7 @@ public sealed partial class SettingsWindow
     {
         // What the prices are for is the page's subtitle (PageHeader); the update button and when it last ran head the card (Card).
         var toolbar=new DockPanel();
-        var refresh=ActionButton(Loc.T("更新价格", "Update prices"),()=>{});refresh.BorderBrush=UI.Brush(_palette.Border);refresh.Background=UI.Brush(_palette.Input);
+        var refresh=ActionButton(Loc.T("更新价格", "Update prices"),()=>{});refresh.Style=(Style)FindResource("SettingsOutlineButton");
         AutomationProperties.SetName(refresh,Loc.T("更新价格", "Update prices"));DockPanel.SetDock(refresh,Dock.Right);toolbar.Children.Add(refresh);
         refresh.Click+=async(_,_)=>
         {
@@ -77,11 +77,11 @@ public sealed partial class SettingsWindow
         _priceTable.MouseDoubleClick+=(_,e)=>{if(_priceTable.SelectedItem is PriceRow item&&e.OriginalSource is FrameworkElement element&&FindVisualParent<DataGridRow>(element) is not null)CreatePriceEditor(item.Model).ShowDialog();};
         body.Children.Add(_priceTable);
         var tail=new DockPanel {Margin=new Thickness(0,16,0,0),HorizontalAlignment=HorizontalAlignment.Left};
-        var add=ActionButton(Loc.T("+  添加模型", "+  Add model"),()=>CreatePriceEditor(null).ShowDialog());add.BorderBrush=UI.Brush(_palette.Border);add.Background=UI.Brush(_palette.Input);AutomationProperties.SetName(add,Loc.T("添加模型", "Add model"));DockPanel.SetDock(add,Dock.Left);tail.Children.Add(add);
+        var add=ActionButton(Loc.T("+  添加模型", "+  Add model"),()=>CreatePriceEditor(null).ShowDialog());add.Style=(Style)FindResource("SettingsOutlineButton");AutomationProperties.SetName(add,Loc.T("添加模型", "Add model"));DockPanel.SetDock(add,Dock.Left);tail.Children.Add(add);
         var details=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,0,2)};
         var units=TextLine(Loc.T("单价单位：美元 / 百万 Token", "Unit prices in US dollars per million tokens"),11,TextTertiary);units.Margin=new Thickness(16,0,16,0);details.Children.Add(units);
         _priceCount=TextLine("",11,TextTertiary);details.Children.Add(_priceCount);tail.Children.Add(details);body.Children.Add(tail);tail.Margin=new Thickness(0,16,0,16);
-        Card(Loc.T("模型单价", "Unit prices"),Loc.T("搜索模型，双击一行即可编辑它的单价。", "Search the models; double-click a row to edit its prices."),toolbar,null,body);
+        CardFrame(Loc.T("模型单价", "Unit prices"),Loc.T("搜索模型，双击一行即可编辑它的单价。", "Search the models; double-click a row to edit its prices."),toolbar,null,body: true).Children.Add(body);
         var table=_priceTable;
         table.Loaded+=(_,_)=>
         {

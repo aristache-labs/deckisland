@@ -138,7 +138,7 @@ internal sealed partial class DockReplacementBar : Border
         "start" => Slot("Windows Start", StartMark()),
         "apps" => SampleApps(),
         _ when Application.Current is not App && DockReplacementItems.Widgets.Contains(id) =>
-            Pill(DockItemInfo.Name(id), SampleFace(id, Variant(id)) ?? Glyph(DockItemInfo.Glyph(id), _icon * .75)),
+            Pill(DockItemInfo.Name(id), SampleFace(id, Variant(id), quotaSettings: _settings) ?? Glyph(DockItemInfo.Glyph(id), _icon * .75)),
         "weather" => WeatherItem(),
         "tray" => TrayItem(),
         "status" => StatusItem(),

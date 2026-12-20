@@ -31,6 +31,7 @@ public sealed class WindowPointSet
         (long Late, long Early, bool Contradicts)? latest = null, first = null;
         foreach (var (x, xs) in a._groups)
         {
+            var xObservation = LastAtOrBefore(xs, at);
             foreach (var (y, ys) in b._groups)
             {
                 if (!string.Equals(x.Window, y.Window, StringComparison.Ordinal)
@@ -40,7 +41,7 @@ public sealed class WindowPointSet
                 }
 
                 var contradicts = Math.Abs(x.R - y.R) > EstimateLimits.FingerprintMs;
-                if (LastAtOrBefore(xs, at) is { } tx && LastAtOrBefore(ys, at) is { } ty)
+                if (xObservation is { } tx && LastAtOrBefore(ys, at) is { } ty)
                 {
                     var pair = (Math.Max(tx, ty), Math.Min(tx, ty), contradicts);
                     if (latest is not { } l || Later(pair, l))
@@ -48,6 +49,8 @@ public sealed class WindowPointSet
                         latest = pair;
                     }
                 }
+
+                if (latest is not null) continue;
 
                 var early = (Math.Max(xs[0], ys[0]), Math.Min(xs[0], ys[0]), contradicts);
                 if (first is not { } f || Sooner(early, f))

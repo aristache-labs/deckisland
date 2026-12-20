@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using DeckIsland.Core;
+using DeckIsland.Native;
 using ManagedShell.WindowsTray;
 
 namespace DeckIsland;
@@ -112,7 +113,7 @@ internal sealed partial class DockReplacementBar
     {
         var icon = _tray!.Icons.First(i => i.Info.Key == info.Key).Icon;
         int glyph = TrayGlyph;
-        var image = new Image { Source = Inked(icon.Icon), Width = glyph, Height = glyph };
+        var image = new Image { Source = TrayPicture(icon), Width = glyph, Height = glyph };
         var element = Slot(string.IsNullOrWhiteSpace(info.Tip) ? Loc.T("通知区域", "Notification area") : info.Tip, image, width: width);
         var button = ButtonOf(element)!;
         button.Tag = TrayMark;
@@ -120,7 +121,7 @@ internal sealed partial class DockReplacementBar
         // A picture or tip that changes on its own (Task Manager's graph, a VPN's traffic, every second) updates here, not by drawing the bar again.
         void Changed(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(NotifyIcon.Icon)) image.Source = Inked(icon.Icon);
+            if (e.PropertyName == nameof(NotifyIcon.Icon)) image.Source = TrayPicture(icon);
             else if (e.PropertyName == nameof(NotifyIcon.Title) && !string.IsNullOrWhiteSpace(icon.Title))
             {
                 button.ToolTip = icon.Title;
@@ -166,6 +167,16 @@ internal sealed partial class DockReplacementBar
         button.MouseMove += (_, _) => { if (told) icon.IconMouseMove(DockShared.CursorParam()); };
         button.MouseLeave += (_, _) => { rest.Stop(); if (told) icon.IconMouseLeave(DockShared.CursorParam()); told = false; };
         return element;
+    }
+
+    private ImageSource? TrayPicture(NotifyIcon icon)
+    {
+        var source = icon.Icon;
+        // ManagedShell supplies this placeholder when it cannot read the app's tray bitmap.
+        if (source is BitmapImage { UriSource.OriginalString: "pack://application:,,,/ManagedShell.Common;component/Resources/nullIcon.png" }
+            && !string.IsNullOrEmpty(icon.Path))
+            source = DockAppWindows.Icon(icon.Path, 32) ?? source;
+        return Inked(source);
     }
 
     // A plain white glyph, drawn for Windows' dark taskbar, takes the bar's ink on a light bar so it stays readable (Crest #93).

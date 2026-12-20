@@ -11,7 +11,7 @@ namespace DeckIsland;
 public partial class App
 {
     private DispatcherTimer? _explorerOpsTimer;
-    private Dictionary<long, DockProgress> _explorerOps = [];
+    private readonly DockExplorerProgress _explorerOps = new();
     private bool _explorerOpsReading;
 
     private void StartExplorerOps()
@@ -23,9 +23,7 @@ public partial class App
     private void StopExplorerOps()
     {
         _explorerOpsTimer?.Stop();
-        if (_explorerOps.Count == 0) return;
-        _explorerOps = [];
-        DockDecorChanged?.Invoke();
+        if (_explorerOps.Stop()) DockDecorChanged?.Invoke();
     }
 
     private void ReadExplorerOps()
@@ -34,17 +32,16 @@ public partial class App
         var dialogs = new List<IntPtr>();
         for (IntPtr h = IntPtr.Zero; (h = FindWindowEx(IntPtr.Zero, h, "OperationStatusWindow", null)) != IntPtr.Zero;)
             if (IsWindowVisible(h)) dialogs.Add(h);
-        if (dialogs.Count == 0 && _explorerOps.Count == 0) return;
+        if (dialogs.Count == 0 && _explorerOps.Current.Count == 0) return;
         // UI Automation calls into explorer.exe and can stall, so it runs off the UI thread.
         _explorerOpsReading = true;
+        var generation = _explorerOps.Generation;
         Task.Run(() => dialogs.Select(h => (Handle: (long)h, Progress: DialogProgress(h))).Where(d => d.Progress is not null).ToDictionary(d => d.Handle, d => d.Progress!))
             .ContinueWith(t =>
             {
                 _explorerOpsReading = false;
                 var next = t.IsCompletedSuccessfully ? t.Result : [];
-                if (next.Count == _explorerOps.Count && next.All(p => _explorerOps.GetValueOrDefault(p.Key) == p.Value)) return;
-                _explorerOps = next;
-                DockDecorChanged?.Invoke();
+                if (_explorerOps.Complete(generation, next)) DockDecorChanged?.Invoke();
             }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 

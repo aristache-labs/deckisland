@@ -23,6 +23,7 @@ public sealed partial class SettingsWindow
         if (helper.Exists && !helper.CurrentUserAllowed)
             state += " · " + Loc.T("当前用户没有使用权限", "This user is not allowed to read it");
 
+        CostHeading(Loc.T("流量统计", "Traffic measurement"));
         Target.Children.Add(AgentSpeedCard(AgentSpeedRow("M 2,7 H 14 M 2,7 L 5,4 M 2,7 L 5,10 M 14,10 H 2 M 14,10 L 11,7 M 14,10 L 11,13",
             Loc.T("统计智能体流量", "Measure agent traffic"), Loc.T("仅记录智能体网络字节数，不读取内容或目的地。", "Record agent network bytes on this computer without reading contents or destinations."),
             Toggle(S.SpeedTraffic, Loc.T("统计智能体流量", "Measure agent traffic"), value => { Change(s => s.SpeedTraffic = value); ShowPage(AgentSpeedTrafficPage); }))));
