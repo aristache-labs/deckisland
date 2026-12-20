@@ -33,7 +33,7 @@ internal sealed partial class DockReplacementBar
         void Draw()
         {
             var (body, words, key) = MediaFace(id);
-            // The AI usage widget is hidden while no AI app is open.
+            // The AI usage widget is hidden while no AI app has focus.
             if (id == "rings" && root is not null) root.Visibility = body is null ? Visibility.Collapsed : Visibility.Visible;
             // The same song in the same state keeps its face, so the title's scrolling is not started over at each tick.
             if (body is null || key != drawnKey || key.Length == 0)

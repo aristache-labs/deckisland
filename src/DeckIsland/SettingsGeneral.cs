@@ -100,6 +100,9 @@ public partial class SettingsWindow
     private bool ReferenceCardCanShareRow(string title) => _page switch
     {
         0 => false,
+        3 => title == Loc.T("提示", "Notifications") || title == Loc.T("配额预测", "Quota forecast")
+            || title == Loc.T("数据来源", "Data sources") || title == Loc.T("同步", "Sync"),
+        5 => title == Loc.T("通用", "General") || title == Loc.T("音乐卡片", "Music card"),
         HotkeysPage => title == Loc.T("展开与显示", "Expand and show") || title == Loc.T("位置与大小", "Position and size"),
         WidgetsSettingsPage => title == WidgetLayout.Name(WidgetKind.Monitor) || title == WidgetLayout.Name(WidgetKind.ScreenTime)
             || title == Loc.T("换算", "Converter") || title == Loc.T("终端", "Terminal"),

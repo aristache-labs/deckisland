@@ -359,7 +359,9 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         _refreshSensors = null;
         _page = page; _cardTitle = null; _cardBody = null; _navigation.Children.Clear(); _content.Children.Clear(); _optionCards.Clear(); _aboutUpdateView = null; _scroll.ScrollToTop();
         string moduleSettingsId = ModuleSettingsId(page);
-        _referenceLayout = page is 0 or 1 or 2 or WeatherSettingsPage or AgentsSettingsPage or DockAppearancePage or DockAppsPage
+        _referenceLayout = page is 0 or 1 or 2 or 3 or 4 or 5 or 6 or ProfilesPage or MusicGesturesPage
+            or AgentSpeedSettingsPage or AgentSpeedEffectsPage or AgentSpeedSourcesPage or AgentSpeedTrafficPage or AgentSpeedCostPage
+            or WeatherSettingsPage or AgentsSettingsPage or DockAppearancePage or DockAppsPage
             or NoticeAppsSettingsPage or ClipboardSyncSettingsPage or ClipboardSettingsPage or 7 or DevicesSettingsPage
             or MonitorSettingsPage or DockSettingsPage or SensorsPage or AgendaSettingsPage or TransferSettingsPage
             or InputMethodsPage or DockItemsPage or MailSettingsPage or MiniAppsPage or ModulesPage
@@ -373,7 +375,11 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         {
             string category = page switch
             {
-                0 or 1 or 2 or ThemePage or HotkeysPage or CallsSettingsPage or HudSettingsPage or WidgetsSettingsPage => Loc.T("基础设置", "Basics"),
+                0 or 1 or 2 or ProfilesPage or ThemePage or HotkeysPage or CallsSettingsPage or HudSettingsPage or WidgetsSettingsPage => Loc.T("基础设置", "Basics"),
+                3 or 4 or AgentSpeedSettingsPage => Loc.T("AI 用量", "AI usage"),
+                AgentSpeedEffectsPage or AgentSpeedSourcesPage or AgentSpeedTrafficPage or AgentSpeedCostPage =>
+                    Loc.T("AI 用量 › 智能体速度", "AI usage › Agent speed"),
+                5 or 6 or MusicGesturesPage => Loc.T("音乐", "Music"),
                 WeatherSettingsPage or AgendaSettingsPage => Loc.T("天气和计划", "Weather & Plan"),
                 DockSettingsPage or DockItemsPage or DockAppsPage or DockAppearancePage => "Dock",
                 ClipboardSettingsPage or ClipboardSyncSettingsPage or TransferSettingsPage or ShelfLayoutSettingsPage => "Shelf",
@@ -448,7 +454,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         switch(page) { case ModulesPage: ModulesSettingsPage(); break; case MiniAppsPage: MiniAppsSettingsPage(); break; case WidgetsSettingsPage: WidgetsSettings(); break; case HudSettingsPage: HudSettings(); break; case NoticesSettingsPage: NoticesPage(); break; case NoticeAppsSettingsPage: NoticeAppsPage(); break; case AgentsSettingsPage: AgentsSettings(); break; case MailSettingsPage: MailSettings(); break; case AgendaSettingsPage: AgendaSettings(); break; case WeatherSettingsPage: WeatherSettings(); break; case CallsSettingsPage: CallsSettings(); break; case ConnectionsSettingsPage: ConnectionsSettings(); break; case ConverterSettingsPage: ConverterSettings(); break; case TerminalSettingsPage: TerminalSettings(); break; case 0: General(); break; case 1: Compact(); break; case 2: Expanded(); break; case 3: Pages(); break; case 4: ModelPrices(); break; case 5: MusicStyle(); break; case 6: Players(); break; case 7: About(); break; case ThemePage: ThemesPage(); break; case MonitorSettingsPage: MonitorSettings(); break; case SensorsPage: SensorsSettings(); break; case HotkeysPage: HotkeysSettings(); break; case InputMethodsPage: InputMethodSettingsPage(); break; case DevicesSettingsPage: DevicesSettings(); break; case ClipboardSettingsPage: ClipboardSettings(); break; case TransferSettingsPage: TransferSettings(); break; case ClipboardSyncSettingsPage: ClipboardSyncSettings(); break; case ShelfLayoutSettingsPage: ShelfLayoutSettings(); break; case MusicGesturesPage: MusicGesturesSettings(); break; case ProfilesPage: ProfilesSettings(); break; case AgentSpeedSettingsPage: AgentSpeedSettings(); break; case AgentSpeedEffectsPage: AgentSpeedEffectsSettings(); break; case AgentSpeedSourcesPage: AgentSpeedSourcesSettings(); break; case AgentSpeedTrafficPage: AgentSpeedTrafficSettings(); break; case AgentSpeedCostPage: AgentSpeedCostSettings(); break; case DockSettingsPage: DockSettings(DockSection.General); break; case DockItemsPage: DockSettings(DockSection.Items); break; case DockWidgetsPage: DockSettings(DockSection.Widgets); break; case DockAppsPage: DockSettings(DockSection.Apps); break; case DockAppearancePage: DockSettings(DockSection.Appearance); break; default: if (page >= _pages.Length) RenderModuleSettings(ModuleSettingsId(page)); break; }
         if (page is 0 or 1 or WeatherSettingsPage or ClipboardSyncSettingsPage or ClipboardSettingsPage or DevicesSettingsPage
             or SensorsPage or AgendaSettingsPage or TransferSettingsPage or InputMethodsPage or NoticesSettingsPage
-            or ShelfLayoutSettingsPage or HotkeysPage or WidgetsSettingsPage) ArrangeReferenceCards();
+            or ShelfLayoutSettingsPage or HotkeysPage or WidgetsSettingsPage or 3 or 5 or MusicGesturesPage) ArrangeReferenceCards();
         if (_content.Children[^1] is Border lastGroup) lastGroup.Margin = new Thickness(lastGroup.Margin.Left, lastGroup.Margin.Top, lastGroup.Margin.Right, 0);
         // Apply the offset before the frame is drawn, so the rebuilt page never shows its top for a frame.
         if (keep > 0) { _scroll.UpdateLayout(); _scroll.ScrollToVerticalOffset(keep); _scroll.UpdateLayout(); }
@@ -1131,6 +1137,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
                 "When on, the Claude Code and Codex CLI session records inside installed WSL distributions are read and counted in token usage and cost. Reading wakes a distribution that is not running, so this is off by default.")));
         SectionTitle(Loc.T("同步", "Sync"), description: Loc.T("额度和用量多久读取一次。", "How often quotas and usage are read."));
         var syncNow = ActionButton(Loc.T("立即同步", "Sync now"), () => _app.Deck.SyncNow());
+        syncNow.Style = (Style)FindResource("SettingsOutlineButton");
         syncNow.HorizontalAlignment = HorizontalAlignment.Left;
         syncNow.Margin = new Thickness(0, 8, 0, 0);
         Group(Toggle(Loc.T("每 60 秒自动同步", "Sync automatically every 60 seconds"), S.UsageAutoSync, v => Change(s => s.UsageAutoSync = v)), syncNow);
@@ -1170,7 +1177,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         // Into the Apps card (Card), as the sections above; the table reaches nearer the card's edges than rows do, so its seven
         // columns keep their width at the narrowest window.
         list.Margin = new Thickness(-12, 0, -12, 0);
-        Group(list);
+        Target.Children.Add(list);
     }
 
     // Column headings, each with its help mark when it has a note, as the app list has them.
@@ -1649,6 +1656,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     // opens, and a group with no title of its own joins the card above it.
     private bool CardPage => _page is 1 or 2 or 3 or 5 or 6 or 7 or MusicGesturesPage or MonitorSettingsPage or SensorsPage or ShelfLayoutSettingsPage or ClipboardSettingsPage
         or TransferSettingsPage or ClipboardSyncSettingsPage or DevicesSettingsPage or WidgetsSettingsPage or HudSettingsPage or NoticesSettingsPage or NoticeAppsSettingsPage or AgentsSettingsPage or MailSettingsPage or AgendaSettingsPage or CallsSettingsPage or ConnectionsSettingsPage or ScratchpadSettingsPage or ConverterSettingsPage or TerminalSettingsPage or ThemePage or HotkeysPage or ProfilesPage or DockSettingsPage
+        or AgentSpeedSettingsPage or AgentSpeedEffectsPage or AgentSpeedTrafficPage or AgentSpeedCostPage
         or WeatherSettingsPage or InputMethodsPage or MiniAppsPage or ModulesPage || _referenceLayout && _page >= _pages.Length;
     private (string Title, string Description, FrameworkElement? Action, Func<string>? Help)? _cardTitle;
     private StackPanel? _cardBody;

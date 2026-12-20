@@ -74,6 +74,40 @@ public sealed partial class SettingsWindow
                 ("M4 5h16v14H4zM8 10l2 2-2 2M12 14h4", "#1F94A3B8", "#4C94A3B8", "#c2ccd9"),
             WidgetsSettingsPage when title == "Vault" =>
                 ("M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
+            ProfilesPage when title == Loc.T("配置", "Profiles") =>
+                ("M12 3l9 5-9 5-9-5zM3 13l9 5 9-5", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
+            ProfilesPage when title == Loc.T("显示器", "Displays") =>
+                ("M3 4h18v12H3zM8 20h8M12 16v4", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
+            ProfilesPage =>
+                ("M4 8h13l-3-3M20 16H7l3 3", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
+            3 when title == Loc.T("提示", "Notifications") =>
+                ("M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4", "#1FFFB547", "#4CFFB547", "#ffb547"),
+            3 when title == Loc.T("配额预测", "Quota forecast") =>
+                ("M3 18l6-6 4 3 8-9M16 6h5v5", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
+            3 when title == Loc.T("同步", "Sync") =>
+                ("M4 8h13l-3-3M20 16H7l3 3", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
+            3 when title == Loc.T("配额显示", "Quota display") =>
+                ("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
+            3 or AgentSpeedSourcesPage =>
+                ("M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
+            4 or AgentSpeedCostPage =>
+                ("M3 5h18v14H3zM3 10h18M9 10v9", "#1F4ADE80", "#4C4ADE80", "#6ee79a"),
+            AgentSpeedSettingsPage =>
+                ("M4 18a8 8 0 1 1 16 0M12 18l4-6", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
+            AgentSpeedEffectsPage =>
+                ("M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
+            AgentSpeedTrafficPage =>
+                ("M4 8h13l-3-3M20 16H7l3 3", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
+            5 when title == Loc.T("收起时", "When collapsed") =>
+                ("M3 5h18v8H3zM7 9h10", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
+            5 when title == Loc.T("展开时", "When expanded") =>
+                ("M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
+            5 or 6 =>
+                ("M9 18V5l11-2v13M9 18a3 2 0 1 1-6 0a3 2 0 1 1 6 0M20 16a3 2 0 1 1-6 0a3 2 0 1 1 6 0", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
+            MusicGesturesPage when title == Loc.T("鼠标拖动", "Mouse drag") =>
+                ("M12 3a5 5 0 0 0-5 5v8a5 5 0 0 0 10 0V8a5 5 0 0 0-5-5zM12 3v6", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
+            MusicGesturesPage =>
+                ("M3 5h18v14H3zM3 15h18", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
             AgentsSettingsPage when title == "Tools on this PC" || title == "本机的工具" =>
                 ("M4 5h16v14H4zM8 10l2 2-2 2M12 14h4", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
             AgentsSettingsPage when title == "Notice styles" || title == "提示样式" =>

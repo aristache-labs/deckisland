@@ -199,7 +199,7 @@ public partial class SettingsWindow
             remaining => DockEdit(s => s.UsageWidgetRemaining = remaining, rebuild: true), width: 200,
             help: Loc.T("已用比例随用量增加，剩余比例随用量减少。", "Used counts up as you consume quota. Left shows what remains."));
         yield return Choice<ProviderId?>(Loc.T("跟随的应用", "App to follow"),
-            Loc.T("跟随最近使用的 AI 应用，或固定显示一个应用。", "Follow the last active AI app or pin a provider."),
+            Loc.T("聚焦 AI 应用时，显示该应用或固定提供商的配额。", "While an AI app is focused, show its quota or the quota for a pinned provider."),
             d.UsageWidgetProvider, [(null, Loc.T("活动 AI 应用", "Active AI app")), (ProviderId.Claude, "Claude"), (ProviderId.Codex, "Codex")],
             (s, provider) => s.UsageWidgetProvider = provider);
         yield return DockSwitch(Loc.T("会话限额", "Session limit"), d.UsageWidgetSession, v => d.UsageWidgetSession = v,

@@ -16,6 +16,7 @@ public sealed partial class SettingsWindow
 
     private void AgentSpeedEffectsSettings()
     {
+        CostHeading(Loc.T("圆环效果", "Orb effects"));
         var preview = AgentSpeedButton(Loc.T("预览效果", "Preview effects"), () => _app.PreviewSpeed());
         async Task UpdatePreview()
         {
@@ -72,7 +73,7 @@ public sealed partial class SettingsWindow
     }
 
     // The frame of the page's other cards, holding rows with a line between them.
-    private Border RowsCard(IEnumerable<FrameworkElement> rows)
+    private Border RowsCard(IEnumerable<FrameworkElement> rows, bool tile = false)
     {
         var stack = new StackPanel();
         var first = true;
@@ -82,7 +83,7 @@ public sealed partial class SettingsWindow
             first = false;
             stack.Children.Add(row);
         }
-        return new Border { Background = UI.Brush(_palette.Card), CornerRadius = new CornerRadius(12), BorderBrush = UI.Brush(_palette.Border), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 8), Child = stack };
+        return new Border { Background = UI.Brush(tile ? (_palette.Dark ? "#1C1C21" : "#F6F7FA") : _palette.Card), CornerRadius = new CornerRadius(tile ? 10 : 16), BorderBrush = UI.Brush(tile ? _palette.RowDivider : _palette.Border), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 8), Child = stack };
     }
 
     private static FrameworkElement Padded(FrameworkElement content) { var box = new Border { Padding = new Thickness(20, 12, 20, 12), Child = content }; return box; }
@@ -90,17 +91,11 @@ public sealed partial class SettingsWindow
     private void SourceCard(PortFamily family, (string Id, string Name)[] sources, (string Id, string Title, string Help)[] quotas, string hint, Func<FrameworkElement>? extra = null)
     {
         var rows = new List<FrameworkElement>();
-        foreach (var (id, name) in sources) rows.Add(Padded(SourceRow(id, name)));
-        foreach (var (id, title, help) in quotas) rows.Add(Padded(QuotaRow(id, title, help)));
-        if (extra is not null) rows.Add(Padded(extra()));
-        rows.AddRange(FolderRows(family).Select(Padded));
-        Target.Children.Add(RowsCard(rows));
-        if (hint.Length > 0)
-        {
-            var note = TextLine(hint, 12, TextTertiary); note.TextWrapping = TextWrapping.Wrap; note.Margin = new Thickness(0, 0, 0, 16);
-            Target.Children.Add(note);
-        }
-        else Target.Children.Add(new Border { Height = 8 });
+        foreach (var (id, name) in sources) rows.Add(SourceRow(id, name));
+        foreach (var (id, title, help) in quotas) rows.Add(QuotaRow(id, title, help));
+        if (extra is not null) rows.Add(extra());
+        rows.AddRange(FolderRows(family));
+        Card(sources[0].Name, hint, null, null, [.. rows]);
     }
 
     // The source's dot in its colour, its name, how many sessions were found (or that it is off), and its switch.

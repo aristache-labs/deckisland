@@ -10,7 +10,6 @@ namespace DeckIsland;
 // The taskbar quota widget shares its quota sources with the island and its rendering with the Settings preview.
 internal sealed partial class DockReplacementBar
 {
-    private ProviderId? _focusedAgent;
     private ProviderId? _shownQuotaProvider;
 
     private static ProviderId? ProviderOf(string? harness) => harness switch
@@ -26,21 +25,22 @@ internal sealed partial class DockReplacementBar
         var apps = app.DataSettings().EnabledApps;
         var windows = DockAppWindows.Collect().Select(w => (Window: w, Provider: ProviderOf(AgentApps.Harness(w.AppId))))
             .Where(w => w.Provider is not null).ToList();
-        var working = _settings.UsageWidgetHideIdle
-            ? app.Agents.Active.Where(a => a.State is AgentState.Working or AgentState.Approval or AgentState.Question)
-                .Select(a => ProviderOf(a.Harness)).OfType<ProviderId>().ToHashSet()
-            : null;
         var front = DockAppWindows.Foreground;
-        _focusedAgent = windows.FirstOrDefault(w => w.Window.Handle == front).Provider ?? _focusedAgent
-            ?? windows.FirstOrDefault().Provider;
-        var entry = _settings.UsageWidgetProvider is { } pinned
-            ? apps.FirstOrDefault(a => a.QuotaSource == pinned)
-            : apps.FirstOrDefault(a => a.QuotaSource == _focusedAgent && (working is null || working.Contains(a.QuotaSource)))
-                ?? apps.FirstOrDefault(a => working is null || working.Contains(a.QuotaSource));
-        _shownQuotaProvider = _settings.UsageWidgetProvider ?? entry?.QuotaSource;
+        var focusedWindow = windows.FirstOrDefault(w => w.Window.Handle == front);
+        if (focusedWindow.Provider is not { } focusedProvider)
+        {
+            _shownQuotaProvider = null;
+            return (null, null, "");
+        }
 
-        if (working is not null && (_shownQuotaProvider is not { } running || !working.Contains(running))) return (null, null, "");
-        if (entry is null) return MissingQuota(_shownQuotaProvider);
+        var provider = _settings.UsageWidgetProvider ?? focusedProvider;
+        _shownQuotaProvider = provider;
+        if (_settings.UsageWidgetHideIdle && !app.Agents.Active.Any(a =>
+            (a.State is AgentState.Working or AgentState.Approval or AgentState.Question) && ProviderOf(a.Harness) == provider))
+            return (null, null, "");
+
+        var entry = apps.FirstOrDefault(a => a.QuotaSource == provider);
+        if (entry is null) return MissingQuota(provider);
         var snapshot = DashboardUsage.Quota(entry, deck.Snapshots);
         var metrics = QuotaRing.Choices(snapshot).Where(metric => QuotaRing.Used(metric, entry) is not null).ToList();
         var shortQuota = metrics.FirstOrDefault(metric => metric.Window is <= 1440)
