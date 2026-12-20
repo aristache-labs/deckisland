@@ -198,17 +198,18 @@ internal sealed partial class DockReplacementBar
         return canvas;
     }
 
-    // The weather now in a fixed room; a faint cloud while there is none.
-    private FrameworkElement WeatherSlot()
+    // The clock sizes the weather to its current reading; the week keeps a fixed slot.
+    private FrameworkElement WeatherSlot(bool clock = false)
     {
         var row = Row(4 * K);
-        row.Width = 56 * K; row.Background = Brushes.Transparent;
-        _weatherSlot = row;
-        if (WeatherReadingNow is not { } r) { row.Children.Add(MediaGlyph("", 15 * K, 0.35)); return row; }
-        var (icon, setIcon) = DockShared.StaticWeatherPicture(18 * K);
+        row.Background = Brushes.Transparent;
+        if (clock) _weatherSlot = row;
+        else row.Width = 56 * K;
+        if (WeatherReadingNow is not { } r) { row.Children.Add(MediaGlyph("", (clock ? 22 : 15) * K, 0.35)); return row; }
+        var (icon, setIcon) = DockShared.StaticWeatherPicture((clock ? 28 : 18) * K);
         setIcon(r.Code, r.Daylight);
         row.Children.Add(icon);
-        row.Children.Add(Line(DockReplacementWeather.Temp(r.Temperature, (Application.Current as App)?.Settings.Weather.Temperature ?? TemperatureUnit.Celsius), 13, 1, FontWeights.SemiBold));
+        row.Children.Add(Line(DockReplacementWeather.Temp(r.Temperature, (Application.Current as App)?.Settings.Weather.Temperature ?? TemperatureUnit.Celsius), clock ? 15 : 13, 1, FontWeights.SemiBold));
         return row;
     }
 
@@ -220,7 +221,7 @@ internal sealed partial class DockReplacementBar
         column.Children.Add(Line(DockReplacementClock.TimeText(now, false, CultureInfo.CurrentCulture), 13));
         column.Children.Add(Line(DockReplacementClock.DateText(now, CultureInfo.CurrentCulture), 11));
         row.Children.Add(column);
-        row.Children.Add(WeatherSlot());
+        row.Children.Add(WeatherSlot(clock: true));
         return row;
     }
 
