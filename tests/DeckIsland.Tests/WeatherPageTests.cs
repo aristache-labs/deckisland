@@ -42,11 +42,27 @@ static class WeatherPageTests
             """;
         var warnings = RomanianWarnings.Parse(feed, bucharest, now);
         check("ANM warnings select the right polygons or explicitly named Bucharest nowcasts, exclude expired items and deduplicate IDs",
-            warnings is [{ Id: "ice", Level: "orange" }, { Id: "fog", Text: "Municipiul București" }]
+            warnings is [{ Id: "ice", Level: "orange" }, { Id: "fog", Title: "Ceață", Text: "Ceață" }]
             && RomanianWarnings.Parse(feed, bucharest with { Name = "Sector 1 · București · România" }, now) is { Count: 2 }
             && RomanianWarnings.Parse(feed, cluj, now) is { Count: 0 }
             && RomanianWarnings.Parse("""{"type":"FeatureCollection","features":[]}""", bucharest, now) is { Count: 0 }
             && RomanianWarnings.Parse("{}", bucharest, now) is null);
+        const string nowcasts = """
+            {"type":"FeatureCollection","features":[
+              {"properties":{"id":"gis","status":"active","feed":"nowcasting_gis","level":0,"phenomena":null,"message_text":"Județul Ialomița: Urziceni;","expires":"2026-12-07T17:00:00+02:00",
+                "extra":{"raw_fields":{"avertizareNivelDenumire":"Galben","fenomenAvertizat":"Local, ceață ce determină vizibilitate redusă, izolat sub 50 m."}}},
+               "geometry":{"type":"Polygon","coordinates":[[[25,44],[27,44],[27,45],[25,45],[25,44]]]}},
+              {"properties":{"id":"text","status":"active","feed":"nowcasting","level":1,"phenomena":"Local, ceață ce determină vizibilitate redusă, izolat sub 50 m.","area_text":"Mun. București","expires":"2026-12-07T17:00:00+02:00"},"geometry":null}
+            ]}
+            """;
+        check("An ANM GIS nowcast names its hazard and level instead of a list of places, once across both nowcast feeds",
+            RomanianWarnings.Parse(nowcasts, bucharest, now) is
+                [{ Id: "gis", Title: "Ceață", Level: "yellow", Text: "Local, ceață ce determină vizibilitate redusă, izolat sub 50 m." }]);
+        check("An ANM nowcast's headline keeps wind ranges whole and drops lead-ins and where-clauses",
+            RomanianWarnings.Headline("Vânt cu rafale de 70...80 km/h.") == "Vânt cu rafale de 70...80 km/h"
+            && RomanianWarnings.Headline("Local şi izolat ceață.") == "Ceață"
+            && RomanianWarnings.Headline("Izolat, în zona de munte, lapoviță ce depune polei.") == "Lapoviță"
+            && RomanianWarnings.Headline("În intervalul menționat se vor semnala: averse torențiale, grindină.") == "Averse torențiale");
         check("Warning routing selects ANM for Romania while Open-Meteo remains the forecast provider",
             WeatherSources.Owner(WeatherDomain.Warning, bucharest, new(), WeatherSettings.AutoSource)?.Info.Id == "anm"
             && WeatherSources.Owner(WeatherDomain.Hourly, bucharest, new(), WeatherSettings.AutoSource)?.Info.Id == "openmeteo"

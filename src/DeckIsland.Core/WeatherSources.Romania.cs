@@ -50,20 +50,47 @@ internal sealed class RomanianWarnings : IWeatherSource
                         && Regex.IsMatch(area, @"(?<![\p{L}\p{N}-])Bucure[șşs]ti(?![\p{L}\p{N}-])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
                 if (!applies || !known.Add(id)) continue;
 
-                string? phenomenon = Json.Text(props, "phenomena");
-                string title = string.IsNullOrWhiteSpace(phenomenon) || phenomenon == "conform textului"
-                    ? Json.Text(props, "type_name") ?? Loc.T("气象预警", "Weather warning") : phenomenon;
-                string message = Json.Text(props, "message_text") ?? WebUtility.HtmlDecode(Regex.Replace(area, "<[^>]*>", " "));
+                // The GIS nowcasts leave phenomena and level empty; the bulletin's own fields still hold them.
+                var raw = Json.Get(props, "extra") is { ValueKind: JsonValueKind.Object } extra
+                    && Json.Get(extra, "raw_fields") is { ValueKind: JsonValueKind.Object } fields ? fields : props;
+                string? phenomenon = new[] { Json.Text(props, "phenomena"), Json.Text(raw, "fenomenAvertizat") }
+                    .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text) && text != "conform textului")?.Trim();
+                bool nowcast = Json.Text(props, "feed") is "nowcasting" or "nowcasting_gis";
+                string title = phenomenon is null ? Json.Text(props, "type_name") ?? Loc.T("气象预警", "Weather warning")
+                    : nowcast ? Headline(phenomenon) : phenomenon;
+                // A nowcast's message is only a list of places, often without the city its polygon covers.
+                string message = nowcast && phenomenon is not null ? phenomenon
+                    : Json.Text(props, "message_text") ?? WebUtility.HtmlDecode(Regex.Replace(area, "<[^>]*>", " "));
+                string level = Level(props, raw);
+                // The same nowcast can come from both the text and the GIS feed, under different IDs.
+                if (nowcast && phenomenon is not null && !known.Add($"{phenomenon}|{level}|{expires:O}")) continue;
                 warnings.Add(new WarningItem
                 {
                     Id = id, Title = title, Type = title, Text = message.Trim(), Sender = "Administrația Națională de Meteorologie (ANM)",
-                    Level = Json.Integer(props, "level") switch { 1 => "yellow", 2 => "orange", 3 => "red", _ => "" },
+                    Level = level,
                     IssuedAt = Date(props, "issued") ?? Date(props, "onset"), ExpireTime = expires
                 });
             }
             return warnings;
         }
         catch (JsonException) { return null; }
+    }
+
+    private static string Level(JsonElement props, JsonElement raw) => Json.Integer(props, "level") switch
+    {
+        1 => "yellow", 2 => "orange", 3 => "red",
+        _ => Json.Text(raw, "avertizareNivelDenumire")?.Trim().ToLowerInvariant() switch
+        {
+            "galben" => "yellow", "portocaliu" => "orange", "rosu" or "roșu" or "roşu" => "red", _ => ""
+        }
+    };
+
+    // "Local, ceață ce determină vizibilitate redusă…" → "Ceață": the hazard alone; the whole sentence is the warning's text.
+    internal static string Headline(string phenomenon)
+    {
+        string hazard = Regex.Replace(phenomenon, @"^(?:.*?\bse vor semnala\b[\s:,]*)?(?:(?:(?:local|izolat|temporar)\b|în\s[^,]*,)[\s,]*(?:[șş]i\s+)?)*", "", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        hazard = Regex.Split(hazard, @"\s+(?:ce|care)\s|[,;]|\.(?![.\d])")[0].Trim();
+        return hazard.Length == 0 ? phenomenon : char.ToUpperInvariant(hazard[0]) + hazard[1..];
     }
 
     private static bool IsBucharest(City city) => City.SplitLevels(city.Name).Any(name =>
