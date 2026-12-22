@@ -26,6 +26,33 @@ static class WeatherPageTests
 
     private static void RomanianAlerts(Action<string, bool> check)
     {
+        string language = Loc.Language;
+        try { Loc.Use(Loc.Chinese); RomanianFeed(check); Loc.Use(Loc.English); RomanianEnglish(check); }
+        finally { Loc.Use(language); }
+    }
+
+    private static void RomanianEnglish(Action<string, bool> check)
+    {
+        const string feed = """
+            {"type":"FeatureCollection","features":[
+              {"properties":{"id":"gis","status":"active","feed":"nowcasting_gis","level":0,"message_text":"Județul Ialomiţa: Urziceni;","onset":"2026-12-22T23:00:00+02:00","first_seen":"2026-12-22T22:54:00+02:00","expires":"2026-12-23T05:00:00+02:00",
+                "extra":{"raw_fields":{"avertizareNivelDenumire":"Galben","fenomenAvertizat":"Ceață ce determină vizibilitate redusă, local sub 200 m și izolat sub 50 m."}}},
+               "geometry":{"type":"Polygon","coordinates":[[[25,44],[27,44],[27,45],[25,45],[25,44]]]}},
+              {"properties":{"id":"text","status":"active","feed":"nowcasting","level":1,"phenomena":"Ceață ce determină vizibilitate redusă, local sub 200 m și izolat sub 50 m.","area_text":"Mun. București ;<br>Județul Prahova: Mizil;","expires":"2026-12-23T05:00:00+02:00"},"geometry":null}
+            ]}
+            """;
+        var now = new DateTimeOffset(2026, 12, 22, 23, 30, 0, TimeSpan.FromHours(2));
+        var found = RomanianWarnings.Parse(feed, new City("Gruiu · Ilfov", 44.74, 26.18), now);
+        check("An ANM nowcast reads in English, names its level, times and every county",
+            found is [{ } fog]
+            && WeatherText.WarningName(fog) == "Warning: Fog"
+            && fog.Text == "Fog. Visibility locally below 200 m, in isolated spots below 50 m."
+            && string.Join("|", WeatherText.WarningFacts(fog, now.Offset))
+                == "Yellow warning|From: Dec 22, 11:00 PM|Until: Dec 23, 5:00 AM|Issued: Dec 22, 10:54 PM|Counties: Ialomița, București, Prahova");
+    }
+
+    private static void RomanianFeed(Action<string, bool> check)
+    {
         var bucharest = new City("București · România", 44.43, 26.10) { CountryCode = "RO" };
         var cluj = new City("Cluj-Napoca · România", 46.77, 23.59);
         var now = new DateTimeOffset(2026, 12, 7, 14, 20, 0, TimeSpan.FromHours(2));

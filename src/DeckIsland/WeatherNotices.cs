@@ -82,7 +82,7 @@ internal static class WeatherNotices
             {
                 Origin = NoticeOrigin.Internal, AppKey = AppKey, AppName = Loc.T("天气", "Weather"), IconRef = "glyph:warning",
                 InstanceKey = key, EventId = key,
-                Title = WeatherText.WarningName(warning), Body = warning.Text, Context = city.Brief,
+                Title = WeatherText.WarningName(warning), Body = string.Join("\n", WeatherText.WarningFacts(warning, TimeSpan.FromHours(Geo.UtcOffsetHours(city))).Prepend(warning.Text)), Context = city.Brief,
                 Category = NoticeCategory.Warning, Level = NoticeLevel.Glow, CreatedAt = now,
                 Glow = Swatch(tone), Ink = Ink(tone)
             });

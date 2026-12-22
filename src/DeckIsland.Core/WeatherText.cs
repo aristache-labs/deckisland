@@ -213,6 +213,8 @@ public static class WeatherText
     {
         string type = (warning.Type ?? "").Trim();
         if (type.Length == 0) return (warning.Title ?? "").Trim();
+        // ANM: the level is told by the color and by WarningFacts.
+        if (Loc.IsEnglish && warning.Sender == RomanianWarnings.Sender) return "Warning: " + type;
         if (WeatherAlerted.FromNws(warning) || Kinds.Any(kind => type.EndsWith(" " + kind, StringComparison.OrdinalIgnoreCase))) return type;
         // QWeather's Chinese event names already end in "预警" for a few kinds; the color word goes before it.
         if (type.EndsWith("预警", StringComparison.Ordinal)) type = type[..^2];
@@ -220,6 +222,24 @@ public static class WeatherText
         string color = tone switch { WarningTone.Yellow => "黄色", WarningTone.Orange => "橙色", WarningTone.Red => "红色", _ => "蓝色" };
         string colorEn = tone switch { WarningTone.Yellow => "Yellow", WarningTone.Orange => "Orange", WarningTone.Red => "Red", _ => "Blue" };
         return Loc.T(type + color + "预警", colorEn + " warning: " + type);
+    }
+
+    // An ANM warning's level, validity, issue time and counties, one line each, on the place's clock; none for other sources.
+    public static List<string> WarningFacts(WarningItem warning, TimeSpan offset)
+    {
+        var lines = new List<string>();
+        if (warning.Sender != RomanianWarnings.Sender) return lines;
+        string When(DateTimeOffset time) => time.ToOffset(offset).ToString(Loc.IsEnglish ? "MMM d, h:mm tt" : "M月d日 HH:mm", CultureInfo.InvariantCulture);
+        var (chinese, english) = Tone(warning) switch
+        {
+            WarningTone.Yellow => ("黄色", "Yellow"), WarningTone.Orange => ("橙色", "Orange"), WarningTone.Red => ("红色", "Red"), _ => ("", "")
+        };
+        if (english.Length > 0) lines.Add(Loc.T($"{chinese}预警", $"{english} warning"));
+        if (warning.ValidFrom is { } from) lines.Add(Loc.T($"生效：{When(from)}", $"From: {When(from)}"));
+        if (warning.ExpireTime is { } until) lines.Add(Loc.T($"截止：{When(until)}", $"Until: {When(until)}"));
+        if (warning.IssuedAt is { } issued) lines.Add(Loc.T($"发布：{When(issued)}", $"Issued: {When(issued)}"));
+        if (warning.Areas.Length > 0) lines.Add(Loc.T($"地区：{warning.Areas}", $"Counties: {warning.Areas}"));
+        return lines;
     }
 
     // Which service each part of the data came from, for the footer's tooltip, where it names one source only: one line for each

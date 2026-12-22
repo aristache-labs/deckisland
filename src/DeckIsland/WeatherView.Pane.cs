@@ -186,7 +186,8 @@ internal sealed partial class WeatherView
         stack.Children.Add(Words(WeatherText.WarningName(warning), 15, 22, ToneColor(WeatherText.Tone(warning)), FontWeights.SemiBold));
         var line = new List<string>();
         if (!string.IsNullOrWhiteSpace(warning.Sender)) line.Add(warning.Sender.Trim());
-        if (warning.IssuedAt is { } issued)
+        var facts = WeatherText.WarningFacts(warning, now.Offset);
+        if (facts.Count == 0 && warning.IssuedAt is { } issued)
         {
             var local = issued.ToOffset(now.Offset).DateTime;
             string day = local.Date == now.Date ? Loc.T("今天", "today") : local.Date == now.Date.AddDays(-1) ? Loc.T("昨天", "yesterday") : local.ToString(Loc.IsEnglish ? "MMM d" : "M月d日", CultureInfo.InvariantCulture);
@@ -198,6 +199,8 @@ internal sealed partial class WeatherView
             meta.Margin = new Thickness(0, 2, 0, 0);
             stack.Children.Add(meta);
         }
+        foreach (var fact in facts)
+            stack.Children.Add(Words(fact, 11.5, 17, Look.Secondary, wrap: true));
         // The text and what to do, each in its paragraphs (lines broken at a width joined again).
         foreach (var paragraph in WeatherText.Paragraphs(warning.Text).Concat(WeatherText.Paragraphs(warning.Instruction)))
         {

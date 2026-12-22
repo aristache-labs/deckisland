@@ -7,6 +7,7 @@ namespace DeckIsland.Core;
 
 internal sealed class RomanianWarnings : IWeatherSource
 {
+    internal const string Sender = "Administrația Națională de Meteorologie (ANM)";
     private const string Feed = "https://opendata.geo.meteoromania.ro/data/warnings/current.geojson";
     public WeatherSourceInfo Info { get; } = new("anm", "Meteo România (ANM)", [WeatherDomain.Warning]);
     public bool CanServe(City city, WeatherSettings settings) => Covers(city);
@@ -36,6 +37,15 @@ internal sealed class RomanianWarnings : IWeatherSource
                 || Json.Get(doc.RootElement, "features") is not { ValueKind: JsonValueKind.Array } features) return null;
             var warnings = new List<WarningItem>();
             var known = new HashSet<string>(StringComparer.Ordinal);
+            // The GIS record names only some counties: the same warning's other records name the rest.
+            var counties = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            foreach (var feature in features.EnumerateArray())
+            {
+                if (Json.Get(feature, "properties") is not { ValueKind: JsonValueKind.Object } any || Json.Text(any, "status") != "active") continue;
+                if (!counties.TryGetValue(Same(any), out var names)) counties[Same(any)] = names = [];
+                foreach (var name in Counties(Json.Text(any, "area_text") + " " + Json.Text(any, "message_text")))
+                    if (!names.Contains(name)) names.Add(name);
+            }
             foreach (var feature in features.EnumerateArray())
             {
                 if (Json.Get(feature, "properties") is not { ValueKind: JsonValueKind.Object } props
@@ -64,16 +74,64 @@ internal sealed class RomanianWarnings : IWeatherSource
                 string level = Level(props, raw);
                 // The same nowcast can come from both the text and the GIS feed, under different IDs.
                 if (nowcast && phenomenon is not null && !known.Add($"{phenomenon}|{level}|{expires:O}")) continue;
+                // ANM writes Romanian only. A nowcast's sentence is retold in English; a longer bulletin keeps its own words.
+                string type = title;
+                if (Loc.IsEnglish && English(phenomenon ?? title) is { } english)
+                {
+                    type = english.Title;
+                    if (nowcast) message = english.Text;
+                }
                 warnings.Add(new WarningItem
                 {
-                    Id = id, Title = title, Type = title, Text = message.Trim(), Sender = "Administrația Națională de Meteorologie (ANM)",
+                    Id = id, Title = type, Type = type, Text = message.Trim(), Sender = Sender,
                     Level = level,
-                    IssuedAt = Date(props, "issued") ?? Date(props, "onset"), ExpireTime = expires
+                    IssuedAt = Date(props, "issued") ?? Date(props, "first_seen") ?? Date(props, "onset"), ExpireTime = expires,
+                    ValidFrom = Date(props, "onset"), Areas = string.Join(", ", counties[Same(props)])
                 });
             }
             return warnings;
         }
         catch (JsonException) { return null; }
+    }
+
+    // One warning across ANM's feeds: the same sentence until the same time.
+    private static string Same(JsonElement props)
+    {
+        var raw = Json.Get(props, "extra") is { ValueKind: JsonValueKind.Object } extra
+            && Json.Get(extra, "raw_fields") is { ValueKind: JsonValueKind.Object } fields ? fields : props;
+        string? text = Json.Text(props, "phenomena");
+        if (string.IsNullOrWhiteSpace(text)) text = Json.Text(raw, "fenomenAvertizat");
+        return string.IsNullOrWhiteSpace(text) ? Json.Text(props, "id") ?? "" : text.Trim() + "|" + Json.Text(props, "expires");
+    }
+
+    private static IEnumerable<string> Counties(string text) => Regex
+        .Matches(text, @"(?i:jude[țţt]ul(?:ui)?|mun(?:\.|icipiul))\s+(\p{Lu}\p{Ll}+(?:[ -]\p{Lu}\p{Ll}+)?)", RegexOptions.CultureInvariant)
+        .Select(match => match.Groups[1].Value.Replace('ş', 'ș').Replace('ţ', 'ț'));
+
+    private static readonly (string Pattern, string Name)[] Hazards =
+    [
+        (@"\bceaț", "Fog"), (@"\bpolei", "Glaze ice"), (@"\bchiciur", "Freezing rime"), (@"\bvisco", "Blizzard"), (@"\b(ninso|ninge)", "Snow"),
+        (@"\blapovi", "Sleet"), (@"\bgrindin", "Hail"), (@"\bvijeli", "Squalls"), (@"\b(vânt|rafale)", "Strong wind"),
+        (@"\bdescărcări electrice", "Thunderstorms"), (@"\b(averse|torențial)", "Heavy showers"), (@"\bploi", "Rain"),
+        (@"\binundații", "Flooding"), (@"\b(canicul|caniculă)", "Heat wave"), (@"\bger(ul)?\b", "Severe frost"), (@"\bbrum", "Frost")
+    ];
+
+    // The hazards a Romanian sentence names, in its order, with its visibility, wind and rainfall figures; null when it names none known.
+    internal static (string Title, string Text)? English(string sentence)
+    {
+        string text = sentence.ToLowerInvariant().Replace('ş', 'ș').Replace('ţ', 'ț');
+        var found = Hazards.Select(hazard => (hazard.Name, Match: Regex.Match(text, hazard.Pattern)))
+            .Where(hazard => hazard.Match.Success).OrderBy(hazard => hazard.Match.Index).Select(hazard => hazard.Name).ToList();
+        if (found.Count == 0) return null;
+        var lines = new List<string> { string.Join(", ", found.Select((name, i) => i == 0 ? name : name.ToLowerInvariant())) + "." };
+        var visibility = Regex.Matches(text, @"(?:(local|izolat)\s+)?sub\s+(\d+)\s*m\b")
+            .Select(m => (m.Groups[1].Value switch { "local" => "locally ", "izolat" => "in isolated spots ", _ => "" }) + $"below {m.Groups[2].Value} m").ToList();
+        if (visibility.Count > 0) lines.Add("Visibility " + string.Join(", ", visibility) + ".");
+        var wind = Regex.Matches(text, @"(\d+(?:\.\.\.\d+)?)\s*km/h").Select(m => m.Groups[1].Value.Replace("...", "–") + " km/h").ToList();
+        if (wind.Count > 0) lines.Add("Wind up to " + string.Join(", ", wind) + ".");
+        var rain = Regex.Matches(text, @"(\d+(?:\.\.\.\d+)?)\s*l/mp").Select(m => m.Groups[1].Value.Replace("...", "–") + " l/m²").ToList();
+        if (rain.Count > 0) lines.Add("Rainfall " + string.Join(", ", rain) + ".");
+        return (found[0], string.Join(" ", lines));
     }
 
     private static string Level(JsonElement props, JsonElement raw) => Json.Integer(props, "level") switch
