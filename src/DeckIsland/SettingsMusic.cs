@@ -245,9 +245,9 @@ public sealed partial class SettingsWindow
         // Two pixels less than the tile, for its border.
         row.RowDefinitions.Add(new RowDefinition { Height = new GridLength(PartRowHeight - 2) }); row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Grid.SetRow(options, 1); if (padding is null) Grid.SetColumn(options, 1); Grid.SetColumnSpan(options, padding is null ? 2 : 3);
-        // The handle, the switch and the arrow take their own clicks; a click anywhere else on the title line opens or closes the
+        // The handle, the switch and the arrow take their own clicks, an arrow that is off none; a click anywhere else on the title line opens or closes the
         // options, as the size rows do.
-        row.MouseLeftButtonDown += (_, e) => { if (e.GetPosition(row).Y >= PartRowHeight) return; Show(!_openParts.Contains(part)); e.Handled = true; };
+        row.MouseLeftButtonDown += (_, e) => { if (e.GetPosition(row).Y >= PartRowHeight || e.GetPosition((UIElement)toggle.Parent).X >= 0) return; Show(!_openParts.Contains(part)); e.Handled = true; };
         item = PartTile(row, part, title, heading, toggle, style, rows);
         row.Children.Add(options);
         _partOptions.Add((item, options, arrow));

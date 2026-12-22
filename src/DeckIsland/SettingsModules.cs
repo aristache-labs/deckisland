@@ -252,7 +252,7 @@ public sealed partial class SettingsWindow
         AddModuleMetricRefresh(_ => SetMetricText(count, Count()));
         if (_moduleActionMessage is not null) { var note = TextLine(_moduleActionMessage, 11.5, TextSecondary); note.Margin = new Thickness(0, 0, 0, 12); installed.Children.Add(note); }
         var search = new TextBox { Style = (Style)FindResource("SettingsField"), Text = _moduleSearch, Width = 260, Height = 34, Padding = new Thickness(10, 3, 10, 3) };
-        AutomationProperties.SetName(search, Loc.T("搜索模组", "Search modules"));
+        AutomationProperties.SetName(search, Loc.T("搜索插件", "Search modules"));
         var list = new StackPanel { Margin = new Thickness(0, 0, 0, TileGap - ListGap) }; installed.Children.Add(list);
         if (!S.Modules.Enabled)
         {
@@ -269,7 +269,7 @@ public sealed partial class SettingsWindow
         }
         var cards = modules.Select(module => (module, card: ModuleEntryCard(module, false))).ToArray();
         foreach (var (_, card) in cards) list.Children.Add(card);
-        CardRows(installed, [Row(Loc.T("搜索模组", "Search modules"), search)]);
+        CardRows(installed, [Row(Loc.T("搜索插件", "Search modules"), search)]);
         void Filter()
         {
             _moduleSearch = search.Text.Trim();

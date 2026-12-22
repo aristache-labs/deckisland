@@ -66,6 +66,7 @@ public partial class SettingsWindow
     // The line under the title of the card built last, for a page that changes it while it is open.
     private TextBlock? _cardAbout;
 
+    private const double HeaderTitleMin = 200;
     // The card's frame, added where sections go (Outer), and its body, empty, for what goes under the header.
     private StackPanel CardFrame(string title, string description, FrameworkElement? action, Func<string>? help, bool body)
     {
@@ -89,6 +90,18 @@ public partial class SettingsWindow
                 text.VerticalAlignment = VerticalAlignment.Center;
             }
             header.Children.Add(text);
+            // In a card too narrow for both, the buttons go under the title instead of cutting it short.
+            if (action is not null)
+                header.SizeChanged += (_, e) =>
+                {
+                    // Without its own margin, which this changes: counting it would move the buttons back and forth.
+                    double buttons = action.DesiredSize.Width - action.Margin.Left;
+                    bool under = e.NewSize.Width - 76 - buttons < HeaderTitleMin;
+                    if (under == (DockPanel.GetDock(action) == Dock.Bottom)) return;
+                    DockPanel.SetDock(action, under ? Dock.Bottom : Dock.Right);
+                    action.Margin = under ? new Thickness(0, 14, 0, 0) : new Thickness(16, 0, 0, 0);
+                    action.HorizontalAlignment = HorizontalAlignment.Right;
+                };
             frame.Children.Add(header);
             if (!empty && !_referenceLayout) frame.Children.Add(new Border { Height = 1, Background = UI.Brush(Divider), Margin = new Thickness(0, 0, 0, 16) });
         }

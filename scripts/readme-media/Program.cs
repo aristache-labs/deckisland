@@ -330,16 +330,10 @@ internal sealed partial class Renderer(App app, string output, string language, 
                 SettingsSources(folder);
                 bool number = int.TryParse(parts[1], out int page);
                 if (!number) await UseBundledModules();
-                _settings.AgentHarnessesFound = [.. DeckIsland.Core.Agents.AgentHarnesses.All.Take(8).Select(h => h.Id)]; /*TMP*/
-                _settings.NoticeApps = [new() { Key = "windows:BitLocker", Name = "BitLocker Drive Encryption Notification", Enabled = false }, new() { Key = "windows:Claude", Name = "Claude", Styles = page == 34 && parts.Contains("open") ? new() : null }, new() { Key = "cli:backup", Name = "backup" }];
                 await SettingsPage(scene.Replace(':', '_').Replace('/', '_'), number ? page : -1, height: 3200, width: parts.Contains("narrow") ? 840 : 1440,
                     theme: parts.Contains("light") ? SettingsTheme.Light : SettingsTheme.Dark,
-                    prepare: window =>
+                    prepare: number ? null : window =>
                     {
-                        int turn = 0; void Put(string f, object v) => typeof(SettingsWindow).GetField(f, BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(window, v);
-                        Put("AgentBrimPresent", (Func<bool>)(() => true)); Put("AgentHookState", (Func<DeckIsland.Core.Agents.AgentHarness, DeckIsland.Core.Agents.HookState>)(_ => (DeckIsland.Core.Agents.HookState)(turn++ % 4 is var t && t == 3 ? 0 : t == 0 ? 2 : t)));
-                        if (parts.Contains("open")) ((HashSet<string>)typeof(SettingsWindow).GetField("_noticeAppsOpen", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(window)!).Add("windows:Claude");
-                        if (number) return;
                         if (parts[1].StartsWith("plugin/", StringComparison.Ordinal)) window.ShowPage((int)Program.Call(window, "ModuleDetailPage", [typeof(string)], parts[1][7..])!);
                         else Program.Call(window, "ShowModuleSettings", [typeof(string)], parts[1]);
                     });

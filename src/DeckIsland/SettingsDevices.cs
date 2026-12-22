@@ -75,22 +75,43 @@ public partial class SettingsWindow
             Row(Loc.T("告警阈值", "Critical threshold"), low, help: () => Loc.T("电量不高于此值时显示为低电量，使用告警颜色。", "At or under this level a battery shows as low, in its critical color.")));
 
         SectionTitle(Loc.T("设备", "Devices"), description: Loc.T("每台设备的颜色，以及在哪里显示。", "Each device's colors, and where it shows."));
-        var headings = DeviceColumns(); headings.Height = 34; headings.Margin = new Thickness(11, 0, 11, 0);
-        AddHeadings(headings, new[]
+        var head = new Border();
+        void FillHead()
         {
-            (Loc.T("名称", "Name"), 0, ""), (Loc.T("主题", "Theme"), 4, Loc.T("电量正常时圆环的颜色。", "The ring's color while the battery is normal.")),
-            (Loc.T("充电", "Charging"), 5, Loc.T("充电时圆环的颜色。", "The ring's color while charging.")),
-            (Loc.T("预警", "Warning"), 6, Loc.T("电量不高于预警阈值时的颜色。", "The color at or under the warning threshold.")),
-            (Loc.T("告警", "Critical"), 7, Loc.T("电量不高于告警阈值时的颜色。", "The color at or under the critical threshold.")),
-            (Loc.T("收起时", "Collapsed"), 8, ""), (Loc.T("展开页", "Page"), 9, ""),
-            (Loc.T("读取", "Read"), 10, Loc.T("关闭后不再向该设备发送任何请求。读取时设备出现异常会自动关闭。", "Turned off, nothing is sent to the device. It turns off by itself if the device misbehaves while read."))
-        });
+            var headings = DeviceColumns(); headings.Height = 34; headings.Margin = new Thickness(11, 0, 11, 0);
+            var columns = new[]
+            {
+                (Loc.T("名称", "Name"), 0, ""), (Loc.T("主题", "Theme"), 4, Loc.T("电量正常时圆环的颜色。", "The ring's color while the battery is normal.")),
+                (Loc.T("充电", "Charging"), 5, Loc.T("充电时圆环的颜色。", "The ring's color while charging.")),
+                (Loc.T("预警", "Warning"), 6, Loc.T("电量不高于预警阈值时的颜色。", "The color at or under the warning threshold.")),
+                (Loc.T("告警", "Critical"), 7, Loc.T("电量不高于告警阈值时的颜色。", "The color at or under the critical threshold.")),
+                (Loc.T("收起时", "Collapsed"), 8, ""), (Loc.T("展开页", "Page"), 9, ""),
+                (Loc.T("读取", "Read"), 10, Loc.T("关闭后不再向该设备发送任何请求。读取时设备出现异常会自动关闭。", "Turned off, nothing is sent to the device. It turns off by itself if the device misbehaves while read."))
+            };
+            AddHeadings(headings, columns.Where(column => !_devicesNarrow || column.Item2 > 0).Select(column => _devicesNarrow ? (column.Item1, column.Item2, "") : column));
+            // Too narrow for the help marks: the explanation shows over the heading itself.
+            if (_devicesNarrow)
+                foreach (var (heading, help) in headings.Children.OfType<FrameworkElement>().Zip(columns.Where(column => column.Item2 > 0).Select(column => column.Item3)))
+                    if (help.Length > 0) { heading.ToolTip = help; AutomationProperties.SetHelpText(heading, help); }
+            head.Child = headings;
+        }
         _deviceRows = new StackPanel();
-        Target.Children.Add(headings); Target.Children.Add(_deviceRows);
+        Target.Children.Add(head); Target.Children.Add(_deviceRows);
         _deviceRowsKey = "";
-        FillDeviceRows(_deviceRows);
+        FillHead(); FillDeviceRows(_deviceRows);
+        var list = _deviceRows;
+        head.SizeChanged += (_, e) =>
+        {
+            bool narrow = e.NewSize.Width < (Loc.IsEnglish ? 790 : 700);
+            if (narrow == _devicesNarrow) return;
+            _devicesNarrow = narrow; _deviceRowsKey = "";
+            FillHead(); FillDeviceRows(list);
+        };
     }
     private StackPanel? _deviceRows;
+    // In a narrow window a device takes two lines: its name, then its colors and switches.
+    private bool _devicesNarrow;
+    private double DeviceHeight => _devicesNarrow ? 98 : DeviceRowHeight;
     private Border? _devicePreview;
     private bool _devicesClosing;
     private void RefreshDeviceRows()
@@ -104,12 +125,12 @@ public partial class SettingsWindow
     private string _deviceRowsKey = "";
     private readonly Dictionary<string, (TextBlock Detail, DeviceRing Ring)> _deviceDetails = [];
 
-    private static Grid DeviceColumns()
+    private Grid DeviceColumns()
     {
         var grid = new Grid { Background = Brushes.Transparent };
         // The handle, the ring, the name and the line under it, the forget button, the four colors, the three switches.
-        var swatch = new GridLength(Loc.IsEnglish ? 84 : 60);
-        foreach (var width in new[] { new GridLength(28), new GridLength(44), new GridLength(1, GridUnitType.Star), GridLength.Auto, swatch, swatch, swatch, swatch, new GridLength(68), new GridLength(64), new GridLength(52) })
+        var swatch = new GridLength(_devicesNarrow ? 67 : Loc.IsEnglish ? 84 : 60);
+        foreach (var width in new[] { new GridLength(28), new GridLength(_devicesNarrow ? 0 : 44), new GridLength(1, GridUnitType.Star), GridLength.Auto, swatch, swatch, swatch, swatch, new GridLength(68), new GridLength(64), new GridLength(52) })
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         return grid;
     }
@@ -268,12 +289,21 @@ public partial class SettingsWindow
         }
 
         if (device is not null) _deviceDetails[choice.Key] = (detail, ring);
-        AttachDrag(handle, name, () => rows, DeviceRowHeight + ListGap, list =>
+        AttachDrag(handle, name, () => rows, DeviceHeight + ListGap, list =>
         {
             var order = list.Children.OfType<Border>().Where(b => b.Tag is string).Select(b => (string)b.Tag).ToList();
             EditDevices(_ => { }, order);
         });
-        return ListTile(row, DeviceRowHeight, choice.Key);
+        if (_devicesNarrow)
+        {
+            row.RowDefinitions.Add(new RowDefinition { Height = new GridLength(DeviceRowHeight - 2) }); row.RowDefinitions.Add(new RowDefinition());
+            foreach (UIElement part in row.Children) if (Grid.GetColumn(part) >= 4) Grid.SetRow(part, 1);
+            Grid.SetColumnSpan(ring, 4);
+            Grid.SetColumn(labels, 1); Grid.SetColumnSpan(labels, device is null ? 7 : 10); labels.Margin = new Thickness(44, 0, 8, 0);
+            if (row.Children.OfType<Button>().FirstOrDefault(button => Grid.GetColumn(button) == 3) is { } forgetting)
+            { Grid.SetColumn(forgetting, 8); Grid.SetColumnSpan(forgetting, 3); forgetting.HorizontalAlignment = HorizontalAlignment.Right; }
+        }
+        return ListTile(row, DeviceHeight, choice.Key);
     }
 
     // Saves a change to the list: every device read now and every one remembered, in the list's order (or the one given), changed

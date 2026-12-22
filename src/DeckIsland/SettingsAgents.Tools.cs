@@ -25,6 +25,7 @@ public sealed partial class SettingsWindow
     // The table's columns: icon, name, approvals, questions, status, switch. The two answers' columns are 134 DIP wide while
     // the name keeps 150; in a narrower window they give up to 22 DIP each first. Every row's grid takes the widths the table's
     // width gives (FitAgentColumns), so the columns stay the same from row to row.
+    // Where even that leaves no room for the name, it takes a line of its own over the answers and the status.
     private const double AgentAnswerWidth = 134, AgentNameWidth = 150, AgentIconWidth = 46, AgentSwitchWidth = 56;
     private static double AgentStatusWidth => Loc.IsEnglish ? 164 : 138;
     private readonly List<Grid> _agentGrids = [];
@@ -48,6 +49,22 @@ public sealed partial class SettingsWindow
         foreach (var grid in _agentGrids)
             for (int i = 2; i <= 3; i++)
                 if (Math.Abs(grid.ColumnDefinitions[i].Width.Value - answers) > .01) grid.ColumnDefinitions[i].Width = new GridLength(answers);
+        bool narrow = width - 22 - AgentIconWidth - AgentStatusWidth - AgentSwitchWidth - 2 * answers < 110;
+        // The first grid is the headings, which stay on one line.
+        foreach (var grid in _agentGrids.Skip(1))
+        {
+            if (narrow == grid.RowDefinitions.Count > 0) continue;
+            grid.RowDefinitions.Clear();
+            if (narrow) { grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto, MinHeight = grid.MinHeight }); grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); }
+            foreach (FrameworkElement part in grid.Children)
+            {
+                int column = Grid.GetColumn(part);
+                if (column == 1) Grid.SetColumnSpan(part, narrow ? 4 : 1);
+                if (column is < 2 or > 4) continue;
+                Grid.SetRow(part, narrow ? 1 : 0);
+                part.Margin = new Thickness(part.Margin.Left, part.Margin.Top, part.Margin.Right, narrow ? 8 : 0);
+            }
+        }
     }
 
     private static T At<T>(T element, int column) where T : UIElement { Grid.SetColumn(element, column); return element; }
@@ -159,6 +176,8 @@ public sealed partial class SettingsWindow
         var layer = new Canvas { Height = 0, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 50, 0, 0) };
         Canvas.SetRight(card, 10); Canvas.SetTop(card, 0);
         layer.Children.Add(card);
+        // Under the status, wherever the row's height puts it.
+        row.SizeChanged += (_, e) => layer.Margin = new Thickness(0, e.NewSize.Height - 6, 0, 0);
         host.Children.Add(layer);
         var statusButton = status?.Tag as Button;
         void Raise(bool open)
