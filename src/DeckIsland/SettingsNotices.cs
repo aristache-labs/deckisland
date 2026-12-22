@@ -76,7 +76,7 @@ public sealed partial class SettingsWindow
     // not need.
     private void NoticeStripSection()
     {
-        SectionTitle(Loc.T("收起外观", "Collapsed view"));
+        SectionTitle(Loc.T("收起外观", "Collapsed view"), description: Loc.T("收到通知时收起的灵动岛显示什么。", "What the collapsed island shows while notices arrive."));
         Group(Toggle(Loc.T("显示应用图标", "Show app icons"), S.NoticeStripIcons, value => Change(s => s.NoticeStripIcons = value),
                 help: Loc.T("在未读数量前显示应用图标，最多 5 个。关闭后显示铃铛。", "Shows up to 5 app icons before the unread count. Off, a bell shows.")),
             Toggle(Loc.T("显示 Agent 会话", "Show agent sessions"), S.NoticeStripAgents, value => { Change(s => s.NoticeStripAgents = value); ShowPage(NoticesSettingsPage); },
@@ -107,14 +107,18 @@ public sealed partial class SettingsWindow
         else
             rows.Add(InlineSlider(Loc.T("最长停留", "Stays at most"), S.NoticeStaySeconds, DeckSettings.MinNoticeStay, DeckSettings.MaxNoticeStay, 10, Loc.T(" 秒", " s"),
                 value => Change(s => s.NoticeStaySeconds = (int)Math.Round(value))));
-        rows.Add(Row(Loc.T("提示音", "Sound"), SoundCombo(level, style, edit, Loc.T("提示音", "Sound") + " " + name + " " + LevelTitle(level))));
+        string sound = Loc.T("提示音", "Sound") + " " + name + " " + LevelTitle(level);
+        var combo = SoundCombo(level, style, edit, sound, out var chosen);
+        var play = IconButton(PlayIcon, Loc.T("播放：", "Play: ") + sound, () => _app.Notices.Sounds.Once(chosen()));
+        play.Margin = new Thickness(8, 0, 0, 0);
+        rows.Add(Row(Loc.T("提示音", "Sound"), new StackPanel { Orientation = Orientation.Horizontal, Children = { combo, play } }));
         return rows;
     }
 
     // The sound of level 2 (played once) or level 3 (a loop): none, a built-in sound of the level's kind, a file in the sounds
-    // folder, or a file to import into it. Choosing one plays it once. The list is read again when it opens, so that a file imported
+    // folder, or a file to import into it. Choosing one plays it once. current: the sound chosen now. The list is read again when it opens, so that a file imported
     // in another row or added to the folder meanwhile shows without rebuilding the page.
-    private ComboBox SoundCombo(NoticeLevel level, NoticeStyle style, Action<Action<NoticeStyle>> edit, string label, double width = 200)
+    private ComboBox SoundCombo(NoticeLevel level, NoticeStyle style, Action<Action<NoticeStyle>> edit, string label, out Func<string> current, double width = 200)
     {
         var center = _app.Notices;
         var kind = NoticeSounds.KindOf(level) ?? NoticeSoundKind.Short;
@@ -122,6 +126,7 @@ public sealed partial class SettingsWindow
         var choices = new List<(string Sound, string Label)>();
         var combo = new ComboBox { Width = width, Style = (Style)FindResource("SettingsCombo") };
         AutomationProperties.SetName(combo, label);
+        current = () => chosen;
         bool filling = false;
         int Shown() => Math.Max(0, choices.FindIndex(choice => string.Equals(choice.Sound, chosen, StringComparison.OrdinalIgnoreCase)));
         void Show() { filling = true; combo.SelectedIndex = Shown(); filling = false; }
@@ -209,7 +214,8 @@ public sealed partial class SettingsWindow
     {
         SectionTitle(Loc.T("提示音", "Sounds"), ActionButton(Loc.T("打开文件夹", "Open folder"), () => OpenFolder(center.SoundFolder)),
             () => Loc.T("闪动的提示音播放一次，常驻的提示音循环播放到提示消失。导入的文件按分组保存在这个文件夹的 flash、stay 中，删除文件即可移除。",
-                "Flash's sound plays once; Stay's loops until the notice goes. Imported files are kept in this folder, in flash and stay by group; delete a file there to remove it."));
+                "Flash's sound plays once; Stay's loops until the notice goes. Imported files are kept in this folder, in flash and stay by group; delete a file there to remove it."),
+            description: Loc.T("提示音的音量。", "How loud notice sounds play."));
         // The volume is heard once the slider rests: the sound of level 2, or the default while that level has none.
         void Try()
         {
@@ -305,7 +311,7 @@ public sealed partial class SettingsWindow
     // When notices keep quiet: Windows' focus and presentation states, and DeckIsland's own pause.
     private void NoticeQuietSection(NoticeCenter center)
     {
-        SectionTitle(Loc.T("免打扰", "Quiet times"));
+        SectionTitle(Loc.T("免打扰", "Quiet times"), description: Loc.T("什么时候不提示通知。", "When notices stay silent."));
         static string PauseLabel(NoticeCenter center) => center.Paused ? Loc.T("恢复", "Resume") : Loc.T("暂停 1 小时", "Pause for 1 hour");
         var pause = ActionButton(PauseLabel(center), () => { center.Pause(center.Paused ? null : TimeSpan.FromHours(1)); ShowPage(NoticesSettingsPage); });
         // A pause that runs out while the page is open turns the button back as the status line changes.
@@ -336,7 +342,8 @@ public sealed partial class SettingsWindow
     {
         var clear = ActionButton(Loc.T($"清空（{center.Hub.Notices.Count} 条）", $"Clear ({center.Hub.Notices.Count})"), () => { center.Clear(); ShowPage(NoticesSettingsPage); });
         AutomationProperties.SetName(clear, Loc.T("清空通知历史", "Clear notice history"));
-        SectionTitle(Loc.T("通知历史", "Notice history"), clear, () => Loc.T("最多保留 500 条。", "At most 500 are kept."));
+        SectionTitle(Loc.T("通知历史", "Notice history"), clear, () => Loc.T("最多保留 500 条。", "At most 500 are kept."),
+            description: Loc.T("过去的通知保留多久。", "How long past notices are kept."));
         int[] hours = [1, 24, 72, 168, 720];
         var labels = new List<string> { Loc.T("退出时清空", "Until exit") };
         labels.AddRange(hours.Select(h => h < 24 ? Loc.T($"{h} 小时", $"{h} h") : Loc.T($"{h / 24} 天", Loc.Count(h / 24, "day", "days"))));

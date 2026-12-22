@@ -20,7 +20,7 @@ namespace DeckIsland;
 // in place of its own card (the changed values written into its file).
 public sealed partial class SettingsWindow
 {
-    private bool _themeAdvancedOpen, _themeReadabilityOpen, _themeRebuildQueued;
+    private bool _themeAdvancedOpen = true, _themeReadabilityOpen, _themeRebuildQueued;
 
     // Every token, in groups as the panel uses them.
     private static (string Chinese, string English, string[] Keys)[] TokenGroups =>
@@ -51,8 +51,8 @@ public sealed partial class SettingsWindow
             undoAll = ActionButton(Loc.T("撤销全部修改", "Undo all changes"), () => { PanelTheme.Discard(theme.Id); RebuildThemePage(); });
             undoAll.Style = (Style)FindResource("SettingsLink");
         }
-        SectionTitle(Loc.T("颜色", "Colors"), undoAll, () => Loc.T("修改只在保存后生效：保存前，面板和主题卡片都保持原样，下方“自定义”中会出现保存卡片。修改背景、前景或强调色时，与它相关的颜色会按它重新生成，可在“高级设置”中逐项调整。",
-            "Changes take effect only once saved: until then the panel and the theme cards stay as they are, and save cards appear under Custom below. Changing the background, foreground or accent makes the colors that follow from it again; adjust them one by one under Advanced."));
+        SectionTitle(Loc.T("颜色", "Colors"), undoAll, () => Loc.T("修改只在保存后生效：保存前，面板和主题卡片都保持原样，“自定义”中会出现保存按钮。修改背景、前景或强调色时，与它相关的颜色会按它重新生成，可在“高级设置”中逐项调整。",
+            "Changes take effect only once saved: until then the panel and the theme cards stay as they are, and a save button appears under Custom. Changing the background, foreground or accent makes the colors that follow from it again; adjust them one by one under Advanced."), description: Loc.T("其他颜色都由这三个颜色生成。", "The three colors everything else follows from."));
         Group(
             ColorRow(theme, palette, draft, PanelThemes.BackgroundKey, Loc.T("背景", "Background"), Loc.T("刘海、胶囊与展开面板的底色", "The surface of the notch, capsule and panel"), seed: true),
             ColorRow(theme, palette, draft, PanelThemes.ForegroundKey, Loc.T("前景", "Foreground"), Loc.T("主要文字；次要文字、分隔线与控件底色由它生成", "Primary text; secondary text, dividers and fills follow from it"), seed: true),
@@ -67,13 +67,13 @@ public sealed partial class SettingsWindow
 
         foreach (var (chinese, english, keys) in TokenGroups)
         {
-            SectionTitle(Loc.T(chinese, english));
+            SectionTitle(Loc.T(chinese, english), description: Loc.T("高级", "Advanced"));
             Group([.. keys.Select(key => PanelThemes.Tokens.First(token => token.Key == key)).Select(token => ColorRow(theme, palette, draft, token.Key, Loc.T(token.Chinese, token.English), TokenNote(token)))]);
         }
         SectionTitle(Loc.T("应用默认颜色", "Default app colors"), help: () => Loc.T("在“配额与统计”中没有单独选择颜色的应用列使用这些颜色。",
-            "Application columns without a color chosen under Quotas and usage use these colors."));
+            "Application columns without a color chosen under Quotas and usage use these colors."), description: Loc.T("高级", "Advanced"));
         Group([.. PanelThemes.AppKeys.Select(key => ColorRow(theme, palette, draft, key, AppColorName(key), "apps." + key, app: true))]);
-        SectionTitle(Loc.T("效果", "Effects"));
+        SectionTitle(Loc.T("效果", "Effects"), description: Loc.T("高级", "Advanced"));
         string Percent(double value) => (value * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
         string Units(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
         Group(

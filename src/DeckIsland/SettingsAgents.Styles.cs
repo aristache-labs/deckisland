@@ -26,9 +26,7 @@ public sealed partial class SettingsWindow
 
     private static readonly AgentMoment[] AgentMoments = [AgentMoment.Start, AgentMoment.Done, AgentMoment.Approval, AgentMoment.Question];
 
-    // The moments' names take a column of their own, the words after them lining up; the "发送示例" button takes the last one.
-    private static double MomentNameWidth => Loc.IsEnglish ? 120 : 88;
-    private const double MomentGap = 14, MomentSampleWidth = 28, LookSliderWidth = 220;
+    private const double LookSliderWidth = 180;
     // The effect's segments, as wide as on the notices' "General" page, where "Glow + liquid" needs a little more to stay on one line.
     private static double EffectWidth => Loc.IsEnglish ? 312 : 280;
 
@@ -77,16 +75,16 @@ public sealed partial class SettingsWindow
         var style = styles.FirstOrDefault(known => known.Id == _agentStyleShown) ?? styles[0];
         _agentStyleShown = style.Id;
 
-        var add = TextAction(Loc.T("＋ 新建样式", "＋ New style"), NewStyle, 11.5);
-        add.Margin = new Thickness(0, 0, -7, 0);
+        var add = Outline(ActionButton(Loc.T("＋ 新建样式", "＋ New style"), NewStyle));
         // Each line short enough for the description's width (320), so that none breaks with a word or two left over.
         SectionTitle(Loc.T("提示样式", "Notice styles"), add, () => Loc.T(
             "每个工具使用一个样式，新开启的工具使用“默认”。\n\n仅显示文字：显示几秒图标和文字，没有效果和声音。\n闪动：播放一次效果和提示音，随后恢复原样。\n常驻：留在岛上定时闪动，直到处理或超过最长停留时间。\n\n通用样式即通知“通用”页中闪动与常驻的设置。",
-            "Each tool uses one style; a tool just turned on uses “Default”.\n\nText only: the icon and words for a few seconds, no effect or sound.\nFlash: the effect and sound play once, then it goes back.\nStay: it stays and flashes until handled or the longest stay is over.\n\nThe general style is Flash and Stay on the notices’ “General” page."));
+            "Each tool uses one style; a tool just turned on uses “Default”.\n\nText only: the icon and words for a few seconds, no effect or sound.\nFlash: the effect and sound play once, then it goes back.\nStay: it stays and flashes until handled or the longest stay is over.\n\nThe general style is Flash and Stay on the notices’ “General” page."),
+            description: Loc.T("智能体的每种事件在岛上如何显示。", "How each kind of agent event shows on the island."));
 
         // Choosing a tab moves the selection among the tabs and slides the style's rows (StyleBody) over, the old ones leaving
         // toward the side of the tab left and the new ones coming in from the other; neither the tabs nor the page are built again.
-        var body = new Grid();
+        var body = new Grid { Tag = NoDivider };
         void Refresh()
         {
             if (StyleShown() is { } now) SlideStyleBody(body, StyleBody(now, on, Refresh), 0);
@@ -105,6 +103,7 @@ public sealed partial class SettingsWindow
             });
             // The selected tab's underline lies on the hairline under the tabs, so the tabs are drawn over it.
             Panel.SetZIndex(tabs, 1);
+            tabs.Tag = NoDivider; tabs.Margin = new Thickness(0, 0, 0, 12);
             Group(tabs, body);
         }
         else Group(body);
@@ -113,8 +112,8 @@ public sealed partial class SettingsWindow
     // The style whose tab is selected, as the settings hold it now.
     private AgentStyle? StyleShown() => S.AgentStyles?.FirstOrDefault(known => known.Id == _agentStyleShown);
 
-    // The rows of a style: with styles of the user's, the tools that use it, then one row for each moment, with the dividers
-    // that Group draws between rows. refresh builds them again in place, for a tool added or taken away.
+    // The rows of a style: with styles of the user's, the tools that use it, then a tile for each moment, two to
+    // a line after the first. refresh builds them again in place, for a tool added or taken away.
     private StackPanel StyleBody(AgentStyle style, IReadOnlyList<AgentHarness> on, Action refresh)
     {
         var users = on.Where(harness => S.AgentStyleFor(harness.Id).Id == style.Id).ToList();
@@ -122,11 +121,7 @@ public sealed partial class SettingsWindow
         if ((S.AgentStyles?.Count ?? 1) > 1) rows.Add(StyleUsers(style, on, users, refresh));
         foreach (var moment in AgentMoments) rows.Add(MomentRow(style, moment, users.FirstOrDefault()));
         var panel = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
-        foreach (var row in rows)
-        {
-            if (panel.Children.Count > 0) panel.Children.Add(new Border { Height = 1, Background = UI.Brush(_palette.RowDivider) });
-            panel.Children.Add(row);
-        }
+        CardRows(panel, rows);
         return panel;
     }
 
@@ -330,7 +325,7 @@ public sealed partial class SettingsWindow
     // turned on are listed: one turned off or taken off this PC keeps its style, and is listed again once it is on.
     private FrameworkElement StyleUsers(AgentStyle style, IReadOnlyList<AgentHarness> on, IReadOnlyList<AgentHarness> users, Action refresh)
     {
-        var row = new DockPanel { Margin = new Thickness(0, 12, 0, 12) };
+        var row = new DockPanel();
         var others = on.Where(harness => !users.Contains(harness)).ToList();
         if (others.Count > 0)
         {
@@ -434,12 +429,12 @@ public sealed partial class SettingsWindow
 
     // ----- The moments -----
 
-    // One moment on one line: its name, what it is, the list of how it shows, and "发送示例" (a play mark) while it shows. A look of
-    // its own opens its form under the line. sample: the tool the example names, or none. A choice in the list builds this moment
+    // One moment: its name, what it is, the list of how it shows, and "发送示例" (a play mark) while it shows. A look of
+    // its own opens its form under them. The first moment takes a line of its own, its list at the right. sample: the tool the example names, or none. A choice in the list builds this moment
     // again in its place, not the page.
     private FrameworkElement MomentRow(AgentStyle style, AgentMoment moment, AgentHarness? sample)
     {
-        var holder = new Border();
+        var holder = new Border { Tag = moment == AgentMoment.Start ? null : HalfTile };
         holder.Child = MomentBody(holder, style, moment, sample, false);
         return holder;
     }
@@ -449,17 +444,6 @@ public sealed partial class SettingsWindow
     {
         var look = style.Of(moment);
         string name = MomentName(moment), id = style.Id;
-        var row = new Grid { MinHeight = 46 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(MomentNameWidth + MomentGap) });
-        row.ColumnDefinitions.Add(new ColumnDefinition());
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(MomentSampleWidth + MomentGap) });
-
-        var title = TextLine(name, 13, TextPrimary, FontWeights.SemiBold); title.VerticalAlignment = VerticalAlignment.Center;
-        row.Children.Add(title);
-        var about = TextLine(MomentText(moment), 12, TextSecondary);
-        about.TextWrapping = TextWrapping.Wrap; about.VerticalAlignment = VerticalAlignment.Center; about.Margin = new Thickness(0, 6, MomentGap, 6);
-        Grid.SetColumn(about, 1); row.Children.Add(about);
         ComboBox? combo = null;
         combo = ProfileCombo(name, MomentModes, MomentMode(look), mode =>
         {
@@ -468,51 +452,42 @@ public sealed partial class SettingsWindow
             if (S.AgentStyles?.FirstOrDefault(known => known.Id == id) is not { } now) return;
             // After the list has closed and handed its choice over.
             Dispatcher.BeginInvoke(() => holder.Child = MomentBody(holder, now, moment, sample, focused));
-        }, 160);
+        }, 200);
         combo.VerticalAlignment = VerticalAlignment.Center;
         if (focus) combo.Loaded += (_, _) => combo.Focus();
-        Grid.SetColumn(combo, 2); row.Children.Add(combo);
 
         var send = SampleButton(name, () =>
         {
             if (S.AgentStyles?.FirstOrDefault(known => known.Id == id) is { } now) _app.Notices.SendAgentSample(now, moment, sample);
         });
-        // The column stays while the moment does not show, so that every list keeps its place.
         send.Visibility = look.Show == AgentShow.None ? Visibility.Hidden : Visibility.Visible;
-        Grid.SetColumn(send, 3); row.Children.Add(send);
-
-        if (look.Show is AgentShow.None or AgentShow.Text || !look.Own) return row;
-        var both = new StackPanel();
-        both.Children.Add(row); both.Children.Add(OwnLookForm(id, moment, look, name));
-        return both;
+        send.Margin = new Thickness(8, 0, 0, 0);
+        var controls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { combo, send } };
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { SettingLabel(name), Description(MomentText(moment)) } };
+        var body = new StackPanel();
+        if (moment == AgentMoment.Start)
+        {
+            DockPanel.SetDock(controls, Dock.Right); controls.Margin = new Thickness(16, 0, 0, 0);
+            body.Children.Add(new DockPanel { Children = { controls, words } });
+        }
+        else
+        {
+            controls.Margin = new Thickness(0, 10, 0, 0);
+            body.Children.Add(words); body.Children.Add(controls);
+        }
+        if (look.Show is not (AgentShow.None or AgentShow.Text) && look.Own) body.Children.Add(OwnLookForm(id, moment, look, name));
+        return body;
     }
 
-    // "发送示例": a play mark at the right of a moment's or a kind's line. name: what it sends an example of.
-    private Button SampleButton(string name, Action send)
-    {
-        var button = GlyphButton("M 1.5,1 L 10.5,6.5 L 1.5,12 Z", 12, 13, Loc.T("发送示例：", "Send an example: ") + name, send);
-        if (button.Content is Shape mark) mark.StrokeLineJoin = PenLineJoin.Round;
-        button.Width = MomentSampleWidth; button.Height = MomentSampleWidth; button.HorizontalAlignment = HorizontalAlignment.Right; button.VerticalAlignment = VerticalAlignment.Center;
-        button.ToolTip = Loc.T("发送示例", "Send an example");
-        return button;
-    }
+    // "发送示例": a play mark. name: what it sends an example of.
+    private Button SampleButton(string name, Action send) => IconButton(PlayIcon, Loc.T("发送示例：", "Send an example: ") + name, send);
 
-    // One kind of an application's notices in its own looks ("提示样式 › 自定义" on the "应用" page), laid out as a moment's line:
-    // its name, what it is, and "发送示例". Its form follows under it (LookForm).
-    private Grid LookKindRow(string name, string about, Action send)
+    // One kind of an application's notices in its own looks ("提示样式 › 自定义" on the "应用" page): its name, what it is, and
+    // "发送示例". Its form follows under it (LookForm).
+    private DockPanel LookKindRow(string name, string about, Action send)
     {
-        var row = new Grid { MinHeight = 46 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(MomentNameWidth + MomentGap) });
-        row.ColumnDefinitions.Add(new ColumnDefinition());
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(MomentSampleWidth + MomentGap) });
-        var title = TextLine(name, 13, TextPrimary, FontWeights.SemiBold); title.VerticalAlignment = VerticalAlignment.Center;
-        row.Children.Add(title);
-        var words = TextLine(about, 12, TextSecondary);
-        words.TextWrapping = TextWrapping.Wrap; words.VerticalAlignment = VerticalAlignment.Center; words.Margin = new Thickness(0, 6, MomentGap, 6);
-        Grid.SetColumn(words, 1); row.Children.Add(words);
-        var button = SampleButton(name, send);
-        Grid.SetColumn(button, 2); row.Children.Add(button);
-        return row;
+        var button = SampleButton(name, send); button.Margin = new Thickness(16, 0, 0, 0); DockPanel.SetDock(button, Dock.Right);
+        return new DockPanel { Margin = new Thickness(0, 12, 0, 0), Children = { button, new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { SettingLabel(name), Description(about) } } } };
     }
 
     // A choice of the moment's list. A look of its own keeps what was set for it while it flashes or stays as before; switching
@@ -551,9 +526,7 @@ public sealed partial class SettingsWindow
         look.Look.Liquid = fresh.Liquid; look.Look.Light = fresh.Light; look.Look.Sound = fresh.Sound;
     }
 
-    // The controls of a look of its own, two to a line under the moment's words, each with its label above it: how long, the
-    // effect, the glow's color (not for the liquid alone, the others moving up into its place) and the sound. A change is saved
-    // without building the page again, so the control keeps its focus.
+    // The controls of a look of its own (LookForm), with how long it flashes or stays.
     private FrameworkElement OwnLookForm(string id, AgentMoment moment, AgentMomentLook look, string name)
     {
         void Edit(Action<AgentMomentLook> edit) => EditStyle(id, style => edit(style.Of(moment)));
@@ -581,49 +554,37 @@ public sealed partial class SettingsWindow
             Loc.T("跟随工具", "The tool’s color"));
     }
 
-    // The form of a look of its own, two to a line, each control with its label above it: time (how long it shows, a cell made by
-    // the caller; none for a kind that stays until handled), the effect, the glow's color (not for the liquid alone, the others
-    // moving up into its place) and the sound of level's kind. Coding agents' moments and an application's own looks share it.
-    // A change is saved through edit without building the form again, so the control keeps its focus. group names the radio
-    // groups apart; name names the controls for screen readers; appColor is the last swatch's name.
-    private UniformGrid LookForm(FrameworkElement? time, NoticeStyle look, NoticeLevel level, Action<Action<NoticeStyle>> edit, string group, string name, string appColor)
+    // The form of a look of its own, each control with its label above it: the effect, the glow's color (not for the liquid alone),
+    // then time (how long it shows, a cell made by the caller; none for a kind that stays until handled) beside the sound of
+    // level's kind. Coding agents' moments and an application's own looks share it. A change is saved through edit without
+    // building the form again, so the control keeps its focus. group names the radio groups apart; name names the controls for
+    // screen readers; appColor is the last swatch's name.
+    private StackPanel LookForm(FrameworkElement? time, NoticeStyle look, NoticeLevel level, Action<Action<NoticeStyle>> edit, string group, string name, string appColor)
     {
-        // Each cell keeps the gap between the columns at its right, which the form's right margin takes back.
-        var form = new UniformGrid { Columns = 2, Margin = new Thickness(MomentNameWidth + MomentGap, 2, MomentSampleWidth + MomentGap - 40, 4) };
-        if (time is not null) form.Children.Add(time);
-        string colorTitle = Loc.T("辉光颜色", "Glow color");
+        string colorTitle = Loc.T("辉光颜色", "Glow color"), effect = Loc.T("效果", "Effect"), sound = Loc.T("提示音", "Sound");
         var colors = LookCell(colorTitle, LightSwatches(look, edit, group, name + " " + colorTitle, appColor));
         bool Glows(bool liquid, bool light) => light || !liquid;
         colors.Visibility = Glows(look.Liquid, look.Light) ? Visibility.Visible : Visibility.Collapsed;
-        string effect = Loc.T("效果", "Effect");
-        form.Children.Add(LookCell(effect, NoticeSegments<(bool Liquid, bool Light)>(name + " " + effect, group + "Effect", (look.Liquid, Glows(look.Liquid, look.Light)),
+        var effects = LookCell(effect, NoticeSegments<(bool Liquid, bool Light)>(name + " " + effect, group + "Effect", (look.Liquid, Glows(look.Liquid, look.Light)),
             [((false, true), Loc.T("辉光", "Glow")), ((true, false), Loc.T("液态", "Liquid")), ((true, true), Loc.T("辉光 + 液态", "Glow + liquid"))], value =>
             {
                 edit(own => { own.Liquid = value.Liquid; own.Light = value.Light; });
                 colors.Visibility = Glows(value.Liquid, value.Light) ? Visibility.Visible : Visibility.Collapsed;
-            }, EffectWidth)));
-        form.Children.Add(colors);
-        string sound = Loc.T("提示音", "Sound");
-        form.Children.Add(LookCell(sound, SoundCombo(level, look, edit, name + " " + sound, 160)));
-        // Two to a line while each cell holds its widest control (the effect, or the slider with its value), else one: a narrow
-        // window would cut them off.
-        double need = Math.Max(EffectWidth, LookSliderWidth + 12 + 56);
-        form.SizeChanged += (_, e) =>
-        {
-            int columns = e.NewSize.Width / 2 - 40 >= need ? 2 : 1;
-            if (form.Columns != columns) form.Columns = columns;
-        };
-        return form;
+            }, EffectWidth));
+        var last = new WrapPanel();
+        if (time is not null) last.Children.Add(time);
+        last.Children.Add(LookCell(sound, SoundCombo(level, look, edit, name + " " + sound, out _, 170)));
+        return new StackPanel { Margin = new Thickness(0, 14, 0, -12), Children = { effects, colors, last } };
     }
 
     // One control of a look of its own: its label (and an info mark when help is given) above it.
     private FrameworkElement LookCell(string title, FrameworkElement control, string? help = null)
     {
-        var cell = new StackPanel { Margin = new Thickness(0, 0, 40, 14) };
+        var cell = new StackPanel { Margin = new Thickness(0, 0, 24, 12) };
         var label = TextLine(title, 11.5, TextSecondary);
         cell.Children.Add(help is null ? label : new HelpHeading(label, HelpIcon(title, () => help, 12)) { HorizontalAlignment = HorizontalAlignment.Left });
         control.HorizontalAlignment = HorizontalAlignment.Left; control.VerticalAlignment = VerticalAlignment.Center;
-        cell.Children.Add(new Border { Child = control, MinHeight = 30, Margin = new Thickness(0, 6, 0, 0) });
+        cell.Children.Add(new Border { Child = control, MinHeight = 34, Margin = new Thickness(0, 4, 0, 0) });
         return cell;
     }
 

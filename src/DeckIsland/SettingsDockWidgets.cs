@@ -12,13 +12,12 @@ namespace DeckIsland;
 public partial class SettingsWindow
 {
     private const string DockSearchWidget = DockReplacementItems.WindowsPrefix + "searchbox";
+    private TextBox? _pageSearch; // Ctrl K goes to it; only the page that has one sets it.
     private string _widgetQuery = "";
     private string _widgetCategory = "all";
 
     private void DockWidgetsPageRows(DockReplacementSettings d)
     {
-        var summary = (StackPanel)DockBarSummary(d);
-        Outer.Children.Add(summary);
         string searchName = Loc.T("搜索小组件", "Search widgets");
         var search = new TextBox
         {
@@ -26,7 +25,8 @@ public partial class SettingsWindow
             Height = 52, FontSize = 15, Padding = new Thickness(46, 0, 72, 0), VerticalContentAlignment = VerticalAlignment.Center,
         };
         search.Loaded += (_, _) => { if (search.Template?.FindName("Chrome", search) is Border chrome) chrome.CornerRadius = new CornerRadius(14); };
-        AutomationProperties.SetName(search, searchName);
+        AutomationProperties.SetName(search, searchName); AutomationProperties.SetAcceleratorKey(search, "Ctrl+K");
+        _pageSearch = search;
         var icon = new TextBlock
         {
             Text = DockItemInfo.Glyph(DockSearchWidget), FontFamily = DockSymbols, FontSize = 18,
@@ -37,11 +37,10 @@ public partial class SettingsWindow
         placeholder.VerticalAlignment = VerticalAlignment.Center;
         placeholder.Margin = new Thickness(46, 0, 72, 0);
         placeholder.IsHitTestVisible = false;
-        // shortcut: the Ctrl K hint is drawn only; the key itself comes with the functions.
         var keyHint = new Border
         {
-            Height = 26, Padding = new Thickness(8, 0, 8, 0), CornerRadius = new CornerRadius(7), Background = UI.Brush("#222228"),
-            BorderBrush = UI.Brush("#2F2F37"), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 12, 0),
+            Height = 26, Padding = new Thickness(8, 0, 8, 0), CornerRadius = new CornerRadius(7), Background = UI.Brush(_palette.Tile),
+            BorderBrush = UI.Brush(_palette.ButtonBorder), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 12, 0),
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false,
             Child = TextLine("Ctrl K", 11.5, TextSecondary, FontWeights.SemiBold).Also(t => t.VerticalAlignment = VerticalAlignment.Center),
         };
@@ -78,8 +77,8 @@ public partial class SettingsWindow
             var badge = new Border
             {
                 MinWidth = 18, Height = 18, Padding = new Thickness(5, 0, 5, 0), CornerRadius = new CornerRadius(9), Margin = new Thickness(8, 0, 0, 0),
-                Background = UI.Brush(chosen ? "#111114" : "#26262D"), VerticalAlignment = VerticalAlignment.Center,
-                Child = TextLine(count.ToString(), 11, chosen ? "#ECECF1" : "#A3A3AE", FontWeights.SemiBold).Also(t => t.HorizontalAlignment = HorizontalAlignment.Center),
+                Background = UI.Brush(_palette.Dark ? chosen ? "#111114" : "#26262D" : chosen ? "#FFFFFF" : "#E8EAF1"), VerticalAlignment = VerticalAlignment.Center,
+                Child = TextLine(count.ToString(), 11, chosen ? _palette.Dark ? "#ECECF1" : "#17181C" : TextSecondary, FontWeights.SemiBold).Also(t => t.HorizontalAlignment = HorizontalAlignment.Center),
             };
             var tab = new RadioButton
             {
@@ -114,12 +113,7 @@ public partial class SettingsWindow
         var ids = DockReplacementItems.Widgets.Prepend(DockSearchWidget).Where(Matches).ToList();
         foreach (var id in ids)
         {
-            var hint = id switch
-            {
-                DockSearchWidget => Loc.T("应用、文件、计算和设置", "Apps, files, sums and settings"),
-                "rings" => Loc.T("跟随当前 AI 应用的会话和每周额度", "Session and weekly quota for the active AI app"),
-                _ => WidgetNeeds(d, id),
-            };
+            var hint = WidgetNeeds(d, id) ?? WidgetAbout(id);
             var header = DockWidgetRow(d, id, hint);
             var overview = new WrapPanel();
             var rows = new List<FrameworkElement>();
@@ -140,7 +134,8 @@ public partial class SettingsWindow
                 if (id == "rings") rows.AddRange(DockQuotaOptions(d));
             }
             if (id == DockSearchWidget)
-                rows.Add(DockSwitch(Loc.T("搜索框彩色像素", "Coloured pixels in the search box"), d.SearchGlow, v => d.SearchGlow = v));
+                rows.Add(DockSwitch(Loc.T("搜索框彩色像素", "Coloured pixels in the search box"), d.SearchGlow, v => d.SearchGlow = v,
+                    Loc.T("搜索框等待输入时的柔和闪光。", "A soft animated shimmer while the box waits for input.")));
             if (id == "wallpaper")
             {
                 rows.Add(DockField(Loc.T("Pixabay API 密钥", "Pixabay API key"), DockWallpapers.Key, "key", v => v.Length <= 120 && v.All(c => c is not (' ' or '"' or '&')) ? v : null,
@@ -179,7 +174,7 @@ public partial class SettingsWindow
             .Where(id => id != DockSearchWidget && Matches(id)).ToList();
         if (buttons.Count > 0) DockWindowsButtonsCard(d, buttons);
         if (ids.Count == 0 && buttons.Count == 0)
-            DockCard([DockNote(Loc.T("没有匹配的小组件", "No matching widgets"), Loc.T("换个词或选择其他类别。", "Try another search or category."))]);
+            Outer.Children.Add(StatusBox(BoxTone.Neutral, Loc.T("没有匹配的小组件", "No matching widgets"), Loc.T("换个词或选择其他类别。", "Try another search or category.")));
     }
 
     private IEnumerable<FrameworkElement> DockQuotaOptions(DockReplacementSettings d)
@@ -229,9 +224,9 @@ public partial class SettingsWindow
         "system" => "#4FE0C9", "plan" => "#6EE79A", "windows" => "#6CD0FB", _ => "#C2CCD9",
     };
 
-    private static TextBlock DockOverline(string text) => new()
+    private TextBlock DockOverline(string text) => new()
     {
-        Text = text.ToUpperInvariant(), FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = UI.Brush("#8B8B97"), Margin = new Thickness(0, 0, 0, 10),
+        Text = text.ToUpperInvariant(), FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = UI.Brush(TextTertiary), Margin = new Thickness(0, 0, 0, 10),
     };
 
     // A widget with one look: the sample in a chosen tile that cannot be clicked.
@@ -251,23 +246,18 @@ public partial class SettingsWindow
             body.Children.Add(new StackPanel { Margin = new Thickness(20, 0, 8, 8), Children = { DockOverline(Loc.T("样式", "Style")), styles } });
         if (settings.Count > 0)
         {
-            var tiles = new UniformGrid { Columns = settings.Count == 1 ? 1 : 2, Margin = new Thickness(15, 0, 15, 15) };
-            foreach (var row in settings)
-                tiles.Children.Add(new Border
-                {
-                    Margin = new Thickness(5), Padding = new Thickness(14, 2, 12, 2), CornerRadius = new CornerRadius(10),
-                    Background = UI.Brush("#1C1C21"), BorderBrush = UI.Brush("#27272E"), BorderThickness = new Thickness(1), Child = row,
-                });
+            var tiles = new StackPanel { Margin = new Thickness(20, 10, 20, 10) };
+            CardRows(tiles, settings);
             var band = new StackPanel { Children = { DockOverline(Loc.T("设置", "Settings")).Also(t => t.Margin = new Thickness(20, 14, 20, 0)), tiles } };
             body.Children.Add(new Border
             {
-                Background = UI.Brush("#151519"), BorderBrush = UI.Brush("#24242A"), BorderThickness = new Thickness(0, 1, 0, 0),
+                Background = UI.Brush(_palette.Dark ? "#151519" : _palette.Card), BorderBrush = UI.Brush(_palette.RowDivider), BorderThickness = new Thickness(0, 1, 0, 0),
                 CornerRadius = new CornerRadius(0, 0, 15, 15), Child = band,
             });
         }
         Outer.Children.Add(new Border
         {
-            Background = UI.Brush("#18181C"), BorderBrush = UI.Brush("#27272E"), BorderThickness = new Thickness(1),
+            Background = UI.Brush(_palette.Card), BorderBrush = UI.Brush(_palette.Border), BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(16), Margin = new Thickness(0, 0, 0, 20), Child = body,
         });
     }
@@ -280,15 +270,15 @@ public partial class SettingsWindow
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         head.ColumnDefinitions.Add(new ColumnDefinition());
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var icon = new TextBlock { Text = DockItemInfo.Glyph(ids[0]), FontFamily = DockSymbols, FontSize = 22, Foreground = UI.Brush("#6CD0FB"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var icon = new TextBlock { Text = DockItemInfo.Glyph(ids[0]), FontFamily = DockSymbols, FontSize = 22, Foreground = UI.Brush(_palette.Dark ? "#6CD0FB" : TextSecondary), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         head.Children.Add(new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(12), Background = UI.Brush("#1F6CD0FB"), BorderBrush = UI.Brush("#476CD0FB"), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 16, 0), Child = icon });
-        var title = TextLine(Loc.T("Windows 按钮", "Windows buttons"), 18, TextPrimary, FontWeights.SemiBold);
+        var title = TextLine(Loc.T("Windows 按钮", "Windows buttons"), 18, TextPrimary, FontWeights.Bold);
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
         var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, TextLine(Loc.T("一键打开 Windows 功能。", "One-click shortcuts to Windows features."), 13, TextSecondary).Also(t => t.Margin = new Thickness(0, 3, 0, 0)) } };
         Grid.SetColumn(labels, 1);
         head.Children.Add(labels);
-        var count = new Border { CornerRadius = new CornerRadius(13), Height = 26, Padding = new Thickness(10, 0, 10, 0), Background = UI.Brush("#222228"), VerticalAlignment = VerticalAlignment.Center,
-            Child = TextLine(Loc.T($"已添加 {added} 个", $"{added} added"), 12, "#C9C9D2", FontWeights.SemiBold).Also(t => t.VerticalAlignment = VerticalAlignment.Center) };
+        var count = new Border { CornerRadius = new CornerRadius(13), Height = 26, Padding = new Thickness(10, 0, 10, 0), Background = UI.Brush(_palette.Dark ? "#222228" : "#E8EAF1"), VerticalAlignment = VerticalAlignment.Center,
+            Child = TextLine(Loc.T($"已添加 {added} 个", $"{added} added"), 12, TextSecondary, FontWeights.SemiBold).Also(t => t.VerticalAlignment = VerticalAlignment.Center) };
         Grid.SetColumn(count, 2);
         head.Children.Add(count);
 
@@ -306,7 +296,7 @@ public partial class SettingsWindow
             var tile = new Border
             {
                 Height = 56, Margin = new Thickness(5), Padding = new Thickness(10, 0, 10, 0), CornerRadius = new CornerRadius(12),
-                Background = UI.Brush(on ? "#120A84FF" : "#1C1C21"), BorderBrush = UI.Brush(on ? "#730A84FF" : "#27272E"), BorderThickness = new Thickness(1),
+                Background = UI.Brush(on ? "#120A84FF" : _palette.Tile), BorderBrush = UI.Brush(on ? "#730A84FF" : _palette.Border), BorderThickness = new Thickness(1),
                 Child = row,
             };
             row.MinHeight = 0;
@@ -315,7 +305,7 @@ public partial class SettingsWindow
             foreach (var child in parts.ToList())
             {
                 if (child is Border { Child: StackPanel }) child.Visibility = Visibility.Collapsed; // the On the bar badge: the tile's tint says it
-                if (child is Border { Child: TextBlock g } box) { box.Width = box.Height = 36; box.CornerRadius = new CornerRadius(10); box.Background = UI.Brush("#222228"); box.BorderThickness = new Thickness(0); box.Margin = new Thickness(0, 0, 12, 0); g.FontSize = 18; g.Foreground = UI.Brush("#DCDCE3"); }
+                if (child is Border { Child: TextBlock g } box) { box.Width = box.Height = 36; box.CornerRadius = new CornerRadius(10); box.Background = UI.Brush(_palette.Dark ? "#222228" : "#E8EAF1"); box.BorderThickness = new Thickness(0); box.Margin = new Thickness(0, 0, 12, 0); g.FontSize = 18; g.Foreground = UI.Brush(TextPrimary); }
                 if (child is StackPanel s && s.Children.Count > 0 && s.Children[0] is TextBlock t && t.Text == name) { t.FontSize = 14; t.FontWeight = FontWeights.Medium; t.TextWrapping = TextWrapping.NoWrap; t.TextTrimming = TextTrimming.CharacterEllipsis; }
                 if (child is Button b) { b.Height = 32; b.Padding = new Thickness(12, 0, 12, 0); if (!on && b.Content is StackPanel { Children: [_, TextBlock addText] }) addText.Text = Loc.T("添加", "Add"); }
             }
@@ -323,7 +313,7 @@ public partial class SettingsWindow
         }
         Outer.Children.Add(new Border
         {
-            Background = UI.Brush("#18181C"), BorderBrush = UI.Brush("#27272E"), BorderThickness = new Thickness(1),
+            Background = UI.Brush(_palette.Card), BorderBrush = UI.Brush(_palette.Border), BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(16), Margin = new Thickness(0, 0, 0, 20),
             Child = new StackPanel { Children = { head.Also(h => h.Margin = new Thickness(20)), grid } },
         });
@@ -331,7 +321,7 @@ public partial class SettingsWindow
 
     private Border DockOnBarBadge()
     {
-        var text = TextLine(Loc.T("在栏上", "On the bar"), 12, "#5EE0A6", FontWeights.SemiBold);
+        var text = TextLine(Loc.T("在栏上", "On the bar"), 12, _palette.Positive, FontWeights.SemiBold);
         text.VerticalAlignment = VerticalAlignment.Center;
         var dot = new System.Windows.Shapes.Ellipse { Width = 6, Height = 6, Fill = UI.Brush(DockOnBarGreen), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
         return new Border
@@ -341,17 +331,16 @@ public partial class SettingsWindow
         };
     }
 
-    // "N of M on the bar" and the bar as it is now: each widget on it as its sample face.
     // The design's summary: "● N of M on the bar".
     private FrameworkElement DockBarSummary(DockReplacementSettings d)
     {
         var widgets = DockReplacementItems.Widgets.Prepend(DockSearchWidget).ToList();
         var onBar = widgets.Where(id => DockReplacementItems.OnBar(d.Zones, id)).ToList();
 
-        var pill = new Border
+        return new Border
         {
-            Height = 34, Padding = new Thickness(12, 0, 12, 0), CornerRadius = new CornerRadius(17), Background = UI.Brush("#18181C"),
-            BorderBrush = UI.Brush("#27272E"), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center,
+            Height = 34, Padding = new Thickness(12, 0, 12, 0), CornerRadius = new CornerRadius(17), Background = UI.Brush(_palette.Card),
+            BorderBrush = UI.Brush(_palette.Border), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center,
             Child = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
@@ -359,13 +348,10 @@ public partial class SettingsWindow
                 {
                     new System.Windows.Shapes.Ellipse { Width = 7, Height = 7, Fill = UI.Brush(DockOnBarGreen), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center },
                     TextLine(onBar.Count.ToString(), 13, TextPrimary, FontWeights.SemiBold).Also(t => { t.VerticalAlignment = VerticalAlignment.Center; t.Margin = new Thickness(0, 0, 4, 0); }),
-                    TextLine(Loc.T($"/ {widgets.Count} 在栏上", $"of {widgets.Count} on the bar"), 13, "#C9C9D2").Also(t => t.VerticalAlignment = VerticalAlignment.Center),
+                    TextLine(Loc.T($"/ {widgets.Count} 在栏上", $"of {widgets.Count} on the bar"), 13, TextSecondary).Also(t => t.VerticalAlignment = VerticalAlignment.Center),
                 },
             },
         };
-        var top = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 0, 16), Children = { pill } };
-
-        return new StackPanel { Children = { top } };
     }
 
     private static Border DockPreviewSurface(FrameworkElement face) => new()
@@ -400,7 +386,7 @@ public partial class SettingsWindow
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         };
         string tint = DockWidgetTint(id);
-        glyph.Foreground = UI.Brush(tint);
+        glyph.Foreground = UI.Brush(_palette.Dark ? tint : TextSecondary);
         row.Children.Add(new Border
         {
             Width = 44, Height = 44, CornerRadius = new CornerRadius(12), Background = UI.Brush("#1F" + tint[1..]),
@@ -408,7 +394,7 @@ public partial class SettingsWindow
             Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center, Child = glyph,
         });
         var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
-        var title = TextLine(name, 18, TextPrimary, FontWeights.SemiBold);
+        var title = TextLine(name, 18, TextPrimary, FontWeights.Bold);
         title.TextWrapping = TextWrapping.Wrap;
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
         labels.Children.Add(title);
@@ -452,6 +438,46 @@ public partial class SettingsWindow
         "readings" => Loc.T("系统负载显示的读数。", "The readings System load shows."),
         "title" => Loc.T("歌词：播放时显示当前歌词行，从下一首歌开始。无限滚动关闭时，标题滚动三圈后停在开头。",
             "Lyrics shows the line being sung while a song plays, from the next song. With Endless scrolling off, the title scrolls three times, then rests at its start."),
+        _ => null,
+    };
+
+    // What a widget is for, under its name.
+    private static string? WidgetAbout(string id) => id switch
+    {
+        DockSearchWidget => Loc.T("在一个框里查找应用、文件、计算和设置。", "Apps, files, sums and settings from one box."),
+        "timer" => Loc.T("从栏上启动的倒计时。", "A countdown you start from the bar."),
+        "discord" => Loc.T("当前的 Discord 语音通话。", "The Discord voice call you are in."),
+        "rings" => Loc.T("当前 AI 应用的会话和每周额度。", "Session and weekly quota for the active AI app."),
+        "title" => Loc.T("任何播放器正在播放的内容。", "What is playing now, from any player."),
+        "readings" => Loc.T("实时 CPU、内存、显卡和网络读数。", "Live CPU, memory, graphics and network readings."),
+        "equalizer" => Loc.T("随播放的声音跳动的条形。", "Bars that move with the sound that plays."),
+        "clock" => Loc.T("时间，可带日期。", "The time, with the date if you like."),
+        "github" => Loc.T("今天的 GitHub 贡献。", "Your GitHub contributions today."),
+        "leetcode" => Loc.T("今天的 LeetCode 进度。", "Your LeetCode progress today."),
+        "calendar" => Loc.T("日历中的下一个日程。", "What comes next in your calendar."),
+        "script" => Loc.T("脚本用 brim notify 发送的内容。", "What your scripts send with brim notify."),
+        "downloads" => Loc.T("正在进行的下载。", "Downloads in progress."),
+        "weather" => Loc.T("所在地点的当前天气。", "The weather now at your location."),
+        "disk" => Loc.T("磁盘的可用空间。", "The space left on your disk."),
+        "processes" => Loc.T("占用处理器最多的应用。", "The apps that use the processor most."),
+        "battery" => Loc.T("这台电脑的电量。", "This PC's battery level."),
+        "mic" => Loc.T("麦克风是否静音。", "Whether the microphone is muted."),
+        "stopwatch" => Loc.T("从栏上启动的秒表。", "A stopwatch you start from the bar."),
+        "todo" => Loc.T("列表中的下一个待办。", "The next to-do on your list."),
+        "note" => Loc.T("笔记的开头。", "The start of your note."),
+        "progress" => Loc.T("一段时间已经过去了多少。", "How much of a period has passed."),
+        "date" => Loc.T("今天的日期。", "Today's date."),
+        "world" => Loc.T("其他城市的时间。", "The time in other cities."),
+        "currency" => Loc.T("两种货币之间的汇率。", "The rate between two currencies."),
+        "crypto" => Loc.T("加密货币的价格。", "Cryptocurrency prices."),
+        "temps" => Loc.T("硬件的温度。", "How hot the hardware is."),
+        "cpuram" => Loc.T("处理器和内存的使用率。", "Processor and memory use."),
+        "bluetooth" => Loc.T("已连接设备的电量。", "Battery levels of your connected devices."),
+        "keepawake" => Loc.T("阻止电脑进入睡眠。", "Keeps the PC from going to sleep."),
+        "unread" => Loc.T("所选应用的未读通知数。", "Unread notices from the apps you choose."),
+        "screentime" => Loc.T("今天使用电脑的时间。", "How long you have used the PC today."),
+        "timeline" => Loc.T("一天中的日程。", "Your day's events along a line."),
+        "wallpaper" => Loc.T("更换桌面壁纸。", "Changes the desktop wallpaper."),
         _ => null,
     };
 

@@ -10,51 +10,64 @@ namespace DeckIsland;
 
 public sealed partial class SettingsWindow
 {
-    // Every widget as a card with its live preview; a click puts it in the next free position or takes it off the island.
-    // The badge shows the position it holds, so the order follows the order the widgets were added in.
+    // Every widget as a chip; a click puts it in the next free position or takes it off the island.
+    // The number is the position it holds, so the order follows the order the widgets were added in.
     private void WidgetGallery()
     {
-        SectionTitle(Loc.T("岛上的小组件", "On the island"), description: Loc.T("在展开视图设置中选择要显示的标签页。", "Choose which tabs appear under Expanded view settings."));
-        var count = TextLine("", 12, TextSecondary);
-        count.TextWrapping = TextWrapping.Wrap;
-        count.Margin = new Thickness(0, 14, 0, 10);
-
-        var grid = new UniformGrid { Columns = 2, Margin = new Thickness(-6, 0, -6, 14) };
-        var cards = new List<(WidgetKind Kind, ToggleButton Card, Border Badge)>();
+        var count = TextLine("", 13, TextSecondary);
+        SectionTitle(Loc.T("岛上的小组件", "On the island"), count, description: Loc.T("点击小组件即可添加或移除，数字表示它在岛上的位置。在“展开视图”中选择要显示的标签页。",
+            "Click a widget to add or remove it; the number is the position it holds. Choose which tabs appear under Expanded view."));
+        var grid = new UniformGrid { Columns = 4, Margin = new Thickness(-4, -4, -4, 6), Tag = NoDivider };
+        var chips = new List<(WidgetKind Kind, ToggleButton Chip, TextBlock Place)>();
         void Refresh()
         {
             var slots = S.WidgetSlots;
             int used = slots.Count(slot => slot != WidgetKind.Empty);
-            count.Text = Loc.T($"已放置 {used} / {slots.Length} 个。点击小组件即可添加或移除，数字表示它在岛上的位置。",
-                $"{used} of {slots.Length} on the island. Click a widget to add or remove it; the number is the position it holds.");
-            foreach (var (kind, card, badge) in cards)
+            count.Text = Loc.T($"已放置 {used} / {slots.Length} 个", $"{used} of {slots.Length} on the island");
+            foreach (var (kind, chip, place) in chips)
             {
                 int position = Array.IndexOf(slots, kind);
-                card.IsChecked = position >= 0;
-                badge.Child = Badge(badge, position);
+                chip.IsChecked = position >= 0;
+                place.Text = position >= 0 ? "#" + (position + 1).ToString(Loc.Culture) : Loc.T("+ 添加", "+ Add");
+                AutomationProperties.SetItemStatus(chip, position >= 0 ? place.Text : "");
                 // A full island greys out the widgets that are not on it; they come back as soon as one is taken off.
-                if (card.Content is UIElement content) content.Opacity = position < 0 && used >= slots.Length ? .35 : 1;
+                if (chip.Content is UIElement content) content.Opacity = position < 0 && used >= slots.Length ? .55 : 1;
             }
         }
         foreach (var kind in Enum.GetValues<WidgetKind>().Where(WidgetLayout.Available))
         {
-            var badge = new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(12), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10, 1, 0, 0) };
-            var card = new ToggleButton { Style = (Style)FindResource("SettingsWidgetCard"), Margin = new Thickness(6), Content = WidgetCardContent(kind, badge) };
-            AutomationProperties.SetName(card, $"{WidgetLayout.Name(kind)} · {WidgetNote(kind)}");
+            var place = TextLine("", 12, TextSecondary); place.VerticalAlignment = VerticalAlignment.Center; place.Margin = new Thickness(10, 0, 0, 0);
+            var name = TextLine(WidgetLayout.Name(kind), 13.5, TextPrimary, FontWeights.SemiBold);
+            name.VerticalAlignment = VerticalAlignment.Center; name.TextTrimming = TextTrimming.CharacterEllipsis;
+            var content = new DockPanel();
+            DockPanel.SetDock(place, Dock.Right); content.Children.Add(place);
+            foreach (string color in WidgetColors(kind))
+                content.Children.Add(new Ellipse { Width = 10, Height = 10, Fill = UI.Brush(color), Margin = new Thickness(0, 0, 3, 0), VerticalAlignment = VerticalAlignment.Center });
+            name.Margin = new Thickness(6, 0, 0, 0); content.Children.Add(name);
+            var chip = new ToggleButton { Style = (Style)FindResource("SettingsWidgetCard"), Margin = new Thickness(4), Content = content, ToolTip = WidgetNote(kind) };
+            AutomationProperties.SetName(chip, WidgetLayout.Name(kind)); AutomationProperties.SetHelpText(chip, WidgetNote(kind));
             // The toggle's own state is set by Refresh from the saved slots, never by the click itself.
-            card.Click += (_, _) =>
+            chip.Click += (_, _) =>
             {
                 bool changed = ToggleWidget(kind);
                 Refresh();
-                if (!changed) FullNotice(badge);
+                if (!changed) FullNotice(place);
             };
-            cards.Add((kind, card, badge));
-            grid.Children.Add(card);
+            chips.Add((kind, chip, place));
+            grid.Children.Add(chip);
         }
-        Target.Children.Add(count);
-        Target.Children.Add(grid);
+        grid.SizeChanged += (_, e) => grid.Columns = Math.Clamp((int)(e.NewSize.Width / 260), 1, 4);
+        Group(grid);
         Refresh();
     }
+
+    // The color each widget is known by, two for the one that shows several readings.
+    private string[] WidgetColors(WidgetKind kind) => kind switch
+    {
+        WidgetKind.Weather => ["#FFCF5A"], WidgetKind.Monitor => ["#4C8DFF", "#2DD4BF"], WidgetKind.Devices => ["#4FBF7B"], WidgetKind.Quotas => ["#B9A4FF"],
+        WidgetKind.Today => ["#F58CC4"], WidgetKind.Clock => [TextPrimary], WidgetKind.Todo => ["#4ADE80"], WidgetKind.Note => ["#FFD666"],
+        WidgetKind.ScreenTime => ["#FF8585"], WidgetKind.SunMoon => ["#94A3F8"], _ => ["#FFB547"]
+    };
 
     private ToolTip? _fullNotice;
     private System.Windows.Threading.DispatcherTimer? _fullNoticeTimer;
@@ -91,49 +104,6 @@ public sealed partial class SettingsWindow
         }
         Change(s => s.WidgetSlots = [.. shown, .. Enumerable.Repeat(WidgetKind.Empty, slots.Length - shown.Count)]);
         return true;
-    }
-
-    private FrameworkElement WidgetCardContent(WidgetKind kind, Border badge)
-    {
-        var stage = new Border { Height = 140, ClipToBounds = true, Padding = new Thickness(6, 4, 6, 0), IsHitTestVisible = false };
-        try
-        {
-            // Only the widget itself, on the card's own background.
-            var (preview, _) = _app.PreviewDeck.WidgetPreview(kind);
-            stage.Child = new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = preview };
-        }
-        catch (Exception e) when (e is InvalidOperationException or ArgumentException or NullReferenceException)
-        {
-            // A widget that cannot draw here still gets its card, with its name in place of the picture.
-            stage.Background = UI.Brush(Inset);
-            stage.Child = new TextBlock { Text = WidgetLayout.Name(kind), Foreground = UI.Brush(TextSecondary), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        }
-
-        var name = TextLine(WidgetLayout.Name(kind), 13.5, TextPrimary, FontWeights.SemiBold);
-        var note = TextLine(WidgetNote(kind), 11.5, TextSecondary);
-        note.TextWrapping = TextWrapping.Wrap;
-        note.Margin = new Thickness(0, 3, 0, 0);
-        var footer = new Grid { Margin = new Thickness(4, 12, 2, 2) };
-        footer.ColumnDefinitions.Add(new ColumnDefinition());
-        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        footer.Children.Add(new StackPanel { Children = { name, note } });
-        Grid.SetColumn(badge, 1);
-        footer.Children.Add(badge);
-        return new StackPanel { Children = { stage, footer } };
-    }
-
-    // Filled with the position number while the widget is on the island, an outlined plus while it is not.
-    private UIElement Badge(Border badge, int position)
-    {
-        if (position >= 0)
-        {
-            badge.Background = UI.Brush(TextPrimary); badge.BorderThickness = new Thickness(0);
-            return new TextBlock { Text = (position + 1).ToString(Loc.Culture), FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = UI.Brush(_palette.Surface),
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        }
-        badge.Background = Brushes.Transparent; badge.BorderBrush = UI.Brush(_palette.Border); badge.BorderThickness = new Thickness(1.2);
-        return new Path { Data = Geometry.Parse("M 5,0 V 10 M 0,5 H 10"), Stroke = UI.Brush(TextSecondary), StrokeThickness = 1.4,
-            StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     }
 
     private static string WidgetNote(WidgetKind kind) => kind switch

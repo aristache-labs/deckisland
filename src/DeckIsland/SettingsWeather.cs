@@ -31,11 +31,17 @@ public sealed partial class SettingsWindow
         void Notify() { foreach (var deck in _app.Decks) deck.WeatherSelectionChanged(); }
 
         // ---- 位置 ----
-        SectionTitle(Loc.T("天气", "Weather"));
-        Group(Toggle(Loc.T("显示天气", "Show weather"), S.WeatherEnabled, value => { Change(s => s.WeatherEnabled = value); Notify(); }));
-        SectionTitle(Loc.T("位置", "Location"));
-        var located = TextLine("", 11.5, TextSecondary);
+        var located = TextLine("", 12.5, TextSecondary);
         located.TextWrapping = TextWrapping.Wrap;
+        // The banner says the place too, from the same line.
+        var place = TextLine("", 13, TextSecondary); place.TextWrapping = TextWrapping.Wrap; place.Margin = new Thickness(0, 4, 0, 0);
+        place.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding(nameof(TextBlock.Text)) { Source = located });
+        var show = new CheckBox { Style = (Style)FindResource("SettingsToggle"), IsChecked = S.WeatherEnabled, Padding = new Thickness(0) };
+        AutomationProperties.SetName(show, Loc.T("显示天气", "Show weather"));
+        void Show(bool value) { Change(s => s.WeatherEnabled = value); Notify(); }
+        show.Checked += (_, _) => Show(true); show.Unchecked += (_, _) => Show(false);
+        _content.Children.Add(Banner(SunIcon, "#FFC857", Loc.T("显示天气", "Show weather"), null, show, place));
+        SectionTitle(Loc.T("位置", "Location"), description: Loc.T("天气所在的地点。", "Where the weather is for."));
         // The place and how it was found. Before a location is found while BrimDeck runs, how is not known: the last place alone.
         // When this page's locating fails, it says so, not the place found before.
         bool failed = false;
@@ -51,8 +57,8 @@ public sealed partial class SettingsWindow
                 return;
             }
             var (name, parent) = WeatherView.PlaceNames(city.Name);
-            string place = Loc.T(parent.Length > 0 ? parent + " " + name : name, parent.Length > 0 ? name + ", " + parent : name);
-            located.Text = known ? place + " · " + how : place;
+            string found = Loc.T(parent.Length > 0 ? parent + " " + name : name, parent.Length > 0 ? name + ", " + parent : name);
+            located.Text = known ? found + " · " + how : found;
         }
         ShowLocated();
         var useLocation = SwitchRow(Loc.T("使用当前位置", "Use current location"), located, S.Weather.UseLocation, value =>
@@ -60,19 +66,17 @@ public sealed partial class SettingsWindow
             Change(s => { s.Weather.UseLocation = value; if (!value && s.WeatherSelected < 0 && s.WeatherCities.Count > 0) s.WeatherSelected = 0; });
             Notify();
         });
-        var cityRows = new StackPanel();
-        var add = ActionButton(Loc.T("添加城市", "Add city"), ShowAddCity);
-        add.Style = (Style)FindResource("SettingsOutlineButton");
-        add.HorizontalAlignment = HorizontalAlignment.Left;
-        var addRow = new Border { Child = add, Padding = new Thickness(0, 10, 0, 10) };
+        var cityRows = new StackPanel { Tag = NoDivider };
+        var add = ActionButton("+ " + Loc.T("添加城市", "Add city"), ShowAddCity);
+        AutomationProperties.SetName(add, Loc.T("添加城市", "Add city"));
         void FillCities()
         {
             cityRows.Children.Clear();
             var movable = new StackPanel();
-            const double height = 45;
+            const double height = 48;
             foreach (var city in state.Cities.ToList())
             {
-                var row = new Grid { Height = height, Background = Brushes.Transparent };
+                var row = new Grid { Background = Brushes.Transparent };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
                 row.ColumnDefinitions.Add(new ColumnDefinition());
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -106,9 +110,9 @@ public sealed partial class SettingsWindow
                     Save(); Notify(); FillCities();
                 };
                 Grid.SetColumn(remove, 2); row.Children.Add(remove);
-                var frame = new Border { Child = row, Height = height, Tag = city, RenderTransform = new TranslateTransform(), BorderBrush = UI.Brush(_palette.RowDivider), BorderThickness = new Thickness(0, 1, 0, 0), Background = Brushes.Transparent };
+                var frame = ListTile(row, height, city);
                 movable.Children.Add(frame);
-                AttachDrag(grip, city.Name, () => movable, height, list =>
+                AttachDrag(grip, city.Name, () => movable, height + ListGap, list =>
                 {
                     var current = state.Selected >= 0 && state.Selected < state.Cities.Count ? state.Cities[state.Selected] : null;
                     state.Cities = list.Children.OfType<Border>().Select(item => (City)item.Tag).ToList();
@@ -120,32 +124,27 @@ public sealed partial class SettingsWindow
             add.IsEnabled = state.Cities.Count < DeckSettings.MaxWeatherCities;
             ToolTipService.SetShowOnDisabled(add, true);
             add.ToolTip = add.IsEnabled ? null : Loc.T($"最多保存 {DeckSettings.MaxWeatherCities} 个城市，请先删除一个。", $"At most {DeckSettings.MaxWeatherCities} cities can be saved. Remove one first.");
-            addRow.BorderBrush = UI.Brush(_palette.RowDivider); addRow.BorderThickness = new Thickness(0, state.Cities.Count > 0 ? 1 : 0, 0, 0);
         }
         Action fillRows = FillCities;
         _fillWeatherCities = fillRows;
         FillCities();
-        var group = new StackPanel();
-        group.Children.Add(useLocation);
-        group.Children.Add(cityRows);
-        group.Children.Add(addRow);
-        Group(group);
+        Group(useLocation, cityRows, Describe(Row(Loc.T("其他城市", "Other cities"), add), Loc.T("添加可切换的地点。", "Add places to switch between.")));
 
-        var preview = new Border { Height = 64, CornerRadius = new CornerRadius(8), Background = UI.Brush(_palette.Inset), Margin = new Thickness(0, 0, 0, 8), IsHitTestVisible = false };
+        var preview = PreviewStage(Loc.T("收起时的预览", "Preview of the island"));
 
         // ---- 显示 ----
-        SectionTitle(Loc.T("显示", "Display"));
+        SectionTitle(Loc.T("显示", "Display"), description: Loc.T("天气的单位和外观。", "Units and the look of the weather."));
         Group(Row(Loc.T("温度单位", "Temperature unit"), ProfileCombo(Loc.T("温度单位", "Temperature unit"), [Loc.T("摄氏度 °C", "Celsius °C"), Loc.T("华氏度 °F", "Fahrenheit °F")],
                 (int)S.Weather.Temperature, index => { Change(s => s.Weather.Temperature = (TemperatureUnit)index); FillPreview(); }, 160)),
             Row(Loc.T("风速单位", "Wind speed unit"), ProfileCombo(Loc.T("风速单位", "Wind speed unit"), [Loc.T("风力等级", "Beaufort scale"), "km/h", "m/s", "mph"],
                 (int)S.Weather.Wind, index => Change(s => s.Weather.Wind = (WindUnit)index), 160)),
-            Row(Loc.T("天气外观", "Weather look"), ProfileCombo(Loc.T("天气外观", "Weather look"), [Loc.T("简约", "Minimal"), Loc.T("多彩", "Colourful")],
-                S.ColourfulWeatherCard ? 1 : 0, index => Change(s => s.ColourfulWeatherCard = index == 1), 160),
-                Note(Loc.T("简约使用中性底色；多彩按天气状况给小组件和收起时的图标着色。", "Minimal uses neutral cards and line icons. Colourful tints the widgets and uses colour icons; the big one moves."))));
+            Describe(MusicChoice(Loc.T("天气外观", "Weather look"), S.ColourfulWeatherCard, [(false, Loc.T("简约", "Minimal")), (true, Loc.T("多彩", "Colourful"))],
+                value => Change(s => s.ColourfulWeatherCard = value), width: 180),
+                Loc.T("简约使用中性底色；多彩按天气状况给小组件和收起时的图标着色。", "Minimal uses neutral cards and line icons. Colourful tints the widgets and uses colour icons; the big one moves.")));
 
         // ---- 收起时 ----
-        SectionTitle(Loc.T("收起时", "When collapsed"), ActionButton(Loc.T("在“收起外观”中添加天气", "Add weather in Collapsed view"), () => ShowPage(1)));
-        AutomationProperties.SetName(preview, Loc.T("收起时的预览", "Preview of the island"));
+        SectionTitle(Loc.T("收起时", "When collapsed"), PageLink(Loc.T("在“收起外观”中添加天气", "Add weather in Collapsed view"), 1),
+            description: Loc.T("收起时在时间旁边显示的内容。", "What the collapsed island shows next to the time."));
         // A still preview with invented weather: what the choices below make of the collapsed part.
         void FillPreview()
         {
@@ -159,11 +158,7 @@ public sealed partial class SettingsWindow
             icon.Margin = new Thickness(place is null ? 14 : 5, 0, 0, 0);
             row.Children.Add(icon);
             row.Children.Add(new WeatherInkText(UI.Centered(words, 12.5, look.Primary)) { Height = 16, Margin = new Thickness(4, 0, 0, 0) });
-            preview.Child = new Border
-            {
-                Background = UI.Brush(look.Hex("surface")), CornerRadius = new CornerRadius(16), Height = 32, Padding = new Thickness(14, 0, 14, 0),
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = row
-            };
+            preview.Child = PreviewIsland(look.Hex("surface"), row);
         }
         FillPreview();
         Target.Children.Add(preview);
@@ -173,24 +168,24 @@ public sealed partial class SettingsWindow
                 S.Weather.CompactFeelsLike ? 1 : 0, index => { Change(s => s.Weather.CompactFeelsLike = index == 1); FillPreview(); }, 160)));
 
         // ---- 提醒 ----
-        SectionTitle(Loc.T("提醒", "Alerts"));
+        SectionTitle(Loc.T("提醒", "Alerts"), description: Loc.T("所在地点的预警和降雨提醒。", "Warnings and rain notices for your location."));
         Group(SwitchRow(Loc.T("气象预警", "Weather warnings"), Note(Loc.T("罗马尼亚：所选位置发布新的官方 ANM 预警时提醒。", "Romania: notify when ANM issues a new warning for the selected location.")),
                 S.Weather.Warnings, value => { Change(s => s.Weather.Warnings = value); Notify(); }),
             SwitchRow(Loc.T("降雨提醒", "Rain alerts"), Note(Loc.T("两小时内将要下雨或下雪时提醒一次。罗马尼亚在没有分钟预报时使用逐小时预报。", "Once when rain or snow is expected within two hours. Romania uses hourly forecasts when 15-minute data is unavailable.")),
                 S.Weather.RainAlerts, value => { Change(s => s.Weather.RainAlerts = value); Notify(); }));
 
         // Where the data comes from.
-        var sources = new WrapPanel { Margin = new Thickness(0, 4, 0, 18) };
+        var sources = new WrapPanel { Margin = new Thickness(4, 4, 0, 18) };
         var from = TextLine(Loc.T("数据来源", "Data from"), 12, TextTertiary);
         from.VerticalAlignment = VerticalAlignment.Center;
         from.Margin = new Thickness(0, 0, 8, 0);
         sources.Children.Add(from);
         foreach (var (name, url) in new[] { ("Open-Meteo (CC BY 4.0)", Weather.Attribution), ("Meteo România (ANM, CC BY 4.0)", WeatherSources.RomanianWarningAttribution), ("GeoNames", Weather.LocationAttribution), ("BigDataCloud", Weather.AutomaticLocationAttribution) })
         {
-            var link = Link(name + " ↗", url); link.FontSize = 12; link.Margin = new Thickness(0, 0, 14, 0);
+            var link = Link(name + " ↗", url); link.FontSize = 12; link.Foreground = UI.Brush(_palette.Link); link.Margin = new Thickness(0, 0, 14, 0);
             sources.Children.Add(link);
         }
-        Target.Children.Add(sources);
+        _content.Children.Add(sources);
 
         // The place found as the page opens: the row under "使用当前位置" says where and how.
         async Task LocateAsync()
@@ -231,5 +226,5 @@ public sealed partial class SettingsWindow
         return Row(title, toggle, note);
     }
 
-    private void WeatherSizeControls() => PageSizeControls(DeckPage.Weather, Loc.T("天气", "Weather"));
+
 }

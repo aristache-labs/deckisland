@@ -13,17 +13,13 @@ namespace DeckIsland;
 // code, and the same link used by an iOS Shortcut. See ClipboardSyncService.Phone.cs.
 public sealed partial class SettingsWindow
 {
-    private void AddPhoneCard(Panel? host = null)
+    private void AddPhoneCard()
     {
         var service = _app.ClipboardSync;
         bool enabled = S.PhoneClipboardSync && S.PhoneSyncToken.Length > 0;
-        var content = new StackPanel();
-        content.Children.Add(TextLine(Loc.T("手机（浏览器）", "Phone (browser)"), 14, TextPrimary, FontWeights.SemiBold));
-        var description = TextLine(Loc.T("无需安装应用：用手机扫描二维码，打开一个网页，就能向这台电脑发送文字和图片，并读取这里最近复制的文字。支持 iPhone 和安卓，也可以用 iOS 快捷指令。",
-            "No app to install: scan a QR code with the phone and a web page opens, to send text and pictures to this PC and read the text last copied here. Works with an iPhone or Android, and with an iOS Shortcut."), 12, TextSecondary);
-        description.TextWrapping = TextWrapping.Wrap; description.Margin = new Thickness(0, 6, 0, 8);
-        content.Children.Add(description);
-        content.Children.Add(Toggle(Loc.T("手机页面", "Phone page"), enabled, value =>
+        SectionTitle(Loc.T("手机（浏览器）", "Phone (browser)"), description: Loc.T("无需安装应用：用手机扫描二维码，打开一个网页，就能向这台电脑发送文字和图片，并读取这里最近复制的文字。支持 iPhone 和安卓，也可以用 iOS 快捷指令。",
+            "No app to install: scan a QR code with the phone and a web page opens, to send text and pictures to this PC and read the text last copied here. Works with an iPhone or Android, and with an iOS Shortcut."));
+        Group(Toggle(Loc.T("手机页面", "Phone page"), enabled, value =>
         {
             Change(s =>
             {
@@ -37,14 +33,14 @@ public sealed partial class SettingsWindow
         {
             string url = service.PhoneUrl();
             if (url.Length == 0)
-                content.Children.Add(TextLine(Loc.T("没有找到本地网络地址。", "No local network address was found."), 12, TextSecondary));
+                Group(StatusBox(BoxTone.Caution, Loc.T("没有找到本地网络地址。", "No local network address was found."), ""));
             else
             {
-                var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 8) };
+                var row = new DockPanel();
                 var qr = new System.Windows.Controls.Image { Width = 140, Height = 140, Source = Qr(url), Margin = new Thickness(0, 0, 16, 0) };
                 RenderOptions.SetBitmapScalingMode(qr, BitmapScalingMode.NearestNeighbor);
                 System.Windows.Automation.AutomationProperties.SetName(qr, Loc.T("手机页面的二维码", "QR code of the phone page"));
-                var side = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Width = 330 };
+                var side = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 if (service.PhoneStatus.Length > 0) side.Children.Add(TextLine(service.PhoneStatus, 12, TextSecondary));
                 var link = TextLine(url, 12, TextPrimary); link.TextWrapping = TextWrapping.Wrap; link.Margin = new Thickness(0, 4, 0, 8);
                 side.Children.Add(link);
@@ -60,18 +56,14 @@ public sealed partial class SettingsWindow
                 renew.Margin = new Thickness(8, 0, 0, 0);
                 side.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { copy, renew } });
                 row.Children.Add(qr); row.Children.Add(side);
-                content.Children.Add(row);
+                Group(row);
                 var shortcut = TextLine(Loc.T(
                     "iOS 快捷指令：用“获取 URL 内容”。读取电脑上的文字：对 链接的 /clip 发送 GET，再接“拷贝到剪贴板”。发送到电脑：对 /clip 发送 POST，请求正文选“文件”，内容为“剪贴板”。图片发到 /image。可以放到背面轻点或主屏幕。",
                     "iOS Shortcut: use “Get Contents of URL”. To read the text on the PC: GET the link with /clip as the path, then “Copy to Clipboard”. To send to the PC: POST to /clip with the request body set to File and the Clipboard as its content. Pictures go to /image. Put it on Back Tap or the Home Screen."), 12, TextSecondary);
-                shortcut.TextWrapping = TextWrapping.Wrap; shortcut.Margin = new Thickness(0, 0, 0, 10);
-                content.Children.Add(shortcut);
+                shortcut.TextWrapping = TextWrapping.Wrap;
+                Group(shortcut);
             }
         }
-        var card = new Border { Child = content, CornerRadius = new CornerRadius(8), Padding = new Thickness(16, 14, 16, 8), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 10) };
-        card.SetResourceReference(Border.BackgroundProperty, "SettingsSurface");
-        card.SetResourceReference(Border.BorderBrushProperty, "SettingsBorder");
-        (host ?? Target).Children.Add(card);
     }
 
     // Black on white, with its quiet border, so a phone's camera reads it on any panel colour.

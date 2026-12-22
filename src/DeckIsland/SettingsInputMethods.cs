@@ -11,14 +11,15 @@ namespace DeckIsland;
 public sealed partial class SettingsWindow
 {
     internal const int InputMethodsPage = 36;
-    private const double InputMethodRowHeight = 56;
+    private const double InputMethodRowHeight = 56, InputMethodPitch = InputMethodRowHeight + ListGap;
 
     private void InputMethodsCatalogChanged()
     { if (IsLoaded && _page == InputMethodsPage && _appDrag is null && _stopHotkeyRecording is null) ShowPage(InputMethodsPage); }
 
     private void InputMethodSettingsPage()
     {
-        SectionTitle(Loc.T("工作模式", "Mode"));
+        SectionTitle(Loc.T("工作模式", "Mode"), S.InputMethods.Mode == InputMethodMode.Notify ? InputMethodRefresh() : null,
+            description: Loc.T("只显示切换结果，还是由 DeckIsland 接管切换。", "Whether DeckIsland only shows changes, or controls the switching."));
         var modes = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Width = 240 };
         foreach (var mode in new[] { InputMethodMode.Notify, InputMethodMode.Control })
         {
@@ -41,17 +42,15 @@ public sealed partial class SettingsWindow
             Row(Loc.T("切换方式", "Switching mode"), SegmentBorder(modes)));
         if (S.InputMethods.Mode == InputMethodMode.Notify)
         {
-            var explanation = TextLine(Loc.T("使用 Windows 或输入法原来的快捷键切换，灵动岛只在实际变化后短暂显示结果。系统原切换菜单仍会出现。",
-                "Use the original Windows or input-method shortcut. The island briefly shows verified changes. The Windows switcher remains available."), 12, TextSecondary);
-            explanation.TextWrapping = TextWrapping.Wrap; explanation.Margin = new Thickness(0, 0, 0, 14); _content.Children.Add(explanation);
-            var scope = TextLine(Loc.T("通知所有可识别的输入法。自定义快捷键、参与名单和排序保留在接管模式中，不影响系统切换。",
-                "Notify for all recognized input methods. Your custom shortcut, participants and order are kept for control mode and do not affect Windows switching."), 12, TextSecondary);
-            scope.TextWrapping = TextWrapping.Wrap; scope.Margin = new Thickness(0, 0, 0, 14); _content.Children.Add(scope);
-            var status = TextLine(_app.InputMethods.Problem ?? _app.InputMethods.TargetProblem ?? (S.InputMethods.Enabled
+            var status = _app.InputMethods.Problem ?? _app.InputMethods.TargetProblem;
+            Group(CardNote(Loc.T("使用 Windows 或输入法原来的快捷键切换，灵动岛只在实际变化后短暂显示结果。系统原切换菜单仍会出现。",
+                "Use the original Windows or input-method shortcut. The island briefly shows verified changes. The Windows switcher remains available.")),
+                CardNote(Loc.T("通知所有可识别的输入法。自定义快捷键、参与名单和排序保留在接管模式中，不影响系统切换。",
+                "Notify for all recognized input methods. Your custom shortcut, participants and order are kept for control mode and do not affect Windows switching.")),
+                status is not null ? StatusBox(BoxTone.Caution, status, "") : CardNote(S.InputMethods.Enabled
                 ? Loc.T("已启用仅通知；首次读取不提示，连续切换只通知稳定后的结果。", "Notify only is enabled. The first read is silent; rapid changes are combined into a stable result.")
-                : Loc.T("启用模块后显示切换通知。", "Enable the module to show switching notifications.")), 12, TextSecondary);
-            status.TextWrapping = TextWrapping.Wrap; status.Margin = new Thickness(0, 0, 0, 14); _content.Children.Add(status);
-            InputMethodRefreshControls(notification: true);
+                : Loc.T("启用模块后显示切换通知。", "Enable the module to show switching notifications.")));
+            InputMethodCompatibility(notification: true);
             return;
         }
         InputMethodControlSettings();
@@ -59,23 +58,19 @@ public sealed partial class SettingsWindow
 
     private void InputMethodControlSettings()
     {
-        SectionTitle(Loc.T("快捷切换", "Quick switching"));
-        Group(HotkeyRow(HotkeyKind.Expand, inputMethod: true));
-        var gestureHelp = TextLine(InputMethodGesture.Hint(S.InputMethods.Shortcut), 12, TextSecondary);
-        gestureHelp.TextWrapping = TextWrapping.Wrap; gestureHelp.Margin = new Thickness(0, 0, 0, 10); _content.Children.Add(gestureHelp);
+        SectionTitle(Loc.T("快捷切换", "Quick switching"), description: InputMethodGesture.Hint(S.InputMethods.Shortcut));
         var resetShortcut = ActionButton(Loc.T("恢复 Win + 空格", "Restore Win + Space"), () => { Change(s => s.InputMethods.Shortcut = "Win+Space"); ShowPage(InputMethodsPage); });
-        resetShortcut.HorizontalAlignment = HorizontalAlignment.Left; resetShortcut.Margin = new Thickness(0, 0, 0, 14); _content.Children.Add(resetShortcut);
+        Group(HotkeyRow(HotkeyKind.Expand, inputMethod: true),
+            Describe(Row(Loc.T("默认快捷键", "Default shortcut"), resetShortcut), Loc.T("重新使用 Win + 空格切换。", "Switch with Win + Space again.")));
 
-        SectionTitle(Loc.T("参与循环与顺序", "Cycle participants and order"));
-        var explanation = TextLine(Loc.T("只循环开启的项目，可拖动或使用上移、下移调整顺序。Windows 中仍保留所有输入法。",
-            "Cycle only enabled items. Drag or use Move up and Move down to reorder. All input methods remain installed in Windows."), 12, TextSecondary);
-        explanation.TextWrapping = TextWrapping.Wrap; explanation.Margin = new Thickness(0, 0, 0, 12); _content.Children.Add(explanation);
+        SectionTitle(Loc.T("参与循环与顺序", "Cycle participants and order"), InputMethodRefresh(), description: Loc.T("只循环开启的项目，可拖动或使用上移、下移调整顺序。Windows 中仍保留所有输入法。",
+            "Cycle only enabled items. Drag or use Move up and Move down to reorder. All input methods remain installed in Windows."));
 
         var installed = _app.InputMethods.Installed.ToDictionary(p => p.Id, StringComparer.OrdinalIgnoreCase);
         var ordered = S.InputMethods.Profiles.Select(p => installed.GetValueOrDefault(p.Id) ?? new InputMethodInfo(p.Id, p.Name, false)).ToList();
         var known = ordered.Select(p => p.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         ordered.AddRange(installed.Values.Where(p => !known.Contains(p.Id)));
-        var rows = new StackPanel();
+        var rows = new StackPanel { Tag = NoDivider, Margin = new Thickness(0, 0, 0, TileGap - ListGap) };
         var actions = new Dictionary<Border, (Button Up, Button Down)>();
 
         void RefreshArrows()
@@ -98,22 +93,24 @@ public sealed partial class SettingsWindow
             if (to < 0 || to >= rows.Children.Count) return;
             var neighbor = (Border)rows.Children[to];
             rows.Children.Remove(row); rows.Children.Insert(to, row);
-            SetRowOffset(row, -delta * InputMethodRowHeight); SetRowOffset(neighbor, delta * InputMethodRowHeight);
+            SetRowOffset(row, -delta * InputMethodPitch); SetRowOffset(neighbor, delta * InputMethodPitch);
             AnimateRow(row, 0); AnimateRow(neighbor, 0); SaveOrder();
         }
         foreach (var item in ordered)
         {
             var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(68) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(72) });
             var handle = new Border { Width = 22, Background = Brushes.Transparent, Cursor = Cursors.SizeAll, Child = Grip(TextTertiary) };
             grid.Children.Add(handle);
+            var mark = Mark(Initials(item.Name)); mark.HorizontalAlignment = HorizontalAlignment.Left; Grid.SetColumn(mark, 1); grid.Children.Add(mark);
             var label = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
-            var title = TextLine(item.Name.Length > 0 ? item.Name : Loc.T("不可用的输入法", "Unavailable input method"), 13, item.Available ? TextPrimary : TextTertiary);
+            var title = TextLine(item.Name.Length > 0 ? item.Name : Loc.T("不可用的输入法", "Unavailable input method"), 13, item.Available ? TextPrimary : TextTertiary, FontWeights.SemiBold);
             title.TextTrimming = TextTrimming.CharacterEllipsis; label.Children.Add(title);
-            var note = TextLine("", 11, TextTertiary); label.Children.Add(note); Grid.SetColumn(label, 1); grid.Children.Add(label);
+            var note = TextLine("", 12, TextTertiary); label.Children.Add(note); Grid.SetColumn(label, 2); grid.Children.Add(label);
             var choice = S.InputMethods.Profiles.FirstOrDefault(p => string.Equals(p.Id, item.Id, StringComparison.OrdinalIgnoreCase));
             var toggle = new CheckBox { Style = (Style)FindResource("SettingsToggle"), IsChecked = choice?.Enabled == true,
                 IsEnabled = item.Available || choice?.Enabled == true, Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -130,37 +127,30 @@ public sealed partial class SettingsWindow
                 SaveOrder(); RefreshNote();
             }
             toggle.Checked += (_, _) => SetChoice(true); toggle.Unchecked += (_, _) => SetChoice(false);
-            Grid.SetColumn(toggle, 2); grid.Children.Add(toggle); RefreshNote();
-            var row = new Border { Child = grid, Height = InputMethodRowHeight, Tag = item, RenderTransform = new TranslateTransform(), Background = Brushes.Transparent };
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            var up = ActionButton("↑", () => Move(row, -1)); var down = ActionButton("↓", () => Move(row, 1));
-            foreach (var button in new[] { up, down }) { button.Width = 28; button.Height = 28; button.Padding = new Thickness(0); }
-            AutomationProperties.SetName(up, Loc.T("上移：", "Move up: ") + item.Name); AutomationProperties.SetName(down, Loc.T("下移：", "Move down: ") + item.Name);
-            up.ToolTip = Loc.T("上移", "Move up"); down.ToolTip = Loc.T("下移", "Move down");
-            buttons.Children.Add(up); buttons.Children.Add(down); Grid.SetColumn(buttons, 3); grid.Children.Add(buttons);
+            Grid.SetColumn(toggle, 3); grid.Children.Add(toggle); RefreshNote();
+            var row = ListTile(grid, InputMethodRowHeight, item);
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+            var up = ArrowButton(true, item.Name, () => Move(row, -1)); var down = ArrowButton(false, item.Name, () => Move(row, 1));
+            buttons.Children.Add(up); buttons.Children.Add(down); Grid.SetColumn(buttons, 4); grid.Children.Add(buttons);
             actions[row] = (up, down);
-            AttachDrag(handle, item.Name, () => rows, InputMethodRowHeight, _ => SaveOrder());
+            AttachDrag(handle, item.Name, () => rows, InputMethodPitch, _ => SaveOrder());
             rows.Children.Add(row);
         }
         RefreshArrows();
-        _content.Children.Add(new Border { Child = rows, BorderBrush = UI.Brush(Divider), BorderThickness = new Thickness(0, 1, 0, 1) });
         int participants = S.InputMethods.Participants(installed.Values).Count;
-        var status = TextLine(_app.InputMethods.Problem ?? _app.InputMethods.TargetProblem ?? (participants == 0
-            ? Loc.T("请至少开启一项；没有可用项时由 Windows 处理快捷键。", "Enable at least one item. Windows handles the shortcut while the list is empty.")
-            : Loc.T($"已选择 {participants} 项，按上方顺序循环。", $"{participants} selected, cycling in the order above.")), 12, TextSecondary);
-        status.TextWrapping = TextWrapping.Wrap; status.Margin = new Thickness(0, 12, 0, 12); _content.Children.Add(status);
-        InputMethodRefreshControls(notification: false);
+        FrameworkElement status = (_app.InputMethods.Problem ?? _app.InputMethods.TargetProblem) is { } problem ? StatusBox(BoxTone.Caution, problem, "")
+            : participants == 0 ? StatusBox(BoxTone.Caution, Loc.T("请至少开启一项", "Enable at least one item"), Loc.T("没有可用项时由 Windows 处理快捷键。", "Windows handles the shortcut while the list is empty."))
+            : CardNote(Loc.T($"已选择 {participants} 项，按上方顺序循环。", $"{participants} selected, cycling in the order above."));
+        Group(rows, status);
+        InputMethodCompatibility(notification: false);
     }
 
-    private void InputMethodRefreshControls(bool notification)
-    {
-        var refresh = ActionButton(Loc.T("刷新输入法列表", "Refresh input methods"), () => _ = _app.InputMethods.RefreshAsync());
-        refresh.HorizontalAlignment = HorizontalAlignment.Left; _content.Children.Add(refresh);
-        var compatibility = TextLine(notification
+    private Button InputMethodRefresh() => ActionButton(Loc.T("刷新输入法列表", "Refresh input methods"), () => _ = _app.InputMethods.RefreshAsync());
+
+    private void InputMethodCompatibility(bool notification)
+        => PageNote(notification
             ? Loc.T("当前支持常规 64 位应用；无法读取输入状态的窗口暂不显示通知。", "Standard 64-bit apps are supported. Notifications are skipped when a window's input state cannot be read.")
-            : Loc.T("当前版本支持常规 64 位应用；无法接管的窗口继续使用 Windows 原生切换。", "This version supports standard 64-bit apps. Windows handles switching in unsupported windows."), 11, TextTertiary);
-        compatibility.TextWrapping = TextWrapping.Wrap; compatibility.Margin = new Thickness(0, 14, 0, 0); _content.Children.Add(compatibility);
-    }
+            : Loc.T("当前版本支持常规 64 位应用；无法接管的窗口继续使用 Windows 原生切换。", "This version supports standard 64-bit apps. Windows handles switching in unsupported windows."));
 
     private string InputMethodShortcutProblem(string saved)
     {

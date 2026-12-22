@@ -61,9 +61,9 @@ public sealed partial class SettingsWindow
 
     private void VaultOptions()
     {
-        SectionTitle("Vault");
-        var editor = new StackPanel();
-        var status = TextLine("", 12, TextSecondary);
+        SectionTitle("Vault", description: Loc.T("岛上加锁保存的密码和双重验证密钥。", "Passwords and two-factor keys, locked on the island."));
+        var editor = new StackPanel { Tag = NoDivider };
+        var status = TextLine("", 12, TextSecondary); status.Tag = NoDivider;
         status.TextWrapping = TextWrapping.Wrap;
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
         var store = _app.Vault;

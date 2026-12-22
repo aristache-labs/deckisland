@@ -19,5 +19,5 @@ public sealed partial class SettingsWindow
                 Loc.T("静音或取消静音时提示。", "A readout when it is muted or unmuted.")));
     }
 
-    private void CallSizeControls() => PageSizeControls(DeckPage.Calls, Loc.T("通话", "Calls"));
+
 }

@@ -6,8 +6,8 @@ using Microsoft.Win32;
 
 namespace DeckIsland;
 
-// Rows that list applications: the music's ignored apps and the clipboard's apps not recorded. The row shows the count and the
-// "Add app" button at the right; a click on the row or its arrow shows the apps under the title, as the app rules row does.
+// Rows that list applications: the music's ignored apps and the clipboard's apps not recorded. The row shows the count under its
+// name and the "Add app" button at the right; a click on the row or its arrow shows the apps under the title, as the app rules row does.
 public partial class SettingsWindow
 {
     private FrameworkElement AppListRow(string title, Func<string> help, string showName, string addName, IReadOnlyList<FrameworkElement> lines,
@@ -39,15 +39,14 @@ public partial class SettingsWindow
             heading.Children.Add(arrow);
         }
         int n = lines.Count;
-        var count = TextLine(n == 0 ? Loc.T("未添加", "None") : Loc.T($"{n} 个应用", n == 1 ? "1 app" : $"{n} apps"), 12, TextTertiary);
-        count.VerticalAlignment = VerticalAlignment.Center; count.Margin = new Thickness(0, 0, 12, 0);
+        var count = Description(n == 0 ? Loc.T("未添加", "None") : Loc.T($"{n} 个应用", n == 1 ? "1 app" : $"{n} apps"));
         var add = AddAppButton(addName, menu);
         add.IsEnabled = enabled;
-        var controls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        controls.Children.Add(count); controls.Children.Add(add);
+        add.VerticalAlignment = VerticalAlignment.Center;
+        var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { heading, count } };
         var header = new Grid { MinHeight = 44, Background = Brushes.Transparent };
         header.ColumnDefinitions.Add(new ColumnDefinition()); header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.Children.Add(heading); Grid.SetColumn(controls, 1); header.Children.Add(controls);
+        header.Children.Add(names); Grid.SetColumn(add, 1); header.Children.Add(add);
         header.MouseLeftButtonDown += (_, e) => { if (arrow is not null) Flip(); e.Handled = true; };
         Show(open);
         var row = new StackPanel(); row.Children.Add(header); row.Children.Add(list); return row;

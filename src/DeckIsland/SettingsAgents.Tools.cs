@@ -22,28 +22,29 @@ public sealed partial class SettingsWindow
     private FrameworkElement? _agentFlyoutCard, _agentFlyoutAnchor;
     private bool _agentFlyoutHooked;
 
-    // The table's columns: icon, name, approvals, questions, status and switch. The two answers' columns are 134 DIP wide while
+    // The table's columns: icon, name, approvals, questions, status, switch. The two answers' columns are 134 DIP wide while
     // the name keeps 150; in a narrower window they give up to 22 DIP each first. Every row's grid takes the widths the table's
     // width gives (FitAgentColumns), so the columns stay the same from row to row.
-    private const double AgentAnswerWidth = 134, AgentNameWidth = 150;
-    private static double AgentStatusWidth => Loc.IsEnglish ? 184 : 158;
+    private const double AgentAnswerWidth = 134, AgentNameWidth = 150, AgentIconWidth = 46, AgentSwitchWidth = 56;
+    private static double AgentStatusWidth => Loc.IsEnglish ? 164 : 138;
     private readonly List<Grid> _agentGrids = [];
     private Grid AgentGrid(double minHeight)
     {
         var grid = new Grid { MinHeight = minHeight };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(AgentIconWidth) });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(AgentAnswerWidth) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(AgentAnswerWidth) });
-        // The status beside the switch: the longest English one ("Settings unreadable", its arrow) needs more room than Chinese.
+        // The longest English one ("Settings unreadable", its arrow) needs more room than Chinese ones.
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(AgentStatusWidth) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(AgentSwitchWidth) });
         _agentGrids.Add(grid);
         return grid;
     }
 
     private void FitAgentColumns(double width)
     {
-        double answers = Math.Clamp((width - 38 - AgentStatusWidth - AgentNameWidth) / 2, AgentAnswerWidth - 22, AgentAnswerWidth);
+        double answers = Math.Clamp((width - 22 - AgentIconWidth - AgentStatusWidth - AgentSwitchWidth - AgentNameWidth) / 2, AgentAnswerWidth - 22, AgentAnswerWidth);
         foreach (var grid in _agentGrids)
             for (int i = 2; i <= 3; i++)
                 if (Math.Abs(grid.ColumnDefinitions[i].Width.Value - answers) > .01) grid.ColumnDefinitions[i].Width = new GridLength(answers);
@@ -55,26 +56,22 @@ public sealed partial class SettingsWindow
     {
         HookFlyouts();
         _agentGrids.Clear();
-        var top = new StackPanel();
+        var table = new StackPanel { Tag = NoDivider };
         if (!brim)
         {
-            var missing = TextLine(Loc.T("DeckIsland 目录中没有 brim.exe，无法开启。请重新安装 DeckIsland。", "brim.exe is missing from DeckIsland’s folder, so hooks cannot be installed. Reinstall DeckIsland."), 12, _palette.Negative);
-            missing.TextWrapping = TextWrapping.Wrap;
-            top.Children.Add(new Border { Child = missing, Padding = new Thickness(0, 13, 0, 13) });
+            table.Children.Add(StatusBox(BoxTone.Problem, Loc.T("缺少 brim.exe", "brim.exe is missing"), Loc.T("DeckIsland 目录中没有 brim.exe，无法开启。请重新安装 DeckIsland。", "brim.exe is missing from DeckIsland’s folder, so hooks cannot be installed. Reinstall DeckIsland.")));
         }
         if (found.Count == 0)
         {
-            top.Children.Add(AgentsEmpty());
-            Group(top);
+            if (table.Children.Count > 0) Group(table);
+            Group(AgentsEmpty());
             return;
         }
-        top.Children.Add(AgentHead(found, states, brim));
-        var rows = new List<FrameworkElement> { top };
-        foreach (var harness in found) rows.Add(AgentToolRow(harness, states[harness.Id], brim));
-        Group([.. rows]);
+        table.Children.Add(AgentHead());
+        foreach (var harness in found) table.Children.Add(AgentToolRow(harness, states[harness.Id], brim));
+        Group(table);
         // An open card hangs over the sections below the table.
-        if (Target.Children.Count > 0 && Target.Children[^1] is FrameworkElement last)
-            last.SizeChanged += (_, e) => FitAgentColumns(e.NewSize.Width);
+        table.SizeChanged += (_, e) => FitAgentColumns(e.NewSize.Width);
         for (FrameworkElement? node = Target; node is not null; node = node.Parent as FrameworkElement)
             if (node.Parent is Panel panel && (panel == _content || panel == Outer))
             { Panel.SetZIndex(node, 1); break; }
@@ -100,25 +97,10 @@ public sealed partial class SettingsWindow
         return panel;
     }
 
-    // The head: how many tools, the buttons for all of them, and the columns' titles.
-    private FrameworkElement AgentHead(List<AgentHarness> found, Dictionary<string, HookState> states, bool brim)
+    private Grid AgentHead()
     {
-        var head = AgentGrid(34);
-        // The buttons' text is centred by its letters as drawn (InkCentredLabel); the titles are too, so the row's words line up.
-        static InkCentredText Title(TextBlock text, HorizontalAlignment across) => new(text) { HorizontalAlignment = across, VerticalAlignment = VerticalAlignment.Stretch };
-        var all = new StackPanel { Orientation = Orientation.Horizontal };
-        all.Children.Add(Title(TextLine(Loc.T($"{found.Count} 个工具", Loc.Count(found.Count, "tool", "tools")), 11, TextTertiary), HorizontalAlignment.Left));
-        var off = found.Where(h => !IsOn(states[h.Id])).ToList();
-        var on = found.Where(h => IsOn(states[h.Id])).ToList();
-        all.Children.Add(TextAction(Loc.T("全部开启", "Turn all on"), () => TurnAgents(off, on: true), brim && off.Count > 0));
-        all.Children.Add(TextAction(Loc.T("全部关闭", "Turn all off"), () => TurnAgents(on, on: false), on.Count > 0));
-        // The buttons may reach into the approvals' column, whose title stands in its middle, where the window is narrow.
-        Grid.SetColumnSpan(all, 3); head.Children.Add(all);
-        head.Children.Add(At(Title(TextLine(Loc.T("审批", "Approvals"), 11, TextTertiary), HorizontalAlignment.Center), 2));
-        string questions = Loc.T("提问", "Questions");
-        head.Children.Add(At(new HelpHeading(TextLine(questions, 11, TextTertiary), HelpIcon(questions, AnswersHelp, 13))
-            { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Stretch }, 3));
-        head.Children.Add(At(Title(TextLine(Loc.T("开启", "On"), 11, TextTertiary), HorizontalAlignment.Right), 4));
+        var head = AgentGrid(28); head.Margin = new Thickness(11, 0, 11, 4);
+        AddHeadings(head, [(Loc.T("工具", "Tool"), 0, ""), (Loc.T("审批", "Approvals"), 2, ""), (Loc.T("提问", "Questions"), 3, AnswersHelp()), (Loc.T("状态", "Status"), 4, ""), (Loc.T("开启", "On"), 5, "")]);
         return head;
     }
 
@@ -128,28 +110,18 @@ public sealed partial class SettingsWindow
         "可在岛上审批、可在岛上回答：岛上与工具内都可以处理，以先作出的决定为准。\n仅在岛上审批、仅在岛上回答：只在岛上处理，工具内不显示确认框。提示从岛上移除后，改为在工具内显示。\n仅提醒：岛上只显示提醒，需回到工具内处理。\n不提醒：该工具不报告这一事件，岛上没有提示。\n带箭头的项目可以选择：单击后在“仅提醒”与“仅在岛上”两种方式之间选择。",
         "On the island: Answer on the island or in the tool; the first answer counts.\nIsland only: Answered on the island only; the tool shows no prompt of its own. Once the notice has left the island, the tool shows its prompt.\nNotice only: The island only tells you; answer in the tool.\nNo notice: The tool does not report it, so the island shows nothing.\nAn item with a list lets you choose between “Notice only” and “Island only”.");
 
-    // An action inside the page: plain text in the text color, a faint fill under the pointer. Its box reaches past the text on
-    // both sides, which the margins take back, so the text stands 18 DIP after what is before it.
-    private Button TextAction(string text, Action action, bool enabled)
-    {
-        var button = ActionButton(text, action);
-        button.FontSize = 11; button.Padding = new Thickness(7, 4, 7, 4); button.Margin = new Thickness(11, 0, -7, 0);
-        button.VerticalAlignment = VerticalAlignment.Center; button.IsEnabled = enabled;
-        return button;
-    }
-
     // One tool: its row, the rows of its apps where they answer differently, and its card while open.
     private FrameworkElement AgentToolRow(AgentHarness harness, HookState state, bool brim)
     {
         bool on = IsOn(state);
         var forms = harness.Rows;
         bool apart = forms[0].Name is not null;
-        var row = AgentGrid(44);
-        var icon = NoticeAppIcon(harness.Name, AgentIcons.Ref(harness.Id), 26, _app.Notices);
+        var row = AgentGrid(56);
+        var icon = NoticeAppIcon(harness.Name, AgentIcons.Ref(harness.Id), 34, _app.Notices);
         icon.HorizontalAlignment = HorizontalAlignment.Left; icon.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(icon);
         var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
-        var name = TextLine(harness.Name, 13, TextPrimary, on ? FontWeights.SemiBold : FontWeights.Normal); name.TextTrimming = TextTrimming.CharacterEllipsis;
+        var name = TextLine(harness.Name, 13, TextPrimary, FontWeights.SemiBold); name.TextTrimming = TextTrimming.CharacterEllipsis;
         var covers = TextLine(harness.Components(), 11.5, TextTertiary); covers.TextWrapping = TextWrapping.Wrap;
         labels.Children.Add(name); labels.Children.Add(covers);
         row.Children.Add(At(labels, 1));
@@ -159,14 +131,12 @@ public sealed partial class SettingsWindow
             row.Children.Add(At(AnswerCell(harness, forms[0].Questions, true, on, harness.Name + " " + Loc.T("提问", "Questions"), forms[0].QuestionsNote), 3));
         }
         var (status, card) = AgentStatus(harness, state);
-        var end = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        if (status is not null) { status.Margin = new Thickness(0, 0, 10, 0); end.Children.Add(status); }
-        var toggle = new CheckBox { Style = (Style)FindResource("SettingsToggle"), Padding = new Thickness(0), IsChecked = on, IsEnabled = brim || on, VerticalAlignment = VerticalAlignment.Center };
+        if (status is not null) { status.HorizontalAlignment = HorizontalAlignment.Center; status.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(At(status, 4)); }
+        var toggle = new CheckBox { Style = (Style)FindResource("SettingsToggle"), Padding = new Thickness(0), IsChecked = on, IsEnabled = brim || on, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(toggle, Loc.T("开启 ", "Turn on ") + harness.Name);
         toggle.Checked += (_, _) => TurnAgents([harness], on: true, one: true);
         toggle.Unchecked += (_, _) => TurnAgents([harness], on: false);
-        end.Children.Add(toggle);
-        row.Children.Add(At(end, 4));
+        row.Children.Add(At(toggle, 5));
         var lines = new StackPanel();
         lines.Children.Add(row);
         if (apart)
@@ -180,12 +150,14 @@ public sealed partial class SettingsWindow
                 line.Children.Add(At(AnswerCell(harness, form.Questions, true, on, harness.Name + " " + app + " " + Loc.T("提问", "Questions"), form.QuestionsNote), 3));
                 lines.Children.Add(line);
             }
-        var host = new Grid();
-        host.Children.Add(new Border { Child = lines, Padding = new Thickness(0, 5, 0, apart ? 9 : 5) });
+        // The round tile is chrome only, so that the open card can hang past it.
+        var host = new Grid { Margin = new Thickness(0, 0, 0, ListGap) };
+        host.Children.Add(new Border { Background = UI.Brush(_palette.Tile), BorderBrush = UI.Brush(_palette.RowDivider), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10) });
+        host.Children.Add(new Border { Child = lines, Padding = new Thickness(11, 1, 11, apart ? 9 : 1) });
         if (card is null) return host;
         // The card hangs under the status, at the row's right edge, over the rows below; it takes no room of its own.
-        var layer = new Canvas { Height = 0, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 46, 0, 0) };
-        Canvas.SetRight(card, 0); Canvas.SetTop(card, 0);
+        var layer = new Canvas { Height = 0, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 50, 0, 0) };
+        Canvas.SetRight(card, 10); Canvas.SetTop(card, 0);
         layer.Children.Add(card);
         host.Children.Add(layer);
         var statusButton = status?.Tag as Button;
@@ -219,49 +191,51 @@ public sealed partial class SettingsWindow
     }
 
     // Where one of a row's approvals or questions is answered: a dot and the words, as the design's columns say. A choice reads
-    // the same, with a small arrow after the words that hangs outside them, so that the words stand where they would without it;
-    // while the tool is on, the whole is a button that opens the two ways to choose from.
+    // the same, with a small arrow after the words; while the tool is on, the whole is a button that opens the two ways to choose from.
     private FrameworkElement AnswerCell(AgentHarness harness, AgentAnswer answer, bool question, bool on, string label, Func<string>? note)
     {
         bool held = answer == AgentAnswer.Choice && (question ? S.AgentQuestionsHeld : S.AgentApprovalsHeld).Contains(harness.Id);
         string both = question ? Loc.T("可在岛上回答", "On the island") : Loc.T("可在岛上审批", "On the island");
         string island = question ? Loc.T("仅在岛上回答", "Island only") : Loc.T("仅在岛上审批", "Island only");
         string tell = Loc.T("仅提醒", "Notice only"), none = Loc.T("不提醒", "No notice");
-        // The words, whether the dot is filled (null: no dot), and their color; a tool that is off draws them all lighter.
+        // The words, whether the dot is filled (null: no dot), and their color.
         (string words, bool? dot, string color) = answer switch
         {
-            AgentAnswer.Both => (both, true, TextPrimary),
+            AgentAnswer.Both => (both, true, _palette.Positive),
             AgentAnswer.Notice => (tell, false, TextSecondary),
-            AgentAnswer.Choice when held => (island, true, TextPrimary),
+            AgentAnswer.Choice when held => (island, true, _palette.Positive),
             AgentAnswer.Choice => (tell, false, TextSecondary),
             _ => (none, (bool?)null, TextTertiary)
         };
-        if (!on) color = TextTertiary;
-        var text = TextLine(words, 12, color); text.LineHeight = 18; text.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+        var text = TextLine(words, 12, color, dot is null ? null : FontWeights.SemiBold); text.LineHeight = 18; text.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
         FrameworkElement content;
         if (dot is { } filled)
         {
             var mark = AnswerDot(filled, filled ? _palette.Positive : _palette.InputBorder);
-            if (!on) mark.Opacity = .55;
             var arrow = answer == AgentAnswer.Choice ? SmallChevron(color) : null;
-            content = new AgentMark(new StepLine(mark, text, 7), mark, arrow, 5, hang: true);
+            content = new AgentMark(new StepLine(mark, text, 7), mark, arrow, 5, hang: false);
         }
         else content = text;
         content.HorizontalAlignment = HorizontalAlignment.Center; content.VerticalAlignment = VerticalAlignment.Center;
         if (note is not null) content.ToolTip = note();
-        if (answer != AgentAnswer.Choice || !on) return content;
-        return AnswerChoice(harness, question, held, content, label, tell, island);
+        if (answer == AgentAnswer.Choice && on) return AnswerChoice(harness, question, held, content, label, tell, island, color);
+        return dot is null ? content : Pill(content, color);
     }
 
-    // The two ways of a choice, in the settings' usual pop-up list.
-    private FrameworkElement AnswerChoice(AgentHarness harness, bool question, bool held, FrameworkElement content, string label, string tell, string island)
+    // Words on a ground tinted with their own color.
+    private static Border Pill(FrameworkElement words, string color) => new()
     {
-        // The fill under the pointer reaches 8 DIP before the dot and 22 after the words, over the arrow; the margins take that back,
-        // so that the choice is laid out as wide as the dot and the words, which stay centered in the column however narrow it is.
-        var button = new Button { Style = (Style)FindResource("SettingsButton"), ToolTip = content.ToolTip };
+        Child = words, Background = Faded(color, .12), CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 3, 8, 3), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        ToolTip = words.ToolTip
+    };
+
+    // The two ways of a choice, in the settings' usual pop-up list.
+    private FrameworkElement AnswerChoice(AgentHarness harness, bool question, bool held, FrameworkElement content, string label, string tell, string island, string color)
+    {
+        var button = new Button { Style = (Style)FindResource("SettingsButton"), ToolTip = content.ToolTip, Background = Faded(color, .12) };
         content.ToolTip = null;
-        var holder = new InkFill(button, (AgentMark)content, new Thickness(8, 3, 22, 3));
-        holder.Margin = new Thickness(-8, 0, -22, 0); holder.HorizontalAlignment = HorizontalAlignment.Center; holder.VerticalAlignment = VerticalAlignment.Center;
+        var holder = OverButton(button, content, new Thickness(8, 3, 8, 3));
+        holder.HorizontalAlignment = HorizontalAlignment.Center; holder.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetName(button, label);
         AutomationProperties.SetItemStatus(button, held ? island : tell);
         var menu = new Popup { PlacementTarget = button, Placement = PlacementMode.Bottom, StaysOpen = false, AllowsTransparency = true, VerticalOffset = 4 };
@@ -308,8 +282,7 @@ public sealed partial class SettingsWindow
         ? new Ellipse { Width = 7, Height = 7, Fill = UI.Brush(color) }
         : new Ellipse { Width = 7, Height = 7, Stroke = UI.Brush(color), StrokeThickness = 1.5, Fill = Brushes.Transparent };
 
-    // The small downward arrow after a choice's or a status's words, drawn in a fixed 9 DIP box by its center (StatusLabel keeps
-    // a box of this size empty where a status has no arrow).
+    // The small downward arrow after a choice's or a status's words, drawn in a fixed 9 DIP box by its center .
     private static FrameworkElement SmallChevron(string color)
     {
         var path = Stroke("M 1.5,3 L 4.5,6 L 7.5,3", 9, 9, color); path.StrokeThickness = 1.3;
@@ -337,7 +310,7 @@ public sealed partial class SettingsWindow
                 return StatusWithCard(harness, Loc.T("需要更新", "Needs update"), true, Loc.T("Hooks 需要更新", "The hooks need an update"),
                     [Paragraph(Loc.T("DeckIsland 的位置或 Hooks 的内容已变化，原有的 Hooks 已失效。", "DeckIsland moved or the hooks changed, so the old hooks no longer run.")), update]);
             case HookState.Installed when S.AgentHarnessesSeen.Contains(harness.Id):
-                return (StatusLabel(Loc.T("已连接", "Connected"), AnswerDot(true, _palette.Positive), TextSecondary, null), null);
+                return (StatusLabel(Loc.T("已连接", "Connected"), AnswerDot(true, _palette.Positive), _palette.Positive, null), null);
             case HookState.Installed when harness.Steps.Count > 0:
                 string steps = harness.Steps.Count == 1 ? Loc.T("还需完成一步", "One more step") : Loc.T("还需完成两步", "Two more steps");
                 var body = new List<FrameworkElement>();
@@ -369,20 +342,21 @@ public sealed partial class SettingsWindow
         var label = StatusLabel(status, AnswerDot(problem, problem ? _palette.Negative : CautionColor), color, SmallChevron(color));
         var button = new Button { Style = (Style)FindResource("SettingsGlyphButton") };
         AutomationProperties.SetName(button, harness.Name + " " + status);
-        var holder = OverButton(button, label, new Thickness(0));
+        var holder = OverButton(button, label, new Thickness(8, 3, 8, 3));
+        holder.Children.Insert(0, new Border { Background = Faded(color, .12), CornerRadius = new CornerRadius(6) });
         holder.VerticalAlignment = VerticalAlignment.Center;
         var card = AgentFlyout(title, body);
         return (holder, card);
     }
 
-    // A status without a card keeps the arrow's room empty, so that every status's words end at the same place, the arrows
-    // standing in a column of their own after them.
+    // A status's dot and words, on their own ground unless its button draws one.
     private FrameworkElement StatusLabel(string words, Ellipse dot, string color, FrameworkElement? arrow)
     {
         var text = TextLine(words, 11.5, color);
-        var mark = new AgentMark(new StepLine(dot, text, 6), dot, arrow ?? new Border { Width = 9, Height = 9 }, 5, hang: false) { VerticalAlignment = VerticalAlignment.Center };
-        if (arrow is null) AutomationProperties.SetName(mark, words);
-        return mark;
+        var mark = new AgentMark(new StepLine(dot, text, 6), dot, arrow, 5, hang: false) { VerticalAlignment = VerticalAlignment.Center };
+        if (arrow is not null) return mark;
+        AutomationProperties.SetName(mark, words);
+        return Pill(mark, color);
     }
 
     private TextBlock Paragraph(string words)
@@ -506,49 +480,4 @@ internal sealed class AgentMark : Panel
     // Where the dot starts below the panel's top and its height, the dot's middle being that of the words' letters as drawn
     // (StepLine); known once measured.
     public (double Top, double Height) MarkSpan => _line.MarkSpan;
-}
-
-// A choice (AgentMark) over a button that holds no content of its own, the button's fill reaching inset beyond the dot, the
-// words and the arrow. The dot and the words stand where they would without the button, in line with the other columns'
-// words; the fill is moved up or down so that its middle is on the dot's, the middle of the letters as drawn. Centred on the
-// words' line box, the fill sat about 1 DIP high around them, since the panel font draws Chinese low in its line. The fill may
-// reach out of the panel by that much. The button is the panel's Tag.
-internal sealed class InkFill : Panel
-{
-    private readonly Button _button;
-    private readonly AgentMark _mark;
-    private readonly Thickness _inset;
-
-    public InkFill(Button button, AgentMark mark, Thickness inset)
-    {
-        _button = button; _mark = mark; _inset = inset;
-        button.Padding = new Thickness(0);
-        mark.IsHitTestVisible = false;
-        Tag = button;
-        Children.Add(button); Children.Add(mark);
-    }
-
-    protected override Size MeasureOverride(Size available)
-    {
-        _mark.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        var size = new Size(_mark.DesiredSize.Width + _inset.Left + _inset.Right, _mark.DesiredSize.Height + _inset.Top + _inset.Bottom);
-        _button.Measure(size);
-        return size;
-    }
-
-    // In device pixels: the dot stands on whole pixels, its height and the letters' differing by an even number (StepLine); the
-    // fill is made one pixel taller where its height and the dot's differ by an odd number, so that the room above the letters
-    // and below them is the same.
-    protected override Size ArrangeOverride(Size final)
-    {
-        double pixels = UI.PixelsPerDip(this);
-        double top = Math.Round(_inset.Top * pixels) / pixels;
-        _mark.Arrange(new Rect(_inset.Left, top, _mark.DesiredSize.Width, _mark.DesiredSize.Height));
-        var (dotTop, dotHeight) = _mark.MarkSpan;
-        int dot = (int)Math.Round(dotHeight * pixels), fill = (int)Math.Round(final.Height * pixels);
-        if ((fill - dot) % 2 != 0) fill++;
-        double middle = Math.Round((top + dotTop) * pixels) + dot / 2.0;
-        _button.Arrange(new Rect(0, (middle - fill / 2.0) / pixels, final.Width, fill / pixels));
-        return final;
-    }
 }

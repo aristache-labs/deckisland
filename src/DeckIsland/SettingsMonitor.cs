@@ -32,21 +32,14 @@ public sealed partial class SettingsWindow
         }
         roles.SizeChanged += (_, e) => roles.Columns = Math.Clamp((int)(e.NewSize.Width / 188), 1, roles.Children.Count);
         // Quick presets under the colors, as under the collapsed readings' table: one sets every color, and the one the colors
-        // match is lit, else none (the colors are then the user's own). Each is shown by its CPU, memory and GPU colors as the
-        // panel draws them with the panel theme in use. Each segment fits its three dots and "跟随主题" inside its padding; at 97
-        // DIPs the centred content overflowed and lost the first dot's left edge.
-        var presets = KeepPreview(new UniformGrid { Columns = 2, Width = 248 });
+        // match is lit, else none (the colors are then the user's own).
+        var presets = KeepPreview(new UniformGrid { Columns = 4, Width = 300 });
         foreach (var palette in Enum.GetValues<MonitorPalette>().Where(palette => palette != MonitorPalette.Custom))
         {
-            var colors = MonitorThemeColors.For(palette, S.MonitorCustomColors);
-            var content = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-            foreach (var color in new[] { colors.Performance, colors.Memory, colors.Gpu })
-                content.Children.Add(new Ellipse { Width = 7, Height = 7, Fill = UI.Brush(color), Margin = new Thickness(0, 0, 3, 0), VerticalAlignment = VerticalAlignment.Center });
-            content.Children.Add(new TextBlock { Text = MonitorColors.Name(palette), Margin = new Thickness(3, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
             string help = palette == MonitorPalette.Theme
                 ? Loc.T("使用当前面板主题的颜色，切换主题时随之改变。", "Takes the colors of the panel theme in use, and changes with it.")
                 : Loc.T($"将各项颜色设为“{MonitorColors.Name(palette)}”配色。", $"Sets every color to the {MonitorColors.Name(palette)} scheme.");
-            var choice = new RadioButton { Style = (Style)FindResource("SettingsSegment"), Content = content, GroupName = "MonitorPalette" };
+            var choice = new RadioButton { Style = (Style)FindResource("SettingsSegment"), Content = MonitorColors.Name(palette), GroupName = "MonitorPalette" };
             AutomationProperties.SetName(choice, Loc.T("颜色预设 ", "Color preset ") + MonitorColors.Name(palette)); AutomationProperties.SetHelpText(choice, help);
             // Choosing a preset shows it on the open monitor page, as a size change does.
             choice.Checked += (_, _) =>
@@ -61,40 +54,37 @@ public sealed partial class SettingsWindow
         Refresh();
         // The options stay available while the page is off, so they can be set before it is shown.
         SectionTitle(Loc.T("通用", "General"), description: Loc.T("各项读数的颜色。", "The colors of the readings."));
-        Target.Children.Add(Stacked(Loc.T("各项颜色", "Reading colors"), roles));
-        var options = new UniformGrid { Columns = 1 };
-        options.SizeChanged += (_, e) => options.Columns = e.NewSize.Width >= 860 ? 2 : 1;
-        Grid[] rows =
-        [
+        roles.Tag = NoDivider; roles.Margin = new Thickness(0, 0, -8, 8);
+        Group(Caption(Loc.T("各项颜色", "Reading colors")), roles,
             QuickRow(Loc.T("快捷预设", "Presets"), presets),
             GpuChoiceRow(),
-            (Grid)MusicChoice(Loc.T("核心显示", "Core display"), S.CoreDisplay,
+            MusicChoice(Loc.T("核心显示", "Core display"), S.CoreDisplay,
                 [(CoreDisplay.Auto, Loc.T("自动", "Auto")), (CoreDisplay.Columns, Loc.T("柱状", "Columns")), (CoreDisplay.Matrix, Loc.T("点阵", "Dot matrix"))],
                 v => Change(s => s.CoreDisplay = v), keepPreview: true,
                 help: Loc.T("自动：核心较少时用柱状，柱子多到看不清时用点阵。",
                     "Auto: columns while there are few cores, the dot matrix when there are too many columns to read.")),
-            (Grid)MusicChoice(Loc.T("流量统计时长", "Traffic period"), S.MonitorTrafficPeriod,
+            MusicChoice(Loc.T("流量统计时长", "Traffic period"), S.MonitorTrafficPeriod,
                 [(TrafficPeriod.Today, TrafficPeriods.Name(TrafficPeriod.Today)), (TrafficPeriod.Day, TrafficPeriods.Name(TrafficPeriod.Day)),
                     (TrafficPeriod.Week, TrafficPeriods.Name(TrafficPeriod.Week)), (TrafficPeriod.Month, TrafficPeriods.Name(TrafficPeriod.Month))],
                 v => Change(s => s.MonitorTrafficPeriod = v),
                 help: Loc.T("与 Windows 流量统计一致，最近的流量稍后计入。当天从 0 点算起。",
-                    "Matches Windows' data usage; recent traffic is counted a little later. Today counts from midnight."))
-        ];
-        foreach (var row in rows)
-            options.Children.Add(MonitorOptionTile(row, new Thickness(12, 4, 12, 4)));
-        Target.Children.Add(options);
+                    "Matches Windows' data usage; recent traffic is counted a little later. Today counts from midnight.")));
         CompactMonitorOptions();
-        SectionTitle(Loc.T("展开时", "When expanded"), description: Loc.T("展开后的系统监控页面显示什么。", "What the open system monitor page shows."));
+        SectionTitle(Loc.T("系统监控页面", "System monitor page"), description: Loc.T("展开后的系统监控页面显示什么。", "What the open system monitor page shows."));
         // What the page shows (chips, the temperatures among them, and a sketch of the page whose blocks are dragged to order it), then
         // how the process list looks and how often the page updates. The frame rate's permission note and the stopped sensors' notes
         // stay under the chips. Which of the CPU and the GPU is large is chosen on the page, by clicking the small one. The choices
         // that show themselves on the monitor page keep its preview open, so switching between them does not collapse it first.
-        var (chips, sketch) = ExpandedOptions();
-        Group(WithSensorStops(WithFrameAccess(chips, () => ExpandedOf(S, ExpandedItem.Frames).Visible && !Reading(S, CompactMonitorItems.Frames).Visible)), sketch,
+        var (chips, sketch, restore) = ExpandedOptions();
+        var shown = WithSensorStops(WithFrameAccess(chips, () => ExpandedOf(S, ExpandedItem.Frames).Visible && !Reading(S, CompactMonitorItems.Frames).Visible));
+        shown.Tag = NoDivider;
+        Group(Caption(Loc.T("显示的内容", "What the page shows")), shown,
             MusicChoice(Loc.T("进程行", "Process rows"), S.MonitorProcessView,
                 [(MonitorProcessView.Auto, Loc.T("自动", "Auto")), (MonitorProcessView.Compact, Loc.T("简略", "Compact")), (MonitorProcessView.Detailed, Loc.T("详细", "Detailed"))],
                 v => Resize(s => s.MonitorProcessView = v, DeckPage.Monitor), keepPreview: true),
             MusicChoice(Loc.T("刷新间隔", "Update interval"), S.MonitorInterval, [(1, Loc.T("1 秒", "1 s")), (2, Loc.T("2 秒", "2 s"))], v => Change(s => s.MonitorInterval = v)));
+        SectionTitle(Loc.T("页面顺序", "Order on the page"), restore, description: Loc.T("拖动各部分，调整它们在页面上的顺序。", "Drag to reorder the blocks on the page."));
+        Group(sketch);
         SectionTitle(Loc.T("来源", "Sources"), description: Loc.T("读数从哪里来。", "Where the readings come from."));
         Group(MusicChoice(Loc.T("显卡占用率", "GPU usage"), S.MonitorGpuUsage,
             [(GpuUsageSource.Driver, Loc.T("显卡驱动", "GPU driver")), (GpuUsageSource.Windows, "Windows")], v => Change(s => s.MonitorGpuUsage = v),
@@ -109,7 +99,7 @@ public sealed partial class SettingsWindow
         BorderBrush = UI.Brush(_palette.RowDivider), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10)
     };
 
-    // Under the last row of "展开时": a line in amber for every reading stopped because its driver did not answer (SensorGuard),
+    // Under the chips of "系统监控页面": a line in amber for every reading stopped because its driver did not answer (SensorGuard),
     // with a button that turns it on again. Shown whatever the switches say, until the reading is turned on again; nothing without
     // a stop. Filled again when a reading stops or is turned on (SensorStopsChanged).
     private Action? _refreshStops;
@@ -328,7 +318,7 @@ public sealed partial class SettingsWindow
     // show, with Full and Brief under it as quick presets, then the readings' warning and critical colors; and whether each
     // surface widens to its content.
     private Action? _refreshReadings;
-    private const double ReadingRowHeight = 53;
+    private const double ReadingRowHeight = 54;
     private void CompactMonitorOptions()
     {
         bool syncing = false;
@@ -341,23 +331,15 @@ public sealed partial class SettingsWindow
 
         var rows = new StackPanel();
         foreach (var reading in S.CompactReadings) rows.Children.Add(ReadingRow(reading.Item, rows, refresh, Edit));
-        UpdateDividers(rows);
-        var headings = ReadingColumns(); headings.Height = 34;
+        var headings = ReadingColumns(); headings.Height = 28; headings.Margin = new Thickness(11, 0, 11, 4);
         AddHeadings(headings, new[]
         {
-            (Loc.T("监控项", "Item"), 2, ""),
+            (Loc.T("监控项", "Item"), 0, ""),
+            (Loc.T("显示内容", "Detail"), 2, ""),
             (Loc.T("显示数值", "Value"), 3, ""),
             (Loc.T("显示", "Show"), 4, "")
         });
-        // Item heads the whole group: drag handle, color markers, and reading name.
-        var nameHeading = headings.Children.OfType<FrameworkElement>().First(heading => Grid.GetColumn(heading) == 2);
-        Grid.SetColumn(nameHeading, 0);
-        Grid.SetColumnSpan(nameHeading, 3);
-        nameHeading.HorizontalAlignment = HorizontalAlignment.Left;
-        nameHeading.Margin = new Thickness(6, 0, 0, 0);
-        var table = new StackPanel();
-        table.Children.Add(headings);
-        table.Children.Add(new Border { Child = rows, BorderBrush = UI.Brush(_palette.RowDivider), BorderThickness = new Thickness(0, 1, 0, 0) });
+        var table = new StackPanel { Children = { headings, rows } };
         // Quick presets under the table, as the quick sizes: one sets which readings show and which rings carry their figure, never
         // the order or the colors. The one the table matches exactly is lit, else none; the table itself is the custom choice.
         // Each segment keeps the width of a quick size's.
@@ -386,15 +368,16 @@ public sealed partial class SettingsWindow
             [(CompactSmoothing.Off, Loc.T("不平滑", "Off")), (CompactSmoothing.Ten, Loc.T("10 帧", "10 fps")), (CompactSmoothing.Thirty, Loc.T("30 帧", "30 fps"))],
             v => Change(s => s.CompactSmoothing = v));
         Refresh();
-        Group(WithFrameAccess(table, () => Reading(S, CompactMonitorItems.Frames).Visible), quick, status, smoothing);
+        var readings = WithFrameAccess(table, () => Reading(S, CompactMonitorItems.Frames).Visible);
+        readings.Tag = NoDivider;
+        Group(readings, quick, smoothing, status);
     }
 
     private static Grid ReadingColumns()
     {
         var grid = new Grid { Background = Brushes.Transparent };
-        // The handle, the reading's color dots (one per channel, CompactMonitor.Channels), the name, the two switches.
-        foreach (var width in new[] { new GridLength(40), new GridLength(ReadingDot * CompactMonitor.Order.Max(CompactMonitor.Channels) + 3 + 6),
-            new GridLength(1, GridUnitType.Star), new GridLength(Loc.IsEnglish ? 76 : 84), new GridLength(64) })
+        // The reading's color dots (one per channel, CompactMonitor.Channels), which are the handle; the name, its menu, the two switches.
+        foreach (var width in new[] { new GridLength(46), new GridLength(1, GridUnitType.Star), new GridLength(162), new GridLength(Loc.IsEnglish ? 76 : 84), new GridLength(64) })
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         return grid;
     }
@@ -431,10 +414,8 @@ public sealed partial class SettingsWindow
     {
         string name = ReadingName(item);
         var row = ReadingColumns();
-        var handle = new GripHandle { Width = 22, Background = Brushes.Transparent, Cursor = Cursors.SizeAll, HorizontalAlignment = HorizontalAlignment.Left, Child = Grip(TextTertiary) };
-        row.Children.Add(handle);
-        var label = TextLine(name, 13, TextPrimary); label.VerticalAlignment = VerticalAlignment.Center; label.Margin = new Thickness(6, 0, 6, 0);
-        Grid.SetColumn(label, 2); row.Children.Add(label);
+        var label = SettingLabel(name); label.VerticalAlignment = VerticalAlignment.Center; label.Margin = new Thickness(0, 0, 6, 0);
+        Grid.SetColumn(label, 1); row.Children.Add(label);
         // CPU, GPU and the drives choose what they show in a menu at the right of their name.
         if (CompactFigures.Has(item))
         {
@@ -449,8 +430,9 @@ public sealed partial class SettingsWindow
         }
         // The reading's colors in the normal state as the scheme gives them, one per channel (the core columns: one per kind of
         // core). They are set under "各项颜色", so they only show here.
-        var dots = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Background = Brushes.Transparent,
-            ToolTip = Loc.T("颜色在上方“各项颜色”中设置。", "Set under Reading colors above.") };
+        var dots = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var handle = new GripHandle { Background = Brushes.Transparent, Cursor = Cursors.SizeAll, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Child = Mark(dots),
+            ToolTip = Loc.T("拖动排序。颜色在上方“各项颜色”中设置。", "Drag to reorder. The color is set under Reading colors above.") };
         var fills = Enumerable.Range(0, CompactMonitor.Channels(item)).Select(channel =>
             new Ellipse { Width = ReadingDot, Height = ReadingDot, Margin = new Thickness(channel == 0 ? 0 : 3, 0, 0, 0) }).ToArray();
         foreach (var fill in fills) dots.Children.Add(fill);
@@ -459,7 +441,7 @@ public sealed partial class SettingsWindow
             var colors = MonitorThemeColors.For(S);
             for (int channel = 0; channel < fills.Length; channel++) fills[channel].Fill = UI.Brush(RoleColor(colors, CompactMonitor.Role(item, channel)));
         });
-        Grid.SetColumn(dots, 1); row.Children.Add(dots);
+        row.Children.Insert(0, handle);
 
         // The figure switch is for the rings only; the core columns (no figure) and the rates (always text) show it off and dimmed.
         bool choice = CompactMonitor.HasValueChoice(item);
@@ -503,12 +485,12 @@ public sealed partial class SettingsWindow
         Grid.SetColumn(shown, 4); row.Children.Add(shown);
 
         // Dropped in a new place, the strip takes the new order at once.
-        AttachDrag(handle, name, () => rows, ReadingRowHeight, list =>
+        AttachDrag(handle, name, () => rows, ReadingRowHeight + ListGap, list =>
         {
             var order = list.Children.OfType<Border>().Where(b => b.Tag is CompactMonitorItems).Select(b => (CompactMonitorItems)b.Tag).ToArray();
             Change(s => s.CompactReadings = [.. order.Select(id => Reading(s, id))]);
         });
-        return new Border { Child = row, Height = ReadingRowHeight, BorderBrush = UI.Brush(Divider), BorderThickness = new Thickness(0), Tag = item, RenderTransform = new TranslateTransform() };
+        return ListTile(row, ReadingRowHeight, item);
     }
 
     // The menu of what CPU, GPU or the drives show after their glyph: the share in use, the temperature or both, at least one, and
@@ -696,21 +678,5 @@ public sealed partial class SettingsWindow
         return choice;
     }
 
-    private void MonitorSizeControls()
-    {
-        var dimensions = new Grid { Margin = new Thickness(0, 8, 0, 0) }; dimensions.ColumnDefinitions.Add(new()); dimensions.ColumnDefinitions.Add(new());
-        var width = Dimension(Loc.T("宽度", "Width"), S.MonitorWidth, 440, 1200, value => Resize(s => s.MonitorWidth = value, DeckPage.Monitor), out var refreshWidth); width.Margin = new Thickness(0, 0, 20, 0); dimensions.Children.Add(width);
-        var height = Dimension(Loc.T("高度", "Height"), S.MonitorHeight, 140, 400, value => Resize(s => s.MonitorHeight = value, DeckPage.Monitor), out var refreshHeight); height.Margin = new Thickness(20, 0, 0, 0); Grid.SetColumn(height, 1); dimensions.Children.Add(height);
-        Target.Children.Add(dimensions);
-        var sizes = KeepPreview(new UniformGrid { Columns = 3, Width = 292 });
-        foreach (var size in Enum.GetValues<PanelSize>())
-        {
-            var (w, h) = Quick(DeckPage.Monitor, size);
-            var choice = new RadioButton { Style = (Style)FindResource("SettingsSegment"), Content = PanelSizes.Name(size), GroupName = "MonitorSize", IsChecked = (S.MonitorWidth, S.MonitorHeight) == (w, h) };
-            AutomationProperties.SetName(choice, Loc.T("系统监控快捷尺寸 ", "System monitor quick size ") + PanelSizes.Name(size));
-            choice.Checked += (_, _) => ApplyQuickSize(refreshWidth, refreshHeight, s => { s.MonitorWidth = w; s.MonitorHeight = h; }, DeckPage.Monitor);
-            sizes.Children.Add(choice);
-        }
-        QuickSizeRow(sizes);
-    }
+
 }

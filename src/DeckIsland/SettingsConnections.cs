@@ -25,13 +25,10 @@ public sealed partial class SettingsWindow
             rows.Add(CalendarSourceRow(source));
             if (_calendarEditing == source.Id) rows.Add(CalendarForm(source));
         }
+        Button? add = null;
         if (_calendarEditing == Guid.Empty) rows.Add(CalendarForm(null));
         else if (S.CalendarSources.Count < CalendarFeed.MaxSources)
-        {
-            var add = Outline(ActionButton(Loc.T("＋ 添加日历", "+ Add calendar"), () => { _calendarEditing = Guid.Empty; ShowPage(_page); }));
-            rows.Add(Describe(Row(S.CalendarSources.Count == 0 ? Loc.T("还没有日历", "No calendar yet") : Loc.T("添加日历", "Add calendar"), add),
-                Loc.T("只读：DeckIsland 从不修改日程。", "Read only: DeckIsland never changes events.")));
-        }
+            add = ActionButton(Loc.T("＋ 添加日历", "+ Add calendar"), () => { _calendarEditing = Guid.Empty; ShowPage(_page); }, primary: true);
 
         // The notice before events: on or off, and 5 or 10 minutes before.
         int[] leads = [5, 10];
@@ -51,11 +48,9 @@ public sealed partial class SettingsWindow
         rows.Add(Describe(Row(Loc.T("收起时显示下一个日程", "Next event in the collapsed island"), horizon),
             Loc.T("从开始前这么久显示；在“收起外观”中打开这一项。", "From this long before; switch the part on under Collapsed view.")));
 
-        SectionTitle(Loc.T("日历", "Calendar"), description: Loc.T("日历页、“今日”小组件和收起时的下一个日程读取这些日历。", "The Calendar page, the Today widget and the collapsed island's next event read these calendars."));
+        SectionTitle(Loc.T("日历", "Calendar"), add, description: Loc.T("日历页、“今日”小组件和收起时的下一个日程读取这些日历。只读：DeckIsland 从不修改日程。", "The Calendar page, the Today widget and the collapsed island's next event read these calendars. Read only: DeckIsland never changes events."));
         Group([.. rows]);
-        var note = TextLine(Loc.T("🔒 链接经过加密，只保存在这台电脑上。", "🔒 Links are stored encrypted. Everything stays on this PC."), 12, TextTertiary);
-        note.Margin = new Thickness(4, 0, 0, 16);
-        _content.Children.Add(note);
+        PageNote(Loc.T("链接经过加密，只保存在这台电脑上。", "Links are stored encrypted. Everything stays on this PC."), LockIcon);
     }
 
     // A calendar: its colour and name, "ICS link · host" (or the error of its last fetch), Edit and ×.

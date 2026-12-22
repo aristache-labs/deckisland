@@ -13,7 +13,7 @@ public sealed partial class SettingsWindow
     private void WidgetsSettings()
     {
         WidgetGallery();
-        WidgetOptions();
+        ClockOptions(); MonitorOptions(); ScreenTimeOptions();
         // The tool tabs share this page instead of each having one in the navigation.
         ConverterSettings();
         TerminalSettings();
@@ -21,7 +21,7 @@ public sealed partial class SettingsWindow
         VaultOptions();
     }
 
-    private void WidgetSizeControls() => PageSizeControls(DeckPage.Widgets, WidgetLayout.Title);
+
 
     private ComboBox WidgetChoice(string label, IEnumerable<string> names, int selected)
     {

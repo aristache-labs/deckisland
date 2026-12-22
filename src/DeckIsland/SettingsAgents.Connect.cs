@@ -24,7 +24,7 @@ public sealed partial class SettingsWindow
 
     private void OtherToolsSection()
     {
-        SectionTitle(Loc.T("其他工具", "Other tools"));
+        SectionTitle(Loc.T("其他工具", "Other tools"), description: Loc.T("连接未列出的工具。", "Connect a tool that is not listed."));
         var open = ActionButton(Loc.T("查看连接方法", "How to connect"), () => ConnectToolDialog().ShowDialog());
         open.Style = (Style)FindResource("SettingsOutlineButton");
         var about = TextLine(Loc.T("使用 brim 命令行将其 Hooks 接入 DeckIsland，或在脚本中报告会话状态。",

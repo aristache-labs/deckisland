@@ -12,28 +12,15 @@ namespace DeckIsland;
 
 public sealed partial class SettingsWindow
 {
-    // The widgets that have options get a card each: name and note on top, then a short form, each field with its label above
-    // and a line of help under it. The gallery above already shows how the widget looks.
-    private void WidgetOptions()
-    {
-        _cardBody = null;
-        // A heading over the option cards, as the cards above head themselves (Card).
-        var heading = TextLine(Loc.T("小组件选项", "Widget options"), 15, TextPrimary, FontWeights.SemiBold);
-        var about = TextLine(Loc.T("有选项的小组件，各占一张卡片。", "The widgets that have options, a card each."), 12.5, TextSecondary);
-        about.TextWrapping = TextWrapping.Wrap; about.TextTrimming = TextTrimming.None;
-        about.Margin = new Thickness(0, 3, 0, 0);
-        Target.Children.Add(new StackPanel { Margin = new Thickness(2, 8, 0, 14), Children = { heading, about } });
-        Target.Children.Add(_optionCards[WidgetKind.Clock] = ClockOptionsCard());
-        Target.Children.Add(MonitorOptionsCard());
-        Target.Children.Add(ScreenTimeOptionsCard());
-    }
-
-    // A widget can open its options directly below the gallery.
+    // The cards a widget can open the page at (ShowPage).
     private readonly Dictionary<WidgetKind, FrameworkElement> _optionCards = [];
 
-    private FrameworkElement ClockOptionsCard()
+    // The clock's card: the time format, which reaches beyond the widget, and the cities under the user's own time.
+    private void ClockOptions()
     {
-        var formats = new UniformGrid { Columns = 3, Width = 330, HorizontalAlignment = HorizontalAlignment.Left };
+        SectionTitle(WidgetLayout.Name(WidgetKind.Clock), description: Loc.T("你的时间，外加最多三个城市。城市按顺序列在你的时间下方；选“无”可跳过。",
+            "Your time, plus up to three cities. Listed under your own time in this order; choose None to leave one out."));
+        var formats = new UniformGrid { Columns = 3, Width = 234 };
         foreach (var (format, name) in new[]
         {
             (ClockTimeFormat.System, Loc.T("跟随系统", "System")),
@@ -41,25 +28,21 @@ public sealed partial class SettingsWindow
             (ClockTimeFormat.Hour24, Loc.T("24 小时制", "24-hour"))
         })
         {
-            var choice = new RadioButton { Style = (Style)FindResource("SettingsSegment"), Content = name, IsChecked = S.TimeFormat == format, GroupName = "TimeFormat",
-                FontSize = 13, Padding = new Thickness(8, 7, 8, 7) };
+            var choice = new RadioButton { Style = (Style)FindResource("SettingsSegment"), Content = name, IsChecked = S.TimeFormat == format, GroupName = "TimeFormat" };
             AutomationProperties.SetName(choice, Loc.T("时间格式 ", "Time format ") + name);
             choice.Checked += (_, _) => Change(s => s.TimeFormat = format);
             formats.Children.Add(choice);
         }
-        var timeFormat = SegmentBorder(formats);
-        timeFormat.HorizontalAlignment = HorizontalAlignment.Left;
+        Group(Describe(Row(Loc.T("时间格式 · 整个 DeckIsland", "Time format · All of DeckIsland"), SegmentBorder(formats)),
+            Loc.T("收起时的时钟、提醒、活动时间和所有其他页面都会使用它。“跟随系统”沿用 Windows 的设置。", "The collapsed clock, reminders, event times and every other page use it. System follows Windows.")));
 
         string[] names = [Loc.T("无", "None"), .. WorldClocks.Cities.Select(item => item.City)];
-        var cities = new UniformGrid { Columns = WorldClocks.Maximum, Margin = new Thickness(0, 0, -10, 0) };
-        string[] captions = [Loc.T("城市 1", "City 1"), Loc.T("城市 2", "City 2"), Loc.T("城市 3", "City 3")];
         for (int i = 0; i < WorldClocks.Maximum; i++)
         {
             int index = i;
-            string current = index < S.WorldClocks.Count ? S.WorldClocks[index] : "";
-            var city = WidgetChoice(Loc.T($"第 {i + 1} 个城市", $"City {i + 1}"), names, Math.Max(0, Array.IndexOf(names, current)));
-            city.Style = (Style)FindResource("FormSelect");
-            city.MinWidth = 0;
+            string current = index < S.WorldClocks.Count ? S.WorldClocks[index] : "", title = Loc.T($"城市 {i + 1}", $"City {i + 1}");
+            var city = WidgetChoice(title, names, Math.Max(0, Array.IndexOf(names, current)));
+            city.Width = 210;
             city.SelectionChanged += (_, _) =>
             {
                 if (city.SelectedIndex < 0) return;
@@ -72,15 +55,9 @@ public sealed partial class SettingsWindow
                     s.WorldClocks = list;
                 });
             };
-            var caption = TextLine(captions[i], 12, TextSecondary);
-            caption.Margin = new Thickness(0, 0, 0, 6);
-            cities.Children.Add(new StackPanel { Margin = new Thickness(0, 0, 10, 0), Children = { caption, city } });
+            Group(Row(title, city));
         }
-
-        return OptionsCard(WidgetLayout.Name(WidgetKind.Clock), Loc.T("你的时间，外加最多三个城市。", "Your time, plus up to three cities."),
-            Field(Loc.T("时间格式", "Time format"), timeFormat, Loc.T("这是整个 DeckIsland 的设置，不只是这个小组件：收起时的时钟、提醒、活动时间和所有其他页面都会使用它。“跟随系统”沿用 Windows 的设置。",
-                "This applies to all of DeckIsland, not only this widget: the collapsed clock, reminders, event times and every other page use it. System follows Windows."), Loc.T("全局", "All of DeckIsland")),
-            Field(Loc.T("世界时钟", "World clock"), cities, Loc.T("按顺序列在你的时间下方；选“无”可跳过。", "Listed under your own time in this order. Choose None to leave one out.")));
+        _optionCards[WidgetKind.Clock] = (FrameworkElement)Outer.Children[^1];
     }
 
     private Border OptionsCard(string title, string note, params FrameworkElement[] fields) =>
@@ -188,23 +165,4 @@ public sealed partial class SettingsWindow
         return grid;
     }
 
-    // A slider with its value box, filling the field's width; minutes for the Focus timer.
-    private FrameworkElement FormSlider(string title, double value, string unit, Action<double> changed)
-    {
-        var (slider, number, _) = NumericControls(title, value, FocusTimer.MinimumMinutes, FocusTimer.MaximumMinutes, 1, unit, changed);
-        slider.Margin = new Thickness(2, 0, 14, 0);
-        number.VerticalAlignment = VerticalAlignment.Center;
-        var row = new DockPanel { Height = 36 };
-        DockPanel.SetDock(number, Dock.Right);
-        row.Children.Add(number); row.Children.Add(slider);
-        return row;
-    }
-
-    private FrameworkElement CalendarMark()
-    {
-        var path = new Path { Data = Geometry.Parse("M 5,5 H 19 A 1,1 0 0 1 20,6 V 19 A 1,1 0 0 1 19,20 H 5 A 1,1 0 0 1 4,19 V 6 A 1,1 0 0 1 5,5 Z M 4,10 H 20 M 8,3 V 7 M 16,3 V 7"),
-            Stroke = UI.Brush(TextSecondary), StrokeThickness = 1.8, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round };
-        return new Viewbox { Width = 15, Height = 15, Margin = new Thickness(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center,
-            Child = new Canvas { Width = 24, Height = 24, Children = { path } } };
-    }
 }

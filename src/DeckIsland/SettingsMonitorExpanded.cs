@@ -56,7 +56,7 @@ public sealed partial class SettingsWindow
     private Action? _refreshExpanded;
 
     // The rows of the "展开时" group that choose what the page shows: the chips and the sketch of the page.
-    private (FrameworkElement Chips, FrameworkElement Sketch) ExpandedOptions()
+    private (FrameworkElement Chips, FrameworkElement Sketch, Button Restore) ExpandedOptions()
     {
         bool syncing = false;
         var refresh = new List<Action>();
@@ -64,8 +64,9 @@ public sealed partial class SettingsWindow
         _refreshExpanded = Refresh;
         void Edit(Action<List<ExpandedReading>> edit) { if (syncing) return; EditExpanded(edit); Refresh(); }
 
-        // What the page shows: a chip for each item, five to a line, the temperatures last (a detail of the CPU, the GPU and the drives).
-        var cells = new UniformGrid { Columns = 5, Margin = new Thickness(0, 8, -8, 4) };
+        // What the page shows: a chip for each item, as many to a line as fit, the temperatures last (a detail of the CPU, the GPU and the drives).
+        var cells = new UniformGrid { Columns = 5, Margin = new Thickness(0, 0, -8, 4) };
+        cells.SizeChanged += (_, e) => cells.Columns = Math.Clamp((int)(e.NewSize.Width / 165), 2, 6);
         foreach (var item in ExpandedMonitor.Order) cells.Children.Add(ExpandedChip(item, refresh, Edit));
         var heat = PickChip(Loc.T("温度", "Temperatures"), [],
             Loc.T("CPU、GPU 和硬盘的温度。读不到的温度不显示。CPU 温度由主板固件提供，许多电脑没有这项数据；有的电脑读到的是主板的温度，不是 CPU 本身的温度。",
@@ -75,15 +76,9 @@ public sealed partial class SettingsWindow
         heat.Unchecked += (_, _) => { if (!syncing) Resize(s => s.MonitorTemperatures = false, DeckPage.Monitor); };
         refresh.Add(() => heat.IsChecked = S.MonitorTemperatures);
         cells.Children.Add(heat);
-        var title = SettingLabel(Loc.T("显示的内容", "What the page shows"), null);
-        title.Margin = new Thickness(0, 12, 0, 0);
-        var switches = new StackPanel();
-        switches.Children.Add(title);
-        switches.Children.Add(cells);
-
-        var sketch = ExpandedSketch(refresh);
+        var (sketch, restore) = ExpandedSketch(refresh);
         Refresh();
-        return (KeepPreview(switches), sketch);
+        return (KeepPreview(cells), sketch, restore);
     }
 
     // A chip that is on or off: a dot in each of its colors (one neutral dot without any), its name, its help on hover.
@@ -98,7 +93,7 @@ public sealed partial class SettingsWindow
             var colors = MonitorThemeColors.For(S);
             for (int channel = 0; channel < fills.Length; channel++) fills[channel].Fill = UI.Brush(roles.Length > 0 ? RoleColor(colors, roles[channel]) : TextTertiary);
         });
-        var chip = new ToggleButton { Style = (Style)FindResource("SettingsPickChip"), Content = content, Margin = new Thickness(0, 0, 8, 8), ToolTip = help };
+        var chip = new ToggleButton { Style = (Style)FindResource("SettingsPickChip"), HorizontalContentAlignment = HorizontalAlignment.Left, Height = 42, Content = content, Margin = new Thickness(0, 0, 8, 8), ToolTip = help };
         AutomationProperties.SetName(chip, Loc.T("展开时显示 ", "Show when expanded: ") + name); AutomationProperties.SetHelpText(chip, help);
         return chip;
     }
@@ -260,15 +255,15 @@ public sealed partial class SettingsWindow
 
     // The sketch of the page: the shown blocks in the page's order, the process list beside them. Built again when what it shows
     // changes; a drag reorders its blocks in place.
-    private FrameworkElement ExpandedSketch(List<Action> refresh)
+    private (FrameworkElement Sketch, Button Restore) ExpandedSketch(List<Action> refresh)
     {
-        var host = new Border { CornerRadius = new CornerRadius(8), Background = UI.Brush(Inset), Padding = new Thickness(8, 8, 8, 8 - SketchGap), Margin = new Thickness(0, 8, 0, 12) };
+        var host = new Border { CornerRadius = new CornerRadius(8), Background = UI.Brush(Inset), Padding = new Thickness(8, 8, 8, 8 - SketchGap), Margin = new Thickness(0, 0, 0, TileGap), Tag = NoDivider };
         string built = "";
         // Puts the page back in the default order; grey while it is in it already. What is shown or hidden stays as it is.
         Button? restore = null;
-        void Restorable() { if (restore is null) return; bool moved = !ExpandedMonitor.IsDefaultOrder(S.ExpandedReadings); restore.IsEnabled = moved; restore.Opacity = moved ? 1 : .4; }
+        void Restorable() { if (restore is null) return; restore.IsEnabled = !ExpandedMonitor.IsDefaultOrder(S.ExpandedReadings); }
         restore = ActionButton(Loc.T("恢复默认顺序", "Restore the default order"), () => { Change(s => s.ExpandedReadings = ExpandedMonitor.InDefaultOrder(s.ExpandedReadings)); Build(); Restorable(); });
-        restore.Style = (Style)FindResource("SettingsLink"); restore.VerticalAlignment = VerticalAlignment.Center;
+        Outline(restore);
         refresh.Add(Restorable);
         void Build()
         {
@@ -355,14 +350,7 @@ public sealed partial class SettingsWindow
         }
         refresh.Add(Build);
 
-
-        var title = new Grid { Margin = new Thickness(0, 12, 0, 0) };
-        title.ColumnDefinitions.Add(new ColumnDefinition()); title.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        title.Children.Add(SettingLabel(Loc.T("页面顺序", "Order on the page"), null));
-        Grid.SetColumn(restore, 1); title.Children.Add(restore);
-        var panel = new StackPanel();
-        panel.Children.Add(title); panel.Children.Add(host);
-        return KeepPreview(panel);
+        return (KeepPreview(host), restore);
     }
 
     // Whether the pointer is over the slot under the process list.

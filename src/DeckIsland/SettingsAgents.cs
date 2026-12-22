@@ -38,15 +38,25 @@ public sealed partial class SettingsWindow
         var found = S.AgentHarnessesFound.Select(AgentHarnesses.Find).OfType<AgentHarness>().ToList();
         var states = found.ToDictionary(h => h.Id, AgentHookState);
         // "重新查找" once there is a list to look again for; until then the empty table holds the button that looks.
-        Button? again = null;
+        StackPanel? actions = null;
         if (found.Count > 0 || _agentsLooked)
         {
-            again = ActionButton(Loc.T("重新查找", "Look again"), FindAgents);
-            again.Style = (Style)FindResource("SettingsOutlineButton");
+            actions = new StackPanel { Orientation = Orientation.Horizontal };
+            if (found.Count > 0)
+            {
+                var off = found.Where(h => !IsOn(states[h.Id])).ToList();
+                var on = found.Where(h => IsOn(states[h.Id])).ToList();
+                var allOn = Outline(ActionButton(Loc.T("全部开启", "Turn all on"), () => TurnAgents(off, on: true))); allOn.IsEnabled = brim && off.Count > 0;
+                var allOff = Outline(ActionButton(Loc.T("全部关闭", "Turn all off"), () => TurnAgents(on, on: false))); allOff.IsEnabled = on.Count > 0;
+                foreach (var button in new[] { allOn, allOff }) { button.Margin = new Thickness(0, 0, 8, 0); actions.Children.Add(button); }
+            }
+            actions.Children.Add(ActionButton(Loc.T("重新查找", "Look again"), FindAgents, primary: true));
         }
-        SectionTitle(Loc.T("本机的工具", "Tools on this PC"), again, () => Loc.T(
+        SectionTitle(Loc.T("本机的工具", "Tools on this PC"), actions, () => Loc.T(
             $"支持：{SupportedAgents()}。\n不支持：{UnsupportedAgents()}。\n开启时在工具的设置文件中加入 Hooks，关闭时删除。",
-            $"Supported: {SupportedAgents()}.\nNot supported: {UnsupportedAgents()}.\nOn adds hooks to the tool’s settings file; off removes them."));
+            $"Supported: {SupportedAgents()}.\nNot supported: {UnsupportedAgents()}.\nOn adds hooks to the tool’s settings file; off removes them."),
+            description: found.Count == 0 ? Loc.T("把会话状态报告给灵动岛的 AI 编程工具。", "The coding tools that report their sessions to the island.")
+                : Loc.T($"找到 {found.Count} 个工具。开启你使用的工具。", $"{Loc.Count(found.Count, "tool", "tools")} found. Turn on the ones you use."));
         WatchAgents(found);
         AgentToolsGroup(found, states, brim);
 

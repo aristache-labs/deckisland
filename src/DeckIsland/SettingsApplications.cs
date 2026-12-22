@@ -111,9 +111,9 @@ public sealed partial class SettingsWindow
         transform.BeginAnimation(TranslateTransform.YProperty, motion);
     }
 
-    private static void ResetDragAppearance(Border row)
+    private void ResetDragAppearance(Border row)
     {
-        row.Background = row.Parent is WrapPanel ? null : Brushes.Transparent;
+        row.Background = row is RowTile ? UI.Brush(_palette.Tile) : row.Parent is WrapPanel ? null : Brushes.Transparent;
         Panel.SetZIndex(row, 0);
     }
 
@@ -221,7 +221,7 @@ public sealed partial class SettingsWindow
         _appDrag = new AppDrag(list, height, reordered, rows, row, handle, pointerY - from * height - RowTransform(row).Y);
         // Keep the visual tree and mouse capture intact until release. Only transforms move during a drag.
         SetRowOffset(row, RowTransform(row).Y);
-        row.Background = UI.Brush(Inset); if (list is not WrapPanel) row.CornerRadius = new CornerRadius(6); Panel.SetZIndex(row, 2);
+        row.Background = UI.Brush(Inset); if (list is not WrapPanel && row is not RowTile) row.CornerRadius = new CornerRadius(6); Panel.SetZIndex(row, 2);
         if (!handle.CaptureMouse()) EndAppDrag(false, false);
     }
 

@@ -102,6 +102,12 @@ public sealed partial class SettingsWindow
             else UI.OpenUrl(Updates.GitHubUpdates.RepositoryUrl + "/releases/latest");
         }, true);
         var check = ActionButton(Loc.T("检查更新", "Check for updates"), () => { _ = updates.CheckAsync(true, _app.Lifetime.Token); });
+        if (inline)
+        {
+            var spin = ButtonIcon(RefreshIcon, 14); spin.Margin = new Thickness(0, 0, 8, 0);
+            check.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { spin, new TextBlock { Text = Loc.T("检查更新", "Check for updates") } } };
+            AutomationProperties.SetName(check, Loc.T("检查更新", "Check for updates"));
+        }
         var skip = ActionButton(Loc.T("跳过此版本", "Skip this version"), updates.SkipVersion);
         var cancel = ActionButton(Loc.T("取消下载", "Cancel download"), updates.CancelDownload);
         check.Style = cancel.Style = skip.Style = (Style)FindResource("SettingsOutlineButton");

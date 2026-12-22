@@ -19,23 +19,7 @@ public partial class SettingsWindow
 {
     internal const int ClipboardSettingsPage = 13, TransferSettingsPage = 14;
 
-    private void ShelfSizeControls()
-    {
-        var dimensions = new Grid { Margin = new Thickness(0, 8, 0, 0) }; dimensions.ColumnDefinitions.Add(new()); dimensions.ColumnDefinitions.Add(new());
-        var width = Dimension(Loc.T("宽度", "Width"), S.ClipboardWidth, 440, 1200, value => Resize(s => s.ClipboardWidth = value, DeckPage.Clipboard), out var refreshWidth); width.Margin = new Thickness(0, 0, 20, 0); dimensions.Children.Add(width);
-        var height = Dimension(Loc.T("高度", "Height"), S.ClipboardHeight, 140, 400, value => Resize(s => s.ClipboardHeight = value, DeckPage.Clipboard), out var refreshHeight); height.Margin = new Thickness(20, 0, 0, 0); Grid.SetColumn(height, 1); dimensions.Children.Add(height);
-        Target.Children.Add(dimensions);
-        var sizes = KeepPreview(new UniformGrid { Columns = 3, Width = 292 });
-        foreach (var size in Enum.GetValues<PanelSize>())
-        {
-            var (w, h) = Quick(DeckPage.Clipboard, size);
-            var choice = new RadioButton { Style = (Style)FindResource("SettingsSegment"), Content = PanelSizes.Name(size), GroupName = "ShelfSize", IsChecked = (S.ClipboardWidth, S.ClipboardHeight) == (w, h) };
-            AutomationProperties.SetName(choice, Loc.T("剪贴板与文件中转快捷尺寸 ", "Clipboard and file transfer quick size ") + PanelSizes.Name(size));
-            choice.Checked += (_, _) => ApplyQuickSize(refreshWidth, refreshHeight, s => { s.ClipboardWidth = w; s.ClipboardHeight = h; }, DeckPage.Clipboard);
-            sizes.Children.Add(choice);
-        }
-        QuickSizeRow(sizes);
-    }
+
 
     // ---- 剪贴板 ----
     private void ClipboardSettings()
@@ -51,17 +35,18 @@ public partial class SettingsWindow
             value => { Change(s => s.ClipboardKeepFor = value); ShowPage(_page); }, enabled: S.ClipboardKeepHistory, width: 216,
             help: Loc.T("从最后一次复制起计算。", "Counted from the last copy."));
         SectionTitle(Loc.T("历史", "History"), description: Loc.T("记录哪些内容，以及保留多久。", "What is recorded, and for how long."));
-        Group(record, _excludedHost = new Border { Child = ExcludedAppsContent() }, keep, length);
-        SectionTitle(Loc.T("剪贴板工具", "Clipboard tools"));
+        Group(record, _excludedHost = new Border { Child = ExcludedAppsContent(), Tag = HalfTile }, keep, length);
+        SectionTitle(Loc.T("剪贴板工具", "Clipboard tools"), description: Loc.T("复制内容的附加功能。", "Extras for what you copy."));
         Group(
             Toggle(Loc.T("解码标签", "Decode chips"), S.ClipboardDecode, value => Change(s => s.ClipboardDecode = value)),
             Toggle(Loc.T("演示模式", "Presentation mode"), S.ClipboardPresentationMode,
                 value => Change(s => s.ClipboardPresentationMode = value),
                 help: Loc.T("隐藏解码标签和结果。", "Hides decode chips and their results.")));
-        SectionTitle(Loc.T("分类", "Categories"), description: Loc.T("自己整理的分组，拖动可调整顺序。", "Groups of your own; drag to reorder."), help: () => Loc.T("一条内容可以放进多个分类。关闭“一直保留”的分类，其中的内容与普通历史一样清除。单击筛选按钮设置自动放入的规则。拖动调整顺序。",
+        SectionTitle(Loc.T("分类", "Categories"), NewCategoryButton(ShelfSide.Clipboard), description: Loc.T("自己整理的分组，拖动可调整顺序。", "Groups of your own; drag to reorder."), help: () => Loc.T("一条内容可以放进多个分类。关闭“一直保留”的分类，其中的内容与普通历史一样清除。单击筛选按钮设置自动放入的规则。拖动调整顺序。",
             "An entry can be in several categories. What is in a category with Keep off is cleared with the rest of the history. The filter button sets what goes in by itself. Drag to reorder."));
         CategoryList(ShelfSide.Clipboard);
-        SectionTitle(Loc.T("常用", "Favorites"), description: Loc.T("随时可以粘贴的固定内容。", "Fixed entries, ready to paste at any time."));
+        var phrase = AddButton(Loc.T("新建常用语", "New phrase"), () => { _phraseEdit = Guid.Empty; ShowPage(_page); }); phrase.IsEnabled = _phraseEdit is null;
+        SectionTitle(Loc.T("常用", "Favorites"), phrase, description: Loc.T("随时可以粘贴的固定内容。", "Fixed entries, ready to paste at any time."));
         FavoritesList();
     }
 
@@ -136,13 +121,13 @@ public partial class SettingsWindow
                     "Copy: the original stays where it is, a copy goes to the new place, and the file stays in the file transfer.\nMove: the original goes to the new place and leaves the file transfer.\nChat apps and browsers cannot take a move; files dragged there are always copied.")),
             Toggle(Loc.T("移动到不支持移动的目标后，从中转站移除", "Remove from transfer after a move to a copy-only target"),
                 S.TransferRemoveAfterCopyDrop, value => Change(s => s.TransferRemoveAfterCopyDrop = value)));
-        SectionTitle(Loc.T("分类", "Categories"), description: Loc.T("自己整理的分组，拖动可调整顺序。", "Groups of your own; drag to reorder."), help: () => Loc.T("一个文件可以放进多个分类。单击筛选按钮设置自动放入的规则。拖动调整顺序。原文件不受影响。",
+        SectionTitle(Loc.T("分类", "Categories"), NewCategoryButton(ShelfSide.Files), description: Loc.T("自己整理的分组，拖动可调整顺序。", "Groups of your own; drag to reorder."), help: () => Loc.T("一个文件可以放进多个分类。单击筛选按钮设置自动放入的规则。拖动调整顺序。原文件不受影响。",
             "A file can be in several categories. The filter button sets what goes in by itself. Drag to reorder. The original files are not touched."));
         CategoryList(ShelfSide.Files);
     }
 
     // ---- Categories and phrases ----
-    private const double CategoryRowHeight = 44;
+    private const double CategoryRowHeight = 56;
     // A phrase being written (Guid.Empty for a new one), and a category just made, whose name is ready to type.
     private Guid? _phraseEdit;
     private Guid? _namingCategory;
@@ -171,26 +156,17 @@ public partial class SettingsWindow
 
     private void CategoryList(ShelfSide side)
     {
-        var list = new StackPanel();
-        if (side == ShelfSide.Clipboard)
-        {
-            list.Children.Add(FavoritesRow());
-            list.Children.Add(new Border { Height = 1, Background = UI.Brush(_palette.RowDivider) });
-        }
+        if (side == ShelfSide.Clipboard) Target.Children.Add(ListTile(FavoritesRow(), CategoryRowHeight, side));
         var rows = new StackPanel();
         foreach (var category in ShelfData.OwnCategories(side)) rows.Children.Add(CategoryRow(side, category, rows));
-        UpdateDividers(rows);
-        list.Children.Add(rows);
-        if (side == ShelfSide.Files && rows.Children.Count == 0)
-        {
-            var empty = TextLine(Loc.T("还没有分类。", "No categories yet."), 12.5, TextTertiary); empty.Margin = new Thickness(0, 13, 0, 13);
-            list.Children.Add(empty);
-        }
-        Target.Children.Add(new Border { Child = list, BorderBrush = UI.Brush(Divider), BorderThickness = new Thickness(0, 1, 0, 0) });
-        var add = AddLink(Loc.T("新建分类", "New category"), () => AddCategory(side));
-        add.Margin = new Thickness(0, 6, 0, 26);
+        if (side == ShelfSide.Files && rows.Children.Count == 0) Target.Children.Add(EmptyBox(Loc.T("还没有分类。", "No categories yet.")));
+        Target.Children.Add(rows);
+    }
+    private Button NewCategoryButton(ShelfSide side)
+    {
+        var add = AddButton(Loc.T("新建分类", "New category"), () => AddCategory(side));
         AutomationProperties.SetName(add, side == ShelfSide.Clipboard ? Loc.T("新建剪贴板分类", "New clipboard category") : Loc.T("新建文件中转分类", "New file transfer category"));
-        Target.Children.Add(add);
+        return add;
     }
     private string CountText(ShelfSide side, Guid id)
     {
@@ -201,10 +177,11 @@ public partial class SettingsWindow
     private Grid FavoritesRow()
     {
         var row = CategoryColumns();
-        var star = Stroke("M 8,1.3 L 10,5.4 L 14.5,6 L 11.2,9.2 L 12,13.7 L 8,11.6 L 4,13.7 L 4.8,9.2 L 1.5,6 L 6,5.4 Z", 14, 14, TextSecondary);
-        star.Fill = UI.Brush(TextSecondary); star.HorizontalAlignment = HorizontalAlignment.Center; star.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(star, 1); row.Children.Add(star);
-        var name = TextLine(Loc.T("常用", "Favorites"), 13, TextPrimary); name.VerticalAlignment = VerticalAlignment.Center; name.Margin = new Thickness(4, 0, 0, 0);
+        var star = Stroke("M 8,1.3 L 10,5.4 L 14.5,6 L 11.2,9.2 L 12,13.7 L 8,11.6 L 4,13.7 L 4.8,9.2 L 1.5,6 L 6,5.4 Z", 14, 14, TextPrimary);
+        star.Fill = UI.Brush(TextPrimary); star.HorizontalAlignment = HorizontalAlignment.Center; star.VerticalAlignment = VerticalAlignment.Center;
+        var mark = Mark(star); mark.Background = Faded("#FFB547", .2); mark.HorizontalAlignment = HorizontalAlignment.Left;
+        Grid.SetColumnSpan(mark, 2); row.Children.Add(mark);
+        var name = TextLine(Loc.T("常用", "Favorites"), 13, TextPrimary, FontWeights.SemiBold); name.VerticalAlignment = VerticalAlignment.Center; name.Margin = new Thickness(4, 0, 0, 0);
         Grid.SetColumn(name, 2); Grid.SetColumnSpan(name, 2); row.Children.Add(name);
         var always = AlwaysKept();
         Grid.SetColumn(always, 4); row.Children.Add(always);
@@ -216,7 +193,8 @@ public partial class SettingsWindow
     private const double CategoryNameWidth = 180, KeepColumnWidth = 116;
     private static Grid CategoryColumns()
     {
-        var row = new Grid { Height = CategoryRowHeight, Background = Brushes.Transparent };
+        // The second line holds the open options; the first is two pixels less than the tile, for its border.
+        var row = new Grid { Background = Brushes.Transparent, RowDefinitions = { new RowDefinition { Height = new GridLength(CategoryRowHeight - 2) }, new RowDefinition { Height = GridLength.Auto } } };
         foreach (var width in new[] { new GridLength(22), new GridLength(44), new GridLength(CategoryNameWidth), new GridLength(1, GridUnitType.Star), new GridLength(KeepColumnWidth), GridLength.Auto, new GridLength(36), new GridLength(36) })
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         return row;
@@ -287,10 +265,13 @@ public partial class SettingsWindow
         remove.Width = 24; remove.Height = 26; remove.HorizontalAlignment = HorizontalAlignment.Right;
         Grid.SetColumn(remove, 7); row.Children.Add(remove);
         // The category's options open under its row, as the apps' quota configuration does; a drag closes them first.
-        var body = new StackPanel(); body.Children.Add(row);
-        if (open) body.Children.Add(CategoryOptions(side, category));
-        var border = new Border { Child = body, Height = open ? double.NaN : CategoryRowHeight, BorderBrush = UI.Brush(_palette.RowDivider), BorderThickness = new Thickness(0), Tag = category.Id, RenderTransform = new TranslateTransform() };
-        AttachDrag(handle, category.Name, () => rows, CategoryRowHeight, list =>
+        var border = ListTile(row, CategoryRowHeight, category.Id);
+        if (open)
+        {
+            var rules = CategoryOptions(side, category); Grid.SetRow(rules, 1); Grid.SetColumnSpan(rules, row.ColumnDefinitions.Count); row.Children.Add(rules);
+            border.Height = double.NaN;
+        }
+        AttachDrag(handle, category.Name, () => rows, CategoryRowHeight + ListGap, list =>
         {
             Shelf.Reorder(ShelfData, side, [.. list.Children.OfType<Border>().Where(b => b.Tag is Guid).Select(b => (Guid)b.Tag)]);
             ShelfEdited();
@@ -312,27 +293,16 @@ public partial class SettingsWindow
     private void FavoritesList()
     {
         var list = new StackPanel();
-        void Add(FrameworkElement row)
-        {
-            if (list.Children.Count > 0) list.Children.Add(new Border { Height = 1, Background = UI.Brush(_palette.RowDivider) });
-            list.Children.Add(row);
-        }
-        if (_phraseEdit == Guid.Empty) Add(PhraseEditor(null));
+        if (_phraseEdit == Guid.Empty) list.Children.Add(PhraseEditor(null));
         foreach (var entry in ShelfData.Clips.Where(clip => clip.Categories.Contains(ShelfData.Favorites)))
-            Add(_phraseEdit == entry.Id ? PhraseEditor(entry) : FavoriteRow(entry));
-        if (list.Children.Count == 0)
-        {
-            var empty = TextLine(Loc.T("还没有内容。", "Nothing here yet."), 12.5, TextTertiary); empty.Margin = new Thickness(0, 13, 0, 13);
-            list.Children.Add(empty);
-        }
-        Target.Children.Add(new Border { Child = list, BorderBrush = UI.Brush(Divider), BorderThickness = new Thickness(0, 1, 0, 0) });
-        var add = AddLink(Loc.T("新建常用语", "New phrase"), () => { _phraseEdit = Guid.Empty; ShowPage(_page); });
-        add.Margin = new Thickness(0, 6, 0, 26); add.IsEnabled = _phraseEdit is null;
-        Target.Children.Add(add);
+            list.Children.Add(_phraseEdit == entry.Id ? PhraseEditor(entry) : ListTile(FavoriteRow(entry), FavoriteRowHeight, entry.Id));
+        if (list.Children.Count == 0) list.Children.Add(EmptyBox(Loc.T("还没有内容。", "Nothing here yet.")));
+        Target.Children.Add(list);
     }
+    private const double FavoriteRowHeight = 48;
     private Grid FavoriteRow(ClipEntry entry)
     {
-        var row = new Grid { Height = 40, Background = Brushes.Transparent };
+        var row = new Grid { Background = Brushes.Transparent };
         foreach (var width in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, new GridLength(36), new GridLength(36) })
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         string label;
@@ -381,9 +351,9 @@ public partial class SettingsWindow
         return row;
     }
     // A phrase written or changed in place of its row; Ctrl+Enter saves, Esc cancels.
-    private StackPanel PhraseEditor(ClipEntry? phrase)
+    private Border PhraseEditor(ClipEntry? phrase)
     {
-        var panel = new StackPanel { Margin = new Thickness(0, 10, 0, 10) };
+        var panel = new StackPanel();
         var box = new TextBox { Style = (Style)FindResource("SettingsField"), Height = double.NaN, MinHeight = 72, MaxHeight = 200, AcceptsReturn = true, AcceptsTab = true, TextWrapping = TextWrapping.Wrap,
             VerticalContentAlignment = VerticalAlignment.Top, Padding = new Thickness(10, 7, 10, 7), FontSize = 12.5, Text = phrase?.Text ?? "" };
         box.SetValue(ScrollViewer.VerticalScrollBarVisibilityProperty, ScrollBarVisibility.Auto);
@@ -412,6 +382,6 @@ public partial class SettingsWindow
             else if (e.Key == Key.Escape) { Close(); e.Handled = true; }
         };
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => { box.Focus(); box.CaretIndex = box.Text.Length; box.BringIntoView(); });
-        return panel;
+        return new Border { Child = panel, Padding = new Thickness(14), Margin = new Thickness(0, 0, 0, ListGap), CornerRadius = new CornerRadius(10), Background = UI.Brush(_palette.Tile), BorderBrush = UI.Brush(_palette.RowDivider), BorderThickness = new Thickness(1) };
     }
 }

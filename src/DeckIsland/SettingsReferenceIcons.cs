@@ -43,7 +43,7 @@ public sealed partial class SettingsWindow
             HotkeysPage when title == Loc.T("展开与显示", "Expand and show") =>
                 ("M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
             HotkeysPage when title == Loc.T("位置与大小", "Position and size") =>
-                ("M12 2v20M2 12h20M5 9l-3 3 3 3M19 9l3 3-3 3", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
+                ("M12 2v20M2 12h20M5 9l-3 3 3 3M19 9l3 3-3 3M9 5l3-3 3 3M9 19l3 3 3-3", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
             HotkeysPage =>
                 ("M4 6h16M4 12h16M4 18h16", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
             CallsSettingsPage =>
@@ -58,8 +58,28 @@ public sealed partial class SettingsWindow
                 ("M12 5v14M5 12h14", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
             ThemePage when title == Loc.T("当前主题", "Current theme") =>
                 ("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 11v5M12 8h.01", "#1F94A3B8", "#4C94A3B8", "#c2ccd9"),
-            ThemePage when title == Loc.T("更多主题", "More themes") || title == Loc.T("颜色", "Colors") =>
+            ThemePage when title == Loc.T("更多主题", "More themes") =>
                 ("M12 3a9 9 0 1 0 0 18c1 0 2-.8 2-2s-1-1.5-1-2.5S14 15 15 15h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8z", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
+            ThemePage when title == Loc.T("颜色", "Colors") =>
+                ("M12 3a9 9 0 1 0 0 18c1 0 2-.8 2-2s-1-1.5-1-2.5S14 15 15 15h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8z", "#1FF472B6", "#4CF472B6", "#f58cc4"),
+            ThemePage when title == Loc.T("文字", "Text") =>
+                ("M4 7V5h16v2M9 19h6M12 5v14", "#1FFFB547", "#4CFFB547", "#ffb547"),
+            ThemePage when title == Loc.T("强调与状态", "Accent and states") =>
+                ("M20 6L9 17l-5-5", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
+            ThemePage when title == Loc.T("时间与律动条", "Clock and equalizer") =>
+                ("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3 2", "#1F4ADE80", "#4C4ADE80", "#6ee79a"),
+            ThemePage when title == Loc.T("专注计时器", "Focus timer") =>
+                ("M12 6a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM12 6c0-2 1-3 3-3", "#1FF87171", "#4CF87171", "#ff8585"),
+            ThemePage when title == Loc.T("面板与收起形态", "Panel and collapsed view") =>
+                ("M3 5h18v14H3zM9 5v2h6V5", "#1F94A3B8", "#4C94A3B8", "#c2ccd9"),
+            ThemePage when title == Loc.T("控件", "Controls") =>
+                ("M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M16 4v4M10 10v4M16 16v4", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
+            ThemePage when title == Loc.T("弹出层与提示", "Pop-ups and tooltips") =>
+                ("M4 5h16v11H9l-5 4z", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
+            ThemePage when title == Loc.T("应用默认颜色", "Default app colors") =>
+                ("M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
+            ThemePage when title == Loc.T("效果", "Effects") =>
+                ("M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
             WidgetsSettingsPage when title == Loc.T("岛上的小组件", "On the island") =>
                 ("M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
             WidgetsSettingsPage when title == WidgetLayout.Name(WidgetKind.Clock) =>
@@ -67,13 +87,15 @@ public sealed partial class SettingsWindow
             WidgetsSettingsPage when title == WidgetLayout.Name(WidgetKind.Monitor) =>
                 ("M3 12h4l3-8 4 16 3-8h4", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
             WidgetsSettingsPage when title == WidgetLayout.Name(WidgetKind.ScreenTime) =>
-                ("M3 20h18M6 16v-4M10 16V8M14 16v-6M18 16V5", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
+                ("M3 20h18M6 16v-4M10 16V8M14 16v-6M18 16V5", "#1FFFB547", "#4CFFB547", "#ffb547"),
             WidgetsSettingsPage when title == Loc.T("换算", "Converter") =>
-                ("M7 7h13l-3-3M17 17H4l3 3", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
+                ("M7 7h13l-3-3M17 17H4l3 3", "#1FF472B6", "#4CF472B6", "#f58cc4"),
             WidgetsSettingsPage when title == Loc.T("终端", "Terminal") =>
                 ("M4 5h16v14H4zM8 10l2 2-2 2M12 14h4", "#1F94A3B8", "#4C94A3B8", "#c2ccd9"),
+            WidgetsSettingsPage when title == Loc.T("截图与录屏", "Capture") =>
+                ("M4 7h4l2-3h4l2 3h4v13H4zM12 10a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7z", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
             WidgetsSettingsPage when title == "Vault" =>
-                ("M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
+                ("M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4", "#1FF87171", "#4CF87171", "#ff8585"),
             ProfilesPage when title == Loc.T("配置", "Profiles") =>
                 ("M12 3l9 5-9 5-9-5zM3 13l9 5 9-5", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
             ProfilesPage when title == Loc.T("显示器", "Displays") =>
@@ -122,7 +144,7 @@ public sealed partial class SettingsWindow
                 ("M4 5h16v14H4zM8 10l2 2-2 2M12 14h4", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
             NoticeAppsSettingsPage when title == "Plugins" || title == "插件" =>
                 ("M9 3v4M15 3v4M7 7h10v5a5 5 0 0 1 -10 0zM12 17v4", "#1FF472B6", "#4CF472B6", "#f58cc4"),
-            ClipboardSyncSettingsPage when title == "This device" =>
+            ClipboardSyncSettingsPage when title == Loc.T("本机", "This device") =>
                 ("M3 4h18v12H3zM8 20h8M12 16v4", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
             ClipboardSyncSettingsPage when title == "Local network" || title == "局域网" =>
                 ("M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
@@ -134,6 +156,8 @@ public sealed partial class SettingsWindow
                 ("M14.7 6.3a4 4 0 0 1 -5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
             ClipboardSettingsPage when title == "Categories" || title == "分类" =>
                 ("M3 7h7l2 2h9v10H3z", "#1FFFB547", "#4CFFB547", "#ffb547"),
+            ClipboardSettingsPage when title == "Favorites" || title == "常用" =>
+                ("M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z", "#1FF472B6", "#4CF472B6", "#f58cc4"),
             7 when title == "Software update" || title == "软件更新" =>
                 ("M12 3v12M7 10l5 5 5-5M4 21h16", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
             7 when title == "Project" || title == "项目信息" =>
@@ -148,7 +172,7 @@ public sealed partial class SettingsWindow
                 ("M12 3a9 9 0 1 0 0 18c1 0 2-.8 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.2 0-1 .8-1.5 2-1.5H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8zM7.5 11h.01M10 7.5h.01M14 7.5h.01", "#1FF472B6", "#4CF472B6", "#f58cc4"),
             MonitorSettingsPage when title == "When collapsed" || title == "收起时" =>
                 ("M3 12h4l3-8 4 16 3-8h4", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
-            MonitorSettingsPage when title == "When expanded" || title == "展开时" =>
+            MonitorSettingsPage when title == "System monitor page" || title == "系统监控页面" =>
                 ("M3 4h18v12H3zM8 20h8M12 16v4", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
             MonitorSettingsPage when title == "Order on the page" || title == "页面顺序" =>
                 ("M4 6h16M4 12h16M4 18h16", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
@@ -194,7 +218,11 @@ public sealed partial class SettingsWindow
                 ("M6 3h12M6 21h12M7 3c0 5 10 7 10 18M17 3c0 5-10 7-10 18", "#1FFFB547", "#4CFFB547", "#ffb547"),
             _ when _page >= _pages.Length && title is "Laps" or "计圈" or "Stopwatch" or "秒表" =>
                 ("M12 9v4M9 2h6M12 5a8 8 0 1 0 0 16a8 8 0 0 0 0-16z", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
-            _ when _page >= _pages.Length && title is "Mini apps" or "小应用" or "Timers" or "计时器" =>
+            _ when _page >= _pages.Length && title.Contains(ModuleVersionMark, StringComparison.Ordinal) =>
+                ("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3 2", "#1F4ADE80", "#4C4ADE80", "#6ee79a"),
+            _ when _page >= _pages.Length && title is "Mini apps" or "小应用" =>
+                ("M4 6h16M4 12h16M4 18h16", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
+            _ when _page >= _pages.Length && title is "Timers" or "计时器" =>
                 ("M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
             ModulesPage when title is "View" or "视图" =>
                 ("M4 6h16M4 12h16M4 18h10", "#1F94A3B8", "#4C94A3B8", "#c2ccd9"),
@@ -220,6 +248,8 @@ public sealed partial class SettingsWindow
                 ("M3 12a9 9 0 1 0 9-9 9.7 9.7 0 00-6.7 2.8L3 8M3 3v5h5M12 7v5l3 2", "#1F94A3B8", "#4C94A3B8", "#c2ccd9"),
             ShelfLayoutSettingsPage when title == "Show" || title == "显示" || title == "显示内容" =>
                 ("M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zM12 9a3 3 0 1 0 0 6 3 3 0 000-6z", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
+            ShelfLayoutSettingsPage when title == "Column widths" || title == "两栏宽度" =>
+                ("M3 5h18v14H3zM12 5v14", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
             ShelfLayoutSettingsPage when title == "Arrangement" || title == "排列方式" =>
                 ("M4 4h7v16H4zM13 4h7v16h-7z", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
             ShelfLayoutSettingsPage when title == "How the clipboard shows entries" || title == "剪贴板的显示方式" =>
@@ -241,13 +271,15 @@ public sealed partial class SettingsWindow
             DockSettingsPage when title == Loc.T("状态图标", "Status icons") =>
                 ("M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01", "#1FA78BFA", "#4CA78BFA", "#B9A4FF"),
             DockAppearancePage when title == Loc.T("栏布局", "Bar layout") =>
-                ("M3 15h18M8 18h1M12 18h1M16 18h1", "#207fb0ff", "#507fb0ff", "#7fb0ff"),
+                ("M4 4h16v16H4zM4 15h16M8 17.5h1M12 17.5h1M16 17.5h1", "#207fb0ff", "#507fb0ff", "#7fb0ff"),
+            DockAppearancePage when title == Loc.T("开始图标", "Start icon") =>
+                ("M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", "#1F6CD0FB", "#4C6CD0FB", "#6cd0fb"),
             DockAppearancePage when title == Loc.T("大小", "Size") =>
                 ("M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6", "#206ee79a", "#506ee79a", "#6ee79a"),
             DockAppearancePage when title == Loc.T("背景与玻璃", "Background and glass") =>
                 ("M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5M12 12v9M12 12L4 7.5", "#20b9a4ff", "#50b9a4ff", "#b9a4ff"),
             DockAppsPage when title == Loc.T("任务栏按钮", "Taskbar buttons") =>
-                ("M3 9h18M7 7h.01M10 7h.01", "#207fb0ff", "#507fb0ff", "#7fb0ff"),
+                ("M3 5h18v14H3zM3 9h18M7 7h.01M10 7h.01", "#207fb0ff", "#507fb0ff", "#7fb0ff"),
             DockAppsPage when title == Loc.T("固定的应用", "Pinned apps") =>
                 ("M9 3h6l-1 6 4 3v2H6v-2l4-3zM12 14v7", "#20f58cc4", "#50f58cc4", "#f58cc4"),
             DockItemsPage when title == Loc.T("左侧", "Left") =>

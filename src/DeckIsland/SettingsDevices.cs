@@ -36,15 +36,15 @@ public partial class SettingsWindow
         // Whether the notch and the capsule show the devices is set with their other parts (收起外观 › 显示内容).
         SectionTitle(Loc.T("收起时", "When collapsed"), description: Loc.T("收起时设备电量的样子。", "How the batteries look on the collapsed island."));
         _devicePreview = new Border { Height = 96, CornerRadius = new CornerRadius(8), Background = UI.Brush(Inset), BorderBrush = UI.Brush(Divider), BorderThickness = new Thickness(1),
-            Margin = new Thickness(0, 14, 0, 2) };
+            Margin = new Thickness(0, 0, 0, TileGap) };
         Target.Children.Add(_devicePreview);
         FillDevicePreview();
         Group(Toggle(Loc.T("显示数字", "Show figures"), S.DeviceFigures, value => { Change(s => s.DeviceFigures = value); FillDevicePreview(); }));
 
         // The thresholds color the page and the collapsed row alike. Getting low stays above low: its choices start above it.
         SectionTitle(Loc.T("电量阈值", "Battery thresholds"), description: Loc.T("电量偏低和过低时的界线。", "Where a battery counts as getting low, and as low."));
-        var warning = new ComboBox { Width = 110, Style = (Style)FindResource("SettingsCombo") };
-        var low = new ComboBox { Width = 110, Style = (Style)FindResource("SettingsCombo"), ItemsSource = Devices.LowChoices.Select(percent => $"{percent}%").ToList(),
+        var warning = new ComboBox { Width = GeneralCombo, Style = (Style)FindResource("SettingsCombo") };
+        var low = new ComboBox { Width = GeneralCombo, Style = (Style)FindResource("SettingsCombo"), ItemsSource = Devices.LowChoices.Select(percent => $"{percent}%").ToList(),
             SelectedIndex = Math.Max(0, Devices.LowChoices.ToList().IndexOf(S.DeviceLowPercent)) };
         bool filling = false;
         void FillWarning()
@@ -75,23 +75,18 @@ public partial class SettingsWindow
             Row(Loc.T("告警阈值", "Critical threshold"), low, help: () => Loc.T("电量不高于此值时显示为低电量，使用告警颜色。", "At or under this level a battery shows as low, in its critical color.")));
 
         SectionTitle(Loc.T("设备", "Devices"), description: Loc.T("每台设备的颜色，以及在哪里显示。", "Each device's colors, and where it shows."));
-        var headings = DeviceColumns(); headings.Height = 34;
+        var headings = DeviceColumns(); headings.Height = 34; headings.Margin = new Thickness(11, 0, 11, 0);
         AddHeadings(headings, new[]
         {
-            (Loc.T("名称", "Name"), 2, ""), (Loc.T("主题", "Theme"), 4, Loc.T("电量正常时圆环的颜色。", "The ring's color while the battery is normal.")),
+            (Loc.T("名称", "Name"), 0, ""), (Loc.T("主题", "Theme"), 4, Loc.T("电量正常时圆环的颜色。", "The ring's color while the battery is normal.")),
             (Loc.T("充电", "Charging"), 5, Loc.T("充电时圆环的颜色。", "The ring's color while charging.")),
             (Loc.T("预警", "Warning"), 6, Loc.T("电量不高于预警阈值时的颜色。", "The color at or under the warning threshold.")),
             (Loc.T("告警", "Critical"), 7, Loc.T("电量不高于告警阈值时的颜色。", "The color at or under the critical threshold.")),
             (Loc.T("收起时", "Collapsed"), 8, ""), (Loc.T("展开页", "Page"), 9, ""),
             (Loc.T("读取", "Read"), 10, Loc.T("关闭后不再向该设备发送任何请求。读取时设备出现异常会自动关闭。", "Turned off, nothing is sent to the device. It turns off by itself if the device misbehaves while read."))
         });
-        var nameHeading = headings.Children.OfType<FrameworkElement>().First(heading => Grid.GetColumn(heading) == 2);
-        nameHeading.HorizontalAlignment = HorizontalAlignment.Left; nameHeading.Margin = new Thickness(4, 0, 6, 0);
         _deviceRows = new StackPanel();
-        var table = new StackPanel();
-        table.Children.Add(headings);
-        table.Children.Add(new Border { Child = _deviceRows, BorderBrush = UI.Brush(_palette.RowDivider), BorderThickness = new Thickness(0, 1, 0, 0) });
-        Target.Children.Add(new Border { Child = table, Margin = new Thickness(-12, 4, -12, 6) });
+        Target.Children.Add(headings); Target.Children.Add(_deviceRows);
         _deviceRowsKey = "";
         FillDeviceRows(_deviceRows);
     }
@@ -113,7 +108,7 @@ public partial class SettingsWindow
     {
         var grid = new Grid { Background = Brushes.Transparent };
         // The handle, the ring, the name and the line under it, the forget button, the four colors, the three switches.
-        var swatch = SwatchColumn;
+        var swatch = new GridLength(Loc.IsEnglish ? 84 : 60);
         foreach (var width in new[] { new GridLength(28), new GridLength(44), new GridLength(1, GridUnitType.Star), GridLength.Auto, swatch, swatch, swatch, swatch, new GridLength(68), new GridLength(64), new GridLength(52) })
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         return grid;
@@ -127,11 +122,12 @@ public partial class SettingsWindow
         var devices = DeviceLists.Collapsed(all, S.DeviceChoices);
         if (devices.Count == 0)
         {
-            var words = TextLine(_app.Devices?.Settled == true ? Loc.T("没有要显示的设备", "No devices to show") : Loc.T("正在查找设备…", "Looking for devices…"), 12, TextSecondary);
-            words.HorizontalAlignment = HorizontalAlignment.Center; words.VerticalAlignment = VerticalAlignment.Center;
-            _devicePreview.Child = words;
+            var empty = EmptyBox(_app.Devices?.Settled == true ? Loc.T("没有要显示的设备", "No devices to show") : Loc.T("正在查找设备…", "Looking for devices…"));
+            empty.Margin = new Thickness(0);
+            _devicePreview.Child = empty; _devicePreview.Background = null; _devicePreview.BorderThickness = new Thickness(0);
             return;
         }
+        _devicePreview.Background = UI.Brush(Inset); _devicePreview.BorderThickness = new Thickness(1);
         var inks = new DeviceInks(MonitorThemeColors.For(S), S.DeviceChoices, S.DeviceWarningPercent, S.DeviceLowPercent);
         var strip = new DeviceStrip(new([.. devices.Select(device => StripDevice.Of(device, inks))], S.DeviceFigures), 1, S.QuotaRingStyle);
         strip.Width = strip.PreferredWidth;
@@ -158,13 +154,11 @@ public partial class SettingsWindow
         rows.Children.Clear(); _deviceDetails.Clear();
         if (listed.Count == 0)
         {
-            var empty = TextLine(_app.Devices?.Settled == true ? Loc.T("没有已连接的无线设备。连接后会自动出现在这里。", "No wireless devices connected. They show here once connected.")
-                : Loc.T("正在查找设备…", "Looking for devices…"), 12.5, TextSecondary);
-            empty.Margin = new Thickness(0, 14, 0, 14); rows.Children.Add(empty);
+            rows.Children.Add(EmptyBox(_app.Devices?.Settled == true ? Loc.T("没有已连接的无线设备。连接后会自动出现在这里。", "No wireless devices connected. They show here once connected.")
+                : Loc.T("正在查找设备…", "Looking for devices…")));
             return;
         }
         foreach (var choice in listed) rows.Children.Add(DeviceRow(choice, all.FirstOrDefault(device => device.Key == choice.Key), rows));
-        UpdateDividers(rows);
     }
 
     private Border DeviceRow(DeviceChoice choice, DeviceBattery? device, StackPanel rows)
@@ -274,12 +268,12 @@ public partial class SettingsWindow
         }
 
         if (device is not null) _deviceDetails[choice.Key] = (detail, ring);
-        AttachDrag(handle, name, () => rows, DeviceRowHeight, list =>
+        AttachDrag(handle, name, () => rows, DeviceRowHeight + ListGap, list =>
         {
             var order = list.Children.OfType<Border>().Where(b => b.Tag is string).Select(b => (string)b.Tag).ToList();
             EditDevices(_ => { }, order);
         });
-        return new Border { Child = row, Height = DeviceRowHeight, BorderBrush = UI.Brush(_palette.RowDivider), BorderThickness = new Thickness(0), Tag = choice.Key, RenderTransform = new TranslateTransform() };
+        return ListTile(row, DeviceRowHeight, choice.Key);
     }
 
     // Saves a change to the list: every device read now and every one remembered, in the list's order (or the one given), changed
@@ -310,7 +304,7 @@ public partial class SettingsWindow
             : Loc.T("未报告电量", "No battery reported") }
         .Concat(device.Charging ? [Loc.T("充电中", "Charging")] : []));
 
-    private void DeviceSizeControls() => PageSizeControls(DeckPage.Devices, Loc.T("设备电量", "Device batteries"));
+
 
     // A device's ring in the settings' colors: the charge as an arc on a track, the device's icon inside.
     internal sealed class DeviceRing(string ink, string faint, string track) : FrameworkElement

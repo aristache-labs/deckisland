@@ -14,8 +14,8 @@ public sealed partial class SettingsWindow
     {
         SectionTitle(Loc.T("换算", "Converter"), description: Loc.T("单位和货币换算。", "Units and currencies."));
         // One currency for the whole app: it is chosen on Agent speed > Cost, which also shows the rate and its date.
-        Group(Describe(Row(Loc.T("货币", "Currency"), ActionButton(S.ConverterBaseCurrency + " · " + Loc.T("在“费用”中更改", "Change in Cost"), () => ShowPage(AgentSpeedCostPage))),
-            Loc.T("换算经过的货币，也是默认货币。", "The pivot for every pair, and the default.")));
+        Group(Describe(Row(Loc.T("货币", "Currency"), Outline(ActionButton(Loc.T("打开费用", "Open Cost"), () => ShowPage(AgentSpeedCostPage)))),
+            Loc.T($"换算经过的货币，也是默认货币。{S.ConverterBaseCurrency} · 在“费用”中更改。", $"The pivot for every pair, and the default. {S.ConverterBaseCurrency} · Change in Cost.")));
     }
 
     private void CaptureSettings()
@@ -32,26 +32,15 @@ public sealed partial class SettingsWindow
         int[] rates = [30, 60];
         var fps = ProfileCombo(Loc.T("录屏帧率", "Recording frame rate"), ["30 fps", "60 fps"],
             Math.Max(0, Array.IndexOf(rates, S.CaptureFps)), index => Change(s => s.CaptureFps = rates[index]), width: 210);
-        _cardBody = null;
-        Target.Children.Add(OptionsCard(Loc.T("截图与录屏", "Capture"),
-            Loc.T("截图存到“图片\\屏幕截图”，录屏存到“视频\\DeckIsland\\Recordings”。", "Screenshots go to Pictures\\Screenshots, recordings to Videos\\DeckIsland\\Recordings."),
-            Columns(
-                Field(Loc.T("截图格式", "Screenshot format"), format, Loc.T("PNG 保留每个像素，JPEG 小得多。", "PNG keeps every pixel; JPEG is much smaller.")),
-                Field(Loc.T("录屏分辨率", "Recording resolution"), resolution, Loc.T("多块屏幕录在同一个视频里。", "Several screens go into one video.")),
-                Field(Loc.T("录屏质量", "Recording quality"), quality, Loc.T("MP4 · H.264 视频 · AAC 48 kHz 声音。", "MP4 · H.264 video · AAC 48 kHz sound."))),
-            Columns(
-                Field(Loc.T("录屏帧率", "Recording frame rate"), fps, Loc.T("60 fps 更流畅，文件更大。", "60 fps is smoother, with bigger files.")),
-                new Border(), new Border()),
-            Rule(),
-            Columns(
-                SwitchRow(Loc.T("复制到剪贴板", "Copy to the clipboard"), Loc.T("截图也会出现在剪贴板历史里。", "Screenshots also show in the clipboard history."),
-                    S.CaptureCopy, value => Change(s => s.CaptureCopy = value)),
-                SwitchRow(Loc.T("添加到中转站", "Add to the Shelf"), Loc.T("截图和录屏放进文件中转。", "Screenshots and recordings go to the file transfer."),
-                    S.CaptureToShelf, value => Change(s => s.CaptureToShelf = value))),
-            Columns(
-                SwitchRow(Loc.T("显示录制边框", "Show the capture border"), Loc.T("录制时的黄色边框；关闭需要 Windows 11。", "The yellow border while recording; hiding it needs Windows 11."),
-                    S.CaptureBorder, value => Change(s => s.CaptureBorder = value)),
-                new Border())));
+        SectionTitle(Loc.T("截图与录屏", "Capture"), description: Loc.T("截图存到“图片\\屏幕截图”，录屏存到“视频\\DeckIsland\\Recordings”。", "Screenshots go to Pictures\\Screenshots, recordings to Videos\\DeckIsland\\Recordings."));
+        Group(
+            Describe(Row(Loc.T("截图格式", "Screenshot format"), format), Loc.T("PNG 保留每个像素，JPEG 小得多。", "PNG keeps every pixel; JPEG is much smaller.")),
+            Describe(Row(Loc.T("录屏分辨率", "Recording resolution"), resolution), Loc.T("多块屏幕录在同一个视频里。", "Several screens go into one video.")),
+            Describe(Row(Loc.T("录屏质量", "Recording quality"), quality), Loc.T("MP4 · H.264 视频 · AAC 48 kHz 声音。", "MP4 · H.264 video · AAC 48 kHz sound.")),
+            Describe(Row(Loc.T("录屏帧率", "Recording frame rate"), fps), Loc.T("60 fps 更流畅，文件更大。", "60 fps is smoother, with bigger files.")),
+            Describe(Toggle(Loc.T("复制到剪贴板", "Copy to the clipboard"), S.CaptureCopy, value => Change(s => s.CaptureCopy = value)), Loc.T("截图也会出现在剪贴板历史里。", "Screenshots also show in the clipboard history.")),
+            Describe(Toggle(Loc.T("添加到中转站", "Add to the Shelf"), S.CaptureToShelf, value => Change(s => s.CaptureToShelf = value)), Loc.T("截图和录屏放进文件中转。", "Screenshots and recordings go to the file transfer.")),
+            Describe(Toggle(Loc.T("显示录制边框", "Show the capture border"), S.CaptureBorder, value => Change(s => s.CaptureBorder = value)), Loc.T("录制时的黄色边框；关闭需要 Windows 11。", "The yellow border while recording; hiding it needs Windows 11.")));
     }
 
     private static readonly string[] CommonCurrencies = ["AUD", "BRL", "CAD", "CHF", "CNY", "CZK", "DKK", "EUR", "GBP", "HKD", "HUF", "INR", "JPY", "KRW", "MXN", "NOK", "NZD", "PLN", "RON", "SEK", "SGD", "TRY", "USD", "ZAR"];
@@ -73,7 +62,7 @@ public sealed partial class SettingsWindow
             folder.Text = dialog.FolderName;
             Change(s => s.TerminalStartFolder = dialog.FolderName);
         });
-        browse.Margin = new Thickness(6, 0, 0, 0);
+        Outline(browse).Margin = new Thickness(10, 0, 0, 0);
         var folderRow = new StackPanel { Orientation = Orientation.Horizontal, Children = { folder, browse } };
         Group(
             Describe(Row(Loc.T("命令行", "Shell"), shell, help: () => Loc.T("没有安装 PowerShell 7 时使用 Windows PowerShell。更改后按终端的重新启动按钮生效。",
@@ -85,7 +74,7 @@ public sealed partial class SettingsWindow
                 value => Change(s => s.TerminalFontSize = (int)value)), Loc.T("终端文字的大小。", "The size of the terminal's text.")));
     }
 
-    private void ScratchpadSizeControls() => PageSizeControls(DeckPage.Scratchpad, Loc.T("代码草稿", "Scratchpad"));
-    private void ConverterSizeControls() => PageSizeControls(DeckPage.Converter, Loc.T("换算", "Converter"));
-    private void TerminalSizeControls() => PageSizeControls(DeckPage.Terminal, Loc.T("终端", "Terminal"));
+
+
+
 }

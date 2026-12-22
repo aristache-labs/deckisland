@@ -45,20 +45,24 @@ public sealed partial class SettingsWindow
         bool enabled = S.Modules.EnabledModules.Contains(module.Id) && approved;
         string title = ModuleName(module);
         var root = new StackPanel();
-        var header = new Grid { MinHeight = 76, Margin = new Thickness(10, 2, 12, 2) };
-        header.ColumnDefinitions.Add(new()); header.ColumnDefinitions.Add(new() { Width = new GridLength(84) });
+        var header = new Grid { MinHeight = 56, Margin = new Thickness(4, 0, 12, 0) };
+        header.ColumnDefinitions.Add(new()); header.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new() { Width = GridLength.Auto }); header.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-        var label = new Grid(); label.ColumnDefinitions.Add(new() { Width = new GridLength(30) }); label.ColumnDefinitions.Add(new());
+        var label = new Grid(); label.ColumnDefinitions.Add(new() { Width = GridLength.Auto }); label.ColumnDefinitions.Add(new());
         string stateColor = module.Status == ModuleStatus.Ready ? (_palette.Dark ? "#78CDA2" : "#168060") : module.Status is ModuleStatus.Failed or ModuleStatus.DependencyFailed ? (_palette.Dark ? "#F0A6AA" : "#B12E3A")
         : module.Status == ModuleStatus.HostMismatch ? (_palette.Dark ? "#E4B477" : "#A2631F") : TextTertiary;
-        label.Children.Add(Stroke(module.Status == ModuleStatus.Ready ? "M 8,1 A 7,7 0 1 1 7.99,1 M 4.5,8 L 7,10.5 L 11.5,5.5" : module.Status is ModuleStatus.Starting or ModuleStatus.Waiting ? "M 8,1 A 7,7 0 1 1 7.99,1 M 8,4 L 8,8 L 11,10" : "M 8,1 A 7,7 0 1 1 7.99,1 M 4,4 L 12,12", 17, 17, stateColor));
+        label.Children.Add(ModuleMark(module.Status, stateColor));
         var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         names.Children.Add(TextLine(title, 13.5, TextPrimary, FontWeights.SemiBold));
         var metadata = TextLine(module.Id + " · v" + module.Version + (external?.Manifest.Author is { Length: > 0 } author ? " · " + author : "") + " · " + (module.BuiltIn ? Loc.T("内置", "Built-in") : Loc.T("外部", "External")) + (module.Slow ? Loc.T(" · 慢启动", " · Slow startup") : ""), 10.5, TextTertiary); metadata.Margin = new Thickness(0, 5, 0, 0); names.Children.Add(metadata);
         Grid.SetColumn(names, 1); label.Children.Add(names);
-        var nameButton = ActionButton("", () => { if (!performance) ShowPage(ModuleDetailPage(module.Id)); }); nameButton.Content = label; nameButton.HorizontalContentAlignment = HorizontalAlignment.Stretch; nameButton.Padding = new Thickness(7, 10, 8, 10); nameButton.Margin = new Thickness(0, 0, 6, 0); header.Children.Add(nameButton);
-        var status = TextLine(ModuleStateLabel(module), 10.5, stateColor); status.TextAlignment = TextAlignment.Center; status.VerticalAlignment = VerticalAlignment.Center;
-        var statusHolder = new Border { Child = status, Padding = new Thickness(6, 4, 6, 4), CornerRadius = new CornerRadius(6), Background = UI.Brush(Inset), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) }; Grid.SetColumn(statusHolder, 1); header.Children.Add(statusHolder);
+        var nameButton = ActionButton("", () => { if (!performance) ShowPage(ModuleDetailPage(module.Id)); }); nameButton.Content = label; nameButton.HorizontalContentAlignment = HorizontalAlignment.Stretch; nameButton.Background = Brushes.Transparent; nameButton.Padding = new Thickness(6, 8, 8, 8); nameButton.Margin = new Thickness(0, 0, 6, 0); header.Children.Add(nameButton);
+        var status = TextLine(ModuleStateLabel(module), 12, stateColor, FontWeights.SemiBold); status.VerticalAlignment = VerticalAlignment.Center;
+        var dot = new System.Windows.Shapes.Ellipse { Width = 6, Height = 6, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
+        var statusHolder = new Border { Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { dot, status } }, Padding = new Thickness(9, 4, 9, 5), CornerRadius = new CornerRadius(6), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
+        void Tint(string color) { status.Foreground = dot.Fill = UI.Brush(color); statusHolder.Background = Faded(color, .14); }
+        Tint(stateColor);
+        Grid.SetColumn(statusHolder, 1); header.Children.Add(statusHolder);
         if (ModuleSignatureChip(module) is { } chip) header.Children.Add(chip);
         // The performance tab watches a running plugin, so it carries no switch: enabling or disabling stays on the
         // management tab, and a click here never stops a running session.
@@ -126,15 +130,22 @@ public sealed partial class SettingsWindow
             if (iconState != current.Status)
             {
                 iconState = current.Status; label.Children.RemoveAt(0);
-                label.Children.Insert(0, Stroke(current.Status == ModuleStatus.Ready ? "M 8,1 A 7,7 0 1 1 7.99,1 M 4.5,8 L 7,10.5 L 11.5,5.5" : current.Status is ModuleStatus.Starting or ModuleStatus.Waiting ? "M 8,1 A 7,7 0 1 1 7.99,1 M 8,4 L 8,8 L 11,10" : "M 8,1 A 7,7 0 1 1 7.99,1 M 4,4 L 12,12", 17, 17, stateColor));
+                label.Children.Insert(0, ModuleMark(current.Status, stateColor));
             }
             SetMetricText(metadata, current.Id + " · v" + current.Version + " · " + (current.BuiltIn ? Loc.T("内置", "Built-in") : Loc.T("外部", "External")) + (current.Slow ? Loc.T(" · 慢启动", " · Slow startup") : ""));
             string text = performance ? MetricTime(value?.MillisecondsPerSecond ?? 0) + Loc.T("/秒", "/s") : value?.Errors > 0 ? Loc.T($"{value.Errors} 次错误", $"{value.Errors} errors") : ModuleStateLabel(current);
             SetMetricText(status, text);
-            status.Foreground = UI.Brush(!performance && value?.Errors > 0 ? (_palette.Dark ? "#E4B477" : "#A2631F") : stateColor);
+            Tint(!performance && value?.Errors > 0 ? (_palette.Dark ? "#E4B477" : "#A2631F") : stateColor);
             statusHolder.ToolTip = performance ? Loc.T("最近五秒的平均回调用时", "Average callback time over the last five seconds") : value?.Errors > 0 ? Loc.T("展开查看错误详情", "Expand to see errors") : current.Slow ? Loc.T("启动超过五秒，完成后正常运行。", "Startup exceeded five seconds; it can still complete normally.") : null;
         });
-        return ModuleCard(root, new Thickness(0));
+        return new Border { Child = root, Background = UI.Brush(_palette.Tile), BorderBrush = UI.Brush(_palette.RowDivider), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 0, ListGap) };
+    }
+    // A module's state in the square at the start of its row.
+    private Border ModuleMark(ModuleStatus status, string color)
+    {
+        var icon = LineIcon(status == ModuleStatus.Ready ? CheckIcon : status is ModuleStatus.Starting or ModuleStatus.Waiting ? "M12 6v6l4 2" : "M6 12h12", 16, color);
+        var mark = Mark(icon); mark.Background = Faded(color, .2); mark.Margin = new Thickness(0, 0, 12, 0);
+        return mark;
     }
     // Enabling re-inserts a module where it sat among the enabled ones, so a toggle never shuffles the sidebar order;
     // the discovery order breaks ties for modules that were never enabled before.
@@ -149,6 +160,39 @@ public sealed partial class SettingsWindow
                 if (discovered.IndexOf(settings.Modules.EnabledModules[i]) > target) { slot = i; break; }
         settings.Modules.EnabledModules.Insert(slot, id);
     }
+    private string ModuleAccess(ModuleManifest manifest)
+    {
+        string PermissionLabel(string permission) => ModuleApi.Catalog.FirstOrDefault(c => c.Permission == permission) is { } descriptor ? Loc.T(descriptor.Name, descriptor.NameEn) : permission;
+        return Loc.T("接口权限：", "API permissions: ") + (manifest.Permissions.Length == 0 ? Loc.T("无", "None") : string.Join(" · ", manifest.Permissions.Select(PermissionLabel)));
+    }
+
+    // What can be opened of a module: its folder and its pages.
+    private IEnumerable<Button> ModuleOpenButtons(ModuleInfo module, DiscoveredModule? external)
+    {
+        if (external is not null)
+            // The discovered folder, not an id-derived path: a renamed folder is still found by the manifest id.
+            yield return ModuleLink(Loc.T("打开插件文件夹", "Open plugin folder"), () =>
+            {
+                try { Process.Start(new ProcessStartInfo(external.Directory) { UseShellExecute = true }); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { SaveStatus(error.Message, true); }
+            });
+        foreach (var page in _app.Modules.Registry.List<ModulePage>().Where(p => p.ModuleId == module.Id))
+            yield return ModuleLink(Loc.T("打开：", "Open: ") + Loc.T(page.Value.Title, page.Value.TitleEn), () => _app.Deck.OpenModulePageFromSettings(page.Id));
+    }
+
+    private void AddModuleDiagnostics(ModuleInfo module, StackPanel body)
+    {
+        AddModuleErrors(module, body);
+        var diagnostics = new TextBlock { FontSize = 11.5, Foreground = UI.Brush(TextSecondary), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
+        body.Children.Add(diagnostics);
+        AddModuleMetricRefresh(_ =>
+        {
+            var current = _app.Modules.Modules.FirstOrDefault(m => m.Id == module.Id);
+            string text = string.Join("\n", (current?.Diagnostics ?? []).Take(8).Select(d => d.Source + ": " + d.Message));
+            SetMetricText(diagnostics, text); diagnostics.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        });
+    }
+
     private void ModuleManagementDetails(ModuleInfo module, DiscoveredModule? external, StackPanel body, bool includeSettingsLinks = true)
     {
         string description = external is null ? "" : Loc.T(external.Manifest.Description, string.IsNullOrWhiteSpace(external.Manifest.DescriptionEn) ? external.Manifest.Description : external.Manifest.DescriptionEn);
@@ -156,22 +200,13 @@ public sealed partial class SettingsWindow
         if (!string.IsNullOrWhiteSpace(external?.Manifest.Author)) { var author = TextLine(Loc.T("作者：", "Author: ") + external.Manifest.Author, 11, TextSecondary); author.Margin = new Thickness(0, 0, 0, 10); body.Children.Add(author); }
         if (external?.Manifest is { } manifest)
         {
-            string PermissionLabel(string permission) => ModuleApi.Catalog.FirstOrDefault(c => c.Permission == permission) is { } descriptor ? Loc.T(descriptor.Name, descriptor.NameEn) : permission;
-            var access = TextLine(Loc.T("接口权限：", "API permissions: ") + (manifest.Permissions.Length == 0 ? Loc.T("无", "None") : string.Join(" · ", manifest.Permissions.Select(PermissionLabel))), 11, TextSecondary);
+            var access = TextLine(ModuleAccess(manifest), 11, TextSecondary);
             access.TextWrapping = TextWrapping.Wrap; access.Margin = new Thickness(0, 0, 0, 12); body.Children.Add(access);
         }
         if (external is not null && S.Modules.Approvals.TryGetValue(module.Id, out string? digest) && digest != external.Digest)
             body.Children.Add(ModuleNotice(Loc.T("文件已更新，重新开启此模组后生效。", "Files changed. Enable the module again to load them.")));
         var links = new WrapPanel { Margin = new Thickness(-8, 0, 0, 10) };
-        if (external is not null)
-            // The discovered folder, not an id-derived path: a renamed folder is still found by the manifest id.
-            links.Children.Add(ModuleLink(Loc.T("打开插件文件夹", "Open plugin folder"), () =>
-            {
-                try { Process.Start(new ProcessStartInfo(external.Directory) { UseShellExecute = true }); }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { SaveStatus(error.Message, true); }
-            }));
-        foreach (var page in _app.Modules.Registry.List<ModulePage>().Where(p => p.ModuleId == module.Id))
-            links.Children.Add(ModuleLink(Loc.T("打开：", "Open: ") + Loc.T(page.Value.Title, page.Value.TitleEn), () => _app.Deck.OpenModulePageFromSettings(page.Id)));
+        foreach (var button in ModuleOpenButtons(module, external)) links.Children.Add(button);
         if (includeSettingsLinks)
         {
             foreach (var entry in ModuleSettingsEntries().Where(e => e.Contribution.ModuleId == module.Id && e.Visible))
@@ -185,15 +220,7 @@ public sealed partial class SettingsWindow
         AddModuleCompatibilityNote(module, body);
         body.Children.Add(ModuleStorageDetails(module, external));
         var performance = ModuleMetrics(module.Id, false); performance.Margin = new Thickness(0, 12, 0, 0); body.Children.Add(performance);
-        AddModuleErrors(module, body);
-        var diagnostics = new TextBlock { FontSize = 11.5, Foreground = UI.Brush(TextSecondary), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
-        body.Children.Add(diagnostics);
-        AddModuleMetricRefresh(_ =>
-        {
-            var current = _app.Modules.Modules.FirstOrDefault(m => m.Id == module.Id);
-            string text = string.Join("\n", (current?.Diagnostics ?? []).Take(8).Select(d => d.Source + ": " + d.Message));
-            SetMetricText(diagnostics, text); diagnostics.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        });
+        AddModuleDiagnostics(module, body);
     }
     private FrameworkElement? ModuleSignatureChip(ModuleInfo module)
     {

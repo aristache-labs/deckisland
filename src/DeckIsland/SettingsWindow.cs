@@ -109,6 +109,11 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         Activated += (_, _) => _refreshSensors?.Invoke();
         PreviewMouseDown += (_, e) => DismissPreviewOutsideControl(e.OriginalSource);
         DismissPreviewOnCaptionPress();
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Key.K || Keyboard.Modifiers != ModifierKeys.Control || _pageSearch is null) return;
+            _pageSearch.Focus(); _pageSearch.SelectAll(); e.Handled = true;
+        };
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && _appDrag is not null) { EndAppDrag(false); e.Handled = true; } };
         ReleaseFocusOnEmptyClick(this, () => RootVisual);
         // Moving focus scrolls the control just into view; a little more keeps its focus outline visible at the edges.
@@ -250,9 +255,10 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     public void SaveStatus(string message, bool error = false)
     { _status.Text = error ? message : ""; _status.Foreground = UI.Brush(_palette.Dark ? "#F0A6AA" : "#B12E3A"); _status.Visibility = error ? Visibility.Visible : Visibility.Collapsed; }
 
+    // A button with a word on it has an outline; one that holds only a glyph or an icon has none.
     private Button ActionButton(string text, Action action, bool primary = false)
     {
-        var button = new Button { Content = text, Style = (Style)FindResource(primary ? "SettingsPrimaryButton" : "SettingsButton") };
+        var button = new Button { Content = text, Style = (Style)FindResource(primary ? "SettingsPrimaryButton" : text.Length > 1 ? "SettingsOutlineButton" : "SettingsButton") };
         button.Click += (_, _) => action(); return button;
     }
 
@@ -342,7 +348,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         // Reminders' settings are on Events and to-dos; a link to the old Reminders page opens that.
         if (page == RemindersSettingsPage) page = AgendaSettingsPage;
         RememberFocus();
-        if (page != _page) { _expandedSource = null; _openSizes.Clear(); _phraseEdit = null; }
+        if (page != _page) { _expandedSource = null; _sizedPage = null; _phraseEdit = null; }
         if (page != ThemePage) WatchThemeFolder(false);
         _sourceTestCancellation?.Cancel();
         EndAppDrag(false, false);
@@ -356,12 +362,12 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         _exceptionsReservedHeight = 0; _exceptionsOpen = false; _exceptionsHost = null;
         _ignoredOpen = false; _ignoredHost = null;
         _scroll.ScrollChanged -= ExceptionsScrollChanged;
-        _refreshSensors = null;
+        _refreshSensors = null; _pageSearch = null;
         _page = page; _cardTitle = null; _cardBody = null; _navigation.Children.Clear(); _content.Children.Clear(); _optionCards.Clear(); _aboutUpdateView = null; _scroll.ScrollToTop();
         string moduleSettingsId = ModuleSettingsId(page);
         _referenceLayout = page is 0 or 1 or 2 or 3 or 4 or 5 or 6 or ProfilesPage or MusicGesturesPage
             or AgentSpeedSettingsPage or AgentSpeedEffectsPage or AgentSpeedSourcesPage or AgentSpeedTrafficPage or AgentSpeedCostPage
-            or WeatherSettingsPage or AgentsSettingsPage or DockAppearancePage or DockAppsPage
+            or WeatherSettingsPage or AgentsSettingsPage or DockAppearancePage or DockAppsPage or DockWidgetsPage
             or NoticeAppsSettingsPage or ClipboardSyncSettingsPage or ClipboardSettingsPage or 7 or DevicesSettingsPage
             or MonitorSettingsPage or DockSettingsPage or SensorsPage or AgendaSettingsPage or TransferSettingsPage
             or InputMethodsPage or DockItemsPage or MailSettingsPage or MiniAppsPage or ModulesPage
@@ -369,7 +375,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             || moduleSettingsId is "timers:countdown" or "timers:pomodoro" or "timers:stopwatch" or "plugin/timers";
         UpdateReferenceWidth();
         _content.Margin = _referenceLayout ? new Thickness(4, 4, 4, 74) : new Thickness(4);
-        _pageHost.MaxWidth = _referenceLayout ? 1560 + 12 : page == DockWidgetsPage ? double.PositiveInfinity : 858;
+        _pageHost.MaxWidth = _referenceLayout ? 1560 + 12 : 858;
         BuildSettingsNavigation(page);
         if (_referenceLayout && page != 7)
         {
@@ -381,16 +387,17 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
                     Loc.T("AI 用量 › 智能体速度", "AI usage › Agent speed"),
                 5 or 6 or MusicGesturesPage => Loc.T("音乐", "Music"),
                 WeatherSettingsPage or AgendaSettingsPage => Loc.T("天气和计划", "Weather & Plan"),
-                DockSettingsPage or DockItemsPage or DockAppsPage or DockAppearancePage => "Dock",
+                DockSettingsPage or DockItemsPage or DockWidgetsPage or DockAppsPage or DockAppearancePage => "Dock",
                 ClipboardSettingsPage or ClipboardSyncSettingsPage or TransferSettingsPage or ShelfLayoutSettingsPage => "Shelf",
                 MonitorSettingsPage or SensorsPage => Loc.T("系统监控", "System monitor"),
                 NoticeAppsSettingsPage or NoticesSettingsPage or AgentsSettingsPage or MailSettingsPage => "Notices",
-                MiniAppsPage or InputMethodsPage => "Tools",
+                MiniAppsPage => "Tools",
+                InputMethodsPage => Loc.T("输入", "Input"),
                 DevicesSettingsPage => Loc.T("设备电量", "Device batteries"),
                 _ when moduleSettingsId is "timers:countdown" or "timers:pomodoro" or "timers:stopwatch" => "Tools › Mini apps",
                 _ => "Modules"
             };
-            _content.Children.Add(new TextBlock { Text = category + " › " + SettingsPageTitle(page), FontSize = 11, Foreground = UI.Brush(TextTertiary), Margin = new Thickness(0, 0, 0, 12) });
+            _content.Children.Add(new TextBlock { Text = category + " › " + SettingsPageTitle(page), FontSize = 12.5, Foreground = UI.Brush(TextTertiary), Margin = new Thickness(0, 0, 0, 6) });
         }
         // The About page is titled by the wordmark itself, so the name does not appear twice.
         var head = new DockPanel { Margin = new Thickness(0,0,0,page == 7 ? 10 : 20) };
@@ -401,7 +408,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             if (_referenceLayout) { reset.Style = (Style)FindResource("SettingsOutlineButton"); reset.MinHeight = 36; reset.VerticalAlignment = VerticalAlignment.Bottom; }
             DockPanel.SetDock(reset,Dock.Right); head.Children.Add(reset);
         }
-        head.Children.Add(page == 7 ? Wordmark(28) : TextLine(SettingsPageTitle(page),_referenceLayout ? 30 : 24,TextPrimary,FontWeights.SemiBold)); _content.Children.Add(head);
+        head.Children.Add(page == 7 ? Wordmark(28) : TextLine(SettingsPageTitle(page),_referenceLayout ? 30 : 24,TextPrimary,_referenceLayout ? FontWeights.Bold : FontWeights.SemiBold)); _content.Children.Add(head);
         if (page == 0) PageHeader(head, Loc.T("启动、外观以及 DeckIsland 在桌面上的行为。", "Startup, appearance and how DeckIsland behaves on your desktop."));
         if (page == 1) PageHeader(head, Loc.T("面板收起时的样子、显示的内容和位置。", "How the island looks, what it shows and where it sits while closed."));
         if (page == 3) PageHeader(head, Loc.T("灵动岛显示哪些应用的配额和用量，以及如何显示。", "Which apps' quotas and usage the island shows, and how."));
@@ -421,9 +428,11 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         if (page == TerminalSettingsPage) PageHeader(head, Loc.T("在灵动岛里运行的命令行及其外观。", "The shell that runs inside the notch, and how it looks."));
         if (page == DockSettingsPage) PageHeader(head, Loc.T("Dock 的开关、布局和任务栏。它的设置单独保存。", "The dock's switch, layout and taskbar. Its settings are kept apart from the island's."));
         if (page == DockItemsPage) PageHeader(head, Loc.T("栏上的项目及其顺序。", "The items on the bar and their order."));
-        if (page == DockWidgetsPage) PageHeader(head, Loc.T("栏上小组件的选项。", "Options for the widgets on the bar."));
+        if (page == DockWidgetsPage) PageHeader(head, Loc.T("选择栏上的小组件以及每个小组件的样子。", "Choose what sits on the bar and how each widget looks."));
+        if (page == DockWidgetsPage) HeaderAction(head, DockBarSummary(_app.DockReplacement.Settings));
         if (page == DockAppsPage) PageHeader(head, Loc.T("应用和窗口在栏上的显示方式。", "How apps and windows show on the bar."));
         if (page == DockAppearancePage) PageHeader(head, Loc.T("栏的形状、大小和外观。", "The bar's shape, size and look."));
+        if (page == DockAppearancePage) HeaderAction(head, DockStylePill());
         if (page == ConnectionsSettingsPage) PageHeader(head, Loc.T("DeckIsland 读取的外部服务。", "Outside services DeckIsland reads."));
         if (page == CallsSettingsPage) PageHeader(head, Loc.T("通话时灵动岛显示的计时、静音和设备检查。", "The timer, mute and device check the island offers during calls."));
         if (page == ThemePage) PageHeader(head, Loc.T("刘海、胶囊和展开面板的配色与外观。", "The colors and look of the notch, capsule and open panel."));
@@ -438,10 +447,14 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         if (page == HudSettingsPage) PageHeader(head, Loc.T("电脑上有变化时的简短提示，以及进行中的事情。", "Short readouts when something on your PC changes, and things in progress."));
         if (page == NoticesSettingsPage) PageHeader(head, Loc.T("通知在灵动岛上的样子、提示音、免打扰和历史。", "How notices look on the island, their sounds, quiet times and history."));
         if (page == WeatherSettingsPage) PageHeader(head, Loc.T("天气地点、温度单位和外观。", "The weather's place, temperature unit and look."));
-        if (page == SensorsPage) PageHeader(head, Loc.T("安装并启用 PawnIO 后，可读取 CPU 温度和其他增强传感器。", "With PawnIO installed and this turned on, the CPU's temperature and other enhanced sensors can be read."));
-        if (page == AgendaSettingsPage) PageHeader(head, Loc.T("计划页的月份、事件、待办事项和每日笔记。", "The planner page's month, events, to-dos and daily notes."));
+        if (page == SensorsPage) PageHeader(head, Loc.T("安装 PawnIO 并启用后，可以直接从处理器读取 CPU 温度和功耗。适用于读不到这两项的电脑。",
+            "With PawnIO installed and this turned on, the CPU's temperature and power are read from the processor itself. For PCs that show neither.") + " ",
+            InlineLink(Loc.T("了解详情 ↗", "Learn more ↗"), Updates.GitHubUpdates.RepositoryUrl + Loc.T("/blob/main/docs/zh-CN/enhanced-sensors.md", "/blob/main/docs/en-US/enhanced-sensors.md")));
+        if (page == AgendaSettingsPage) PageHeader(head, Loc.T("计划页中的月历、日程、待办和每天的便签，以及收起时显示其中的哪一种。计划页的开关和面板大小在“展开外观”中设置。",
+            "The planner page's month, events, to-dos and daily notes, and which of them shows on the collapsed island. Whether the planner page shows and its size are set under Expanded view."));
         if (page == AgentsSettingsPage) PageHeader(head, Loc.T("启用工具后，灵动岛会显示会话状态，并在需要关注时提醒你。", "Once a tool is turned on, the island shows its sessions’ state and tells you when a turn finishes. The table shows whether each tool’s approvals and questions can be answered on the island."));
-        if (page == MailSettingsPage) PageHeader(head, Loc.T("连接邮箱后，新邮件会显示在通知页和灵动岛上。", "Once a mailbox is connected, its new mail shows on the notices page and the island."));
+        if (page == MailSettingsPage) PageHeader(head, Loc.T("连接邮箱后，新邮件显示在通知页和岛上，邮件里的验证码可以直接复制。邮件客户端或网页邮箱已经发出 Windows 通知的，不需要再连接。",
+            "Once a mailbox is connected, its new mail shows on the notices page and the island, and a verification code in it can be copied at once. Where a mail app or webmail already sends Windows notifications, no connection is needed."));
         if (page == MiniAppsPage) PageHeader(head, Loc.T("倒计时、番茄钟和秒表的设置。", "Settings for countdown, Pomodoro and stopwatch."));
         if (page == 7) PageHeader(head, Loc.T("Windows 顶部悬浮面板。", "A floating panel at the top of the Windows screen."));
         if (moduleSettingsId == "timers:countdown") PageHeader(head, Loc.T("新倒计时的起始时间。", "The time a new countdown starts from."));
@@ -452,9 +465,9 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         if (page == WidgetsSettingsPage) PageHeader(head, Loc.T("选择小组件页显示哪些小组件并逐一设置，以及代码草稿、换算和终端标签页。", "Choose what the widget page shows, set each widget up, and the Scratchpad, Converter and Terminal tabs."));
         if (page == 2) PageHeader(head, Loc.T("展开面板显示哪些页面、它们的尺寸以及如何响应。", "Which pages the open island shows, how big they are and how it responds."));
         switch(page) { case ModulesPage: ModulesSettingsPage(); break; case MiniAppsPage: MiniAppsSettingsPage(); break; case WidgetsSettingsPage: WidgetsSettings(); break; case HudSettingsPage: HudSettings(); break; case NoticesSettingsPage: NoticesPage(); break; case NoticeAppsSettingsPage: NoticeAppsPage(); break; case AgentsSettingsPage: AgentsSettings(); break; case MailSettingsPage: MailSettings(); break; case AgendaSettingsPage: AgendaSettings(); break; case WeatherSettingsPage: WeatherSettings(); break; case CallsSettingsPage: CallsSettings(); break; case ConnectionsSettingsPage: ConnectionsSettings(); break; case ConverterSettingsPage: ConverterSettings(); break; case TerminalSettingsPage: TerminalSettings(); break; case 0: General(); break; case 1: Compact(); break; case 2: Expanded(); break; case 3: Pages(); break; case 4: ModelPrices(); break; case 5: MusicStyle(); break; case 6: Players(); break; case 7: About(); break; case ThemePage: ThemesPage(); break; case MonitorSettingsPage: MonitorSettings(); break; case SensorsPage: SensorsSettings(); break; case HotkeysPage: HotkeysSettings(); break; case InputMethodsPage: InputMethodSettingsPage(); break; case DevicesSettingsPage: DevicesSettings(); break; case ClipboardSettingsPage: ClipboardSettings(); break; case TransferSettingsPage: TransferSettings(); break; case ClipboardSyncSettingsPage: ClipboardSyncSettings(); break; case ShelfLayoutSettingsPage: ShelfLayoutSettings(); break; case MusicGesturesPage: MusicGesturesSettings(); break; case ProfilesPage: ProfilesSettings(); break; case AgentSpeedSettingsPage: AgentSpeedSettings(); break; case AgentSpeedEffectsPage: AgentSpeedEffectsSettings(); break; case AgentSpeedSourcesPage: AgentSpeedSourcesSettings(); break; case AgentSpeedTrafficPage: AgentSpeedTrafficSettings(); break; case AgentSpeedCostPage: AgentSpeedCostSettings(); break; case DockSettingsPage: DockSettings(DockSection.General); break; case DockItemsPage: DockSettings(DockSection.Items); break; case DockWidgetsPage: DockSettings(DockSection.Widgets); break; case DockAppsPage: DockSettings(DockSection.Apps); break; case DockAppearancePage: DockSettings(DockSection.Appearance); break; default: if (page >= _pages.Length) RenderModuleSettings(ModuleSettingsId(page)); break; }
-        if (page is 0 or 1 or WeatherSettingsPage or ClipboardSyncSettingsPage or ClipboardSettingsPage or DevicesSettingsPage
+        if (page is 0 or 1 or 2 or WeatherSettingsPage or ClipboardSyncSettingsPage or ClipboardSettingsPage or DevicesSettingsPage
             or SensorsPage or AgendaSettingsPage or TransferSettingsPage or InputMethodsPage or NoticesSettingsPage
-            or ShelfLayoutSettingsPage or HotkeysPage or WidgetsSettingsPage or 3 or 5 or MusicGesturesPage) ArrangeReferenceCards();
+            or ShelfLayoutSettingsPage or HotkeysPage or WidgetsSettingsPage or 3 or 5 or MusicGesturesPage or ModulesPage || page == ThemePage || ModuleDetailId(page) == "timers") ArrangeReferenceCards();
         if (_content.Children[^1] is Border lastGroup) lastGroup.Margin = new Thickness(lastGroup.Margin.Left, lastGroup.Margin.Top, lastGroup.Margin.Right, 0);
         // Apply the offset before the frame is drawn, so the rebuilt page never shows its top for a frame.
         if (keep > 0) { _scroll.UpdateLayout(); _scroll.ScrollToVerticalOffset(keep); _scroll.UpdateLayout(); }
@@ -473,10 +486,10 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             var cards = new List<Border>();
             while (i < _content.Children.Count && _content.Children[i] is Border { Tag: var next } card && ReferenceEquals(next, ReferenceCardTag))
             { _content.Children.RemoveAt(i); cards.Add(card); }
-            if (cards.Count == 1) { _content.Children.Insert(i++, cards[0]); continue; }
-            bool shortcutsAndNotices = _page == 1 && cards.Count == 2;
+            // The Modules page keeps its one small card at half the width.
+            if (cards.Count == 1 && _page != ModulesPage) { _content.Children.Insert(i++, cards[0]); continue; }
             var grid = new WrapPanel();
-            foreach (var card in cards) grid.Children.Add(card);
+            foreach (var card in cards) { card.VerticalAlignment = VerticalAlignment.Top; grid.Children.Add(card); }
             _content.Children.Insert(i, grid);
             void Resize()
             {
@@ -484,16 +497,9 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
                 if (width <= 0) return;
                 // HTML: repeat(auto-fit, minmax(max(520px, calc(50% - 10px)), 1fr)) with a 20px gap.
                 bool columns = width >= 1060;
-                if (shortcutsAndNotices)
-                {
-                    double available = columns ? width - 21 : width;
-                    cards[0].Width = columns ? Math.Floor(available * .7) : available;
-                    cards[1].Width = columns ? Math.Floor(available * .3) : available;
-                    cards[0].Margin = new Thickness(0, 0, columns ? 20 : 0, 20);
-                    cards[1].Margin = new Thickness(0, 0, 0, 20);
-                    return;
-                }
-                double item = columns ? width / 2 : width;
+                // The grid is a gap wider than the page, so the right column ends where the full-width cards do.
+                grid.Margin = new Thickness(0, 0, columns ? -20 : 0, 0);
+                double item = columns ? (width + 20) / 2 : width;
                 if (Math.Abs(grid.ItemWidth - item) < 1) return;
                 grid.ItemWidth = item;
                 foreach (var card in cards) card.Margin = new Thickness(0, 0, columns ? 20 : 0, 20);
@@ -690,7 +696,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             followRow = Describe(Toggle(Loc.T("字体应用到设置窗口", "Apply font to settings window"), S.SettingsFollowsFont,
                 on => { Change(s => s.SettingsFollowsFont = on); RebuildTheme(); }), Loc.T("这个窗口也使用它。", "Use it in this window too."));
         }
-        GeneralCard(Loc.T("字体", "Typography"), Loc.T("DeckIsland 文字使用的字体。", "The font DeckIsland's text is drawn in."), fontRow, followRow, FontPreview(fontSample));
+        GeneralCard(Loc.T("字体", "Typography"), Loc.T("DeckIsland 文字使用的字体。", "The font DeckIsland's text is drawn in."), FontPreview(fontSample), fontRow, followRow);
 
         Interaction(); WindowRules();
 
@@ -711,7 +717,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         NoticeIslandSection();
         // The grid clips at its own bounds, so each card keeps 3 DIP or more of its cell free on every side of the
         // keyboard focus ring: 6 DIP left and right (the grid overhangs the card's padding by the same amount) and 3 DIP above.
-        var styles=new UniformGrid { Columns=3,Margin=new Thickness(-6,13,-6,18) };
+        var styles=new UniformGrid { Columns=3,Margin=new Thickness(-6,-3,-6,7),Tag=NoDivider };
         _styleCards.Clear();
         foreach(var style in Enum.GetValues<CompactStyle>())
         {
@@ -723,9 +729,8 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         if (_referenceLayout) { StyleOptions(S.Style); CollapsedSizeOptions(S.Style); }
         else { _styleOptions=new Grid(); _content.Children.Add(_styleOptions); ShowStyleOptions(S.Style,null); }
     }
-    // One row per expanded page: its switch at the right, and its sizes under the row while the row is open, set in
-    // from the row's title. A row opens and closes only by its own arrow or a click on it, whether or not its page is shown.
-    private readonly HashSet<DeckPage> _openSizes = [];
+    // The page whose size the "Page size" card sets; the first of the order until one is chosen.
+    private DeckPage? _sizedPage;
     private void Expanded()
     {
         // The last viewed page is always offered, followed by each page that is shown. A choice whose page is switched off
@@ -770,7 +775,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         start.SelectionChanged += (_, _) => { if (!filling && start.SelectedIndex >= 0) Change(s => s.DefaultPage = starts[start.SelectedIndex].Value); };
         SectionTitle(Loc.T("显示的页面", "Pages shown"), help: () => Loc.T("除了在下面设置宽度与高度，也可以把鼠标移到展开面板的左右两边、底边或底角，直接拖动调整大小。",
             "Besides setting the width and height below, you can point at the expanded panel's sides, bottom edge or bottom corners and drag them to resize it."),
-            description: Loc.T("打开或关闭页面，拖动把手排序，展开一行可调整它的尺寸。", "Turn pages on or off, drag a handle to reorder, open a row for its size."));
+            description: Loc.T("打开或关闭页面，用箭头或拖动序号排序，选择一个页面调整它的尺寸。", "Turn pages on or off, use the arrows or drag a number to reorder, pick a page to size it."));
         // The rows are in the order of the page switch; dragging one by its handle moves its page there at once.
         var pages = new WrapPanel();
         var pageBody = OpenCard()!;
@@ -781,40 +786,12 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         }
         pageBody.SizeChanged += (_, _) => ResizePages();
         pages.Loaded += (_, _) => ResizePages();
-        _pageSizeSection = new StackPanel();
-        _pageRows.Clear();
-        foreach (var page in S.PageOrder)
-            pages.Children.Add(page switch
-            {
-                DeckPage.Music => SizeRow(Loc.T("显示音乐", "Show music"), Loc.T("音乐", "music"), page, S.MusicPage, value => { Change(s => s.MusicPage = value); FillStarts(); }, Collect(MusicSizeControls), pages, FillStarts),
-                DeckPage.Monitor => SizeRow(Loc.T("显示系统监控", "Show system monitor"), Loc.T("系统监控", "system monitor"), page, S.MonitorPage, value => { Change(s => s.MonitorPage = value); FillStarts(); }, Collect(MonitorSizeControls), pages, FillStarts),
-                DeckPage.Clipboard => SizeRow(Loc.T("显示剪贴板与文件中转", "Show clipboard and file transfer"), Loc.T("剪贴板与文件中转", "clipboard and file transfer"), page, S.ClipboardPage, value => { Change(s => s.ClipboardPage = value); FillStarts(); }, Collect(ShelfSizeControls), pages, FillStarts),
-                DeckPage.Widgets => SizeRow(WidgetLayout.Title, WidgetLayout.Title, page, S.WidgetsPage, value => { Change(s => s.WidgetsPage = value); FillStarts(); }, Collect(WidgetSizeControls), pages, FillStarts),
-                DeckPage.Notifications => SizeRow(Loc.T("显示通知", "Show Notifications"), Loc.T("通知", "Notifications"), page, S.NotificationsPage, value => { Change(s => s.NotificationsPage = value); FillStarts(); }, Collect(NotificationSizeControls), pages, FillStarts),
-                DeckPage.Calls => SizeRow(Loc.T("显示通话", "Show Calls"), Loc.T("通话", "Calls"), page, S.CallsPage, value => { Change(s => s.CallsPage = value); FillStarts(); }, Collect(CallSizeControls), pages, FillStarts),
-                DeckPage.Scratchpad => SizeRow(Loc.T("显示代码草稿", "Show Scratchpad"), Loc.T("代码草稿", "Scratchpad"), page, S.ScratchpadPage, value => { Change(s => s.ScratchpadPage = value); FillStarts(); }, Collect(ScratchpadSizeControls), pages, FillStarts),
-                DeckPage.Converter => SizeRow(Loc.T("显示换算", "Show Converter"), Loc.T("换算", "Converter"), page, S.ConverterPage, value => { Change(s => s.ConverterPage = value); FillStarts(); }, Collect(ConverterSizeControls), pages, FillStarts),
-                DeckPage.Colour => SizeRow(Loc.T("显示颜色", "Show Colour"), Loc.T("颜色", "Colour"), page, S.ColourTool,
-                    value => { Change(s => s.ColourTool = value); FillStarts(); }, Collect(() => PageSizeControls(DeckPage.Colour, Loc.T("颜色", "Colour"))), pages, FillStarts),
-                DeckPage.Vault => SizeRow(Loc.T("显示保险库", "Show Vault"), "Vault", page, S.VaultPage,
-                    value => { Change(s => s.VaultPage = value); FillStarts(); }, Collect(() => PageSizeControls(DeckPage.Vault, "Vault")), pages, FillStarts),
-                DeckPage.Calendar => SizeRow(Loc.T("显示日程与待办", "Show Events and to-dos"), MainWindow.CalendarTitle, page, S.CalendarPage,
-                    value => { Change(s => s.CalendarPage = value); FillStarts(); }, Collect(() => PageSizeControls(DeckPage.Calendar, MainWindow.CalendarTitle)), pages, FillStarts),
-                DeckPage.ScreenTime => SizeRow(Loc.T("显示屏幕使用时间", "Show Screen Time"), Loc.T("屏幕使用时间", "Screen Time"), page, S.ScreenTimePage,
-                    value => { Change(s => s.ScreenTimePage = value); FillStarts(); }, Collect(() => PageSizeControls(DeckPage.ScreenTime, Loc.T("屏幕使用时间", "Screen Time"))), pages, FillStarts),
-                DeckPage.Capture => SizeRow(Loc.T("显示截图与录屏", "Show Capture"), Loc.T("截图与录屏", "Capture"), page, S.CapturePage,
-                    value => { Change(s => s.CapturePage = value); FillStarts(); }, Collect(() => PageSizeControls(DeckPage.Capture, Loc.T("截图与录屏", "Capture"))), pages, FillStarts),
-                DeckPage.Terminal => SizeRow(Loc.T("显示终端", "Show Terminal"), Loc.T("终端", "Terminal"), page, S.TerminalPage, value => { Change(s => s.TerminalPage = value); FillStarts(); }, Collect(TerminalSizeControls), pages, FillStarts),
-                DeckPage.Weather => SizeRow(Loc.T("显示天气", "Show weather"), Loc.T("天气", "weather"), page, S.WeatherPage, value => { Change(s => s.WeatherPage = value); FillStarts(); }, Collect(WeatherSizeControls), pages, FillStarts),
-                DeckPage.Devices => SizeRow(Loc.T("显示设备电量", "Show device batteries"), Loc.T("设备电量", "device batteries"), page, S.DevicesPage, value => { Change(s => s.DevicesPage = value); FillStarts(); }, Collect(DeviceSizeControls), pages, FillStarts),
-                DeckPage.AgentSpeed => SizeRow(Loc.T("显示智能体速度", "Show Agent speed"), Loc.T("智能体速度", "Agent speed"), page, S.AgentSpeedPage,
-                    value => { Change(s => s.AgentSpeedPage = value); FillStarts(); }, Collect(() => PageSizeControls(DeckPage.AgentSpeed, Loc.T("智能体速度", "Agent speed"))), pages, FillStarts),
-                DeckPage.Modules => SizeRow(Loc.T("显示模组页面（计时器等）", "Show module pages (Timers, …)"), Loc.T("模组页面", "module pages"), page, S.ModulesPage,
-                    value => { Change(s => s.ModulesPage = value); FillStarts(); }, Collect(() => PageSizeControls(DeckPage.Modules, Loc.T("模组页面", "module pages"))), pages, FillStarts),
-                _ => SizeRow(Loc.T("显示 AI 用量", "Show AI usage"), Loc.T("AI 用量", "AI usage"), page, S.UsagePage, value => { Change(s => s.UsagePage = value); FillStarts(); }, Collect(UsageSizes), pages, FillStarts)
-            });
+        var sized = _sizedPage is { } asked && S.PageOrder.Contains(asked) ? asked : S.PageOrder[0];
+        foreach (var page in S.PageOrder) pages.Children.Add(PageRow(page, page == sized, pages, FillStarts));
+        RefreshRowNumbers(pages);
         pageBody.Children.Add(pages);
-        Outer.Children.Add(_pageSizeSection);
+        SectionTitle(Loc.T("页面尺寸 · ", "Page size · ") + ExpandedPageName(sized), description: Loc.T("所选页面展开时的尺寸。", "The open size of the selected page."));
+        PageSizeControls(sized);
         // Settings that apply across the expanded pages rather than to one of them.
         SectionTitle(Loc.T("通用", "General"), description: Loc.T("展开面板如何打开以及如何响应操作。", "How the open island starts and answers the mouse."));
         Group(Describe(Row(Loc.T("每次打开时显示", "Page shown on opening"), start), Loc.T("展开后首先看到的页面。", "The page you see first.")),
@@ -823,101 +800,106 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             Describe(MouseWheelRow(), Loc.T("在展开的面板上滚动滚轮时。", "Rolling the wheel over the open island.")),
             Describe(ExpandPlaceRow(), Loc.T("刘海比面板更宽时，面板展开的位置。", "Where it opens when the notch is wider.")));
     }
-    private const double PageRowHeight = 56;
-    private StackPanel? _activePageSizes;
-    private StackPanel _pageSizeSection = null!;
-    private readonly List<Button> _pageRows = [];
-    // A page's row: the handle, then the switch with its sizes underneath. A closed row is one line high, as the drag needs.
-    private Border SizeRow(string title, string name, DeckPage page, bool shown, Action<bool> show, StackPanel sizes, Panel rows, Action reordered)
+    private const double PageRowHeight = 58;
+    private static string ExpandedPageName(DeckPage page) => page switch
     {
-        Button arrow = null!;
-        void ShowSizes()
+        DeckPage.Music => Loc.T("音乐", "Music"), DeckPage.Monitor => Loc.T("系统监控", "System monitor"), DeckPage.Clipboard => Loc.T("剪贴板与文件中转", "Clipboard and file transfer"),
+        DeckPage.Widgets => WidgetLayout.Title, DeckPage.Notifications => Loc.T("通知", "Notifications"), DeckPage.Calls => Loc.T("通话", "Calls"),
+        DeckPage.Scratchpad => Loc.T("代码草稿", "Scratchpad"), DeckPage.Converter => Loc.T("换算", "Converter"), DeckPage.Colour => Loc.T("颜色", "Colour"),
+        DeckPage.Vault => Loc.T("保险库", "Vault"), DeckPage.Calendar => MainWindow.CalendarTitle, DeckPage.ScreenTime => Loc.T("屏幕使用时间", "Screen Time"),
+        DeckPage.Capture => Loc.T("截图与录屏", "Capture"), DeckPage.Terminal => Loc.T("终端", "Terminal"), DeckPage.Weather => Loc.T("天气", "Weather"),
+        DeckPage.Devices => Loc.T("设备电量", "Device batteries"), DeckPage.AgentSpeed => Loc.T("智能体速度", "Agent speed"),
+        DeckPage.Modules => Loc.T("模组页面（计时器等）", "Module pages (Timers, …)"), _ => Loc.T("AI 用量", "AI usage")
+    };
+    // Whether a page is turned on, and what turns it on or off.
+    private static (bool Shown, Action<DeckSettings, bool> Set) PageSwitch(DeckSettings now, DeckPage page) => page switch
+    {
+        DeckPage.Music => (now.MusicPage, (s, on) => s.MusicPage = on), DeckPage.Monitor => (now.MonitorPage, (s, on) => s.MonitorPage = on),
+        DeckPage.Clipboard => (now.ClipboardPage, (s, on) => s.ClipboardPage = on), DeckPage.Widgets => (now.WidgetsPage, (s, on) => s.WidgetsPage = on),
+        DeckPage.Notifications => (now.NotificationsPage, (s, on) => s.NotificationsPage = on), DeckPage.Calls => (now.CallsPage, (s, on) => s.CallsPage = on),
+        DeckPage.Scratchpad => (now.ScratchpadPage, (s, on) => s.ScratchpadPage = on), DeckPage.Converter => (now.ConverterPage, (s, on) => s.ConverterPage = on),
+        DeckPage.Colour => (now.ColourTool, (s, on) => s.ColourTool = on), DeckPage.Vault => (now.VaultPage, (s, on) => s.VaultPage = on),
+        DeckPage.Calendar => (now.CalendarPage, (s, on) => s.CalendarPage = on), DeckPage.ScreenTime => (now.ScreenTimePage, (s, on) => s.ScreenTimePage = on),
+        DeckPage.Capture => (now.CapturePage, (s, on) => s.CapturePage = on), DeckPage.Terminal => (now.TerminalPage, (s, on) => s.TerminalPage = on),
+        DeckPage.Weather => (now.WeatherPage, (s, on) => s.WeatherPage = on), DeckPage.Devices => (now.DevicesPage, (s, on) => s.DevicesPage = on),
+        DeckPage.AgentSpeed => (now.AgentSpeedPage, (s, on) => s.AgentSpeedPage = on), DeckPage.Modules => (now.ModulesPage, (s, on) => s.ModulesPage = on),
+        _ => (now.UsagePage, (s, on) => s.UsagePage = on)
+    };
+    // A page's row: its number, which is also the drag handle, its name, the arrows, the button that picks it for sizing, its switch.
+    private Border PageRow(DeckPage page, bool sized, Panel rows, Action changed)
+    {
+        string name = ExpandedPageName(page);
+        var row = new Grid { Background = Brushes.Transparent };
+        foreach (var width in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+        var handle = NumberHandle();
+        if (sized) ((Border)handle.Child).SetResourceReference(Border.BackgroundProperty, "SettingsAccentTintStrong");
+        var label = SettingLabel(name); label.Margin = new Thickness(12, 0, 12, 0); label.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(label, 1);
+        void Save(Panel list)
         {
-            _activePageSizes = sizes;
-            _openSizes.Add(page);
-            PointArrow(arrow, true);
-            _pageSizeSection.Children.Add(Collect(() =>
-            {
-                SectionTitle(Loc.T("页面尺寸 · ", "Page size · ") + name,
-                    description: Loc.T("所选页面展开时的尺寸。", "The open size of the selected page."));
-                Target.Children.Add(sizes);
-            }));
-        }
-        void Flip()
-        {
-            bool open = _openSizes.Contains(page);
-            ClosePageSizes();
-            if (open) return;
-            ShowSizes();
-            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
-            {
-                if (_activePageSizes == sizes && sizes.IsLoaded) _pageSizeSection.BringIntoView();
-            });
-        }
-        var toggle = new CheckBox { Style = (Style)FindResource("SettingsToggle"), IsChecked = shown, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(toggle, title);
-        toggle.Checked += (_, _) => show(true);
-        toggle.Unchecked += (_, _) => show(false);
-        arrow = ChevronButton(Loc.T("展开" + (name.Length > 0 && name[0] < 128 ? " " : "") + name + "尺寸", "Show " + name + " sizes"), () => Flip());
-        arrow.Margin = new Thickness(0, 0, 12, 0);
-        var controls = new StackPanel { Orientation = Orientation.Horizontal }; controls.Children.Add(arrow); controls.Children.Add(toggle);
-        var header = Row(title, controls); header.Background = Brushes.Transparent;
-        // Clicking anywhere else on the row opens or closes it, as the application rows do.
-        header.MouseLeftButtonDown += (_, e) => { Flip(); e.Handled = true; };
-        Grid.SetColumn(header, 1);
-        var handle = new GripHandle { Width = 22, Background = Brushes.Transparent, Cursor = Cursors.SizeAll,
-            HorizontalAlignment = HorizontalAlignment.Left, Child = Grip(TextTertiary) };
-        var row = new Grid { Background = UI.Brush(_palette.Card) };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(PartHandleWidth) }); row.ColumnDefinitions.Add(new ColumnDefinition());
-        row.Children.Add(handle); row.Children.Add(header);
-        var item = new Border { Child = row, Height = PageRowHeight, Margin = new Thickness(0, 0, 8, 8),
-            Padding = new Thickness(10, 0, 10, 0), CornerRadius = new CornerRadius(10), BorderBrush = UI.Brush(_palette.RowDivider),
-            BorderThickness = new Thickness(1), Tag = page, RenderTransform = new TranslateTransform() };
-        _pageRows.Add(arrow);
-        if (_openSizes.Contains(page)) ShowSizes();
-        // The sizes close when a drag begins, so every row is one line high while they move.
-        AttachDrag(handle, title, () => rows, PageRowHeight, list =>
-        {
+            RefreshRowNumbers(list);
             var order = list.Children.OfType<Border>().Where(b => b.Tag is DeckPage).Select(b => (DeckPage)b.Tag).ToArray();
             Change(s => s.PageOrder = [.. order]);
-            reordered();
-        }, ClosePageSizes);
-        return item;
-    }
-    private void ClosePageSizes()
-    {
-        _openSizes.Clear();
-        if (_pageSizeSection.Children.Count > 0)
-        {
-            // Detach the controls so the same page can be opened again.
-            if (_activePageSizes?.Parent is Panel host) host.Children.Remove(_activePageSizes);
-            _activePageSizes = null;
-            _pageSizeSection.Children.Clear();
+            changed();
         }
-        foreach (var arrow in _pageRows) PointArrow(arrow, false);
+        Border tile = null!;
+        Button Arrow(int delta) => RowArrow(delta, name, () => tile, rows, Save);
+        var size = Outline(ActionButton(sized ? Loc.T("正在调整", "Sizing") : Loc.T("尺寸", "Size"), () =>
+        {
+            _sizedPage = page;
+            ShowPage(2);
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => _pageSizeRow?.BringIntoView());
+        }));
+        AutomationProperties.SetName(size, Loc.T("调整尺寸：", "Size: ") + name);
+        if (sized) AutomationProperties.SetItemStatus(size, Loc.T("正在调整", "Sizing"));
+        size.Margin = new Thickness(10, 0, 14, 0); size.VerticalAlignment = VerticalAlignment.Center;
+        var (shown, set) = PageSwitch(S, page);
+        var toggle = NoticeToggle(Loc.T("显示", "Show ") + name, shown, value => { Change(s => set(s, value)); changed(); });
+        var controls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { Arrow(-1), Arrow(1), size, toggle } };
+        Grid.SetColumn(controls, 2);
+        row.Children.Add(handle); row.Children.Add(label); row.Children.Add(controls);
+        tile = ListTile(row, PageRowHeight, page);
+        tile.Margin = new Thickness(0, 0, ListGap, ListGap);
+        AttachDrag(handle, name, () => rows, PageRowHeight, Save);
+        return tile;
     }
-    // A page's width and height side by side, then its quick sizes (DeckPages.QuickSize); a quick size sets both and rebuilds
-    // the page, so the sliders show it. The one matching the page's size is shown as chosen.
-    private void PageSizeControls(DeckPage page, string name)
+    // The numbers follow the order, and the arrows that lead off the list are off.
+    private static void RefreshRowNumbers(Panel rows)
+    {
+        for (int i = 0; i < rows.Children.Count; i++)
+        {
+            var row = (Grid)((Border)rows.Children[i]).Child;
+            ((TextBlock)((Border)row.Children.OfType<GripHandle>().Single().Child).Child).Text = (i + 1).ToString();
+            foreach (var arrow in row.Children.OfType<StackPanel>().Last().Children.OfType<Button>())
+                if (arrow.Tag is int delta) arrow.IsEnabled = delta < 0 ? i > 0 : i < rows.Children.Count - 1;
+        }
+    }
+    private FrameworkElement? _pageSizeRow;
+    // The page's width and height, then its quick sizes (DeckPages.QuickSize); a quick size sets both, and the sliders follow it.
+    // The one matching the page's size is shown as chosen.
+    private void PageSizeControls(DeckPage page)
     {
         var (width, height) = DeckPages.Size(S, page);
         var (minWidth, maxWidth, minHeight, maxHeight) = DeckPages.Limits(S, page);
-        var dimensions = new Grid { Margin = new Thickness(0, 8, 0, 0) }; dimensions.ColumnDefinitions.Add(new()); dimensions.ColumnDefinitions.Add(new());
-        var wide = Dimension(Loc.T("宽度", "Width"), width, minWidth, maxWidth, value => Resize(s => DeckPages.SetSize(s, page, value, DeckPages.Size(s, page).Height), page), out var refreshWidth);
-        var tall = Dimension(Loc.T("高度", "Height"), height, minHeight, maxHeight, value => Resize(s => DeckPages.SetSize(s, page, DeckPages.Size(s, page).Width, value), page), out var refreshHeight);
-        wide.Margin = new Thickness(0, 0, 20, 0); tall.Margin = new Thickness(20, 0, 0, 0); Grid.SetColumn(tall, 1);
-        dimensions.Children.Add(wide); dimensions.Children.Add(tall);
-        Target.Children.Add(dimensions);
-        var sizes = KeepPreview(new UniformGrid { Columns = 3, Width = 292 });
+        // The usage page remembers which quick size it was given, as its presets change with the number of applications.
+        void Set(DeckSettings s, double wide, double tall, PanelSize? quick)
+        {
+            DeckPages.SetSize(s, page, wide, tall);
+            if (page == DeckPage.Usage) s.QuickSize = quick;
+        }
+        var wide = InlineSlider(Loc.T("宽度", "Width"), width, minWidth, maxWidth, 10, "DIP", value => Resize(s => Set(s, value, DeckPages.Size(s, page).Height, null), page), out var refreshWidth, keepPreview: true);
+        var tall = InlineSlider(Loc.T("高度", "Height"), height, minHeight, maxHeight, 10, "DIP", value => Resize(s => Set(s, DeckPages.Size(s, page).Width, value, null), page), out var refreshHeight, keepPreview: true);
+        var sizes = KeepPreview(new UniformGrid { Columns = 3, Width = 260 });
         foreach (var size in Enum.GetValues<PanelSize>())
         {
             var (presetWidth, presetHeight) = Quick(page, size);
-            var choice = new RadioButton { Style = (Style)FindResource("SettingsSegment"), Content = PanelSizes.Name(size), GroupName = "QuickSize" + page, IsChecked = (width, height) == (presetWidth, presetHeight) };
-            AutomationProperties.SetName(choice, Loc.T(name + "快捷尺寸 ", name + " quick size ") + PanelSizes.Name(size));
-            choice.Checked += (_, _) => ApplyQuickSize(refreshWidth, refreshHeight, s => DeckPages.SetSize(s, page, presetWidth, presetHeight), page);
+            var choice = new RadioButton { Style = (Style)FindResource("SettingsSegment"), Content = PanelSizes.Name(size), GroupName = "QuickSize" + page,
+                IsChecked = page == DeckPage.Usage && S.QuickSize is { } quick ? quick == size : (width, height) == (presetWidth, presetHeight) };
+            AutomationProperties.SetName(choice, ExpandedPageName(page) + Loc.T("快捷尺寸 ", " quick size ") + PanelSizes.Name(size));
+            choice.Checked += (_, _) => ApplyQuickSize(refreshWidth, refreshHeight, s => Set(s, presetWidth, presetHeight, size), page);
             sizes.Children.Add(choice);
         }
-        QuickSizeRow(sizes);
+        _pageSizeRow = Row(Loc.T("快捷尺寸", "Quick sizes"), SegmentBorder(sizes, true));
+        Group(wide, tall, _pageSizeRow);
     }
     // A page's quick size on the monitor the panel is on, at the panel's scale.
     private (double Width, double Height) Quick(DeckPage page, PanelSize size)
@@ -925,14 +907,6 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         var work = _app.PreviewDeck.WorkDip;
         return DeckPages.QuickSize(S, page, size, work.Width, work.Height, PanelScales.Factor(S));
     }
-    private void QuickSizeRow(UniformGrid sizes)
-    {
-        Target.Children.Add(new Border { Height = 1, Background = UI.Brush(_palette.RowDivider), Margin = new Thickness(0, 20, 0, 0) });
-        foreach (RadioButton choice in sizes.Children)
-            choice.Style = (Style)FindResource("SettingsQuickSize");
-        Target.Children.Add(QuickRow(Loc.T("快捷尺寸", "Quick sizes"), sizes, slide: false));
-    }
-
     private void ApplyQuickSize(Action<double> refreshWidth, Action<double> refreshHeight, Action<DeckSettings> edit, DeckPage page = DeckPage.Usage)
     {
         // Let the radio group settle before applying the preset and synchronizing the visible inputs.
@@ -950,27 +924,6 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         var row = Row(title, SegmentBorder(choices, slide));
         if (row.Children[0] is StackPanel { Children: [TextBlock label, ..] }) label.FontWeight = FontWeights.Normal;
         return row;
-    }
-    private void UsageSizes()
-    {
-        var dimensions=new Grid { Margin=new Thickness(0,8,0,0) }; dimensions.ColumnDefinitions.Add(new()); dimensions.ColumnDefinitions.Add(new());
-        var width=Dimension(Loc.T("宽度", "Width"),S.Width,S.MinimumWidth,1200,value=>Resize(s=>{s.Width=value;s.QuickSize=null;}), out var refreshWidth); width.Margin=new Thickness(0,0,20,0); dimensions.Children.Add(width);
-        var height=Dimension(Loc.T("高度", "Height"),S.Height,140,400,value=>Resize(s=>{s.Height=value;s.QuickSize=null;}), out var refreshHeight); height.Margin=new Thickness(20,0,0,0); Grid.SetColumn(height,1); dimensions.Children.Add(height);
-        Target.Children.Add(dimensions);
-        // Quick sizes are computed from the enabled application count so each lands on one of the panel's typography tiers;
-        // the segment that matches the current width and height is shown as selected.
-        var sizes = KeepPreview(new UniformGrid { Columns = 3, Width = 292 });
-        foreach (var size in Enum.GetValues<PanelSize>())
-        {
-            var (presetWidth, presetHeight) = Quick(DeckPage.Usage, size);
-            var choice = new RadioButton { Style = (Style)FindResource("SettingsSegment"), Content = PanelSizes.Name(size), GroupName = "PanelSize",
-                IsChecked = S.QuickSize is { } quick ? quick == size : (S.Width, S.Height) == (presetWidth, presetHeight) };
-            AutomationProperties.SetName(choice, Loc.T("快捷尺寸 ", "Quick size ") + PanelSizes.Name(size));
-            // The chosen size is written once; removing or adding applications later leaves it untouched.
-            choice.Checked += (_, _) => ApplyQuickSize(refreshWidth, refreshHeight, s => { s.Width = presetWidth; s.Height = presetHeight; s.QuickSize = size; });
-            sizes.Children.Add(choice);
-        }
-        QuickSizeRow(sizes);
     }
     // What the "restore defaults" confirmation says. The quota page also puts the application list back (ResetPage, case 3), which removes the applications
     // the user added and their quota sources, the largest loss of any page, so it says so.
@@ -1185,7 +1138,8 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     {
         foreach (var (title, column, help) in columns)
         {
-            var label = TextLine(title, 11, TextSecondary);
+            var label = TextLine(title.ToUpperInvariant(), 11, TextTertiary, FontWeights.SemiBold);
+            AutomationProperties.SetName(label, title);
             FrameworkElement heading = label;
             if (help.Length > 0)
             {
@@ -1195,6 +1149,8 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
                 heading = new HelpHeading(label, info);
             }
             heading.VerticalAlignment = VerticalAlignment.Center; heading.HorizontalAlignment = HorizontalAlignment.Center;
+            // The first heads the row's mark and its name together.
+            if (column == 0) { heading.HorizontalAlignment = HorizontalAlignment.Left; Grid.SetColumnSpan(heading, 2); }
             Grid.SetColumn(heading, column); headings.Children.Add(heading);
         }
     }
@@ -1524,40 +1480,13 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     private static void UpdateDividers(Panel rows)
     {
         for (int i = 0; i < rows.Children.Count; i++)
-            if (rows.Children[i] is Border border) border.BorderThickness = rows is WrapPanel ? new Thickness(1) : new Thickness(0, i == 0 ? 0 : 1, 0, 0);
+            if (rows.Children[i] is Border border) border.BorderThickness = rows is WrapPanel || border is RowTile ? new Thickness(1) : new Thickness(0, i == 0 ? 0 : 1, 0, 0);
     }
 
     private void About()
     {
         _content.Children.Clear();
-        void ArrangeTiles()
-        {
-            if (_cardBody is not { } body) return;
-            var tiles = body.Children.Cast<UIElement>().ToArray();
-            body.Children.Clear();
-            var grid = new UniformGrid { Columns = 2 };
-            foreach (var tile in tiles)
-            {
-                if (tile is Grid frame && frame.Children.OfType<Border>().LastOrDefault()?.Child is FrameworkElement content)
-                {
-                    var row = content as Grid ?? (content as StackPanel)?.Children.OfType<Grid>().FirstOrDefault();
-                    if (row is { ColumnDefinitions.Count: 2 })
-                    {
-                        row.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
-                        row.ColumnDefinitions[1].Width = GridLength.Auto;
-                        row.ColumnDefinitions[0].MaxWidth = double.PositiveInfinity;
-                        row.MinHeight = 44;
-                        row.Margin = new Thickness(0);
-                        foreach (var control in row.Children.OfType<FrameworkElement>().Where(child => Grid.GetColumn(child) == 1))
-                            control.HorizontalAlignment = HorizontalAlignment.Right;
-                    }
-                }
-                grid.Children.Add(tile);
-            }
-            grid.SizeChanged += (_, e) => grid.Columns = e.NewSize.Width < 680 ? 1 : 2;
-            body.Children.Add(grid);
-        }
-        var hero = new Grid { Margin = new Thickness(0, 0, 0, 20) };
+        var hero = new Grid();
         hero.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         hero.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         hero.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -1572,16 +1501,30 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         };
         hero.Children.Add(mark);
         var identity = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        identity.Children.Add(TextLine("DeckIsland", 30, TextPrimary, FontWeights.SemiBold));
+        var product = TextLine("", 38, TextPrimary);
+        product.Inlines.Add(new System.Windows.Documents.Run("Deck") { FontWeight = FontWeights.Bold }); product.Inlines.Add(new System.Windows.Documents.Run("Island") { FontWeight = FontWeights.Light });
+        AutomationProperties.SetName(product, "DeckIsland");
+        identity.Children.Add(product);
         identity.Children.Add(TextLine(Loc.T("Windows 顶部悬浮面板。", "A floating panel at the top of the Windows screen."), 14, TextSecondary));
         Grid.SetColumn(identity, 1); hero.Children.Add(identity);
         var badges = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        badges.Children.Add(new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(8, 0, 0, 0),
-            Background = UI.Brush(_palette.Inset), Child = TextLine(Loc.T("版本 ", "Version ") + _app.Updates.CurrentVersion, 12, TextPrimary) });
-        badges.Children.Add(new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(8, 0, 0, 0),
-            Background = UI.Brush(_palette.Dark ? "#18392D" : "#E4F6EA"),
-            Child = TextLine(_app.Updates.HasUpdate ? Loc.T("有可用更新", "Update available")
-                : _app.Updates.LastChecked is null ? Loc.T("尚未检查", "Not checked") : Loc.T("已是最新版本", "Up to date"), 12, _palette.Dark ? "#6EE79A" : "#208046") });
+        void ShowBadges()
+        {
+            Border Chip(string text, string ink, bool dot)
+            {
+                var words = new StackPanel { Orientation = Orientation.Horizontal };
+                if (dot) words.Children.Add(new Ellipse { Width = 6, Height = 6, Fill = UI.Brush(ink), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
+                words.Children.Add(TextLine(text, 13, ink, FontWeights.SemiBold));
+                return new Border { Child = words, CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 6, 12, 7), Margin = new Thickness(8, 0, 0, 0), BorderThickness = new Thickness(1),
+                    Background = dot ? Faded(ink, .15) : UI.Brush(_palette.Tile), BorderBrush = dot ? Faded(ink, .35) : UI.Brush(_palette.ButtonBorder) };
+            }
+            var state = _app.Updates;
+            badges.Children.Clear();
+            badges.Children.Add(Chip(Loc.T("版本 ", "Version ") + state.CurrentVersion, TextPrimary, false));
+            badges.Children.Add(state.HasUpdate ? Chip(Loc.T("有可用更新", "Update available"), _palette.Link, true)
+                : state.LastChecked is null ? Chip(Loc.T("尚未检查", "Not checked"), TextSecondary, false) : Chip(Loc.T("已是最新版本", "Up to date"), _palette.Positive, true));
+        }
+        ShowBadges();
         Grid.SetColumn(badges, 2); hero.Children.Add(badges);
         hero.SizeChanged += (_, e) =>
         {
@@ -1590,15 +1533,23 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             Grid.SetColumn(badges, narrow ? 1 : 2);
             badges.Margin = narrow ? new Thickness(0, 12, 0, 0) : new Thickness(0);
         };
-        var surface = new LinearGradientBrush();
-        surface.StartPoint = new Point(0, 0); surface.EndPoint = new Point(1, 1);
-        surface.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(_palette.Card), 0));
-        surface.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(_palette.Dark ? "#1B263C" : "#E9F1FF"), 1));
-        _content.Children.Add(new Border { Child = hero, Padding = new Thickness(32), Background = surface,
-            BorderBrush = UI.Brush(_palette.Border), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), Margin = new Thickness(0, 0, 0, 20) });
+        // Warm light from the top left corner and blue from the bottom right.
+        static RadialGradientBrush Glow(string color, double x, double y)
+        {
+            var from = (Color)ColorConverter.ConvertFromString(color); var to = from; from.A = 56; to.A = 0;
+            return new RadialGradientBrush(from, to) { Center = new Point(x, y), GradientOrigin = new Point(x, y), RadiusX = .5, RadiusY = 1.1 };
+        }
+        var round = new CornerRadius(15);
+        _content.Children.Add(new Border
+        {
+            Background = UI.Brush(_palette.Card), BorderBrush = UI.Brush(_palette.Border), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), Margin = new Thickness(0, 0, 0, 20),
+            Child = new Border { CornerRadius = round, Background = Glow("#FF6B4A", 0, 0), Child = new Border { CornerRadius = round, Background = Glow("#4C8DFF", 1, 1), Padding = new Thickness(32), Child = hero } }
+        });
         SectionTitle(Loc.T("软件更新", "Software update"), description: Loc.T("检查并安装新版本。", "Check for and install new versions."));
         var updates = _app.Updates;
-        _aboutUpdateView = CreateUpdateView(true);
+        var updateView = CreateUpdateView(true);
+        updateView.Root.Tag = HalfTile;
+        _aboutUpdateView = updateView with { Refresh = () => { updateView.Refresh(); ShowBadges(); } };
         Group(_aboutUpdateView.Root,
             Toggle(Loc.T("自动检查更新", "Check for updates automatically"), updates.AutoCheck, value => updates.AutoCheck = value),
             Toggle(Loc.T("接收测试版更新", "Receive beta updates"), updates.Beta, value =>
@@ -1607,22 +1558,20 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
                 if (value) _ = updates.CheckAsync(true, _app.Lifetime.Token);
             }, help: Loc.T("接收正式版更新的同时，也接收测试版更新。测试版可能不够稳定。",
                 "Receives beta updates as well as releases. Betas may be less stable.")));
-        ArrangeTiles();
         SectionTitle(Loc.T("项目信息", "Project"), description: Loc.T("版本、许可证和联系方式。", "Version, license and where to reach us."));
         // What's new sits beside the version number, where someone looking for this version's changes looks first.
         var version = new StackPanel { Orientation = Orientation.Horizontal };
-        var current = TextLine(_app.Updates.CurrentVersion,12,TextSecondary); current.VerticalAlignment = VerticalAlignment.Center; version.Children.Add(current);
-        var notes = ActionButton(Loc.T("更新内容", "What's new"), ShowReleaseNotes); notes.Style = (Style)FindResource("SettingsLink"); notes.Margin = new Thickness(14, 0, 0, 0);
+        var current = TextLine(_app.Updates.CurrentVersion, 13, TextPrimary, FontWeights.SemiBold); current.VerticalAlignment = VerticalAlignment.Center; version.Children.Add(current);
+        var notes = ActionButton(Loc.T("更新内容", "What's new"), ShowReleaseNotes); Outline(notes).Foreground = UI.Brush(_palette.Link); notes.Margin = new Thickness(14, 0, 0, 0);
         version.Children.Add(notes);
         Group(Row(Loc.T("当前版本", "Current version"),version),
-            Row(Loc.T("开源许可证", "License"),TextLine("Apache License 2.0",12,TextSecondary)),
-            Row(Loc.T("项目主页", "Homepage"),Link("GitHub ↗","https://github.com/aristache-labs/deckisland")),
-            Row(Loc.T("问题与建议", "Issues and suggestions"),Link(Loc.T("提交反馈 ↗", "Send feedback ↗"),"https://github.com/aristache-labs/deckisland/issues")),
+            Row(Loc.T("开源许可证", "License"),TextLine("Apache License 2.0", 13, TextPrimary, FontWeights.SemiBold)),
+            Row(Loc.T("项目主页", "Homepage"),LinkButton("GitHub ↗","https://github.com/aristache-labs/deckisland")),
+            Row(Loc.T("问题与建议", "Issues and suggestions"),LinkButton(Loc.T("提交反馈 ↗", "Send feedback ↗"),"https://github.com/aristache-labs/deckisland/issues")),
             // The README's community section in the interface language, so the ways to reach us can change without a new version.
-            Row(Loc.T("交流", "Community"),Link(Loc.T("查看交流方式 ↗", "Join the community ↗"),Loc.T(
+            Row(Loc.T("交流", "Community"),LinkButton(Loc.T("查看交流方式 ↗", "Join the community ↗"),Loc.T(
                 "https://github.com/aristache-labs/deckisland/blob/main/README.zh-CN.md#%E4%BA%A4%E6%B5%81",
                 "https://github.com/aristache-labs/deckisland/blob/main/README.md#community"))));
-        ArrangeTiles();
     }
 
     // External links are plain text, so their right edge lines up with the values in the rows above.
@@ -1630,6 +1579,9 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     {
         var link = ActionButton(text, () => UI.OpenUrl(url)); link.Style = (Style)FindResource("SettingsLink"); link.ToolTip = Uri.UnescapeDataString(url); return link;
     }
+
+    // The same as an outlined button.
+    private Button LinkButton(string text, string url) { var link = Outline(Link(text, url)); link.Foreground = UI.Brush(_palette.Link); return link; }
 
     // Sections and groups are added to the page, or to the panel being collected while one is.
     private Panel? _target;
@@ -1747,7 +1699,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
     private FrameworkElement MouseWheelRow()
     {
         var title = Loc.T("鼠标滚轮", "Mouse wheel");
-        var options = new UniformGrid { Columns = 3, Width = 324 };
+        var options = new UniformGrid { Columns = 3, Width = 270 };
         foreach (var (action, label) in new[] { (MouseWheelAction.None, Loc.T("不做任何事", "Nothing")),
             (MouseWheelAction.Pages, Loc.T("切换页面", "Switch pages")), (MouseWheelAction.Volume, Loc.T("调整音量", "Volume")) })
         {
