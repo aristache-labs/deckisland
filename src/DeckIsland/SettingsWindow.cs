@@ -488,26 +488,9 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             { _content.Children.RemoveAt(i); cards.Add(card); }
             // The Modules page keeps its one small card at half the width.
             if (cards.Count == 1 && _page != ModulesPage) { _content.Children.Insert(i++, cards[0]); continue; }
-            var grid = new WrapPanel();
-            foreach (var card in cards) { card.VerticalAlignment = VerticalAlignment.Top; grid.Children.Add(card); }
+            var grid = new CardColumnsPanel();
+            foreach (var card in cards) { card.Margin = new Thickness(0, 0, 0, 20); grid.Children.Add(card); }
             _content.Children.Insert(i, grid);
-            void Resize()
-            {
-                double width = _content.ActualWidth;
-                if (width <= 0) return;
-                // HTML: repeat(auto-fit, minmax(max(520px, calc(50% - 10px)), 1fr)) with a 20px gap.
-                bool columns = width >= 1060;
-                // The grid is a gap wider than the page, so the right column ends where the full-width cards do.
-                grid.Margin = new Thickness(0, 0, columns ? -20 : 0, 0);
-                double item = columns ? (width + 20) / 2 : width;
-                if (Math.Abs(grid.ItemWidth - item) < 1) return;
-                grid.ItemWidth = item;
-                foreach (var card in cards) card.Margin = new Thickness(0, 0, columns ? 20 : 0, 20);
-            }
-            SizeChangedEventHandler changed = (_, _) => Resize();
-            _content.SizeChanged += changed;
-            grid.Loaded += (_, _) => Resize();
-            grid.Unloaded += (_, _) => _content.SizeChanged -= changed;
         }
     }
     // The navigation: the fixed pages in PageOrder, and under Modules each running module's details page and its settings pages.

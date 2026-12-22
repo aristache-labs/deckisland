@@ -210,7 +210,11 @@ public partial class SettingsWindow
             bool Shares(int index) => index >= 0 && index < shown.Count && ReferenceEquals(shown[index].Tag, SettingTile);
             for (int i = 0; i < shown.Count && !double.IsInfinity(width); i++)
             {
-                bool two = width - TileGap >= TwoColumnsMin && Shares(i) && (Shares(i - 1) || Shares(i + 1));
+                // The odd one out at the end of a run takes the whole line, so no half of it stands empty.
+                int before = 0;
+                while (Shares(i - before - 1)) before++;
+                bool alone = !Shares(i + 1) && before % 2 == 0;
+                bool two = width - TileGap >= TwoColumnsMin && Shares(i) && !alone && (Shares(i - 1) || Shares(i + 1));
                 shown[i].Width = Math.Max(0, Math.Floor(two ? width / 2 : width) - TileGap);
             }
             return base.MeasureOverride(constraint);
