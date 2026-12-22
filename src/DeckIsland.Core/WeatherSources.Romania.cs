@@ -56,8 +56,8 @@ internal sealed class RomanianWarnings : IWeatherSource
                 string area = Json.Text(props, "area_text") ?? "";
                 bool applies = Json.Get(feature, "geometry") is { ValueKind: JsonValueKind.Object } geometry
                     ? Contains(geometry, city)
-                    : Json.Text(props, "feed") == "nowcasting" && IsBucharest(city)
-                        && Regex.IsMatch(area, @"(?<![\p{L}\p{N}-])Bucure[șşs]ti(?![\p{L}\p{N}-])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                    : Json.Text(props, "feed") == "nowcasting" && (Names(area, city) || IsBucharest(city)
+                        && Regex.IsMatch(area, @"(?<![\p{L}\p{N}-])Bucure[șşs]ti(?![\p{L}\p{N}-])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
                 if (!applies || !known.Add(id)) continue;
 
                 // The GIS nowcasts leave phenomena and level empty; the bulletin's own fields still hold them.
@@ -81,12 +81,16 @@ internal sealed class RomanianWarnings : IWeatherSource
                     type = english.Title;
                     if (nowcast) message = english.Text;
                 }
+                var onset = Date(props, "onset");
+                var issued = Date(props, "issued") ?? Date(props, "first_seen") ?? onset;
                 warnings.Add(new WarningItem
                 {
                     Id = id, Title = type, Type = type, Text = message.Trim(), Sender = Sender,
                     Level = level,
-                    IssuedAt = Date(props, "issued") ?? Date(props, "first_seen") ?? Date(props, "onset"), ExpireTime = expires,
-                    ValidFrom = Date(props, "onset"), Areas = string.Join(", ", counties[Same(props)])
+                    IssuedAt = issued, ExpireTime = expires,
+                    // A nowcast runs from its issue; a bulletin can be issued days before it takes effect.
+                    ValidFrom = nowcast ? issued : onset ?? issued,
+                    Url = nowcast ? "https://www.meteoromania.ro/avertizari-nowcasting/" : "https://www.meteoromania.ro/avertizari/", Areas = string.Join(", ", counties[Same(props)])
                 });
             }
             return warnings;
@@ -149,6 +153,22 @@ internal sealed class RomanianWarnings : IWeatherSource
         string hazard = Regex.Replace(phenomenon, @"^(?:.*?\bse vor semnala\b[\s:,]*)?(?:(?:(?:local|izolat|temporar)\b|în\s[^,]*,)[\s,]*(?:[șş]i\s+)?)*", "", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         hazard = Regex.Split(hazard, @"\s+(?:ce|care)\s|[,;]|\.(?![.\d])")[0].Trim();
         return hazard.Length == 0 ? phenomenon : char.ToUpperInvariant(hazard[0]) + hazard[1..];
+    }
+
+    // Whether a text nowcast names the city's county as a whole ("Județul Ilfov ;"), or the city among that county's places.
+    private static bool Names(string area, City city)
+    {
+        static string Plain(string text) => text.Replace('ş', 'ș').Replace('ţ', 'ț').ToLowerInvariant();
+        var levels = City.SplitLevels(city.Name).Select(name => Regex.Escape(Plain(name))).ToList();
+        if (levels.Count < 2) return false;
+        const string end = @"(?![\p{L}\p{N} -]*[\p{L}\p{N}])";
+        return Plain(area).Split("<br>").Any(part =>
+        {
+            var county = Regex.Match(part, $@"județul(?:ui)?\s+{levels[1]}{end}");
+            if (!county.Success) return false;
+            string places = part[(county.Index + county.Length)..].Trim(' ', ';', ':', ',');
+            return places.Length == 0 || Regex.IsMatch(places, $@"(?:^|[,:])\s*{levels[0]}\s*(?:[,;]|$)");
+        });
     }
 
     private static bool IsBucharest(City city) => City.SplitLevels(city.Name).Any(name =>

@@ -119,7 +119,12 @@ public sealed record NoticeInput
     // What a click on the Windows toast does (its launch and activationType, ToastActivation.Kept), read as it arrives; null for
     // every other notice. Set by WindowsNoticeSource; never taken from a sender.
     public ToastLaunch? Launch { get; init; }
+    // An official weather warning's facts; only DeckIsland's own weather notices set it.
+    public NoticeWarning? Warning { get; init; }
 }
+
+// Shown on the notice's card (Level, Period) and under its words (Publisher, linking to Url).
+public sealed record NoticeWarning(string Level, string Period, string Publisher, string Url);
 
 // A notice DeckIsland keeps. Id is DeckIsland's own; Revision counts updates, so a view can tell a changed notice apart.
 public sealed class Notice
@@ -185,6 +190,7 @@ public sealed class Notice
     // keeps few of its notifications in the notification center) and after DeckIsland restarted. The saved notices are encrypted
     // (NoticeHistory) and hold the notice's words already; the link names no more than they do. An older DeckIsland skips it.
     public ToastLaunch? Launch { get; set; }
+    public NoticeWarning? Warning { get; set; }
     [JsonIgnore] public bool HasProgress => Progress is not null;
     [JsonIgnore] public NoticeTimeKind TimeKind => Timing?.Kind ?? NoticeTimeKind.None;
     public Notice Copy() { var copy = (Notice)MemberwiseClone(); copy.Actions = [.. Actions]; copy.Timing = Timing?.Copy(); return copy; }

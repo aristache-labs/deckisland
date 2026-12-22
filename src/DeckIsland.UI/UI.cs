@@ -211,6 +211,19 @@ internal static class UI
     }
     public static string DisplayPlan(string plan) => plan.Trim().ToLowerInvariant() switch
     { "prolite" => "Pro Lite", "pro" or "google ai pro" => "Pro", "google ai ultra" => "Ultra", "plus" => "Plus", "free" => "Free", "max" => "Max", "team" => "Team", "business" => "Business", "enterprise" => "Enterprise", _ => plan.Trim() };
+    // Words that open a page: the accent color, underlined under the pointer or with keyboard focus.
+    public static TextBlock Link(string text, string url, double size, double line)
+    {
+        var link = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(text)) { Foreground = Brush(Accent), TextDecorations = null, ToolTip = url, Cursor = System.Windows.Input.Cursors.Hand };
+        void Underline() => link.TextDecorations = link.IsMouseOver || link.IsKeyboardFocused ? TextDecorations.Underline : null;
+        link.MouseEnter += (_, _) => Underline(); link.MouseLeave += (_, _) => Underline();
+        link.GotKeyboardFocus += (_, _) => Underline(); link.LostKeyboardFocus += (_, _) => Underline();
+        link.Click += (_, _) => OpenUrl(url);
+        System.Windows.Automation.AutomationProperties.SetName(link, text);
+        var words = Fixed("", size, line, Accent);
+        words.TextWrapping = TextWrapping.Wrap; words.Inlines.Clear(); words.Inlines.Add(link);
+        return words;
+    }
     public static void OpenUrl(string url) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
 }
 

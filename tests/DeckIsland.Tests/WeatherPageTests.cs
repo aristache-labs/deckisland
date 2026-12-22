@@ -47,12 +47,28 @@ static class WeatherPageTests
             found is [{ } fog]
             && WeatherText.WarningName(fog) == "Warning: Fog"
             && fog.Text == "Fog. Visibility locally below 200 m, in isolated spots below 50 m."
-            && string.Join("|", WeatherText.WarningFacts(fog, now.Offset))
-                == "Yellow warning|From: Dec 22, 11:00 PM|Until: Dec 23, 5:00 AM|Issued: Dec 22, 10:54 PM|Counties: Ialomița, București, Prahova");
+            && WeatherText.WarningFacts(fog, now.Offset) == ("Yellow Warning: Level 1", "From: Dec 22, 10:54 PM - Until: Dec 23, 5:00 AM", "Counties: Ialomița, București, Prahova"));
+        const string bulletin = """
+            {"type":"FeatureCollection","features":[
+              {"properties":{"id":"snow","status":"active","feed":"general","level":3,"phenomena":"ninsori","message_text":"Text","issued":"2026-12-20T10:00:00+02:00","onset":"2026-12-22T20:00:00+02:00","expires":"2026-12-23T05:00:00+02:00"},
+               "geometry":{"type":"Polygon","coordinates":[[[25,44],[27,44],[27,45],[25,45],[25,44]]]}}
+            ]}
+            """;
+        check("An ANM bulletin issued days ahead runs from its start, not its issue",
+            RomanianWarnings.Parse(bulletin, new City("Gruiu · Ilfov", 44.74, 26.18), now) is [{ } snow]
+            && WeatherText.WarningFacts(snow, now.Offset) == ("Red Warning: Level 3", "From: Dec 22, 8:00 PM - Until: Dec 23, 5:00 AM", ""));
     }
 
     private static void RomanianFeed(Action<string, bool> check)
     {
+        static int Count(string area, string name) => RomanianWarnings.Parse(
+            $$"""{"type":"FeatureCollection","features":[{"properties":{"id":"a","status":"active","feed":"nowcasting","level":1,"area_text":"{{area}}","expires":"2026-12-23T05:00:00+02:00"},"geometry":null}]}""",
+            new City(name, 44.74, 26.18), new DateTimeOffset(2026, 12, 22, 23, 0, 0, TimeSpan.FromHours(2)))!.Count;
+        check("A text nowcast reaches a city through its whole county or its listed places, not through another town",
+            Count("Județul Ilfov ;<br>", "Gruiu · Ilfov") == 1
+            && Count("Județul Ilfov: Snagov, Gruiu;", "Gruiu · Ilfov") == 1
+            && Count("Județul Ilfov: Snagov;", "Gruiu · Ilfov") == 0
+            && Count("Județul Olt ;<br>Județul Prahova: Gruiu;", "Gruiu · Ilfov") == 0);
         var bucharest = new City("București · România", 44.43, 26.10) { CountryCode = "RO" };
         var cluj = new City("Cluj-Napoca · România", 46.77, 23.59);
         var now = new DateTimeOffset(2026, 12, 7, 14, 20, 0, TimeSpan.FromHours(2));

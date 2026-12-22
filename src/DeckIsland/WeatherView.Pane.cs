@@ -183,11 +183,34 @@ internal sealed partial class WeatherView
     private FrameworkElement WarningText(WarningItem warning, DateTimeOffset now)
     {
         var stack = new StackPanel();
-        stack.Children.Add(Words(WeatherText.WarningName(warning), 15, 22, ToneColor(WeatherText.Tone(warning)), FontWeights.SemiBold));
+        string color = ToneColor(WeatherText.Tone(warning));
+        var name = Words(WeatherText.WarningName(warning), 15, 22, color, FontWeights.SemiBold);
+        if (WeatherText.WarningFacts(warning, now.Offset) is { } facts)
+        {
+            var heading = new DockPanel();
+            var icon = Line(WarningIcon, 15, color);
+            icon.Margin = new Thickness(0, 0, 7, 0); icon.VerticalAlignment = VerticalAlignment.Center;
+            heading.Children.Add(icon); heading.Children.Add(name);
+            stack.Children.Add(heading);
+            // A forecast saved by an older DeckIsland has no address.
+            var publisher = warning.Url.Length > 0 ? UI.Link(warning.Sender, warning.Url, 11.5, 17) : Words(warning.Sender, 11.5, 17, Look.Tertiary);
+            publisher.Margin = new Thickness(0, 2, 0, 12);
+            stack.Children.Add(publisher);
+            if (facts.Level.Length > 0) stack.Children.Add(Words(facts.Level, 12.5, 20, color, FontWeights.SemiBold));
+            if (facts.Period.Length > 0) stack.Children.Add(Words(facts.Period, 12, 18, Look.Secondary, wrap: true));
+            foreach (var (paragraph, i) in WeatherText.Paragraphs(warning.Text).Select((paragraph, i) => (paragraph, i)))
+            {
+                var told = i == 0 ? Words(paragraph, 14, 22, Look.Primary, FontWeights.SemiBold, wrap: true) : Words(paragraph, 12.5, 20, Look.Primary, wrap: true);
+                told.Margin = new Thickness(0, i == 0 ? 10 : 4, 0, 4);
+                stack.Children.Add(told);
+            }
+            if (facts.Areas.Length > 0) stack.Children.Add(Words(facts.Areas, 12, 19, Look.Secondary, wrap: true));
+            return Scrolled(stack);
+        }
+        stack.Children.Add(name);
         var line = new List<string>();
         if (!string.IsNullOrWhiteSpace(warning.Sender)) line.Add(warning.Sender.Trim());
-        var facts = WeatherText.WarningFacts(warning, now.Offset);
-        if (facts.Count == 0 && warning.IssuedAt is { } issued)
+        if (warning.IssuedAt is { } issued)
         {
             var local = issued.ToOffset(now.Offset).DateTime;
             string day = local.Date == now.Date ? Loc.T("今天", "today") : local.Date == now.Date.AddDays(-1) ? Loc.T("昨天", "yesterday") : local.ToString(Loc.IsEnglish ? "MMM d" : "M月d日", CultureInfo.InvariantCulture);
@@ -199,8 +222,6 @@ internal sealed partial class WeatherView
             meta.Margin = new Thickness(0, 2, 0, 0);
             stack.Children.Add(meta);
         }
-        foreach (var fact in facts)
-            stack.Children.Add(Words(fact, 11.5, 17, Look.Secondary, wrap: true));
         // The text and what to do, each in its paragraphs (lines broken at a width joined again).
         foreach (var paragraph in WeatherText.Paragraphs(warning.Text).Concat(WeatherText.Paragraphs(warning.Instruction)))
         {
@@ -208,10 +229,12 @@ internal sealed partial class WeatherView
             words.Margin = new Thickness(0, 10, 0, 0);
             stack.Children.Add(words);
         }
-        return new ScrollViewer
-        {
-            Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Focusable = false, Background = Brushes.Transparent
-        };
+        return Scrolled(stack);
     }
+
+    private static ScrollViewer Scrolled(UIElement content) => new()
+    {
+        Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        Focusable = false, Background = Brushes.Transparent
+    };
 }

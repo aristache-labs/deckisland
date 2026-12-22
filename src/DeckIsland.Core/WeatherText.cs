@@ -224,22 +224,22 @@ public static class WeatherText
         return Loc.T(type + color + "预警", colorEn + " warning: " + type);
     }
 
-    // An ANM warning's level, validity, issue time and counties, one line each, on the place's clock; none for other sources.
-    public static List<string> WarningFacts(WarningItem warning, TimeSpan offset)
+    // An ANM warning's level, as ANM numbers it, the time it runs on the place's clock and the counties; null for other sources.
+    public static (string Level, string Period, string Areas)? WarningFacts(WarningItem warning, TimeSpan offset)
     {
-        var lines = new List<string>();
-        if (warning.Sender != RomanianWarnings.Sender) return lines;
+        if (warning.Sender != RomanianWarnings.Sender) return null;
         string When(DateTimeOffset time) => time.ToOffset(offset).ToString(Loc.IsEnglish ? "MMM d, h:mm tt" : "M月d日 HH:mm", CultureInfo.InvariantCulture);
-        var (chinese, english) = Tone(warning) switch
+        string level = Tone(warning) switch
         {
-            WarningTone.Yellow => ("黄色", "Yellow"), WarningTone.Orange => ("橙色", "Orange"), WarningTone.Red => ("红色", "Red"), _ => ("", "")
+            WarningTone.Yellow => Loc.T("黄色预警：1 级", "Yellow Warning: Level 1"),
+            WarningTone.Orange => Loc.T("橙色预警：2 级", "Orange Warning: Level 2"),
+            WarningTone.Red => Loc.T("红色预警：3 级", "Red Warning: Level 3"),
+            _ => ""
         };
-        if (english.Length > 0) lines.Add(Loc.T($"{chinese}预警", $"{english} warning"));
-        if (warning.ValidFrom is { } from) lines.Add(Loc.T($"生效：{When(from)}", $"From: {When(from)}"));
-        if (warning.ExpireTime is { } until) lines.Add(Loc.T($"截止：{When(until)}", $"Until: {When(until)}"));
-        if (warning.IssuedAt is { } issued) lines.Add(Loc.T($"发布：{When(issued)}", $"Issued: {When(issued)}"));
-        if (warning.Areas.Length > 0) lines.Add(Loc.T($"地区：{warning.Areas}", $"Counties: {warning.Areas}"));
-        return lines;
+        var period = new List<string>();
+        if (warning.ValidFrom is { } from) period.Add(Loc.T($"生效：{When(from)}", $"From: {When(from)}"));
+        if (warning.ExpireTime is { } until) period.Add(Loc.T($"截止：{When(until)}", $"Until: {When(until)}"));
+        return (level, string.Join(" - ", period), warning.Areas.Length > 0 ? Loc.T($"地区：{warning.Areas}", $"Counties: {warning.Areas}") : "");
     }
 
     // Which service each part of the data came from, for the footer's tooltip, where it names one source only: one line for each
