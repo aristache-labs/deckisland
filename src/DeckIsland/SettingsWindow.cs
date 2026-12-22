@@ -773,9 +773,16 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         }
         FillStarts();
         start.SelectionChanged += (_, _) => { if (!filling && start.SelectedIndex >= 0) Change(s => s.DefaultPage = starts[start.SelectedIndex].Value); };
-        SectionTitle(Loc.T("显示的页面", "Pages shown"), help: () => Loc.T("除了在下面设置宽度与高度，也可以把鼠标移到展开面板的左右两边、底边或底角，直接拖动调整大小。",
-            "Besides setting the width and height below, you can point at the expanded panel's sides, bottom edge or bottom corners and drag them to resize it."),
-            description: Loc.T("打开或关闭页面，用箭头或拖动序号排序，选择一个页面调整它的尺寸。", "Turn pages on or off, use the arrows or drag a number to reorder, pick a page to size it."));
+        // Settings that apply across the expanded pages rather than to one of them.
+        SectionTitle(Loc.T("通用", "General"), description: Loc.T("展开面板如何打开以及如何响应操作。", "How the open island starts and answers the mouse."));
+        Group(Describe(Row(Loc.T("每次打开时显示", "Page shown on opening"), start), Loc.T("展开后首先看到的页面。", "The page you see first.")),
+            Describe(Toggle(Loc.T("右键点击打开设置", "Right-click opens settings"), S.RightClickSettings, value => Change(s => s.RightClickSettings = value),
+                help: Loc.T("面板展开时，在面板内任意位置单击右键即可打开设置。", "When the panel is expanded, right-click anywhere inside it to open settings.")), Loc.T("在面板内单击右键。", "Right-click inside the panel.")),
+            Describe(MouseWheelRow(), Loc.T("在展开的面板上滚动滚轮时。", "Rolling the wheel over the open island.")),
+            Describe(ExpandPlaceRow(), Loc.T("刘海比面板更宽时，面板展开的位置。", "Where it opens when the notch is wider.")));
+        SectionTitle(Loc.T("显示的页面", "Pages shown"), help: () => Loc.T("除了用页面的“尺寸”按钮设置宽度与高度，也可以把鼠标移到展开面板的左右两边、底边或底角，直接拖动调整大小。",
+            "Besides setting the width and height with a page's Size button, you can point at the expanded panel's sides, bottom edge or bottom corners and drag them to resize it."),
+            description: Loc.T("打开或关闭页面，用箭头或拖动序号排序，点击“尺寸”展开页面的尺寸设置。", "Turn pages on or off, use the arrows or drag a number to reorder, press Size to set a page's size."));
         // The rows are in the order of the page switch; dragging one by its handle moves its page there at once.
         var pages = new WrapPanel();
         var pageBody = OpenCard()!;
@@ -786,19 +793,10 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         }
         pageBody.SizeChanged += (_, _) => ResizePages();
         pages.Loaded += (_, _) => ResizePages();
-        var sized = _sizedPage is { } asked && S.PageOrder.Contains(asked) ? asked : S.PageOrder[0];
-        foreach (var page in S.PageOrder) pages.Children.Add(PageRow(page, page == sized, pages, FillStarts));
+        _closePageSize = null;
+        foreach (var page in S.PageOrder) pages.Children.Add(PageRow(page, pages, FillStarts));
         RefreshRowNumbers(pages);
         pageBody.Children.Add(pages);
-        SectionTitle(Loc.T("页面尺寸 · ", "Page size · ") + ExpandedPageName(sized), description: Loc.T("所选页面展开时的尺寸。", "The open size of the selected page."));
-        PageSizeControls(sized);
-        // Settings that apply across the expanded pages rather than to one of them.
-        SectionTitle(Loc.T("通用", "General"), description: Loc.T("展开面板如何打开以及如何响应操作。", "How the open island starts and answers the mouse."));
-        Group(Describe(Row(Loc.T("每次打开时显示", "Page shown on opening"), start), Loc.T("展开后首先看到的页面。", "The page you see first.")),
-            Describe(Toggle(Loc.T("右键点击打开设置", "Right-click opens settings"), S.RightClickSettings, value => Change(s => s.RightClickSettings = value),
-                help: Loc.T("面板展开时，在面板内任意位置单击右键即可打开设置。", "When the panel is expanded, right-click anywhere inside it to open settings.")), Loc.T("在面板内单击右键。", "Right-click inside the panel.")),
-            Describe(MouseWheelRow(), Loc.T("在展开的面板上滚动滚轮时。", "Rolling the wheel over the open island.")),
-            Describe(ExpandPlaceRow(), Loc.T("刘海比面板更宽时，面板展开的位置。", "Where it opens when the notch is wider.")));
     }
     private const double PageRowHeight = 58;
     private static string ExpandedPageName(DeckPage page) => page switch
@@ -825,14 +823,13 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         DeckPage.AgentSpeed => (now.AgentSpeedPage, (s, on) => s.AgentSpeedPage = on), DeckPage.Modules => (now.ModulesPage, (s, on) => s.ModulesPage = on),
         _ => (now.UsagePage, (s, on) => s.UsagePage = on)
     };
-    // A page's row: its number, which is also the drag handle, its name, the arrows, the button that picks it for sizing, its switch.
-    private Border PageRow(DeckPage page, bool sized, Panel rows, Action changed)
+    // A page's row: its number, which is also the drag handle, its name, the arrows, the button that opens its size options under it, its switch.
+    private Border PageRow(DeckPage page, Panel rows, Action changed)
     {
         string name = ExpandedPageName(page);
         var row = new Grid { Background = Brushes.Transparent };
         foreach (var width in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         var handle = NumberHandle();
-        if (sized) ((Border)handle.Child).SetResourceReference(Border.BackgroundProperty, "SettingsAccentTintStrong");
         var label = SettingLabel(name); label.Margin = new Thickness(12, 0, 12, 0); label.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(label, 1);
         void Save(Panel list)
         {
@@ -843,14 +840,29 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         }
         Border tile = null!;
         Button Arrow(int delta) => RowArrow(delta, name, () => tile, rows, Save);
-        var size = Outline(ActionButton(sized ? Loc.T("正在调整", "Sizing") : Loc.T("尺寸", "Size"), () =>
+        var options = new Border { Margin = new Thickness(0, 0, 0, 10) };
+        Button size = null!;
+        var ground = ((Border)handle.Child).Background;
+        void Open(bool open)
         {
-            _sizedPage = page;
-            ShowPage(2);
-            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => _pageSizeRow?.BringIntoView());
+            if (open) { _closePageSize?.Invoke(); _sizedPage = page; _closePageSize = () => Open(false); }
+            else if (_sizedPage == page) { _sizedPage = null; _closePageSize = null; }
+            // The sliders are made when opened, so they show the page's size as it is then.
+            options.Child = open ? PageSizeControls(page) : null;
+            options.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            tile.Height = open ? double.NaN : PageRowHeight;
+            size.Content = open ? Loc.T("正在调整", "Sizing") : Loc.T("尺寸", "Size");
+            AutomationProperties.SetItemStatus(size, open ? Loc.T("正在调整", "Sizing") : "");
+            var badge = (Border)handle.Child;
+            if (open) badge.SetResourceReference(Border.BackgroundProperty, "SettingsAccentTintStrong");
+            else badge.Background = ground;
+        }
+        size = Outline(ActionButton(Loc.T("尺寸", "Size"), () =>
+        {
+            Open(_sizedPage != page);
+            if (_sizedPage == page) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => tile.BringIntoView());
         }));
         AutomationProperties.SetName(size, Loc.T("调整尺寸：", "Size: ") + name);
-        if (sized) AutomationProperties.SetItemStatus(size, Loc.T("正在调整", "Sizing"));
         size.Margin = new Thickness(10, 0, 14, 0); size.VerticalAlignment = VerticalAlignment.Center;
         var (shown, set) = PageSwitch(S, page);
         var toggle = NoticeToggle(Loc.T("显示", "Show ") + name, shown, value => { Change(s => set(s, value)); changed(); });
@@ -858,8 +870,13 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         Grid.SetColumn(controls, 2);
         row.Children.Add(handle); row.Children.Add(label); row.Children.Add(controls);
         tile = ListTile(row, PageRowHeight, page);
-        tile.Margin = new Thickness(0, 0, ListGap, ListGap);
-        AttachDrag(handle, name, () => rows, PageRowHeight, Save);
+        tile.Margin = new Thickness(0, 0, ListGap, ListGap); tile.VerticalAlignment = VerticalAlignment.Top;
+        // Two pixels less than the tile, for its border.
+        row.RowDefinitions.Add(new RowDefinition { Height = new GridLength(PageRowHeight - 2) }); row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Grid.SetRow(options, 1); Grid.SetColumnSpan(options, 3); row.Children.Add(options);
+        // The open options close when a drag begins, so the tiles being moved are of one height.
+        AttachDrag(handle, name, () => rows, PageRowHeight, Save, () => _closePageSize?.Invoke());
+        Open(_sizedPage == page);
         return tile;
     }
     // The numbers follow the order, and the arrows that lead off the list are off.
@@ -873,10 +890,10 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
                 if (arrow.Tag is int delta) arrow.IsEnabled = delta < 0 ? i > 0 : i < rows.Children.Count - 1;
         }
     }
-    private FrameworkElement? _pageSizeRow;
+    private Action? _closePageSize;
     // The page's width and height, then its quick sizes (DeckPages.QuickSize); a quick size sets both, and the sliders follow it.
     // The one matching the page's size is shown as chosen.
-    private void PageSizeControls(DeckPage page)
+    private StackPanel PageSizeControls(DeckPage page)
     {
         var (width, height) = DeckPages.Size(S, page);
         var (minWidth, maxWidth, minHeight, maxHeight) = DeckPages.Limits(S, page);
@@ -898,8 +915,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             choice.Checked += (_, _) => ApplyQuickSize(refreshWidth, refreshHeight, s => Set(s, presetWidth, presetHeight, size), page);
             sizes.Children.Add(choice);
         }
-        _pageSizeRow = Row(Loc.T("快捷尺寸", "Quick sizes"), SegmentBorder(sizes, true));
-        Group(wide, tall, _pageSizeRow);
+        return new StackPanel { Children = { wide, tall, Row(Loc.T("快捷尺寸", "Quick sizes"), SegmentBorder(sizes, true)) } };
     }
     // A page's quick size on the monitor the panel is on, at the panel's scale.
     private (double Width, double Height) Quick(DeckPage page, PanelSize size)

@@ -12,6 +12,8 @@ namespace DeckIsland;
 internal static class CompactStylePreview
 {
     private const double Width = 240, Height = 136;
+    // A style card shows the top of the scene, where the island is.
+    private const double StyleHeight = Height / 2;
     private static readonly DrawingBrush DarkDesktop = CreateDesktop(true);
     private static readonly DrawingBrush LightDesktop = CreateDesktop(false);
     private static PanelPalette? _fixed;
@@ -27,7 +29,7 @@ internal static class CompactStylePreview
         var screen = new Grid
         {
             Width = Width, Height = Height, Background = dark ? DarkDesktop : LightDesktop, IsHitTestVisible = false,
-            Clip = new RectangleGeometry(new Rect(0, 0, Width, Height), 9, 9), UseLayoutRounding = false, SnapsToDevicePixels = false
+            VerticalAlignment = VerticalAlignment.Top, UseLayoutRounding = false, SnapsToDevicePixels = false
         };
         // Everything here is vector and drawn at the size it is shown, enlarged several times over. The settings window lays text
         // out for the screen at its own size (TextFormattingMode.Display), which turns the tiny clock into blurred pixels once
@@ -75,7 +77,8 @@ internal static class CompactStylePreview
             else island.Child = detail;
             surface.Children.Add(island);
         }
-        return new Viewbox { Child = screen, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var top = new Grid { Width = Width, Height = StyleHeight, Clip = new RectangleGeometry(new Rect(0, 0, Width, StyleHeight), 9, 9), Children = { screen } };
+        return new Viewbox { Child = top, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Stretch };
     }
 
     // A theme card: the collapsed capsule at the real island's default size (32 high, rings 12 across, the clock at 12.5), so the

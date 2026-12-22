@@ -247,6 +247,7 @@ try
     GlassMotionGateTests.Run(Check);
     GlassReachHistoryTests.Run(Check);
     GlassLookGroupTests.Run(Check);
+    GridReorderTests.Run(Check);
     GlassOpeningSessionTests.Run(Check);
     FluidMotionTests.Run(Check);
     GlassGraphTests.Run(Check);
