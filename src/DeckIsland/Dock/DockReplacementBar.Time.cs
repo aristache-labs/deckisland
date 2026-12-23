@@ -125,7 +125,7 @@ internal sealed partial class DockReplacementBar
     private static string Diff(TimeZoneInfo zone) => T.FormatDiff(T.ZoneDiff(DateTime.UtcNow, zone, TimeZoneInfo.Local));
     private static string Short(DateTime t) => t.ToString("t", ClockCulture);
 
-    // Two time zones: the time here over the second city, its difference and its time.
+    // Two time zones: the time here over the second city, its UTC offset (as its search in Settings shows it) and its time.
     private (FrameworkElement?, string?) ZonesFace()
     {
         string city = Showcase.On ? SampleCities[0].City : SecondCity(_settings);
@@ -134,7 +134,7 @@ internal sealed partial class DockReplacementBar
         column.Children.Add(Line(Short(DateTime.Now), 13));
         var second = Row(4 * K);
         second.Children.Add(Line(city, 11, 0.7));
-        second.Children.Add(Line(Diff(zone), 11, 0.45));
+        second.Children.Add(Line(Offset(zone), 11, 0.45));
         second.Children.Add(Line(Short(WallTime(zone)), 11));
         column.Children.Add(second);
         return (column, $"{Short(DateTime.Now)}, {city} {Short(WallTime(zone))}");

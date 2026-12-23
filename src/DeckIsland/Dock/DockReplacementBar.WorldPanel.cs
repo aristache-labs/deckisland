@@ -57,8 +57,11 @@ internal sealed partial class DockReplacementBar
     }
 
     // "Europe" for Europe/Bucharest; the offset where the zone has no IANA name here.
-    internal static string Region(TimeZoneInfo zone) =>
-        TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id, out var iana) && iana.Contains('/') ? iana[..iana.IndexOf('/')].Replace('_', ' ') : Offset(zone);
+    internal static string Region(TimeZoneInfo zone)
+    {
+        string id = TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id, out var iana) ? iana : zone.Id;
+        return id.Contains('/') ? id[..id.IndexOf('/')].Replace('_', ' ') : Offset(zone);
+    }
 
     private FrameworkElement WorldBody(PanelLook look)
     {

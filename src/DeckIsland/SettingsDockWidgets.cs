@@ -618,9 +618,8 @@ public partial class SettingsWindow
                 var face = new Border { Child = line, Padding = new Thickness(8, 0, 8, 0), CornerRadius = new CornerRadius(6), Cursor = Cursors.Hand };
                 int at = hits.Count;
                 face.MouseEnter += (_, _) => Choose(at);
-                // The page behind would take the focus at the press, and the list would be gone before the click.
-                face.MouseLeftButtonDown += (_, e) => e.Handled = true;
-                face.MouseLeftButtonUp += (_, _) => Pick(city);
+                // At the press: EmptyClickFocus then takes the field's focus, which empties the list before a release could count.
+                face.MouseLeftButtonDown += (_, _) => Pick(city);
                 hits.Add((city, face)); list.Children.Add(face);
             }
             if (hits.Count > 0) Choose(0);
