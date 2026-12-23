@@ -123,26 +123,13 @@ internal sealed partial class DockReplacementWindow
         bool full = _shellFullscreen && Stack().FirstOrDefault(w => (GetWindowLong(w, GwlExStyle) & WsExTopmost) == 0) is var front && front != 0
             && !(IsZoomed(front) && (GetWindowLong(front, GwlStyle) & WsCaption) == WsCaption)
             && Frame(front) is { } f && f.Left <= _screen.Left && f.Top <= _screen.Top && f.Right >= _screen.Right && f.Bottom >= _screen.Bottom;
-        TraceFullscreen(full);
         // The window's own flag is read too: in the run of notices round F11 it can lose "on top" with the bar not meaning it to.
         bool topmost = (GetWindowLong(_handle, GwlExStyle) & WsExTopmost) != 0;
-        if (full == _fullscreen && topmost != full) return;
-        _fullscreen = full; Topmost = !full;
-        SetWindowPos(_handle, full ? HwndBottom : HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
-    }
-
-    // TEMPORARY: what the bar decided and why, to find the monitor 2 full-screen bug. Remove once found.
-    private string _traced = "";
-    private void TraceFullscreen(bool full)
-    {
-        var w = Stack().FirstOrDefault(w => (GetWindowLong(w, GwlExStyle) & WsExTopmost) == 0);
-        string line = $"mon={Monitor} shell={_shellFullscreen} was={_fullscreen} full={full} topmost={(GetWindowLong(_handle, GwlExStyle) & WsExTopmost) != 0} " +
-            $"reveal={_reveal:0.##} screen={_screen.Left},{_screen.Top},{_screen.Right},{_screen.Bottom} front={(w == 0 ? "none" : ClassOf(w) + " pid=" + ProcessOf(w) + " zoom=" + IsZoomed(w) + " style=" + GetWindowLong(w, GwlStyle).ToString("X8") + " frame=" + Frame(w))}";
-        var key = line[..line.IndexOf(" reveal=", StringComparison.Ordinal)] + line[line.IndexOf(" front=", StringComparison.Ordinal)..];
-        if (key == _traced) return;
-        _traced = key;
-        try { System.IO.File.AppendAllText(System.IO.Path.Combine(Core.Showcase.DataFolder, "dock-fullscreen.log"), $"{DateTime.Now:HH:mm:ss.fff} {line}{Environment.NewLine}"); }
-        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { }
+        if (full == _fullscreen && (full || topmost)) return;
+        _fullscreen = full;
+        // Put out of "on top" first: asked for it straight away, Windows can leave a window as it was.
+        if (!full) SetWindowPos(_handle, HwndNoTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
+        Move();
     }
 
     // Windows' search panel showed or went (Crest's taskbar/search.rs): the bars it covers step aside whatever Auto-hide says,
@@ -210,13 +197,13 @@ internal sealed partial class DockReplacementWindow
     private void Move()
     {
         if (_handle == IntPtr.Zero) return;
-        var after = _fullscreen ? HwndBottom : HwndTopmost;
-        if (_reveal <= 0) { SetWindowPos(_handle, after, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate | SwpHideWindow); return; }
+        // Over a full-screen app the bar is hidden, not sent to the bottom: from there Windows did not always let it back on top.
+        if (_reveal <= 0 || _fullscreen) { SetWindowPos(_handle, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate | SwpHideWindow); return; }
         bool fade = Settings.HideMotion == DockHideMotion.Fade;
         _desktop.Opacity = fade ? _reveal : 1;
         bool top = Settings.Edge == DockEdge.Top;
         int away = fade ? 0 : (int)Math.Round((1 - _reveal) * (top ? _band.Bottom - _screen.Top : _screen.Bottom - _band.Top));
-        SetWindowPos(_handle, after, _windowRect.Left, _windowRect.Top + (top ? -away : away), _windowRect.Width, _windowRect.Height, SwpNoActivate | SwpShowWindow);
+        SetWindowPos(_handle, HwndTopmost, _windowRect.Left, _windowRect.Top + (top ? -away : away), _windowRect.Width, _windowRect.Height, SwpNoActivate | SwpShowWindow);
     }
 
     // Where the pointer could not bring the bar back (a band below it, a monitor beyond its edge), it never slides.

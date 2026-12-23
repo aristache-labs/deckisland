@@ -24,7 +24,7 @@ internal sealed partial class DockReplacementWindow : Window
     private const uint SwpNoMove = 0x2, SwpNoSize = 0x1, SwpNoActivate = 0x10, SwpShowWindow = 0x40;
     // Room above the bar for what is drawn past it while an item is dragged (the trash); see-through, so clicks pass to the windows under it.
     private const int DragRoom = 72;
-    private static readonly IntPtr HwndTopmost = new(-1), HwndBottom = new(1);
+    private static readonly IntPtr HwndTopmost = new(-1), HwndNoTopmost = new(-2);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct AppBarData
