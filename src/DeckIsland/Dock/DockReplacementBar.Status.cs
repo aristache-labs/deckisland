@@ -173,11 +173,14 @@ internal sealed partial class DockReplacementBar
             for (int i = 0; i < 3; i++) parts.Add(Bar(8 + i * 2.75, 8 - (i + 2) * 1.25, 1.75, (i + 2) * 2.5, 0.875, _ink, i < waves ? 1 : Dim));
         else
         {
-            double[] radii = [4.5, 7.5, 10.5];
-            for (int i = 0; i < waves; i++) parts.Add(Stroke(Arc(4, 8, radii[i], 55, 125), 1, style == DockStatusStyle.Apple ? 1.6 : 2));
+            double[] radii = [4.2, 6.4, 8.6];
+            for (int i = 0; i < waves; i++) parts.Add(Stroke(Arc(4, 8, radii[i], 55, 125), 1, style == DockStatusStyle.Apple ? 1.3 : 1.45));
             if (g == DockSoundGlyph.Muted) parts.Add(Stroke("M9,5.5 L14,10.5 M14,5.5 L9,10.5"));
         }
-        return Box(size, 16, [.. parts]);
+        // The speaker is drawn 10 units tall; scaled to stand as tall as the Wi-Fi fan beside it.
+        var drawn = new Canvas { RenderTransform = new ScaleTransform(1.3, 1.3, 0, 8) };
+        foreach (var part in parts) drawn.Children.Add(part);
+        return Box(size, 18, drawn);
     }
 
     private FrameworkElement BatteryGlyph(DockStatusStyle style, DockPowerState p, DockBatteryGlyph g, double size)
@@ -187,7 +190,7 @@ internal sealed partial class DockReplacementBar
         double share = Math.Clamp(p.Percent ?? 100, 0, 100);
         if (style == DockStatusStyle.Icons)
         {
-            var icon = Glyph(p.Charging ? "" : ((char)(0xE850 + (int)Math.Round(share / 10))).ToString(), size, tint);
+            var icon = Glyph(p.Charging ? "" : ((char)(0xE850 + (int)Math.Round(share / 10))).ToString(), size * 1.25, tint); // the font's battery is a flat shape in a square
             return icon;
         }
         double width = 16 * DockReplacementStatus.BatteryRatio(style);
