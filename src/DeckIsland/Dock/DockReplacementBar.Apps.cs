@@ -21,7 +21,7 @@ internal sealed record DockBarApp(DockApp App, ImageSource? Icon, bool Flashing,
 // says, the right one opens the app's menu, and dragging one along the apps moves it there among the pinned apps.
 internal sealed partial class DockReplacementBar
 {
-    private static readonly Brush Attention = new SolidColorBrush(Color.FromArgb(0x80, 0xFF, 0x9F, 0x0A));
+    private static readonly Brush Attention = new SolidColorBrush(Color.FromArgb(0xD9, 0xFF, 0x9F, 0x0A));
     private readonly IReadOnlyList<DockBarApp>? _realApps;
     private readonly IReadOnlyList<DockBarApp>? _perWindow;
     private StackPanel? _appsRow;
@@ -43,7 +43,9 @@ internal sealed partial class DockReplacementBar
         if (shown.Flashing)
         {
             var glow = new Border { Background = Attention, CornerRadius = new CornerRadius(size / 4), Margin = new Thickness(-size / 6) };
-            glow.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.35, TimeSpan.FromMilliseconds(700)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(3) });
+            // Seven blinks, as Windows' taskbar, then it stays lit until the app comes to the front.
+            if (!ReducedMotion)
+                glow.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.1, TimeSpan.FromMilliseconds(500)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(7) });
             face.Children.Add(glow);
         }
         face.Children.Add(shown.FolderApps is { } inside ? FolderFace(inside, size)

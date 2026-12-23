@@ -76,6 +76,29 @@ internal static class AudioMixer
         return true;
     });
 
+    // Steps the level of the sessions of the processes that own the windows; false when none of them plays.
+    // shortcut: matched by process name, so a packaged app behind ApplicationFrameHost is not found; match its app ID if needed.
+    public static bool StepAppLevel(IEnumerable<nint> windows, float step)
+    {
+        var names = windows.Select(window => { GetWindowThreadProcessId(window, out uint id); return ProcessName((int)id); })
+            .OfType<string>().ToHashSet();
+        return names.Count > 0 && WithDefault(device =>
+        {
+            var sessions = device.AudioSessionManager.Sessions;
+            bool found = false;
+            for (int i = 0; i < sessions.Count; i++)
+            {
+                var session = sessions[i];
+                if (session.IsSystemSoundsSession || ProcessName((int)session.GetProcessID) is not { } name || !names.Contains(name)) continue;
+                session.SimpleAudioVolume.Volume = Math.Clamp(session.SimpleAudioVolume.Volume + step, 0f, 1f);
+                found = true;
+            }
+            return found;
+        });
+    }
+
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
     private static string? ProcessName(int id)
     {
         try { using var process = Process.GetProcessById(id); return process.ProcessName; }
