@@ -204,7 +204,7 @@ internal sealed partial class DockReplacementBar
         if (_line is not null) _line.Visibility = key is null ? Visibility.Visible : Visibility.Collapsed;
         foreach (var element in _appsRow?.Children.OfType<FrameworkElement>() ?? [])
             if (ButtonOf(element) is { Tag: DockApp app } button)
-                button.Background = app.Key == key ? new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)) : null;
+                button.Background = app.Key == key ? MediaFill(0.25) : null;
     }
 
     private DockApp? FolderTarget() => _folderTarget is null ? null : (_appsRow?.Children.OfType<FrameworkElement>() ?? [])

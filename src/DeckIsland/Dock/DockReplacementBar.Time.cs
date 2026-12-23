@@ -105,7 +105,7 @@ internal sealed partial class DockReplacementBar
     {
         var (hour, minute) = T.HandAngles(wall.Hour, wall.Minute);
         var canvas = new Canvas { Width = 40, Height = 40, LayoutTransform = new ScaleTransform(size / 40, size / 40), VerticalAlignment = VerticalAlignment.Center };
-        canvas.Children.Add(Placed(new Ellipse { Width = 38, Height = 38, Fill = MediaFill(0.14) }, 1, 1));
+        canvas.Children.Add(Placed(new Ellipse { Width = 38, Height = 38, Fill = WidgetPlate(0.14) }, 1, 1));
         foreach (int a in new[] { 0, 90, 180, 270 })
             canvas.Children.Add(new System.Windows.Shapes.Line { X1 = 20, Y1 = 5.5, X2 = 20, Y2 = 3, Stroke = _ink, Opacity = 0.45, StrokeThickness = 2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, RenderTransform = new RotateTransform(a, 20, 20) });
         foreach (var (angle, length, thickness) in new[] { (hour, 9.5, 3.4), (minute, 14.0, 2.2) })
@@ -149,9 +149,9 @@ internal sealed partial class DockReplacementBar
             if (c == ':') { var colon = Line(":", 15, 0.6, FontWeights.SemiBold); colon.Width = 6 * K; cards.Children.Add(colon); continue; }
             var card = new Grid { Width = 12 * K, Height = 22 * K };
             if (i >= was.Length || was[i] != c) Turn(card);
-            card.Children.Add(new Border { CornerRadius = new CornerRadius(5 * K), Background = MediaFill(0.14) });
+            card.Children.Add(new Border { CornerRadius = new CornerRadius(5 * K), Background = WidgetPlate(0.14) });
             card.Children.Add(Line(c.ToString(), 15, 1, FontWeights.SemiBold));
-            card.Children.Add(new Border { Height = 1, Background = Brushes.Black, Opacity = 0.45, VerticalAlignment = VerticalAlignment.Center });
+            card.Children.Add(new Border { Height = 1, Background = Frozen(_tint), Opacity = 0.45, VerticalAlignment = VerticalAlignment.Center });
             cards.Children.Add(card);
         }
         row.Children.Add(cards);
@@ -261,7 +261,7 @@ internal sealed partial class DockReplacementBar
     private FrameworkElement SheetFace()
     {
         var now = DateTime.Now;
-        var sheet = new Border { CornerRadius = new CornerRadius(6 * K), Background = MediaFill(0.14), Height = 28 * K, MinWidth = 30 * K, Padding = new Thickness(4 * K, 0, 4 * K, 0) };
+        var sheet = new Border { CornerRadius = new CornerRadius(6 * K), Background = WidgetPlate(0.14), Height = 28 * K, MinWidth = 30 * K, Padding = new Thickness(4 * K, 0, 4 * K, 0) };
         var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         var month = Small(now.ToString("MMM", CultureInfo.CurrentCulture).ToUpper(CultureInfo.CurrentCulture).TrimEnd('.'), 9, _highContrast ? _ink : CalendarRed, FontWeights.SemiBold);
         column.Children.Add(month);

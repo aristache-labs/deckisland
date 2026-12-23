@@ -21,6 +21,10 @@ public static class DockReplacementAppearance
         };
     }
 
+    /// <summary>How solid a widget's background is: its own setting, or as the bar's surface.</summary>
+    public static double WidgetOpacity(DockReplacementSettings settings, DockBarGlass glass, bool transparencyAllowed) =>
+        settings.WidgetOpacityFollowsBar ? SurfaceOpacity(glass, settings.Transparency, transparencyAllowed) : Math.Clamp(settings.WidgetOpacity, 0, 100) / 100.0;
+
     public static (int Width, int Height) AppMark(DockIndicator indicator, bool active) => indicator switch
     {
         DockIndicator.LargeDot => active ? (18, 4) : (6, 6),

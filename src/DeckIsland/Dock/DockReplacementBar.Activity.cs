@@ -104,7 +104,7 @@ internal sealed partial class DockReplacementBar
             {
                 MinWidth = 16 * K, Height = 16 * K, CornerRadius = new CornerRadius(8 * K), Background = _ink, Padding = new Thickness(3 * K, 0, 3 * K, 0),
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, Math.Max(0, Height / 2 - 14 * K), 0, 0),
-                Child = new TextBlock { Text = text, FontSize = 11 * K, FontWeight = FontWeights.SemiBold, Foreground = _highContrast ? SystemColors.WindowBrush : Brushes.Black, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                Child = new TextBlock { Text = text, FontSize = 11 * K, FontWeight = FontWeights.SemiBold, Foreground = _highContrast ? SystemColors.WindowBrush : Frozen(_tint), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             });
         return cell;
     }
@@ -247,7 +247,7 @@ internal sealed partial class DockReplacementBar
         var thumb = new Border
         {
             Width = A.WallThumb * K, Height = 24 * K, CornerRadius = new CornerRadius(5 * K), ClipToBounds = true,
-            BorderBrush = Frozen(Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1),
+            BorderBrush = MediaFill(0.12), BorderThickness = new Thickness(1),
             Background = new ImageBrush(picture) { Stretch = Stretch.UniformToFill },
         };
         if (Variant("wallpaper") != "keys") return (thumb, Loc.T("桌面背景", "Desktop background"));

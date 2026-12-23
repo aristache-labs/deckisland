@@ -13,15 +13,15 @@ namespace DeckIsland;
 internal sealed partial class DockReplacementBar
 {
     private const double CardHeight = 38, DayCardWidth = 236, ScreenCardWidth = 164;
-    private static readonly Brush CardFill = Frozen(Color.FromRgb(0x1C, 0x1C, 0x1E)), CardEdge = Frozen(Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF));
-    private static readonly Brush CardGrey = Frozen(Color.FromRgb(0xA1, 0xA1, 0xA6)), CardDash = Frozen(Color.FromRgb(0x48, 0x48, 0x4A));
+    private const double CardLift = 0.11;
+    private Brush CardGrey => Frozen(Lifted(0.65));
+    private Brush CardDash => Frozen(Lifted(0.28));
     private static readonly Brush CardBlue = Frozen(Color.FromRgb(0x0A, 0x84, 0xFF)), CardSky = Frozen(Color.FromRgb(0x64, 0xD2, 0xFF)), CardAmber = Frozen(Color.FromRgb(0xFF, 0x9F, 0x0A));
     // From the foot of an hour's stack up. Read on use: Green is another file's static, which may not be set yet when this one's are.
     private static (ScreenCategory Kind, Brush Fill)[] CardKinds =>
         [(ScreenCategory.Browser, CardBlue), (ScreenCategory.ChatMail, Green), (ScreenCategory.Docs, Purple), (ScreenCategory.Code, CardAmber), (ScreenCategory.Other, CardSky)];
 
-    // The card is dark on any bar, so its ink is white; high contrast keeps the bar's own surface and ink.
-    private Brush CardInk => _highContrast ? _ink : Brushes.White;
+    // High contrast keeps the bar's own surface and ink.
     private Brush CardTone(Brush brush) => _highContrast ? _ink : brush;
 
     private Border Card(double width, UIElement content)
@@ -30,8 +30,8 @@ internal sealed partial class DockReplacementBar
         double scale = Math.Min(K, (Height - 4) / CardHeight);
         return new Border
         {
-            Width = width, Height = CardHeight, CornerRadius = new CornerRadius(9), Background = _highContrast ? null : CardFill,
-            BorderBrush = CardTone(CardEdge), BorderThickness = new Thickness(1), Child = content,
+            Width = width, Height = CardHeight, CornerRadius = new CornerRadius(9), Background = _highContrast ? null : WidgetPlate(CardLift),
+            BorderBrush = _highContrast ? _ink : MediaFill(0.18 * PlateOpacity), BorderThickness = new Thickness(1), Child = content,
             LayoutTransform = new ScaleTransform(scale, scale), VerticalAlignment = VerticalAlignment.Center,
         };
     }
@@ -56,11 +56,11 @@ internal sealed partial class DockReplacementBar
         canvas.Children.Add(Placed(new Rectangle { Width = 14, Height = 15, RadiusX = 4, RadiusY = 4, Fill = blue }, 10, 10.5));
         canvas.Children.Add(new Polyline
         {
-            Points = [new Point(17, 14), new Point(17, 18), new Point(20, 19.5)], Stroke = _highContrast ? SystemColors.WindowBrush : CardFill, StrokeThickness = 1.4,
+            Points = [new Point(17, 14), new Point(17, 18), new Point(20, 19.5)], Stroke = _highContrast ? SystemColors.WindowBrush : Frozen(Lifted(CardLift)), StrokeThickness = 1.4,
             StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
         });
         canvas.Children.Add(Placed(CardText(Loc.T("屏幕使用时间", "Screen Time"), 8.5, CardTone(CardGrey), FontWeights.SemiBold), 32, 4));
-        canvas.Children.Add(Placed(CardText(total, 15, CardInk, FontWeights.Bold), 32, 14));
+        canvas.Children.Add(Placed(CardText(total, 15, _ink, FontWeights.Bold), 32, 14));
         // From the label's top to the total's foot, past room for "23h 59m". The busiest hour is full height, or half an hour on a quiet day.
         const double left = 99, foot = 30, tall = 23, step = 2.3;
         double full = Math.Max(1800, hours.DefaultIfEmpty().Max());
@@ -139,7 +139,7 @@ internal sealed partial class DockReplacementBar
             canvas.Children.Add(Placed(dot, X(e.Start) - 1.75, 15.5));
         }
         foreach (var at in day.Done)
-            canvas.Children.Add(Placed(new Rectangle { Width = 3.5, Height = 3.5, RadiusX = 1, RadiusY = 1, Fill = CardInk }, X(at) - 1.75, 15.5));
+            canvas.Children.Add(Placed(new Rectangle { Width = 3.5, Height = 3.5, RadiusX = 1, RadiusY = 1, Fill = _ink }, X(at) - 1.75, 15.5));
 
         double line = X(now);
         canvas.Children.Add(Placed(new Rectangle { Width = 1, Height = 15, Fill = CardTone(CardBlue) }, line - 0.5, foot - 13));
@@ -148,7 +148,7 @@ internal sealed partial class DockReplacementBar
         string date = now.ToString(Loc.T("M月d日 ddd", "ddd d MMM"), Loc.IsEnglish ? CultureInfo.GetCultureInfo("en-GB") : CultureInfo.GetCultureInfo("zh-CN"));
         string used = ScreenTime.Duration(day.Total);
         string rounds = day.Rounds.Count == 0 ? "" : Loc.T($"{day.Rounds.Count} 轮", day.Rounds.Count == 1 ? "1 round" : $"{day.Rounds.Count} rounds");
-        var heading = CardText(date, 8.5, CardInk, FontWeights.Bold);
+        var heading = CardText(date, 8.5, _ink, FontWeights.Bold);
         var figures = CardText("", 8, CardTone(CardGrey), FontWeights.Medium);
         figures.HorizontalAlignment = HorizontalAlignment.Right;
         figures.Inlines.Add(new Run(Loc.T($"使用电脑 {used}", $"{used} on the PC")));

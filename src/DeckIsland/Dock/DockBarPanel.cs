@@ -82,7 +82,7 @@ internal sealed class DockBarPanel
         _surface = new Border
         {
             Background = highContrast ? SystemColors.WindowBrush : new SolidColorBrush(Color.FromArgb(0xF2, tint.R, tint.G, tint.B)),
-            BorderBrush = highContrast ? SystemColors.WindowTextBrush : new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
+            BorderBrush = highContrast ? SystemColors.WindowTextBrush : new SolidColorBrush(tint.R + tint.G + tint.B > 382 ? Color.FromArgb(0x26, 0, 0, 0) : Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
             BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(DockReplacementPanels.Radius),
             Padding = new Thickness(DockReplacementPanels.Pad),
             // Room for the shadow round it.
@@ -254,13 +254,13 @@ internal sealed class DockBarPanel
         return (screenLeft + left, screenTop + top, w, h);
     }
 
-    // Another item's panel asked for while one is open, as Crest's morph: the open panel's content fades out, its empty box slides and
-    // takes the new size, and the new content fades in there. The box moves inside a still window of its own (moving a visible popup
+    // Another item's panel asked for while one is open, as Crest's morph: a box with a picture of the open panel slides and takes the
+    // new size, and that picture gives way to the new content on the way. The box moves inside a still window of its own (moving a visible popup
     // window shook): it takes over from the panel where the panel stands, and hands over to the new panel where it ends, each time
     // the two drawn alike in the same place.
     private readonly Func<bool> _glides;
     private Action? _cancelMorph;
-    private static readonly TimeSpan ContentOut = TimeSpan.FromMilliseconds(55), ContentIn = TimeSpan.FromMilliseconds(125);
+    private static readonly TimeSpan ContentOut = TimeSpan.FromMilliseconds(110), ContentIn = TimeSpan.FromMilliseconds(125);
 
     private void Morph(Window window, string key, FrameworkElement from, DockPanelAnchor anchor, (double W, double H) want, FrameworkElement content, bool focus, FrameworkElement? underlay, Action? opened)
     {
@@ -273,9 +273,7 @@ internal sealed class DockBarPanel
         var origin = _surface.PointToScreen(new Point());
         var start = (X: origin.X / scale, Y: origin.Y / scale, W: _surface.ActualWidth, H: _surface.ActualHeight);
         var end = Placement(window, anchor, want);
-        var old = _surface.Child;
-        old?.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, ContentOut));
-        Slide(start, end, old, () =>
+        Slide(start, end, () =>
         {
             _open = null;
             Closed?.Invoke();
@@ -283,7 +281,7 @@ internal sealed class DockBarPanel
         }, () => { if (focus) Focus(window); opened?.Invoke(); });
     }
 
-    private void Slide((double X, double Y, double W, double H) start, (double X, double Y, double W, double H) end, UIElement? old, Action prepare, Action focus)
+    private void Slide((double X, double Y, double W, double H) start, (double X, double Y, double W, double H) end, Action prepare, Action focus)
     {
         double m = _surface.Margin.Left;
         double scale = VisualTreeHelper.GetDpi(_surface).DpiScaleX;
@@ -296,10 +294,21 @@ internal sealed class DockBarPanel
             Background = _surface.Background, BorderBrush = _surface.BorderBrush, BorderThickness = _surface.BorderThickness,
             CornerRadius = _surface.CornerRadius,
         };
+        // The open panel as it stands, over the box: nothing changes on screen until it moves.
+        var picture = new RenderTargetBitmap((int)Math.Ceiling((start.W + 2 * m) * scale), (int)Math.Ceiling((start.H + 2 * m) * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+        picture.Render(_surface);
+        picture.Freeze();
+        var shrink = new ScaleTransform();
+        var old = new Canvas
+        {
+            Width = start.W, Height = start.H, IsHitTestVisible = false, RenderTransform = new TransformGroup { Children = { shrink, move } },
+            Clip = new RectangleGeometry(new Rect(0, 0, start.W, start.H), DockReplacementPanels.Radius, DockReplacementPanels.Radius),
+            Children = { new Image { Source = picture, Width = picture.Width, Height = picture.Height, Margin = new Thickness(-m, -m, 0, 0) } },
+        };
         var stage = new Canvas
         {
             Width = Math.Max(start.X + start.W, end.X + end.W) - left + m, Height = Math.Max(start.Y + start.H, end.Y + end.H) - top + m,
-            Children = { box },
+            Children = { box, old },
         };
         void Put((double X, double Y, double W, double H) at)
         {
@@ -314,7 +323,7 @@ internal sealed class DockBarPanel
         var duration = TimeSpan.FromMilliseconds(200);
         TimeSpan began = default;
         TimeSpan? previous = null;
-        int setupFrames = 0;
+        int setupFrames = 0, landedFrames = 0;
         bool measured = false;
         bool landed = false;
         void Stop()
@@ -322,7 +331,6 @@ internal sealed class DockBarPanel
             CompositionTarget.Rendering -= Frame;
             still.IsOpen = false;
             _surface.Opacity = 1;
-            _surface.Child?.BeginAnimation(UIElement.OpacityProperty, null);
             _cancelMorph = null;
             _next = null;
         }
@@ -332,6 +340,8 @@ internal sealed class DockBarPanel
             if (previous == now) return;
             if (landed)
             {
+                // Both stand alike in the same place: the box stays until the panel under it is surely on screen.
+                if (++landedFrames < 2) { previous = now; return; }
                 CompositionTarget.Rendering -= Frame;
                 still.IsOpen = false;
                 _cancelMorph = null;
@@ -339,10 +349,9 @@ internal sealed class DockBarPanel
                 AfterGlide();
                 return;
             }
-            if (setupFrames < 4)
+            if (setupFrames < 5)
             {
                 previous = now;
-                if (setupFrames == 1 && old is { Opacity: > 0.03 }) return;
                 switch (++setupFrames)
                 {
                     case 1:
@@ -352,10 +361,12 @@ internal sealed class DockBarPanel
                         break;
                     case 2:
                         stage.Opacity = 1;
-                        _surface.Opacity = 0;
                         break;
                     case 3:
-                        // Rendering runs before presentation. Keep the old HWND still through this frame.
+                        // Rendering runs before presentation. The panel goes only once its picture covers it, or a frame shows neither.
+                        break;
+                    case 4:
+                        _surface.Opacity = 0;
                         break;
                     default:
                         prepare();
@@ -393,6 +404,9 @@ internal sealed class DockBarPanel
                     Duration = duration,
                     KeyFrames = { new SplineDoubleKeyFrame(value, KeyTime.FromTimeSpan(duration), curve) },
                 };
+                shrink.BeginAnimation(ScaleTransform.ScaleXProperty, To(end.W / start.W));
+                shrink.BeginAnimation(ScaleTransform.ScaleYProperty, To(end.H / start.H));
+                old.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, ContentOut));
                 resize.BeginAnimation(ScaleTransform.ScaleXProperty, To(1));
                 resize.BeginAnimation(ScaleTransform.ScaleYProperty, To(1));
                 move.BeginAnimation(TranslateTransform.XProperty, To(end.X - left));

@@ -111,18 +111,6 @@ public sealed partial class SettingsWindow
         if (d.Shape != DockBarShape.Docked)
             rows.Add(DockSwitch(Loc.T("为栏保留空间", "Keep room for the bar"), d.KeepRoom, v => d.KeepRoom = v,
                 Loc.T("最大化的窗口停在栏及其间隙上方，与停靠相同。不能与自动隐藏同时使用。", "Maximized windows end above the bar and its gap, as with Docked. Not with Auto-hide."), enabled: !d.AutoHide));
-        rows.Add(DockSwitch(Loc.T("指针下的图标放大", "Magnify icons under the pointer"), d.Magnification, v => d.Magnification = v,
-            Loc.T("关闭后，图标只会轻微抬起，与系统关闭动画时一样。", "When off, the icons only lift a little, as when the system turns animations off."), rebuild: true));
-        if (d.Magnification)
-        {
-            rows.Add(DockSliderRow(Loc.T("放大大小", "Magnify size"), Loc.T("指针下图标的大小。", "How big the icon under the pointer grows."),
-                d.MagnifySize, DockReplacementMotion.MinMagnifySize, DockReplacementMotion.MaxMagnifySize, 10, " %", v => d.MagnifySize = v));
-            rows.Add(DockSliderRow(Loc.T("放大范围", "Magnify reach"), Loc.T("每侧随之放大的图标数。", "How many icons on each side grow with it."),
-                d.MagnifyReach, DockReplacementMotion.MinMagnifyReach, DockReplacementMotion.MaxMagnifyReach, 1, "", v => d.MagnifyReach = v));
-            rows.Add(DockSegment(Loc.T("放大手感", "Magnify feel"), d.MagnifyFeel, v => d.MagnifyFeel = v,
-                Loc.T("灵敏：与 Crest 相同。平滑：较慢，无回弹。弹性：明显回弹。", "Snappy: as Crest. Smooth: slower, no bounce. Bouncy: a visible overshoot."),
-                f => f switch { DockMagnifyFeel.Smooth => Loc.T("平滑", "Smooth"), DockMagnifyFeel.Bouncy => Loc.T("弹性", "Bouncy"), _ => Loc.T("灵敏", "Snappy") }, 240, 3));
-        }
         DockGeneralSection(Loc.T("栏布局", "Bar layout"), Loc.T("栏的位置、形状以及如何标记打开的应用。", "Where the bar sits, its shape and how open apps are marked."), rows);
         DockGeneralSection(Loc.T("开始图标", "Start icon"), Loc.T("栏开头的按钮。", "The button at the start of the bar."), [DockStartIcons(d)]);
         DockGeneralSection(Loc.T("大小", "Size"), Loc.T("栏的高度以及其中内容的大小。", "How tall the bar is and how big its contents are."),

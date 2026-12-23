@@ -28,7 +28,7 @@ internal sealed partial class DockReplacementBar
         {
             Height = pill ? h : Height, Padding = new Thickness(pill ? pad : 8, 0, pill ? pad : 8, 0), VerticalAlignment = VerticalAlignment.Center,
             CornerRadius = new CornerRadius(pill ? h / 2.0 : 0),
-            Background = !pill ? null : _highContrast ? SystemColors.WindowBrush : new SolidColorBrush(Color.FromArgb(38, 255, 255, 255)),
+            Background = !pill ? null : _highContrast ? SystemColors.WindowBrush : WidgetPlate(0.15),
         };
         FillStatus();
         _statusButton = BarButton(DockReplacementStatus.Name(_status ?? SampleStatus, Loc.T), _statusFace);

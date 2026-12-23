@@ -18,8 +18,16 @@ public partial class SettingsWindow
 
     private void DockWidgetsPageRows(DockReplacementSettings d)
     {
-        DockGeneralSection(Loc.T("移动小组件", "Moving widgets"), Loc.T("在栏上拖动小组件以重新排列。", "Drag widgets along the bar to rearrange them."),
+        var opacity = DockSliderRow(Loc.T("背景不透明度", "Background opacity"), Loc.T("适用于自带背景的小组件。", "For widgets that have a background of their own."),
+            d.WidgetOpacity, 0, 100, 1, " %", v => d.WidgetOpacity = v);
+        opacity.Tag = null;
+        opacity.IsEnabled = !d.WidgetOpacityFollowsBar;
+        if (d.WidgetOpacityFollowsBar) opacity.Opacity = 0.45;
+        DockGeneralSection(Loc.T("小组件设置", "Widget settings"), Loc.T("小组件的背景以及如何在栏上移动。", "The widgets' backgrounds and how they move along the bar."),
         [
+            opacity,
+            DockSwitch(Loc.T("使用外观的透明度", "Use Appearance transparency"), d.WidgetOpacityFollowsBar, v => d.WidgetOpacityFollowsBar = v,
+                Loc.T("小组件使用外观 > 背景与玻璃中的设置，与栏一致。", "Widgets follow Background and glass in Appearance, the same as the bar."), rebuild: true),
             DockSwitch(Loc.T("随时拖动", "Drag and drop at any time"), d.DragWithoutSettings, v => d.DragWithoutSettings = v,
                 Loc.T("关闭后，只有在设置打开时才能拖动。", "Off, widgets move only while Settings is open.")),
         ]);

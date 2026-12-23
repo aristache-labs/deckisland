@@ -12,6 +12,7 @@ namespace DeckIsland;
 internal sealed partial class DockReplacementBar
 {
     private static string Hex(Color c) => $"#{c.A:X2}{c.R:X2}{c.G:X2}{c.B:X2}";
+    private string InkHex(byte alpha) => Hex(((SolidColorBrush)_ink).Color with { A = alpha });
     private Color AccentColor => _highContrast ? SystemColors.HighlightColor : PanelTheme.ColorOf("accent");
 
     private ControlTemplate? _pillTemplate, _pillPrimary;
@@ -19,7 +20,7 @@ internal sealed partial class DockReplacementBar
     private ControlTemplate PillTemplate(bool primary, Color? tint = null)
     {
         var accent = tint ?? AccentColor;
-        string rest = primary ? Hex(accent) : "#24FFFFFF", hover = primary ? Hex(Lighter(accent)) : "#33FFFFFF", press = primary ? Hex(accent) : "#1AFFFFFF";
+        string rest = primary ? Hex(accent) : InkHex(0x24), hover = primary ? Hex(Lighter(accent)) : InkHex(0x33), press = primary ? Hex(accent) : InkHex(0x1A);
         if (_highContrast) (rest, hover, press) = ("Transparent", Hex(SystemColors.HighlightColor), Hex(SystemColors.HighlightColor));
         return (ControlTemplate)XamlReader.Parse($"""
             <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="Button">
@@ -29,7 +30,7 @@ internal sealed partial class DockReplacementBar
               <ControlTemplate.Triggers>
                 <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Pill" Property="Background" Value="{hover}" /></Trigger>
                 <Trigger Property="IsPressed" Value="True"><Setter TargetName="Pill" Property="Background" Value="{press}" /><Setter TargetName="Pill" Property="Opacity" Value="0.85" /></Trigger>
-                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Pill" Property="BorderThickness" Value="2" /><Setter TargetName="Pill" Property="BorderBrush" Value="#FFFFFFFF" /></Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Pill" Property="BorderThickness" Value="2" /><Setter TargetName="Pill" Property="BorderBrush" Value="{InkHex(0xFF)}" /></Trigger>
                 <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Pill" Property="Opacity" Value="0.45" /></Trigger>
               </ControlTemplate.Triggers>
             </ControlTemplate>
@@ -58,9 +59,9 @@ internal sealed partial class DockReplacementBar
     {
         var template = (ControlTemplate)XamlReader.Parse($"""
             <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="PasswordBox">
-              <Border x:Name="Box" Background="{(_highContrast ? "Transparent" : "#14FFFFFF")}" BorderBrush="{(_highContrast ? Hex(SystemColors.WindowTextColor) : "#33FFFFFF")}" BorderThickness="1" CornerRadius="8" Padding="10,0">
+              <Border x:Name="Box" Background="{(_highContrast ? "Transparent" : InkHex(0x14))}" BorderBrush="{(_highContrast ? Hex(SystemColors.WindowTextColor) : InkHex(0x33))}" BorderThickness="1" CornerRadius="8" Padding="10,0">
                 <Grid>
-                  <TextBlock x:Name="Hint" Text="{System.Security.SecurityElement.Escape(hint)}" Foreground="{Hex(_highContrast ? SystemColors.GrayTextColor : Color.FromArgb(0x80, 0xFF, 0xFF, 0xFF))}" FontSize="12" VerticalAlignment="Center" IsHitTestVisible="False" />
+                  <TextBlock x:Name="Hint" Text="{System.Security.SecurityElement.Escape(hint)}" Foreground="{Hex(_highContrast ? SystemColors.GrayTextColor : ((SolidColorBrush)MediaFill(1)).Color with { A = 0x80 })}" FontSize="12" VerticalAlignment="Center" IsHitTestVisible="False" />
                   <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Focusable="False" />
                 </Grid>
               </Border>

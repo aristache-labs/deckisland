@@ -116,7 +116,7 @@ internal sealed partial class DockReplacementBar
         if (!alone)
         {
             grid.Children.Add(NoticesPart());
-            var rule = new Border { Background = new SolidColorBrush(Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF)), Margin = new Thickness(0, 0, 0, 0) };
+            var rule = new Border { Background = MediaFill(0.12), Margin = new Thickness(0, 0, 0, 0) };
             Grid.SetRow(rule, 1);
             grid.Children.Add(rule);
         }
@@ -423,7 +423,7 @@ internal sealed partial class DockReplacementBar
             });
         var face = new Border
         {
-            Height = DayHeight, CornerRadius = new CornerRadius(8), Background = picked ? new SolidColorBrush(Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF)) : Brushes.Transparent,
+            Height = DayHeight, CornerRadius = new CornerRadius(8), Background = picked ? MediaFill(0.18) : Brushes.Transparent,
             Child = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { disc, marks } },
         };
         var button = QuickButton(face, day.ToDateTime(TimeOnly.MinValue).ToString("D", culture), () =>
