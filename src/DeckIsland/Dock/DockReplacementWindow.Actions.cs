@@ -46,6 +46,7 @@ internal sealed partial class DockReplacementWindow
             else if (id == "todo") bar.ToggleTodos(element);
             else if (id == "calendar") bar.ToggleCalendar(element);
             else if (id == "note") bar.ToggleNote(element);
+            else if (id == "unread" && bar.UnreadIsWhatsApp) bar.ToggleWhatsApp(element);
             else if (id == "unread") { HoldBriefly(); bar.UnreadClick(); }
             else if (id == "currency") bar.ToggleConverter(element);
             else if (id == "bluetooth") bar.ToggleDevices(element);

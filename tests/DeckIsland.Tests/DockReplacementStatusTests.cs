@@ -32,6 +32,8 @@ internal static class DockReplacementStatusTests
             && DockReplacementStatus.BatteryGlyph(new(true, 9, false, true, false)) == DockBatteryGlyph.Low);
         Is("name", DockReplacementStatus.Name(new(new(true, 64, true, true, false), new(DockNetKind.Wireless, true, 4, "Home"), new(30, false)), T)
             == "Wi-Fi: Home, Volume 30%, Battery 64%, charging" && DockReplacementStatus.Name(new(null, null, null), T) == "Status");
+        Is("privacy", DockReplacementStatus.Name(new(null, null, new(30, false), (true, false, true)), T) == "Location in use, Microphone in use, Volume 30%"
+            && DockReplacementStatus.PrivacyWords(new(null, null, null), T).Count == 0);
         Is("pill", DockReplacementStatus.Pill(44) == (30, 10) && DockReplacementStatus.GlyphGap(true) == 6 && DockReplacementStatus.GlyphGap(false) == 4);
         Is("chips", DockReplacementStatus.Chips(false, true).Count == 11 && DockReplacementStatus.Chips(true, false).Contains(DockQuickChip.Ethernet)
             && !DockReplacementStatus.Chips(true, false).Contains(DockQuickChip.Mic));

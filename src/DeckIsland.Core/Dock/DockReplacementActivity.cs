@@ -29,6 +29,10 @@ public static class DockReplacementActivity
     /// <summary>The unread pill: none at zero, "99+" past 99.</summary>
     public static string? CountBadge(int count) => count <= 0 ? null : count > 99 ? "99+" : count.ToString(CultureInfo.InvariantCulture);
 
+    /// <summary>Whether a notice is WhatsApp's: the Store app by its id, one installed from a browser by its name.</summary>
+    public static bool IsWhatsApp(string appId, string appName) =>
+        appId.Contains("whatsapp", StringComparison.OrdinalIgnoreCase) || appName.Trim().Equals("WhatsApp", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>The app with the most waiting, the first on a tie; -1 for none.</summary>
     public static int UnreadLead(IReadOnlyList<int> counts)
     {

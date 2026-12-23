@@ -168,7 +168,8 @@ public partial class SettingsWindow
                 rows.Add(DockSwitch(name, value, set, i == 0 ? ToggleNote(id) : null, rebuild: true, enabled: enabled));
             }
             if (id == "clock" && G.VariantOf(d.WidgetVariants, "clock") == "zones") rows.Add(DockSecondCity(d));
-            if (id == "unread")
+            // The WhatsApp card counts WhatsApp alone.
+            if (id == "unread" && G.VariantOf(d.WidgetVariants, "unread") != "whatsapp")
                 foreach (var app in UnreadChoices(d))
                     rows.Add(DockSwitch(app.Name, app.On, on => d.UnreadApps = UnreadPick(d.UnreadApps, app.Id, on),
                         app.First ? Loc.T("最多三个。通知中心里还在的通知会被计数。", "Up to three. What is still in the notification centre counts.") : null, rebuild: true,
@@ -501,7 +502,7 @@ public partial class SettingsWindow
     {
         "github" when d.GithubUser.Trim().Length == 0 => Loc.T("需要你的 GitHub 用户名", "Needs your GitHub username"),
         "world" when (_app.Settings.DockWorldCities ?? _app.Settings.WorldClocks).Count == 0 => Loc.T("需要在“时钟”中添加城市", "Needs a city in Clock settings"),
-        "unread" when d.UnreadApps.Count == 0 => Loc.T("未选择应用", "No app chosen"),
+        "unread" when d.UnreadApps.Count == 0 && G.VariantOf(d.WidgetVariants, "unread") != "whatsapp" => Loc.T("未选择应用", "No app chosen"),
         _ => null,
     };
 

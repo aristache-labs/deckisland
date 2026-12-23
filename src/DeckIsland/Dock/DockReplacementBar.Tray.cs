@@ -63,11 +63,10 @@ internal sealed partial class DockReplacementBar
         int glyph = TrayGlyph;
         Panel.Toggle("tray", _trayCaret, DockReplacementPanels.TraySize(glyph, _trayHidden.Count), () =>
         {
-            var grid = new UniformGrid { Columns = 5, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, AllowDrop = true, Background = Brushes.Transparent };
+            var grid = new UniformGrid { Columns = DockReplacementPanels.TrayCols(_trayHidden.Count), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, AllowDrop = true, Background = Brushes.Transparent };
             for (int i = 0; i < _trayHidden.Count; i++)
             {
                 var cell = TrayButton(_trayHidden[i], glyph + 16, inPanel: true);
-                cell.Height = glyph + 16;
                 int slot = i;
                 DropTo(cell, id => HideTray(id, slot));
                 grid.Children.Add(cell);
@@ -116,6 +115,12 @@ internal sealed partial class DockReplacementBar
         var image = new Image { Source = TrayPicture(icon), Width = glyph, Height = glyph };
         var element = Slot(string.IsNullOrWhiteSpace(info.Tip) ? Loc.T("通知区域", "Notification area") : info.Tip, image, width: width);
         var button = ButtonOf(element)!;
+        // The slot is as tall as the bar; in the panel it is a square cell, so the icon sits in the middle of its hover fill.
+        if (inPanel && button.Content is FrameworkElement cell)
+        {
+            cell.Height = glyph + 16;
+            button.SetValue(StateInsetProperty, new Thickness(2));
+        }
         button.Tag = TrayMark;
         button.ToolTip = string.IsNullOrWhiteSpace(info.Tip) ? null : info.Tip;
         // A picture or tip that changes on its own (Task Manager's graph, a VPN's traffic, every second) updates here, not by drawing the bar again.

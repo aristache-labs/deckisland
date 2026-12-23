@@ -249,12 +249,21 @@ internal sealed partial class DockReplacementBar : Border
     // How far a bar item's hover and press fill stays inside its hit area.
     private static readonly DependencyProperty StateInsetProperty =
         DependencyProperty.RegisterAttached("StateInset", typeof(Thickness), typeof(DockReplacementBar), new PropertyMetadata(default(Thickness)));
+    private static readonly DependencyProperty StateRadiusProperty =
+        DependencyProperty.RegisterAttached("StateRadius", typeof(CornerRadius), typeof(DockReplacementBar), new PropertyMetadata(new CornerRadius(11)));
 
-    // An item as tall as the bar: its hover fill hugs what it shows instead of the whole hit area. A pill or a tile fills its own shape.
+    // An item as tall as the bar: its hover fill hugs what it shows instead of the whole hit area. A pill or a tile fills its own shape, as tall and as round.
     private Button BarButton(string name, FrameworkElement content)
     {
         var button = PreviewButton(name, content);
-        if (_tiles || content.Height != Height) return button;
+        if (_tiles) return button;
+        if (content.Height < Height && content is Border pill)
+        {
+            double rim = (Height - pill.Height) / 2;
+            button.SetValue(StateInsetProperty, new Thickness(0, rim, 0, rim));
+            button.SetValue(StateRadiusProperty, pill.CornerRadius);
+        }
+        if (content.Height != Height) return button;
         void Hug(double bodyHeight)
         {
             var (x, y) = DockReplacementLayout.StateInset(Height, bodyHeight);
@@ -298,7 +307,7 @@ internal sealed partial class DockReplacementBar : Border
         {
             var fade = new FrameworkElementFactory(typeof(Border), part);
             fade.SetValue(Border.BackgroundProperty, new SolidColorBrush(color));
-            fade.SetValue(Border.CornerRadiusProperty, new CornerRadius(_tiles ? TileRadius() : 11));
+            fade.SetValue(Border.CornerRadiusProperty, _tiles ? new CornerRadius(TileRadius()) : new TemplateBindingExtension(StateRadiusProperty));
             fade.SetValue(MarginProperty, new TemplateBindingExtension(StateInsetProperty));
             fade.SetValue(OpacityProperty, 0.0);
             fade.SetValue(IsHitTestVisibleProperty, false);

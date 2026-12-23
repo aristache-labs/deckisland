@@ -16,23 +16,25 @@ public partial class App
     private IReadOnlyList<string> _sensorCameraApps = [], _sensorMicrophoneApps = [], _sensorScreenApps = [];
     private bool _unattributedCameraStream;
 
-    internal static IEnumerable<string> LiveApps(string capability)
+    // linger: also the apps that stopped no longer ago. machine: the services', which Windows keeps apart from the user's apps.
+    internal static IEnumerable<string> LiveApps(string capability, TimeSpan linger = default, bool machine = false)
     {
-        using var root = Registry.CurrentUser.OpenSubKey(ConsentRoot + capability);
+        using var root = (machine ? Registry.LocalMachine : Registry.CurrentUser).OpenSubKey(ConsentRoot + capability);
         if (root is null) yield break;
-        foreach (var packaged in LiveKeys(root)) yield return packaged;
+        foreach (var packaged in LiveKeys(root, linger)) yield return packaged;
         using var loose = root.OpenSubKey("NonPackaged");
         if (loose is null) yield break;
-        foreach (var name in LiveKeys(loose)) yield return name;
+        foreach (var name in LiveKeys(loose, linger)) yield return name;
     }
 
-    private static IEnumerable<string> LiveKeys(RegistryKey parent)
+    private static IEnumerable<string> LiveKeys(RegistryKey parent, TimeSpan linger)
     {
         foreach (var name in parent.GetSubKeyNames())
         {
             if (name == "NonPackaged") continue;
             using var key = parent.OpenSubKey(name);
-            if (key?.GetValue("LastUsedTimeStart") is long start && start > 0 && key.GetValue("LastUsedTimeStop") is long stop && stop == 0)
+            if (key?.GetValue("LastUsedTimeStart") is long start && start > 0 && key.GetValue("LastUsedTimeStop") is long stop
+                && (stop == 0 || DateTime.UtcNow.ToFileTimeUtc() - stop < linger.Ticks))
                 yield return HudFormat.AppName(name);
         }
     }

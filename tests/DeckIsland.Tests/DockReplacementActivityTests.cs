@@ -10,6 +10,8 @@ internal static class DockReplacementActivityTests
         check("Dock activity: downloads caption", A.DownloadsCaption(1, 120L << 20, 800 * 1024, c) == "120 MB · 800 KB/s"
             && A.DownloadsCaption(3, (long)(1.5 * (1L << 30)), 4.5 * (1 << 20), c) == "3 · 1.5 GB · 4.5 MB/s");
         check("Dock activity: badges", A.CountBadge(0) is null && A.CountBadge(7) == "7" && A.CountBadge(120) == "99+");
+        check("Dock activity: WhatsApp's notices", A.IsWhatsApp("5319275a.whatsappdesktop_cv1g1gvanyjgm!app", "") && A.IsWhatsApp("Chrome._crx_abc", "WhatsApp")
+            && !A.IsWhatsApp("MSTeams_8wekyb3d8bbwe!MSTeams", "Teams"));
         check("Dock activity: the app in front", A.UnreadLead([2, 5, 5]) == 1 && A.UnreadLead([]) == -1);
         check("Dock activity: unread slot", A.UnreadSlotAt(10, 3) == 0 && A.UnreadSlotAt(40, 3) == 1 && A.UnreadSlotAt(500, 3) == 2
             && A.UnreadSlotAt(10, 1) is null && A.UnreadSlotAt(null, 3) is null);

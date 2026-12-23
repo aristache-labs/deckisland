@@ -79,6 +79,7 @@ internal sealed partial class DockReplacementBar
 
     private (FrameworkElement?, string?) UnreadFace()
     {
+        if (UnreadIsWhatsApp) return WhatsAppFace();
         var apps = UnreadApps();
         if (apps.Count == 0) return (null, null);
         string spoken = string.Join(", ", apps.Select(a => $"{a.Name} {a.Count}"));
@@ -121,8 +122,9 @@ internal sealed partial class DockReplacementBar
     }
 
     /// <summary>Unread's menu rows: each picked app, then Windows' notification centre.</summary>
-    public (string Header, Action? Click)[] UnreadRows() =>
-        [.. UnreadApps().Select(a => (Loc.T($"打开 {a.Name}", $"Open {a.Name}"), (Action?)(() =>
+    public (string Header, Action? Click)[] UnreadRows() => UnreadIsWhatsApp
+        ? [(Loc.T("打开 WhatsApp", "Open WhatsApp"), OpenWhatsApp), (Loc.T("打开通知中心", "Open Notification Centre"), () => WindowsButtons.NotificationCentre())]
+        : [.. UnreadApps().Select(a => (Loc.T($"打开 {a.Name}", $"Open {a.Name}"), (Action?)(() =>
             { try { Process.Start(new ProcessStartInfo("explorer.exe", $"shell:AppsFolder\\{a.Id}") { UseShellExecute = true }); } catch (System.ComponentModel.Win32Exception) { } }))),
          (Loc.T("打开通知中心", "Open Notification Centre"), () => WindowsButtons.NotificationCentre())];
 
