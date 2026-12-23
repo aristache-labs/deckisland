@@ -490,7 +490,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             while (i < _content.Children.Count && _content.Children[i] is Border { Tag: var next } card && ReferenceEquals(next, ReferenceCardTag))
             { _content.Children.RemoveAt(i); cards.Add(card); }
             // On these pages an odd last section stands under the two columns, as wide as one and in the middle.
-            if (_page is ProfilesPage or 6 or AgentSpeedCostPage or ModulesPage or ClipboardSettingsPage or ClipboardSyncSettingsPage or DevicesSettingsPage && cards.Count > 1 && cards.Count % 2 == 1)
+            if (_page is ProfilesPage or 6 or AgentSpeedCostPage or ModulesPage or ClipboardSettingsPage or ClipboardSyncSettingsPage or DevicesSettingsPage or AgendaSettingsPage && cards.Count > 1 && cards.Count % 2 == 1)
             {
                 // The devices table needs more than half the page to keep a device on one line.
                 var below = new CardColumnsPanel { Centered = true, CenteredWidth = _page == DevicesSettingsPage ? 1000 : 0 };
@@ -506,9 +506,15 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
                 _content.Children.Insert(i, below);
             }
             if (cards.Count == 1) { _content.Children.Insert(i++, cards[0]); continue; }
-            var grid = new CardColumnsPanel();
-            foreach (var card in cards) { card.Margin = new Thickness(0, 0, 0, 20); grid.Children.Add(card); }
-            _content.Children.Insert(i, grid);
+            // Weather keeps its sections in rows: Location | Display, then When collapsed | Alerts.
+            int at = i;
+            foreach (var row in cards.Chunk(_page == WeatherSettingsPage ? 2 : cards.Count))
+            {
+                var grid = new CardColumnsPanel();
+                foreach (var card in row) { card.Margin = new Thickness(0, 0, 0, 20); grid.Children.Add(card); }
+                _content.Children.Insert(at, grid);
+                i = at++;
+            }
         }
     }
     // The navigation: the fixed pages in PageOrder, and under Modules each running module's details page and its settings pages.

@@ -140,9 +140,10 @@ public partial class SettingsWindow
         WidgetsSettingsPage => title == WidgetLayout.Name(WidgetKind.Monitor) || title == WidgetLayout.Name(WidgetKind.ScreenTime)
             || title == Loc.T("换算", "Converter") || title == Loc.T("终端", "Terminal"),
         1 => title == Loc.T("快捷操作", "Shortcuts") || title == Loc.T("通知", "Notices"),
-        WeatherSettingsPage => title == Loc.T("位置", "Location") || title == Loc.T("显示", "Display"),
+        WeatherSettingsPage => title == Loc.T("位置", "Location") || title == Loc.T("显示", "Display")
+            || title == Loc.T("收起时", "When collapsed") || title == Loc.T("提醒", "Alerts"),
         AgendaSettingsPage => title == Loc.T("月历", "Month") || title == Loc.T("日程", "Events")
-            || title == Loc.T("待办", "To-dos") || title == Loc.T("通知", "Notices"),
+            || title == Loc.T("待办", "To-dos") || title == Loc.T("通知", "Notices") || title == Loc.T("数据", "Data"),
         ClipboardSettingsPage => title != Loc.T("历史", "History"),
         DevicesSettingsPage => true,
         MailSettingsPage => title == Loc.T("已连接的邮箱", "Connected mailboxes") || title == Loc.T("验证码", "Verification codes"),
