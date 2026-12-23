@@ -82,6 +82,8 @@ public static class MicrosoftMail
     {
         using var content = new StringContent(Form(fields), Encoding.ASCII, "application/x-www-form-urlencoded");
         using var response = await http.PostAsync(Authority + "/token", content, stop).ConfigureAwait(false);
+        // A busy or broken server says nothing about the sign-in, whatever its body holds.
+        if ((int)response.StatusCode is 429 or >= 500) throw new HttpRequestException("Microsoft answered " + (int)response.StatusCode, null, response.StatusCode);
         return ReadTokens(await response.Content.ReadAsStringAsync(stop).ConfigureAwait(false), previousRefresh, DateTimeOffset.UtcNow);
     }
 

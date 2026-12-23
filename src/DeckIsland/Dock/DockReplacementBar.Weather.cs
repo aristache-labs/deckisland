@@ -43,7 +43,7 @@ internal sealed partial class DockReplacementBar
             Padding = new Thickness(10, 0, 10, 0), Height = _tiles ? Height : Math.Round(Height * 0.68), VerticalAlignment = VerticalAlignment.Center,
             CornerRadius = new CornerRadius(_tiles ? 12 : Height / 2), Child = row,
         };
-        _weatherButton = PreviewButton(Loc.T("天气", "Weather"), face);
+        _weatherButton = BarButton(Loc.T("天气", "Weather"), face);
         void Changed() => Dispatcher.BeginInvoke(Show);
         // The readings run while some bar shows the item, as the island's do while it shows the weather.
         _weatherButton.Loaded += (_, _) => { Host.WeatherChanged += Changed; Host.PresentWeather(this, true); Show(); };
@@ -389,10 +389,10 @@ internal sealed partial class DockReplacementBar
     }
 
     // The island's range bar: a track, the day's span on it in a gradient over the whole track, today's dot at the temperature now.
-    private static FrameworkElement RangeBar(double? low, double? high, double? now, double min, double max, double width, PanelLook look)
+    private FrameworkElement RangeBar(double? low, double? high, double? now, double min, double max, double width, PanelLook look)
     {
         var grid = new Grid { Width = width, Height = 8, VerticalAlignment = VerticalAlignment.Center };
-        grid.Children.Add(new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = new SolidColorBrush(Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF)) });
+        grid.Children.Add(new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = MediaFill(0.1) });
         if ((low ?? high) is not { } lo || (high ?? low) is not { } hi) return grid;
         double span = Math.Max(1, max - min), left = (lo - min) / span * width, right = Math.Max(left + 4, (hi - min) / span * width);
         var cold = (Color)ColorConverter.ConvertFromString(look.Accent);

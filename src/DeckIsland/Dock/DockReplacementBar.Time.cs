@@ -32,7 +32,7 @@ internal sealed partial class DockReplacementBar
     {
         var host = new ContentControl { VerticalAlignment = VerticalAlignment.Center, Focusable = false };
         var border = new Border { Padding = new Thickness(8, 0, 8, 0), Height = Height, Child = host, Background = Brushes.Transparent };
-        var button = PreviewButton(DockItemInfo.Name(id), border);
+        var button = BarButton(DockItemInfo.Name(id), border);
         void Draw()
         {
             var (body, words) = face();
@@ -151,7 +151,7 @@ internal sealed partial class DockReplacementBar
             if (i >= was.Length || was[i] != c) Turn(card);
             card.Children.Add(new Border { CornerRadius = new CornerRadius(5 * K), Background = MediaFill(0.14) });
             card.Children.Add(Line(c.ToString(), 15, 1, FontWeights.SemiBold));
-            card.Children.Add(new Border { Height = 1, Background = Brushes.Black, Opacity = 0.45, VerticalAlignment = VerticalAlignment.Center });
+            card.Children.Add(new Border { Height = 1, Background = Frozen(_tint), Opacity = 0.45, VerticalAlignment = VerticalAlignment.Center });
             cards.Children.Add(card);
         }
         row.Children.Add(cards);

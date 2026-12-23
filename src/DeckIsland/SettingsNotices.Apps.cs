@@ -49,7 +49,7 @@ public sealed partial class SettingsWindow
         var sources = center.Hub.KnownApps.Where(app => app.Origin == NoticeOrigin.Module)
             .ToDictionary(app => app.Key, app => app.Name, StringComparer.Ordinal);
         foreach (var module in _app.ExternalModules.Where(module => module.Manifest.Permissions.Contains(DeckIsland.Modules.ModuleApi.NotificationsShow, StringComparer.Ordinal)))
-            sources[NoticeKeys.Module(module.Manifest.Id)] = module.Manifest.Name;
+            sources[NoticeKeys.Module(module.Manifest.Id)] = ModuleDisplayName(module.Manifest.Name, module.Manifest.NameEn);
         foreach (var rule in S.NoticeApps.Where(rule => NoticeKeys.IsModule(rule.Key)))
             sources.TryAdd(rule.Key, rule.Name);
         if (sources.Count == 0) return;

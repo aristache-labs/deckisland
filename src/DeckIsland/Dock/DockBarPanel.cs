@@ -21,6 +21,7 @@ internal sealed class DockBarPanel
 {
     private readonly FrameworkElement _bar;
     private readonly bool _top, _highContrast;
+    private readonly double _opacity;
     private readonly Action? _keysBack;
     private readonly Popup _popup;
     private readonly Border _surface;
@@ -28,9 +29,11 @@ internal sealed class DockBarPanel
     private readonly TranslateTransform _nudge = new();
     private (string Key, DockPanelAnchor Anchor)? _open;
     private FrameworkElement? _from;
-    // A press on the item it was open over starts closing it (WatchOutside) before that item's click: the click must not open it again.
-    private (string Key, DockPanelAnchor Anchor, DateTime At)? _justClosed;
-    private static readonly TimeSpan ClickAfterClose = TimeSpan.FromMilliseconds(400);
+    // The fade of a close under way. Only this one may close the popup when it ends: WPF also ends a fade that was replaced.
+    private DoubleAnimation? _closing;
+    // Clicks during a glide wait for it to land: what they add up to (null: closed), and how to show it.
+    private (string Key, DockPanelAnchor Anchor)? _wanted;
+    private Action? _next;
 
     // StaysOpen lets go of the mouse when something inside the panel captures it (the player's bars, its menu), and a click elsewhere then
     // no longer closes it: while it is open a press outside it is watched for here. A press on one of this app's other windows (a menu
@@ -39,7 +42,7 @@ internal sealed class DockBarPanel
     private bool _wasDown;
     // A press that opened (or switched to) the panel can be noticed by the watcher only after its click: it must not close what it opened.
     private DateTime _shownAt;
-    private readonly DispatcherTimer _deferredClose = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly DispatcherTimer _deferredClose = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(250) };
     [StructLayout(LayoutKind.Sequential)] private struct Pt { public int X, Y; }
     [DllImport("user32")] private static extern short GetAsyncKeyState(int key);
     [DllImport("user32")] private static extern bool GetCursorPos(out Pt point);
@@ -47,9 +50,11 @@ internal sealed class DockBarPanel
     [DllImport("user32")] private static extern nint GetAncestor(nint window, uint flags);
     [DllImport("user32")] private static extern uint GetWindowThreadProcessId(nint window, out uint process);
 
+    private static bool ButtonDown => (GetAsyncKeyState(0x01) & 0x8000) != 0 || (GetAsyncKeyState(0x02) & 0x8000) != 0;
+
     private void WatchOutside(object? sender, EventArgs e)
     {
-        bool down = (GetAsyncKeyState(0x01) & 0x8000) != 0 || (GetAsyncKeyState(0x02) & 0x8000) != 0;
+        bool down = ButtonDown;
         bool pressed = down && !_wasDown;
         _wasDown = down;
         if (!pressed || !_popup.IsOpen || DateTime.UtcNow - _shownAt < TimeSpan.FromMilliseconds(150)
@@ -72,18 +77,19 @@ internal sealed class DockBarPanel
     public event Action? Closed;
 
     // The panel is the bar's own colour (black on the Island background, as Crest's), so the two read as one surface.
-    public DockBarPanel(FrameworkElement bar, bool top, bool highContrast, Color tint, Action? keysBack = null, Func<bool>? glides = null)
+    public DockBarPanel(FrameworkElement bar, bool top, bool highContrast, Color tint, double opacity, Action? keysBack = null, Func<bool>? glides = null)
     {
-        _bar = bar; _top = top; _highContrast = highContrast; _keysBack = keysBack; _glides = glides ?? (() => true);
+        _bar = bar; _top = top; _highContrast = highContrast; _opacity = highContrast ? 1 : opacity; _keysBack = keysBack; _glides = glides ?? (() => true);
         _surface = new Border
         {
-            Background = highContrast ? SystemColors.WindowBrush : new SolidColorBrush(Color.FromArgb(0xF2, tint.R, tint.G, tint.B)),
-            BorderBrush = highContrast ? SystemColors.WindowTextBrush : new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
+            // Never quite 0: a click on a fully clear pixel would go to the window behind.
+            Background = highContrast ? SystemColors.WindowBrush : new SolidColorBrush(Color.FromArgb((byte)Math.Max(1, Math.Round(255 * opacity)), tint.R, tint.G, tint.B)),
+            BorderBrush = highContrast ? SystemColors.WindowTextBrush : new SolidColorBrush(tint.R + tint.G + tint.B > 382 ? Color.FromArgb(0x26, 0, 0, 0) : Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
             BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(DockReplacementPanels.Radius),
             Padding = new Thickness(DockReplacementPanels.Pad),
-            // Room for the shadow round it.
+            // Room for the shadow round it. Seen through the surface it would only darken the page, so a see-through one has none.
             Margin = new Thickness(16),
-            Effect = highContrast ? null : new DropShadowEffect { BlurRadius = 24, ShadowDepth = 4, Direction = 270, Opacity = 0.35 },
+            Effect = highContrast || opacity < 1 ? null : new DropShadowEffect { BlurRadius = 24, ShadowDepth = 4, Direction = 270, Opacity = 0.35 },
             RenderTransformOrigin = new Point(0.5, top ? 0 : 1),
             RenderTransform = new TransformGroup { Children = { _grow, _nudge } },
         };
@@ -94,13 +100,15 @@ internal sealed class DockBarPanel
             Child = _surface, AllowsTransparency = true, StaysOpen = true, Placement = PlacementMode.Absolute, PopupAnimation = PopupAnimation.None,
         };
         _outside.Tick += WatchOutside;
-        _deferredClose.Tick += (_, _) => { _deferredClose.Stop(); Close(); };
+        // Not before the press is over and its click handled (the timer runs after input), nor in the middle of a glide.
+        _deferredClose.Tick += (_, _) => { if (ButtonDown || _cancelMorph is not null) return; _deferredClose.Stop(); Close(); };
         _popup.Opened += (_, _) => { _wasDown = true; _outside.Start(); };
         _popup.Closed += (_, _) =>
         {
             _cancelMorph?.Invoke();
             _outside.Stop();
-            if (_open is { } was) _justClosed = (was.Key, was.Anchor, DateTime.UtcNow);
+            _deferredClose.Stop();
+            _closing = null;
             _open = null;
             Closed?.Invoke();
         };
@@ -115,20 +123,57 @@ internal sealed class DockBarPanel
 
     /// <summary>Opens <paramref name="content"/> (<paramref name="size"/>: what it wants, DIPs) over <paramref name="from"/>; a second click there closes it.</summary>
     /// <param name="underlay">Drawn behind the content over the whole surface, clipped to its rounded outline (the music card's cover colours).</param>
-    public void Toggle(string key, FrameworkElement from, (double W, double H) size, Func<FrameworkElement> content, bool focus = false, FrameworkElement? underlay = null)
+    /// <param name="opened">Run once it shows, after any glide there; not when the click closes it.</param>
+    public void Toggle(string key, FrameworkElement from, (double W, double H) size, Func<FrameworkElement> content, bool focus = false, FrameworkElement? underlay = null, Action? opened = null)
     {
-        if (_cancelMorph is not null) return;
+        // The press on this item armed WatchOutside's close; the click decides instead.
+        _deferredClose.Stop();
         var anchor = Anchor(from);
-        if (DockReplacementPanels.Closes(_open, key, anchor)) { Close(); return; }
-        if (_justClosed is { } c && DateTime.UtcNow - c.At < ClickAfterClose && DockReplacementPanels.Closes((c.Key, c.Anchor), key, anchor)) { _justClosed = null; return; }
-        Show(key, from, anchor, size, content(), focus, underlay: underlay);
+        if (_cancelMorph is not null)
+        {
+            _wanted = DockReplacementPanels.AfterClick(_wanted, key, anchor);
+            _next = () => Open(key, from, anchor, size, content, focus, underlay, opened);
+            return;
+        }
+        if (_closing is null && DockReplacementPanels.Closes(_open, key, anchor)) { Close(); return; }
+        Open(key, from, anchor, size, content, focus, underlay, opened);
     }
+
+    // Opens over `from`, or switches there from the item it is open over.
+    private void Open(string key, FrameworkElement from, DockPanelAnchor anchor, (double W, double H) size, Func<FrameworkElement> content, bool focus, FrameworkElement? underlay, Action? opened)
+    {
+        if (Window.GetWindow(_bar) is not { } window) return;
+        if (_popup.IsOpen)
+        {
+            if (_closing is null && _glides() && !DockReplacementBar.ReducedMotion && _surface.ActualWidth > 0)
+            {
+                Morph(window, key, from, anchor, size, content(), focus, underlay, opened);
+                return;
+            }
+            // Without the animation, or already fading out: the open panel goes at once and the new one opens as from closed.
+            _popup.IsOpen = false;
+        }
+        Show(key, from, anchor, size, content(), focus, underlay: underlay);
+        opened?.Invoke();
+    }
+
+    // The glide has landed: what was clicked meanwhile, unless it is what shows now.
+    private void AfterGlide()
+    {
+        if (_next is not { } next) return;
+        _next = null;
+        if (_wanted is not { } wanted) Close();
+        else if (!DockReplacementPanels.Closes(_open, wanted.Key, wanted.Anchor)) next();
+    }
+
+    /// <summary>The press on the bar was a drag, not a click on it: the panel stays.</summary>
+    public void KeepOpen() => _deferredClose.Stop();
 
     /// <summary>The open panel shows <paramref name="content"/> at <paramref name="size"/> instead, over the same item (a Quick Settings page).</summary>
     /// <param name="quiet">Without the fade: the same view with new values.</param>
     public void Swap((double W, double H) size, FrameworkElement content, bool quiet = false)
     {
-        if (_cancelMorph is not null || _open is not { } open || _from is null || !_popup.IsOpen) return;
+        if (_cancelMorph is not null || _closing is not null || _open is not { } open || _from is null || !_popup.IsOpen) return;
         Show(open.Key, _from, open.Anchor, size, content, focus: false, animate: !quiet);
     }
 
@@ -139,14 +184,15 @@ internal sealed class DockBarPanel
 
     public void Close()
     {
-        if (!_popup.IsOpen) return;
+        if (!_popup.IsOpen || _closing is not null) return;
         _cancelMorph?.Invoke();
         if (DockReplacementBar.ReducedMotion) { _popup.IsOpen = false; return; }
         // As Crest's close (springs.close, 0.32 s, almost no bounce): it fades and shrinks back toward the bar.
         var time = new Duration(DockReplacementMotion.SpringTime(CloseVisual));
         var spring = new DockReplacementBar.SpringEase(CloseVisual, CloseBounce);
         var fade = new DoubleAnimation(0, time) { EasingFunction = spring };
-        fade.Completed += (_, _) => { if (_surface.Opacity == 0) _popup.IsOpen = false; };
+        _closing = fade;
+        fade.Completed += (_, _) => { if (_closing == fade) _popup.IsOpen = false; };
         _surface.BeginAnimation(UIElement.OpacityProperty, fade);
         _grow.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.96, time) { EasingFunction = spring });
         _grow.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.96, time) { EasingFunction = spring });
@@ -159,17 +205,7 @@ internal sealed class DockBarPanel
     private void Show(string key, FrameworkElement from, DockPanelAnchor anchor, (double W, double H) want, FrameworkElement content, bool focus, bool animate = true, FrameworkElement? underlay = null)
     {
         if (Window.GetWindow(_bar) is not { } window) return;
-        if (_popup.IsOpen && animate && _open is { } current && current.Key != key)
-        {
-            _deferredClose.Stop();
-            if (_glides() && !DockReplacementBar.ReducedMotion && _surface.ActualWidth > 0) { Morph(window, key, from, anchor, want, content, focus, underlay); return; }
-            // Without the animation: the open panel goes at once and the new one opens as from closed.
-            _popup.IsOpen = false;
-        }
         _from = from;
-        // The AI usage and Now Playing panels are solid; the others keep the bar's slight see-through.
-        if (!_highContrast && _surface.Background is SolidColorBrush tint)
-            _surface.Background = new SolidColorBrush(Color.FromArgb(key is "usage" or "nowplaying" or "hardware" or "shelf" or "github" or "todo" or "note" or "world" or "converter" or "devices" or "screentime" or "wallpapers" ? (byte)0xFF : (byte)0xF2, tint.Color.R, tint.Color.G, tint.Color.B));
         var (x, y, w, h) = Placement(window, anchor, want);
         _surface.Width = w; _surface.Height = h;
         var scroller = new ScrollViewer
@@ -185,6 +221,7 @@ internal sealed class DockBarPanel
             underlay.Margin = new Thickness(-_surface.Padding.Left, -_surface.Padding.Top, -_surface.Padding.Right, -_surface.Padding.Bottom);
             underlay.Clip = new RectangleGeometry(new Rect(0, 0, w - 2 * inset, h - 2 * inset), radius, radius);
             underlay.IsHitTestVisible = false;
+            underlay.Opacity *= _opacity;
             _surface.Child = new Grid { Children = { underlay, scroller } };
         }
         // Absolute placement is in screen DIPs; less the shadow's margin.
@@ -217,34 +254,34 @@ internal sealed class DockBarPanel
         return (screenLeft + left, screenTop + top, w, h);
     }
 
-    // Another item's panel asked for while one is open, as Crest's morph: the open panel's content fades out, its empty box slides and
-    // takes the new size, and the new content fades in there. The box moves inside a still window of its own (moving a visible popup
+    // Another item's panel asked for while one is open, as Crest's morph: a box with a picture of the open panel slides and takes the
+    // new size, and that picture gives way to the new content on the way. The box moves inside a still window of its own (moving a visible popup
     // window shook): it takes over from the panel where the panel stands, and hands over to the new panel where it ends, each time
     // the two drawn alike in the same place.
     private readonly Func<bool> _glides;
     private Action? _cancelMorph;
-    private static readonly TimeSpan ContentOut = TimeSpan.FromMilliseconds(55), ContentIn = TimeSpan.FromMilliseconds(125);
+    private static readonly TimeSpan ContentOut = TimeSpan.FromMilliseconds(110), ContentIn = TimeSpan.FromMilliseconds(125);
 
-    private void Morph(Window window, string key, FrameworkElement from, DockPanelAnchor anchor, (double W, double H) want, FrameworkElement content, bool focus, FrameworkElement? underlay)
+    private void Morph(Window window, string key, FrameworkElement from, DockPanelAnchor anchor, (double W, double H) want, FrameworkElement content, bool focus, FrameworkElement? underlay, Action? opened)
     {
-        // A close already begun by the press is called off.
+        _wanted = (key, anchor);
+        // An opening still springing in ends where it was going.
         _surface.BeginAnimation(UIElement.OpacityProperty, null); _surface.Opacity = 1;
         _grow.BeginAnimation(ScaleTransform.ScaleXProperty, null); _grow.BeginAnimation(ScaleTransform.ScaleYProperty, null); _grow.ScaleX = _grow.ScaleY = 1;
+        _nudge.BeginAnimation(TranslateTransform.YProperty, null);
         double scale = VisualTreeHelper.GetDpi(_surface).DpiScaleX;
         var origin = _surface.PointToScreen(new Point());
         var start = (X: origin.X / scale, Y: origin.Y / scale, W: _surface.ActualWidth, H: _surface.ActualHeight);
         var end = Placement(window, anchor, want);
-        var old = _surface.Child;
-        old?.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, ContentOut));
-        Slide(start, end, old, () =>
+        Slide(start, end, () =>
         {
             _open = null;
             Closed?.Invoke();
             if (_popup.IsOpen) Show(key, from, anchor, want, content, focus: false, animate: false, underlay);
-        }, () => { if (focus) Focus(window); });
+        }, () => { if (focus) Focus(window); opened?.Invoke(); });
     }
 
-    private void Slide((double X, double Y, double W, double H) start, (double X, double Y, double W, double H) end, UIElement? old, Action prepare, Action focus)
+    private void Slide((double X, double Y, double W, double H) start, (double X, double Y, double W, double H) end, Action prepare, Action focus)
     {
         double m = _surface.Margin.Left;
         double scale = VisualTreeHelper.GetDpi(_surface).DpiScaleX;
@@ -257,10 +294,35 @@ internal sealed class DockBarPanel
             Background = _surface.Background, BorderBrush = _surface.BorderBrush, BorderThickness = _surface.BorderThickness,
             CornerRadius = _surface.CornerRadius,
         };
+        // What the open panel shows, over the box in its place: nothing changes on screen until it moves.
+        var (fill, effect) = (_surface.Background, _surface.Effect);
+        (_surface.Background, _surface.Effect) = (null, null);
+        _surface.UpdateLayout();
+        var picture = new RenderTargetBitmap((int)Math.Ceiling((start.W + 2 * m) * scale), (int)Math.Ceiling((start.H + 2 * m) * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+        picture.Render(_surface);
+        picture.Freeze();
+        (_surface.Background, _surface.Effect) = (fill, effect);
+        // The panel and the box are two windows, and Windows may show a change to one a frame before the other: a plain swap can leave a
+        // frame with neither. So the background goes over in steps, the two together always as dense as one; the content stays on both.
+        const int Steps = 3;
+        void HandOver(Border to, Border from, int step)
+        {
+            double t = (double)step / Steps;
+            to.Background = Dimmed(t);
+            from.Background = Dimmed(step == Steps ? 0 : (1 - t) / (1 - t * _opacity));
+        }
+        Brush Dimmed(double by) { var brush = fill.CloneCurrentValue(); brush.Opacity = by; brush.Freeze(); return brush; }
+        var shrink = new ScaleTransform();
+        var old = new Canvas
+        {
+            Width = start.W, Height = start.H, IsHitTestVisible = false, RenderTransform = new TransformGroup { Children = { shrink, move } },
+            Clip = new RectangleGeometry(new Rect(0, 0, start.W, start.H), DockReplacementPanels.Radius, DockReplacementPanels.Radius),
+            Children = { new Image { Source = picture, Width = picture.Width, Height = picture.Height, Margin = new Thickness(-m, -m, 0, 0) } },
+        };
         var stage = new Canvas
         {
             Width = Math.Max(start.X + start.W, end.X + end.W) - left + m, Height = Math.Max(start.Y + start.H, end.Y + end.H) - top + m,
-            Children = { box },
+            Children = { box, old },
         };
         void Put((double X, double Y, double W, double H) at)
         {
@@ -275,7 +337,7 @@ internal sealed class DockBarPanel
         var duration = TimeSpan.FromMilliseconds(200);
         TimeSpan began = default;
         TimeSpan? previous = null;
-        int setupFrames = 0;
+        int setupFrames = 0, landedFrames = 0;
         bool measured = false;
         bool landed = false;
         void Stop()
@@ -283,8 +345,9 @@ internal sealed class DockBarPanel
             CompositionTarget.Rendering -= Frame;
             still.IsOpen = false;
             _surface.Opacity = 1;
-            _surface.Child?.BeginAnimation(UIElement.OpacityProperty, null);
+            _surface.Background = fill;
             _cancelMorph = null;
+            _next = null;
         }
         void Frame(object? sender, EventArgs e)
         {
@@ -292,16 +355,19 @@ internal sealed class DockBarPanel
             if (previous == now) return;
             if (landed)
             {
+                previous = now;
+                if (++landedFrames <= Steps) { HandOver(_surface, box, landedFrames); return; }
+                _surface.Background = fill;
                 CompositionTarget.Rendering -= Frame;
                 still.IsOpen = false;
                 _cancelMorph = null;
                 focus();
+                AfterGlide();
                 return;
             }
-            if (setupFrames < 4)
+            if (setupFrames < Steps + 4)
             {
                 previous = now;
-                if (setupFrames == 1 && old is { Opacity: > 0.03 }) return;
                 switch (++setupFrames)
                 {
                     case 1:
@@ -310,11 +376,14 @@ internal sealed class DockBarPanel
                         Put(start);
                         break;
                     case 2:
+                        box.Background = Dimmed(0);
                         stage.Opacity = 1;
-                        _surface.Opacity = 0;
                         break;
-                    case 3:
-                        // Rendering runs before presentation. Keep the old HWND still through this frame.
+                    case <= Steps + 2:
+                        HandOver(box, _surface, setupFrames - 2);
+                        break;
+                    case Steps + 3:
+                        _surface.Opacity = 0;
                         break;
                     default:
                         prepare();
@@ -352,6 +421,9 @@ internal sealed class DockBarPanel
                     Duration = duration,
                     KeyFrames = { new SplineDoubleKeyFrame(value, KeyTime.FromTimeSpan(duration), curve) },
                 };
+                shrink.BeginAnimation(ScaleTransform.ScaleXProperty, To(end.W / start.W));
+                shrink.BeginAnimation(ScaleTransform.ScaleYProperty, To(end.H / start.H));
+                old.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, ContentOut));
                 resize.BeginAnimation(ScaleTransform.ScaleXProperty, To(1));
                 resize.BeginAnimation(ScaleTransform.ScaleYProperty, To(1));
                 move.BeginAnimation(TranslateTransform.XProperty, To(end.X - left));
@@ -361,6 +433,7 @@ internal sealed class DockBarPanel
             }
             var elapsed = now - began;
             if (elapsed < duration) return;
+            _surface.Background = Dimmed(0);
             _surface.Opacity = 1;
             landed = true;
         }

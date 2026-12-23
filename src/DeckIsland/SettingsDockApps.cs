@@ -30,10 +30,24 @@ public sealed partial class SettingsWindow
                 Loc.T("立即结束应用，不保存。", "Ends the app at once, without saving.")),
             DockSwitch(Loc.T("显示窗口数量", "Show the number of windows"), d.WindowCount, v => d.WindowCount = v),
         ]);
+        var rows = new List<FrameworkElement>();
+        rows.Add(DockSwitch(Loc.T("指针下的图标放大", "Magnify icons under the pointer"), d.Magnification, v => d.Magnification = v,
+            Loc.T("关闭后，图标只会轻微抬起，与系统关闭动画时一样。", "When off, the icons only lift a little, as when the system turns animations off."), rebuild: true));
+        if (d.Magnification)
+        {
+            rows.Add(DockSliderRow(Loc.T("放大大小", "Magnify size"), Loc.T("指针下图标的大小。", "How big the icon under the pointer grows."),
+                d.MagnifySize, DockReplacementMotion.MinMagnifySize, DockReplacementMotion.MaxMagnifySize, 10, " %", v => d.MagnifySize = v));
+            rows.Add(DockSliderRow(Loc.T("放大范围", "Magnify reach"), Loc.T("每侧随之放大的图标数。", "How many icons on each side grow with it."),
+                d.MagnifyReach, DockReplacementMotion.MinMagnifyReach, DockReplacementMotion.MaxMagnifyReach, 1, "", v => d.MagnifyReach = v));
+            rows.Add(DockSegment(Loc.T("放大手感", "Magnify feel"), d.MagnifyFeel, v => d.MagnifyFeel = v,
+                Loc.T("灵敏：与 Crest 相同。平滑：较慢，无回弹。弹性：明显回弹。", "Snappy: as Crest. Smooth: slower, no bounce. Bouncy: a visible overshoot."),
+                f => f switch { DockMagnifyFeel.Smooth => Loc.T("平滑", "Smooth"), DockMagnifyFeel.Bouncy => Loc.T("弹性", "Bouncy"), _ => Loc.T("灵敏", "Snappy") }, 240, 3));
+        }
+        DockGeneralSection(Loc.T("图标放大", "Icon magnification"), Loc.T("指针经过应用图标时的效果。", "What app icons do as the pointer passes over them."), rows);
         var import = Row(Loc.T("Windows 任务栏应用", "Windows taskbar apps"), ActionButton(Loc.T("从 Windows 导入", "Import from Windows"), () => ImportWindowsPins(pins.Count)),
             DockCaption(Loc.T("用 Windows 任务栏上的应用替换固定的应用。", "Replaces the pinned apps with the ones on the Windows taskbar.")));
         import.Tag = NoDivider;
-        var rows = pins.Select((pin, i) => DockPinRow(pin, i, i == pins.Count - 1)).ToList();
+        rows = pins.Select((pin, i) => DockPinRow(pin, i, i == pins.Count - 1)).ToList();
         if (rows.Count > 0) rows.Add(FooterRule());
         rows.Add(import);
         var body = DockGeneralSection(Loc.T("固定的应用", "Pinned apps"), pins.Count > 0 ? Loc.T("拖动或使用箭头排序。", "Drag to reorder, or use the arrows.")
@@ -50,7 +64,7 @@ public sealed partial class SettingsWindow
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         AutomationProperties.SetName(row, pin.Name);
 
-        Add(0, new TextBlock { Text = "", FontFamily = DockSymbols, FontSize = 12, Foreground = UI.Brush(TextTertiary), Margin = new Thickness(0, 0, 10, 0) });
+        Add(0, DragGlyph());
         FrameworkElement icon = DockAppWindows.Icon(pin.Path, 32) is { } source
             ? new Image { Source = source, Width = 18, Height = 18 }
             : new TextBlock { Text = "", FontFamily = DockSymbols, FontSize = 15, Foreground = UI.Brush(TextSecondary) };

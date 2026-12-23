@@ -55,25 +55,31 @@ internal sealed partial class ClipboardSyncService
             PhoneStatus = message; PhoneLevel = level;
             Changed?.Invoke();
         }
-        TcpListener? listener = null;
-        try
+        // A busy port is tried again: whatever holds it may let go.
+        while (!stop.IsCancellationRequested)
         {
-            listener = new TcpListener(IPAddress.Any, PhonePort);
-            listener.Start();
-            Status(Loc.T("等待手机连接", "Waiting for the phone"), SyncLevel.Active);
-            while (!stop.IsCancellationRequested)
+            TcpListener? listener = null;
+            try
             {
-                var client = await listener.AcceptTcpClientAsync(stop.Token);
-                _ = Task.Run(() => HandlePhoneAsync(client, stop.Token));
+                listener = new TcpListener(IPAddress.Any, PhonePort);
+                listener.Start();
+                Status(Loc.T("等待手机连接", "Waiting for the phone"), SyncLevel.Active);
+                while (!stop.IsCancellationRequested)
+                {
+                    var client = await listener.AcceptTcpClientAsync(stop.Token);
+                    _ = Task.Run(() => HandlePhoneAsync(client, stop.Token));
+                }
             }
+            catch (SocketException ex)
+            {
+                Log("phone server: " + Describe(ex));
+                Status(Loc.T("无法启动：端口被占用或被防火墙阻止", "Cannot start: the port is in use or blocked"), SyncLevel.Attention);
+            }
+            catch (OperationCanceledException) { break; }
+            finally { listener?.Stop(); }
+            try { await Task.Delay(TimeSpan.FromSeconds(30), stop.Token); }
+            catch (OperationCanceledException) { break; }
         }
-        catch (SocketException ex)
-        {
-            Log("phone server: " + Describe(ex));
-            Status(Loc.T("无法启动：端口被占用或被防火墙阻止", "Cannot start: the port is in use or blocked"), SyncLevel.Attention);
-        }
-        catch (OperationCanceledException) { }
-        finally { listener?.Stop(); }
     }
 
     private static bool PhoneAllowed(IPAddress remote)
@@ -116,6 +122,17 @@ internal sealed partial class ClipboardSyncService
                 if (name.Equals("Content-Length", StringComparison.OrdinalIgnoreCase)) long.TryParse(value, out length);
                 else if (name.Equals("Content-Type", StringComparison.OrdinalIgnoreCase)) contentType = value.ToLowerInvariant();
             }
+            string target = request[1], path = target, query = "";
+            int mark = target.IndexOf('?');
+            if (mark >= 0) { path = target[..mark]; query = target[(mark + 1)..]; }
+            string key = query.Split('&').Select(part => part.Split('=', 2)).Where(part => part.Length == 2 && part[0] == "k").Select(part => Uri.UnescapeDataString(part[1])).FirstOrDefault() ?? "";
+            if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(key), Encoding.UTF8.GetBytes(_app.Settings.PhoneSyncToken)))
+            {
+                await Task.Delay(500, timeout.Token);
+                await PhoneReplyAsync(stream, 403, "text/plain", "Forbidden", timeout.Token);
+                return;
+            }
+            // The key is checked above, so only the link's holder can make this PC take in a large body.
             if (length is < 0 or > PhoneMaxBody) { await PhoneReplyAsync(stream, 413, "text/plain", "Too large", timeout.Token); return; }
             var body = new byte[length];
             int have = Math.Min((int)length, filled - headerEnd - 4);
@@ -127,16 +144,6 @@ internal sealed partial class ClipboardSyncService
                 have += read;
             }
 
-            string target = request[1], path = target, query = "";
-            int mark = target.IndexOf('?');
-            if (mark >= 0) { path = target[..mark]; query = target[(mark + 1)..]; }
-            string key = query.Split('&').Select(part => part.Split('=', 2)).Where(part => part.Length == 2 && part[0] == "k").Select(part => Uri.UnescapeDataString(part[1])).FirstOrDefault() ?? "";
-            if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(key), Encoding.UTF8.GetBytes(_app.Settings.PhoneSyncToken)))
-            {
-                await Task.Delay(500, timeout.Token);
-                await PhoneReplyAsync(stream, 403, "text/plain", "Forbidden", timeout.Token);
-                return;
-            }
             string method = request[0].ToUpperInvariant();
             if (method == "GET" && path == "/") await PhoneReplyAsync(stream, 200, "text/html; charset=utf-8", PhonePage(), timeout.Token);
             else if (method == "GET" && path == "/clip") await PhoneReplyAsync(stream, 200, "text/plain; charset=utf-8", _phoneLatest, timeout.Token);

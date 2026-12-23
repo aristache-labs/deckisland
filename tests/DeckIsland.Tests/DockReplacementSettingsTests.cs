@@ -46,6 +46,12 @@ internal static class DockReplacementSettingsTests
             restored.SchemaVersion == DockReplacementSettings.CurrentSchemaVersion &&
             restored.Zones.Center.SequenceEqual(defaults.Zones.Center) && restored.WidgetVariants["weather"] == "hours" && restored.UsageWidgetRemaining);
 
+        check("Dock hover fill is inset, and only a thin ring round a card that nearly fills the bar",
+            DockReplacementLayout.StateInset(44, 24) == (4, 4) && DockReplacementLayout.StateInset(44, 38) == (6, 1) && DockReplacementLayout.StateInset(32, 32) == (6, 0));
+        check("Dock expanded pages take their own opacity, or the bar's when asked",
+            DockReplacementAppearance.WidgetOpacity(new(), DockBarGlass.Off, true) == 1
+            && DockReplacementAppearance.WidgetOpacity(new() { WidgetOpacity = 40, Transparency = 25 }, DockBarGlass.Off, true) == 0.4
+            && DockReplacementAppearance.WidgetOpacity(new() { WidgetOpacity = 40, Transparency = 25, WidgetOpacityFollowsBar = true }, DockBarGlass.Off, true) == 0.75);
         check("Replacement Dock keeps applications centered with room on both sides",
             DockReplacementLayout.CenterStart(1200, 0, 160, 300) == 520);
         check("Replacement Dock moves the center clear of a wide right zone",
@@ -163,6 +169,9 @@ internal static class DockReplacementSettingsTests
             next.UsageWidgetWarningColors = false;
             next.UsageWidgetWarnAt = 90;
             next.UsageWidgetClick = DockQuotaClick.App;
+            next.WidgetSpacing = DockReplacementLayout.MaxWidgetSpacing + 1;
+            next.WidgetOpacity = -5;
+            next.WidgetOpacityFollowsBar = true;
             store.Save(next);
             check("Replacement Dock settings survive reload",
                 store.Load().Shape == DockBarShape.Capsule && store.Load().Pins?.Single().Path == "Example.exe");
@@ -170,6 +179,9 @@ internal static class DockReplacementSettingsTests
                 { UsageWidgetProvider: ProviderId.Codex, UsageWidgetSession: false, UsageWidgetWeekly: true,
                     UsageWidgetResetTime: false, UsageWidgetHideIdle: true, UsageWidgetWarningColors: false,
                     UsageWidgetWarnAt: 90, UsageWidgetClick: DockQuotaClick.App });
+            check("Dock widget spacing defaults to the item gap and loads held to its limits",
+                new DockReplacementSettings().WidgetSpacing == DockReplacementLayout.ItemGap && store.Load().WidgetSpacing == DockReplacementLayout.MaxWidgetSpacing);
+            check("Dock widget opacity survives reload, held to its limits", store.Load() is { WidgetOpacity: 0, WidgetOpacityFollowsBar: true });
             // A file saved before Import was removed still loads; its imported layouts are simply not read.
             File.WriteAllText(store.FilePath, File.ReadAllText(store.FilePath).Replace("\"Folders\"", "\"ImportedProfiles\": [], \"Folders\""));
             check("Replacement Dock reads a file that still lists imported layouts", store.Load().Shape == DockBarShape.Capsule);

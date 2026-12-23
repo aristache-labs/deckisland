@@ -90,6 +90,7 @@ internal sealed partial class DockReplacementBar
             bool drop = _dragging && !_cancelled;
             if (drop) CommitDrop(id, at);
             bool click = !_dragging && !_cancelled;
+            if (!click) _panel?.KeepOpen();
             EndDrag();
             element.ReleaseMouseCapture();
             if (click) ItemClicked?.Invoke(id, element);
@@ -206,7 +207,7 @@ internal sealed partial class DockReplacementBar
         var zone = nearest.Zone!.Value;
         var inZone = items.Where(p => p.Zone == zone && p.Id != id).ToList();
         var before = inZone.FirstOrDefault(p => p.Box.Left + p.Box.Width / 2 > at.X);
-        double gap = DockReplacementLayout.ItemGap / 2.0;
+        double gap = _settings.WidgetSpacing / 2.0;
         double line = before.Id is not null ? before.Box.Left - gap : inZone.Count > 0 ? inZone[^1].Box.Right + gap : nearest.Box.Left - gap;
         if (ReferenceEquals(DockReplacementItems.MoveBefore(zones, id, zone, before.Id), zones)) return null;
         return (zone, before.Id, line);

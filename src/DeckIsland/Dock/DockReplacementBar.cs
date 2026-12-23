@@ -79,7 +79,7 @@ internal sealed partial class DockReplacementBar : Border
         }
 
         bool docked = settings.Shape == DockBarShape.Docked;
-        var row = new ZonePanel(_tiles ? DockReplacementLayout.ItemGap : 0);
+        var row = new ZonePanel(_tiles ? settings.WidgetSpacing : 0);
         ClipSides(row);
         if (!docked) row.Margin = new Thickness(DockReplacementLayout.BarPadding, 0, DockReplacementLayout.BarPadding, 0);
         row.Children.Add(Zone(Shown(settings.Zones.Left), padFirst: docked));
@@ -126,7 +126,7 @@ internal sealed partial class DockReplacementBar : Border
                 Background = Brushes.Transparent,
                 Child = item,
             };
-            if (zone.Children.Count > 0) item.Margin = new Thickness(DockReplacementLayout.ItemGap, 0, 0, 0);
+            if (zone.Children.Count > 0) item.Margin = new Thickness(_settings.WidgetSpacing, 0, 0, 0);
             zone.Children.Add(item);
             Place(drawn[i].Id, item);
         }
@@ -192,6 +192,14 @@ internal sealed partial class DockReplacementBar : Border
         return windows;
     }
 
+    // The bar's colour moved toward its ink, so it suits any theme.
+    private Color Lifted(double by)
+    {
+        var ink = ((SolidColorBrush)_ink).Color;
+        byte Mix(byte from, byte to) => (byte)Math.Round(from + (to - from) * by);
+        return Color.FromRgb(Mix(_tint.R, ink.R), Mix(_tint.G, ink.G), Mix(_tint.B, ink.B));
+    }
+
     private FrameworkElement Pill(string name, params FrameworkElement[] parts)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -206,7 +214,7 @@ internal sealed partial class DockReplacementBar : Border
             Height = _tiles ? Height : Math.Round(Height * 0.68),
             CornerRadius = new CornerRadius(_tiles ? 12 : Height / 2),
             Background = _tiles ? null : _highContrast ? SystemColors.WindowBrush
-                : new SolidColorBrush(Color.FromArgb(38, 255, 255, 255)),
+                : MediaFill(0.15),
             Child = row,
         };
         FrameworkElement button = PreviewButton(name, pill);
@@ -232,11 +240,30 @@ internal sealed partial class DockReplacementBar : Border
                 Margin = new Thickness(0, 0, 0, Math.Max(1, Math.Round((Height - _icon - markHeight * 2) / 4))),
             });
         }
-        var button = PreviewButton(name, slot);
+        var button = BarButton(name, slot);
         return _tiles ? Surface(button, TileRadius()) : button;
     }
 
     private double TileRadius() => _glass == DockBarGlass.LiquidGlassPlus ? Height * .45 : 12;
+
+    // How far a bar item's hover and press fill stays inside its hit area.
+    private static readonly DependencyProperty StateInsetProperty =
+        DependencyProperty.RegisterAttached("StateInset", typeof(Thickness), typeof(DockReplacementBar), new PropertyMetadata(default(Thickness)));
+
+    // An item as tall as the bar: its hover fill hugs what it shows instead of the whole hit area. A pill or a tile fills its own shape.
+    private Button BarButton(string name, FrameworkElement content)
+    {
+        var button = PreviewButton(name, content);
+        if (_tiles || content.Height != Height) return button;
+        void Hug(double bodyHeight)
+        {
+            var (x, y) = DockReplacementLayout.StateInset(Height, bodyHeight);
+            button.SetValue(StateInsetProperty, new Thickness(x, y, x, y));
+        }
+        Hug(0);
+        if (content is Border { Child: FrameworkElement body }) body.SizeChanged += (_, e) => Hug(e.NewSize.Height);
+        return button;
+    }
 
     private Button PreviewButton(string name, FrameworkElement content)
     {
@@ -271,14 +298,15 @@ internal sealed partial class DockReplacementBar : Border
         {
             var fade = new FrameworkElementFactory(typeof(Border), part);
             fade.SetValue(Border.BackgroundProperty, new SolidColorBrush(color));
-            fade.SetValue(Border.CornerRadiusProperty, new CornerRadius(_tiles ? TileRadius() : 12));
+            fade.SetValue(Border.CornerRadiusProperty, new CornerRadius(_tiles ? TileRadius() : 11));
+            fade.SetValue(MarginProperty, new TemplateBindingExtension(StateInsetProperty));
             fade.SetValue(OpacityProperty, 0.0);
             fade.SetValue(IsHitTestVisibleProperty, false);
             stack.AppendChild(fade);
             var trigger = new Trigger { Property = property, Value = true };
             Storyboard To(double opacity)
             {
-                var animation = new DoubleAnimation(opacity, TimeSpan.FromMilliseconds(ReducedMotion ? 0 : 120));
+                var animation = new DoubleAnimation(opacity, TimeSpan.FromMilliseconds(ReducedMotion ? 0 : 180)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
                 Storyboard.SetTargetName(animation, part);
                 Storyboard.SetTargetProperty(animation, new PropertyPath(OpacityProperty));
                 return new Storyboard { Children = { animation } };

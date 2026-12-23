@@ -27,6 +27,7 @@ internal sealed class TimerActivity(TimerWorkspace workspace) : IModuleActivity
                 Passive = t.Status == TimerStatus.Paused,
                 Seconds = stopwatch ? t.ElapsedSeconds : t.RemainingSeconds,
                 Laps = t.Laps.Count,
+                Rounds = workspace.Rounds,
             };
         }
     }

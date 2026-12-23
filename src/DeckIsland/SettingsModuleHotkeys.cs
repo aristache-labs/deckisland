@@ -21,7 +21,7 @@ public sealed partial class SettingsWindow
         if (commands.Count == 0) return;
         foreach (var plugin in commands.GroupBy(entry => entry.ModuleId))
         {
-            string name = _app.Modules.Modules.FirstOrDefault(module => module.Id == plugin.Key)?.Name ?? plugin.Key;
+            string name = _app.Modules.Modules.FirstOrDefault(module => module.Id == plugin.Key) is { } found ? ModuleName(found) : plugin.Key;
             SectionTitle(name,
                 help: () => Loc.T("快捷键默认未绑定；与内置快捷键或其他命令重复时不会生效。停用插件后绑定会保留。",
                     "Shortcuts are unbound by default and do not take a combination another shortcut or command has. Bindings are kept when the plugin is disabled."));

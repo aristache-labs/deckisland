@@ -99,7 +99,7 @@ public sealed partial class SettingsWindow
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         AutomationProperties.SetName(row, DockItemInfo.Name(id));
 
-        Add(0, 0, new TextBlock { Text = "", FontFamily = DockSymbols, FontSize = 12, Foreground = UI.Brush(TextTertiary), Margin = new Thickness(0, 0, 10, 0) });
+        Add(0, 0, DragGlyph());
         var mark = Mark(new TextBlock { Text = DockItemInfo.Glyph(id), FontFamily = DockSymbols, FontSize = 16, Foreground = UI.Brush(TextPrimary), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
         mark.Margin = new Thickness(0, 0, 12, 0); Add(0, 1, mark);
         var labels = new StackPanel { Margin = new Thickness(0, 2, 12, 2) };

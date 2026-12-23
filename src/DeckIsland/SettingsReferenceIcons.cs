@@ -278,6 +278,8 @@ public sealed partial class SettingsWindow
                 ("M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5M12 12v9M12 12L4 7.5", "#20b9a4ff", "#50b9a4ff", "#b9a4ff"),
             DockAppsPage when title == Loc.T("任务栏按钮", "Taskbar buttons") =>
                 ("M3 5h18v14H3zM3 9h18M7 7h.01M10 7h.01", "#207fb0ff", "#507fb0ff", "#7fb0ff"),
+            DockAppsPage when title == Loc.T("图标放大", "Icon magnification") =>
+                ("M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13zM15.5 15.5L21 21M10.5 8v5M8 10.5h5", "#1F2DD4BF", "#4C2DD4BF", "#4FE0C9"),
             DockAppsPage when title == Loc.T("固定的应用", "Pinned apps") =>
                 ("M9 3h6l-1 6 4 3v2H6v-2l4-3zM12 14v7", "#20f58cc4", "#50f58cc4", "#f58cc4"),
             DockItemsPage when title == Loc.T("左侧", "Left") =>

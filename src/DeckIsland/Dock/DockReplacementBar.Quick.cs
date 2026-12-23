@@ -37,8 +37,8 @@ internal sealed partial class DockReplacementBar
     private List<QuickSystem.BluetoothItem>? _btDevices;
 
     private static App Host => (App)Application.Current;
-    private Brush QuickInk => _highContrast ? SystemColors.WindowTextBrush : Brushes.White;
-    private Brush QuickTile => _highContrast ? SystemColors.ControlBrush : new SolidColorBrush(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF));
+    private Brush QuickInk => _highContrast ? SystemColors.WindowTextBrush : _ink;
+    private Brush QuickTile => _highContrast ? SystemColors.ControlBrush : MediaFill(0.08);
     private Brush QuickAccent => _highContrast ? SystemColors.HighlightBrush : new SolidColorBrush(PanelTheme.ColorOf("accent"));
 
     public void ToggleQuick()
@@ -49,8 +49,11 @@ internal sealed partial class DockReplacementBar
         _quickNote = "";
         // Not while a slider is dragged; the open popup holds the mouse capture, so the button itself is asked.
         _quickRefresh = () => { if (Mouse.LeftButton == MouseButtonState.Released && _wifiAsk is null) Panel.Swap(QuickSize(), QuickView(), quiet: true); };
-        Panel.Toggle("status", _statusButton, QuickSize(), QuickView, focus: _statusButton.IsKeyboardFocused);
-        if (Panel.OpenKey != "status") return;
+        Panel.Toggle("status", _statusButton, QuickSize(), QuickView, focus: _statusButton.IsKeyboardFocused, opened: FollowQuick);
+    }
+
+    private void FollowQuick()
+    {
         ReadQuick();
         // While it shows, the volume follows the keys at once rather than at the bar's two-second reads.
         var follow = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
@@ -162,7 +165,7 @@ internal sealed partial class DockReplacementBar
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var line2 = new Border { Width = 1, Margin = new Thickness(0, 12, 0, 12), Background = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)) };
+        var line2 = new Border { Width = 1, Margin = new Thickness(0, 12, 0, 12), Background = MediaFill(0.19) };
         Grid.SetColumn(line2, 1); Grid.SetColumn(open, 2);
         grid.Children.Add(flip); grid.Children.Add(line2); grid.Children.Add(open);
         return new Border { Background = QuickTile, CornerRadius = new CornerRadius(12), Child = grid, ClipToBounds = true, Margin = new Thickness(0, 0, 4, 0) };

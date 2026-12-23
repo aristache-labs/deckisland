@@ -158,6 +158,7 @@ public partial class App : Application
         // used to skip every later one, which left a panel with no tray icon, no saving and no answer to a second start.
         Step(Deck.Show);
         Step(Notices.ApplySettings);
+        Step(WarnClipboardHistory);
         Step(Mail.ApplySettings);
         Step(() => Agenda.Notices = Notices);
         // A showcase shows its invented screen time (SeedShowcase) and counts none.
@@ -334,6 +335,8 @@ public partial class App : Application
         // A theme the user changed ends every module's temporary accent: the user always has the last word.
         if (themeChanged) { ModuleAccents.Clear(); PanelTheme.AccentOverride = ModuleAccents.Current; }
         PanelTheme.Use(settings);
+        // The Dock was applied above with the old theme (ApplyDock): its bars draw again now, with the island's change.
+        if (themeChanged) foreach (var dock in _liveDocks.ToList()) dock.Redraw();
         ScheduleDaylight();
         AssignDisplays();
         // What is read for the panels depends on every panel's profile, so it follows the displays.
@@ -398,6 +401,8 @@ public partial class App : Application
         // Into or out of high contrast the theme itself has not changed, so the clock's gradient stays as the user left it.
         if (changed && systemChanged && !wasHigh && !PanelTheme.HighContrast && PanelThemes.CarryGradient(previous, PanelTheme.Current, Settings)) QueueSave();
         foreach (var deck in Decks.ToList()) if (changed || own.Contains(deck)) deck.ApplySettings();
+        // The Dock's bars take the panel theme's colours too: they draw again with the island, not at their next click or timer.
+        if (changed) foreach (var dock in _liveDocks.ToList()) dock.Redraw();
         Modules?.Publish(new DeckIsland.Modules.ModuleUiChanged());
         DeckStateChanged();
         if (changed && !reload) _settingsWindow?.PanelThemeChanged();

@@ -41,6 +41,8 @@ public sealed class DockReplacementSettingsStore(string directory)
         saved.Height = Math.Clamp(saved.Height, DockReplacementLayout.MinHeight, DockReplacementLayout.MaxHeight);
         saved.IconSize = Math.Clamp(saved.IconSize, DockReplacementLayout.MinIconSize, DockReplacementLayout.MaxIconSize);
         saved.WidgetScale = Math.Clamp(saved.WidgetScale, DockReplacementLayout.MinWidgetScale, DockReplacementLayout.MaxWidgetScale);
+        saved.WidgetSpacing = Math.Clamp(saved.WidgetSpacing, DockReplacementLayout.MinWidgetSpacing, DockReplacementLayout.MaxWidgetSpacing);
+        saved.WidgetOpacity = Math.Clamp(saved.WidgetOpacity, 0, 100);
         saved.Transparency = Math.Clamp(saved.Transparency, 0, 100);
         saved.GlassRefraction = Math.Clamp(saved.GlassRefraction, 0, 200);
         saved.GlassFrost = Math.Clamp(saved.GlassFrost, 0, 200);
@@ -49,6 +51,19 @@ public sealed class DockReplacementSettingsStore(string directory)
         if (saved.Zones?.Left is null || saved.Zones.Center is null || saved.Zones.Right is null ||
             saved.WidgetVariants is null || saved.StatusIcons is null)
             throw new JsonException("The saved Dock configuration is incomplete.");
+        CardWidgetToStyle(saved, "screencard", "screentime");
+        CardWidgetToStyle(saved, "daycard", "timeline");
         return saved;
+    }
+
+    // The two cards were briefly widgets of their own: one left on a bar becomes the widget with its Card style.
+    private static void CardWidgetToStyle(DockReplacementSettings saved, string card, string widget)
+    {
+        if (!DockReplacementItems.OnBar(saved.Zones, card)) return;
+        saved.Zones = DockReplacementItems.OnBar(saved.Zones, widget)
+            ? DockReplacementItems.Remove(saved.Zones, card)
+            : new([.. saved.Zones.Left.Select(Named)], [.. saved.Zones.Center.Select(Named)], [.. saved.Zones.Right.Select(Named)]);
+        saved.WidgetVariants = new(saved.WidgetVariants) { [widget] = "card" };
+        string Named(string id) => id == card ? widget : id;
     }
 }

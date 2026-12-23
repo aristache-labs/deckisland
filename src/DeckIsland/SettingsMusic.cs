@@ -431,7 +431,7 @@ public sealed partial class SettingsWindow
         SectionTitle(Loc.T("网易云音乐", "NetEase Cloud Music"));
         // Without full control NetEase is controlled through its system media session, an option in its own settings.
         PlayerNote(Loc.T("在网易云音乐“设置 › 系统”中打开“开启 SMTC”，即可控制播放。",
-            "Turn on \"开启 SMTC\" in NetEase Cloud Music's 设置 › 系统 to control playback."));
+            "Turn on \"Enable SMTC\" under Settings › System in NetEase Cloud Music to control playback."));
         Group(Toggle(Loc.T("始终显示“启用完整控制”按钮", "Always show \"Enable full control\""), S.NeteaseFullControlEntry, v => Change(s => s.NeteaseFullControlEntry = v), S.MusicPage,
             Loc.T("在音乐页面右上角的来源菜单末尾固定显示“网易云音乐 · 完整控制”，以便随时启用完整控制。启用完整控制后，可以在面板中拖动网易云音乐的播放进度、切换播放模式，以及喜欢或取消喜欢当前歌曲。",
                 "Keeps \"NetEase Cloud Music · Full control\" at the end of the source menu at the top right of the music page, so full control can be enabled at any time. With full control, NetEase Cloud Music's playback position can be dragged in the panel, its playback mode switched, and the current song liked or unliked.")),
@@ -442,7 +442,7 @@ public sealed partial class SettingsWindow
         SectionTitle(Loc.T("酷狗音乐", "KuGou Music"));
         // Without full control KuGou is seen only through its system media session, an option in KuGou's own settings.
         PlayerNote(Loc.T("在酷狗“设置 › 常规设置 › 播放”中勾选“支持系统播放控件，如锁屏界面”，即可显示曲目并控制播放。",
-            "Check \"支持系统播放控件，如锁屏界面\" in KuGou's 设置 › 常规设置 › 播放 to show the track and control playback."));
+            "Check \"Support system playback controls, such as the lock screen\" under Settings › General › Playback in KuGou to show the track and control playback."));
         Group(KugouSwitch());
         SectionTitle("Apple Music", description: Loc.T("Apple Music 的完整控制。", "Full control of Apple Music."));
         Group(Toggle(Loc.T("始终启用完整控制", "Always enable full control"), S.AppleMusicFullControl, v => Change(s => s.AppleMusicFullControl = v), S.MusicPage,

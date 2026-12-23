@@ -42,6 +42,10 @@ public static class DockReplacementPanels
     public static bool Closes((string Key, DockPanelAnchor Anchor)? open, string key, DockPanelAnchor anchor) =>
         open is { } o && o.Key == key && SameAnchor(o.Anchor, anchor);
 
+    /// <summary>What is open after that click: nothing when it closes the panel, else the item clicked.</summary>
+    public static (string Key, DockPanelAnchor Anchor)? AfterClick((string Key, DockPanelAnchor Anchor)? open, string key, DockPanelAnchor anchor) =>
+        Closes(open, key, anchor) ? null : (key, anchor);
+
     public static int FolderCols(int count) => Math.Min(5, Math.Max(3, count));
 
     /// <summary>A folder's panel: its name's row, then cells (icon + 16) FolderCols to a row, four rows at most; 200 wide at least.</summary>

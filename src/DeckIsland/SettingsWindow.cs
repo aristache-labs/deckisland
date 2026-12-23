@@ -850,7 +850,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         Button Arrow(int delta) => RowArrow(delta, name, () => tile, rows, Save);
         var options = new Border { Margin = new Thickness(0, 0, 0, 10) };
         Button size = null!;
-        var ground = ((Border)handle.Child).Background;
+        var ground = HandleNumber(handle).Background;
         void Open(bool open)
         {
             if (open) { _closePageSize?.Invoke(); _sizedPage = page; _closePageSize = () => Open(false); }
@@ -861,7 +861,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             tile.Height = open ? double.NaN : PageRowHeight;
             size.Content = open ? Loc.T("正在调整", "Sizing") : Loc.T("尺寸", "Size");
             AutomationProperties.SetItemStatus(size, open ? Loc.T("正在调整", "Sizing") : "");
-            var badge = (Border)handle.Child;
+            var badge = HandleNumber(handle);
             if (open) badge.SetResourceReference(Border.BackgroundProperty, "SettingsAccentTintStrong");
             else badge.Background = ground;
         }
@@ -893,7 +893,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         for (int i = 0; i < rows.Children.Count; i++)
         {
             var row = (Grid)((Border)rows.Children[i]).Child;
-            ((TextBlock)((Border)row.Children.OfType<GripHandle>().Single().Child).Child).Text = (i + 1).ToString();
+            ((TextBlock)HandleNumber(row.Children.OfType<GripHandle>().Single()).Child).Text = (i + 1).ToString();
             foreach (var arrow in row.Children.OfType<StackPanel>().Last().Children.OfType<Button>())
                 if (arrow.Tag is int delta) arrow.IsEnabled = delta < 0 ? i > 0 : i < rows.Children.Count - 1;
         }

@@ -26,7 +26,7 @@ public partial class App
         if (_dataKey != DataKey() && Deck is not null) { _dataKey = DataKey(); _ = Deck.RefreshAutomaticallyAsync(queueIfBusy: true); }
     }
     internal bool BarWants(string widget) => _barWidgets.Values.Any(set => set.Contains(widget));
-    private bool DockWantsCalendar => BarWants("calendar");
+    private bool DockWantsCalendar => BarWants("calendar") || BarWants("timeline");
     internal bool DockWantsMedia => BarWants("title") || BarWants("equalizer");
     internal bool DockWantsMonitor => BarWants("readings") || BarWants("disk") || BarWants("processes") || BarWants("battery") || BarWants("temps") || BarWants("cpuram");
 

@@ -102,6 +102,14 @@ public partial class App
         if (Dispatcher.CheckAccess()) Show(); else Dispatcher.BeginInvoke(Show);
     }
 
+    private void WarnClipboardHistory()
+    {
+        if (!Shelf.HistoryUnreadable) return;
+        string source = NoticeKeys.Internal("clipboard");
+        Notices.Post(new NoticeInput { Origin = NoticeOrigin.Internal, AppKey = source, AppName = "DeckIsland", InstanceKey = source + ":unreadable",
+            Title = Loc.T("剪贴板历史", "Clipboard history"), Body = ShelfService.HistoryUnreadableText, Category = NoticeCategory.Warning, Transient = true });
+    }
+
     // The last command that did nothing and why; the settings page reads it for the row's message.
     internal (string CommandId, string Message)? LastCommandProblem { get; private set; }
 

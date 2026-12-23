@@ -106,7 +106,7 @@ internal sealed partial class DockReplacementBar
     // Crest's search box: a 120 px pill with the sparkles and "Search or open", sized with the widgets; a click opens the search.
     private FrameworkElement SearchBox()
     {
-        var hint = Text(Loc.T("搜索或打开", "Search or open"), 12 * _widgetFactor, new SolidColorBrush(Color.FromArgb(0x99, 0xF2, 0xF2, 0xF4)));
+        var hint = Text(Loc.T("搜索或打开", "Search or open"), 12 * _widgetFactor, MediaFill(0.6));
         hint.TextWrapping = TextWrapping.NoWrap;
         hint.FontWeight = FontWeights.Normal;
         hint.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -162,7 +162,7 @@ internal sealed partial class DockReplacementBar
         Child = new TextBlock
         {
             Text = count, FontSize = 10, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center,
-            Foreground = _highContrast ? SystemColors.WindowBrush : new SolidColorBrush(Color.FromRgb(0x1C, 0x1C, 0x1E)),
+            Foreground = _highContrast ? SystemColors.WindowBrush : Frozen(_tint),
         },
     };
 

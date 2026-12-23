@@ -114,7 +114,7 @@ internal sealed partial class DockReplacementBar
         var window = AgentWindows().FirstOrDefault(w => w.Provider == provider).Window;
         if (window is not null) DockAppWindows.Focus((nint)window.Handle);
         else if (AgentApps.Ids(provider.ToString().ToLowerInvariant()).FirstOrDefault() is { } appId)
-            DockAppWindows.Launch(@"shell:AppsFolder" + appId);
+            DockAppWindows.Launch(@"shell:AppsFolder\" + appId);
     }
 
     private FrameworkElement SampleAgentQuota(DockReplacementSettings settings)

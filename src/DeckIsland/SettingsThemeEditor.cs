@@ -20,7 +20,7 @@ namespace DeckIsland;
 // in place of its own card (the changed values written into its file).
 public sealed partial class SettingsWindow
 {
-    private bool _themeAdvancedOpen = true, _themeReadabilityOpen, _themeRebuildQueued;
+    private bool _themeAdvancedOpen, _themeReadabilityOpen, _themeRebuildQueued;
 
     // Every token, in groups as the panel uses them.
     private static (string Chinese, string English, string[] Keys)[] TokenGroups =>
@@ -60,7 +60,7 @@ public sealed partial class SettingsWindow
 
         var toggle = ActionButton((_themeAdvancedOpen ? Loc.T("收起高级设置", "Hide advanced") : Loc.T("高级设置", "Advanced")) + (_themeAdvancedOpen ? " ▴" : " ▾"),
             () => { _themeAdvancedOpen = !_themeAdvancedOpen; RebuildThemePage(); });
-        toggle.Style = (Style)FindResource("SettingsLink"); toggle.HorizontalAlignment = HorizontalAlignment.Left; toggle.Margin = new Thickness(0, 4, 0, 14);
+        toggle.Style = (Style)FindResource("SettingsOutlineButton"); toggle.MinHeight = 36; toggle.HorizontalAlignment = HorizontalAlignment.Left; toggle.Margin = new Thickness(0, 4, 0, 14);
         AutomationProperties.SetName(toggle, Loc.T("高级颜色设置", "Advanced color settings"));
         Target.Children.Add(toggle);
         if (!_themeAdvancedOpen) return;
