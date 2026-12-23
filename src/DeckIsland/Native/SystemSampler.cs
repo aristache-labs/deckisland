@@ -170,17 +170,18 @@ internal sealed class SystemSampler : IDisposable
     // row's drive); driveTemperatures, the drives' temperatures (the page with both on). The drives are first read at once, so the
     // page knows early how many lines it needs for them. frames: a collapsed row or an open page shows the frame rate. gpu: the graphics
     // adapters (the page, the row's GPU reading, the power).
-    // Turning the network off is noted here, not only seen as the flag: off and on again between two collections still starts over.
+    // Turning the network off is noted here, not only seen as the flag. Off for no longer than CpuGapSeconds it goes on with its baseline and
+    // history: a bar drawn again lets its widgets go and asks for them at once.
     // The processor likewise: its counters and times kept their baseline while it was off, so the first reading after would cover the whole time off.
     // A processor that was off for no longer than CpuGapSeconds goes on with the baseline it had: the page was just closed and opened again
     // (the sampler runs on for that long), the number must come at once, and over so short a time off the first one is near enough.
     private const double CpuGapSeconds = 3;
     private volatile bool _networkRestart, _cpuRestart;
-    private double _cpuOffAt;
+    private double _cpuOffAt, _networkOffAt;
     private void CpuOff(double now) { if (!_cpuRestart) Volatile.Write(ref _cpuOffAt, now); _cpuRestart = true; }
     public void SetReads(bool cpu, bool memory, bool network)
     {
-        if (_readNetwork && !network) _networkRestart = true;
+        if (_readNetwork && !network) { Volatile.Write(ref _networkOffAt, Now()); _networkRestart = true; }
         if (_readCpu && !cpu) CpuOff(Now());
         _readCpu = cpu; _readMemory = memory; _readNetwork = network;
     }
@@ -390,12 +391,14 @@ internal sealed class SystemSampler : IDisposable
             // Named after the first list is shown (Resolve): the executables' descriptions and icons take 200 to 480 ms on the first list.
             _lastProcesses = _processes.Sample(now, name: !listProcesses); _processesAt = now;
         }
-        // While network is not read the provider forgets its baseline and the history goes, so the first rate after it turns on is not an
-        // average over the time off and old readings do not join new ones.
-        if (!_readNetwork || _networkRestart) { _networkRestart = false; _network.Forget(); _history.Clear(); }
-        var network = _readNetwork ? _network.Sample(now) : Reading<NetworkSample>.Unavailable(Why.Waiting);
+        // Once network has been off for a while the provider forgets its baseline and the history goes, so the first rate after it turns on
+        // is not an average over the time off and old readings do not join new ones.
+        bool readNetwork = _readNetwork;
+        if (_networkRestart && now - Volatile.Read(ref _networkOffAt) > CpuGapSeconds) { _networkRestart = false; _network.Forget(); _history.Clear(); }
+        else if (readNetwork) _networkRestart = false;
+        var network = readNetwork ? _network.Sample(now) : Reading<NetworkSample>.Unavailable(Why.Waiting);
         // The traffic over the period chosen, from Windows' record, joins the rates once it has been read for that period.
-        if (_readNetwork)
+        if (readNetwork)
         {
             var period = _trafficPeriod;
             _traffic.Refresh(period, now);

@@ -48,11 +48,14 @@ internal sealed partial class DockReplacementBar
             AutomationProperties.SetName(button, words is null ? DockItemInfo.Name(id) : $"{DockItemInfo.Name(id)}: {words}");
             button.ToolTip = words;
         }
-        void OnReading(MonitorSnapshot s) { if (id == "temps") RecordTemps(s); Dispatcher.BeginInvoke(Draw, DispatcherPriority.Background); }
+        bool pulse = id == "readings" && Variant(id) == "netcard";
+        void OnPulse() => Dispatcher.BeginInvoke(Draw, DispatcherPriority.Background);
+        void OnReading(MonitorSnapshot s) { if (pulse) return; if (id == "temps") RecordTemps(s); Dispatcher.BeginInvoke(Draw, DispatcherPriority.Background); }
         void OnDevices() => Dispatcher.BeginInvoke(Draw, DispatcherPriority.Background);
         button.Loaded += (_, _) =>
         {
             Host.MonitorUpdated += OnReading;
+            if (pulse) { NetworkPulse.Updated += OnPulse; NetworkPulse.Watch(); }
             Host.DevicesChanged += OnDevices;
             _hardwareShown.Add(id);
             Host.PresentBarWidgets(this, _hardwareShown);
@@ -61,6 +64,7 @@ internal sealed partial class DockReplacementBar
         button.Unloaded += (_, _) =>
         {
             Host.MonitorUpdated -= OnReading;
+            if (pulse) { NetworkPulse.Updated -= OnPulse; NetworkPulse.Unwatch(); }
             Host.DevicesChanged -= OnDevices;
             _hardwareShown.Remove(id);
             Host.PresentBarWidgets(this, _hardwareShown.Count > 0 ? _hardwareShown : null);
@@ -71,6 +75,7 @@ internal sealed partial class DockReplacementBar
 
     private (FrameworkElement? Body, string? Words) HardwareFace(string id)
     {
+        if (id == "readings" && Variant(id) == "netcard") return NetworkCard();
         var s = _sample ? SampleMonitor : Host.Monitor?.Latest;
         return id switch
         {
@@ -119,8 +124,6 @@ internal sealed partial class DockReplacementBar
                 row.Children.Add(Small($"{Math.Round(cpuShare)}%", 11, Level(H.OfShare(cpuShare)), FontWeights.Medium, 30 * K));
                 foreach (var (letter, share) in parts.Where(p => p.Letter != "C")) row.Children.Add(Dial(letter, share));
                 return (row, words);
-            case "netcard":
-                return NetworkCard(s);
             case "net" when s.Network.OrDefault is { } net:
                 var down = s.DownHistory.TakeLast(H.SparkPoints).Select(v => (double?)v).ToList();
                 var up = s.UpHistory.TakeLast(H.SparkPoints).Select(v => (double?)v).ToList();
