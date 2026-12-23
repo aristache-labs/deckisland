@@ -119,6 +119,8 @@ internal sealed partial class DockReplacementBar
                 row.Children.Add(Small($"{Math.Round(cpuShare)}%", 11, Level(H.OfShare(cpuShare)), FontWeights.Medium, 30 * K));
                 foreach (var (letter, share) in parts.Where(p => p.Letter != "C")) row.Children.Add(Dial(letter, share));
                 return (row, words);
+            case "netcard":
+                return NetworkCard(s);
             case "net" when s.Network.OrDefault is { } net:
                 var down = s.DownHistory.TakeLast(H.SparkPoints).Select(v => (double?)v).ToList();
                 var up = s.UpHistory.TakeLast(H.SparkPoints).Select(v => (double?)v).ToList();

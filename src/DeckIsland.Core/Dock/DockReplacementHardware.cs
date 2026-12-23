@@ -109,6 +109,10 @@ public static class DockReplacementHardware
     public static double NetMax(IEnumerable<double?> down, IEnumerable<double?> up) =>
         down.Concat(up).OfType<double>().Where(v => !double.IsNaN(v)).DefaultIfEmpty(0).Max() is var m && m > NetFloor ? m : NetFloor;
 
+    /// <summary>The last `count` readings for a chart that scrolls: a younger history rests at zero before its first.</summary>
+    public static IReadOnlyList<double?> Filled(IReadOnlyList<double> history, int count) =>
+        [.. Enumerable.Repeat<double?>(0, Math.Max(0, count - history.Count)), .. history.TakeLast(count).Select(v => (double?)v)];
+
     /// <summary>A temperature series as the line draws it: padded at its start, so a line younger than 10 minutes grows in from the right.</summary>
     public static IReadOnlyList<(double X, double Y)> TempPoints(IReadOnlyList<double?> line)
     {

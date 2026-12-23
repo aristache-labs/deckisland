@@ -38,6 +38,7 @@ internal static class DockReplacementHardwareTests
         check("Dock hardware: line points", line.Count == 2 && line[0] == (0, 15) && line[1] == (40, 1));
         check("Dock hardware: network scale", H.NetMax([10, null], [20]) == H.NetFloor && H.NetMax([5e6], [1e6]) == 5e6);
         check("Dock hardware: temperatures grow in from the right", H.TempPoints([60]) is [{ X: 40 }]);
+        check("Dock hardware: scrolling chart readings", H.Filled([1, 2], 3).SequenceEqual(new double?[] { 0, 1, 2 }) && H.Filled([1, 2, 3], 2).SequenceEqual(new double?[] { 2, 3 }));
         check("Dock hardware: rolling series", H.Push([1, 2, 3], 4, 3).SequenceEqual(new double?[] { 2, 3, 4 }) && H.Push([], 1, 3).Count == 1);
     }
 }

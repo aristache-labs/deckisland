@@ -431,7 +431,8 @@ public partial class SettingsWindow
         {
             case "clock" when G.ShowsSeconds(G.VariantOf(d.WidgetVariants, "clock")):
                 return [(Loc.T("秒", "Seconds"), d.ClockSeconds, v => d.ClockSeconds = v, true)];
-            case "readings":
+            // Card Network shows the network alone, whatever readings are on.
+            case "readings" when G.VariantOf(d.WidgetVariants, "readings") != "netcard":
                 // The last reading on cannot be turned off.
                 int on = new[] { d.ReadCpu, d.ReadRam, d.ReadGpu, d.ReadNet }.Count(x => x);
                 return [("CPU", d.ReadCpu, v => d.ReadCpu = v, !d.ReadCpu || on > 1), ("RAM", d.ReadRam, v => d.ReadRam = v, !d.ReadRam || on > 1),
