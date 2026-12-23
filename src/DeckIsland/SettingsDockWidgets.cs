@@ -113,7 +113,7 @@ public partial class SettingsWindow
         "rings" => "usage",
         "title" or "mic" => "media",
         "readings" or "disk" or "processes" or "battery" or "temps" or "cpuram" or "bluetooth" or "keepawake" => "system",
-        "clock" or "calendar" or "weather" or "weathercond" or "todo" or "progress" or "date" or "world" => "plan",
+        "clock" or "calendar" or "weather" or "todo" or "progress" or "date" or "world" => "plan",
         _ when id.StartsWith(DockReplacementItems.WindowsPrefix, StringComparison.Ordinal) => "windows",
         _ => "tools",
     };
@@ -471,7 +471,6 @@ public partial class SettingsWindow
         "script" => Loc.T("脚本用 brim notify 发送的内容。", "What your scripts send with brim notify."),
         "downloads" => Loc.T("正在进行的下载。", "Downloads in progress."),
         "weather" => Loc.T("所在地点的当前天气。", "The weather now at your location."),
-        "weathercond" => Loc.T("天气状况、城市和温度，背景随天气变化。", "The conditions, city and temperature, on a sky that follows the weather."),
         "disk" => Loc.T("磁盘的可用空间。", "The space left on your disk."),
         "processes" => Loc.T("占用处理器最多的应用。", "The apps that use the processor most."),
         "battery" => Loc.T("这台电脑的电量。", "This PC's battery level."),

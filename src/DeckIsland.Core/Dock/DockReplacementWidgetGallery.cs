@@ -10,7 +10,7 @@ public static class DockReplacementWidgetGallery
     /// <summary>Crest's WIDGET_VARIANTS: each widget's versions, the first its default.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> Variants = new Dictionary<string, string[]>
     {
-        ["weather"] = ["temp", "icon", "condition", "hours", "range", "details", "forecast", "sun"],
+        ["weather"] = ["temp", "icon", "condition", "hours", "range", "details", "forecast", "sun", "sky"],
         ["github"] = ["today", "overview"],
         ["clock"] = ["digital", "analog", "zones", "flip", "segment", "weather"],
         ["readings"] = ["dials", "bars", "line", "net"],
@@ -110,7 +110,7 @@ public static class DockReplacementWidgetGallery
         "flip" => t("翻页", "Flip"), "segment" => t("数码管", "Segment display"), "weather" => t("时间和天气", "Time and weather"), "fulldate" => t("星期和日期", "Weekday and date"),
         "sheet" => t("日历页", "Calendar sheet"), "week" => t("周", "Week"), "world" => t("其他城市", "Another city"), "cities" => t("世界时钟", "World clocks"),
         "day" or "today" => t("今天", "Today"), "overview" => t("概览", "Overview"), "month" => t("本月", "Month"), "year" => t("今年", "Year"),
-        "range" => t("最高和最低", "High and low"), "details" => t("详情", "Details"), "forecast" => t("未来几天", "Next days"), "sun" => t("日出和日落", "Sunrise and sunset"),
+        "range" => t("最高和最低", "High and low"), "details" => t("详情", "Details"), "forecast" => t("未来几天", "Next days"), "sun" => t("日出和日落", "Sunrise and sunset"), "sky" => t("天气状况卡片", "Weather Conditions card"),
         "history" => t("最近 10 分钟", "Last 10 minutes"), "fans" => t("风扇", "Fans"), "lowest" => t("电量最低", "Lowest battery"), "devices" => t("所有设备", "All devices"),
         "left" => t("带剩余时间", "With time left"), "badge" => t("图标和计数", "Icon with count"), "each" => t("每个应用", "Each app on its own"), "total" => t("总时间", "Total time"),
         "apps" => t("常用应用", "Top apps"), "hourly" => t("按小时", "By hour"), "fullday" => t("全天", "Whole day"), "card" => t("卡片", "Card"), "thumb" => t("预览", "Preview"),

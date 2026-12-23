@@ -65,6 +65,8 @@ internal sealed partial class DockReplacementBar
         var row = Row(6 * K);
         switch (v)
         {
+            case "sky":
+                return WeatherConditionsCard();
             case "icon":
                 return (icon, words);
             case "condition":

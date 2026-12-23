@@ -5,8 +5,8 @@ using DeckIsland.Core;
 
 namespace DeckIsland;
 
-// The Weather Conditions widget: a card with the conditions in words, the city, the temperature and the condition's picture, on a sky
-// that follows the weather (the colours of the weather page's own sky). Its click opens the same weather panel as the Weather widget.
+// The Weather widget's Weather Conditions style: a card with the conditions in words, the city, the temperature and the condition's picture, on a sky
+// that follows the weather (the colours of the weather page's own sky).
 internal sealed partial class DockReplacementBar
 {
     private const double ConditionsCardWidth = 184;
@@ -55,12 +55,5 @@ internal sealed partial class DockReplacementBar
             card.BorderBrush = Frozen(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
         }
         return (card, Loc.T($"{condition}，{place}，{temperature}", $"{condition}, {place}, {temperature}"));
-    }
-
-    // The weather panel from this widget's own button (ToggleWeather opens it from the Weather widget's).
-    public void ToggleWeatherFrom(FrameworkElement from)
-    {
-        _weatherWarning = null;
-        Panel.Toggle("weather", from, DockReplacementWeather.Size, WeatherView, focus: from.IsKeyboardFocused);
     }
 }
