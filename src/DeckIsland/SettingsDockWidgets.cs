@@ -18,6 +18,11 @@ public partial class SettingsWindow
 
     private void DockWidgetsPageRows(DockReplacementSettings d)
     {
+        DockGeneralSection(Loc.T("移动小组件", "Moving widgets"), Loc.T("在栏上拖动小组件以重新排列。", "Drag widgets along the bar to rearrange them."),
+        [
+            DockSwitch(Loc.T("随时拖动", "Drag and drop at any time"), d.DragWithoutSettings, v => d.DragWithoutSettings = v,
+                Loc.T("关闭后，只有在设置打开时才能拖动。", "Off, widgets move only while Settings is open.")),
+        ]);
         string searchName = Loc.T("搜索小组件", "Search widgets");
         var search = new TextBox
         {

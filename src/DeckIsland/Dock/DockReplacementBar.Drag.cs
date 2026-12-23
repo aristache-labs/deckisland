@@ -67,12 +67,18 @@ internal sealed partial class DockReplacementBar
         };
         element.PreviewMouseMove += (_, e) =>
         {
-            if (_pressed != id || !element.IsMouseCaptured) return;
+            if (_pressed != id || !element.IsMouseCaptured || _cancelled) return;
             var at = e.GetPosition(_desktop);
             if (!_dragging)
             {
                 if (Math.Abs(at.X - _pressedAt.X) < SystemParameters.MinimumHorizontalDragDistance &&
                     Math.Abs(at.Y - _pressedAt.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+                // Locked: the move is neither a drag nor a click.
+                if (!_settings.DragWithoutSettings && !Application.Current.Windows.OfType<SettingsWindow>().Any(w => w.IsVisible && w.WindowState != WindowState.Minimized))
+                {
+                    _cancelled = true;
+                    return;
+                }
                 BeginDrag(id, element);
             }
             Track(id, at);

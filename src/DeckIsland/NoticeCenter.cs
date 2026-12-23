@@ -103,14 +103,6 @@ internal sealed partial class NoticeCenter : IDisposable
         // step 13: icons inside WSL are read only while that distribution's agent runs; until the WSL bridge, never.
         Icons = new NoticeIcons(_dispatcher, _windows.LogoAsync, _ => false);
         Hub = new NoticeHub(key => _app.Settings.NoticeRule(key), key => _app.Settings.NoticeReceives(key));
-        // Banners an earlier version turned off and could not give back before it stopped (NoticeBanners); the ledger lives next to
-        // settings.json and is gone once everything in it is restored.
-        string dataFolder = app.Store.DirectoryPath;
-        _ = Task.Run(() =>
-        {
-            try { NoticeBannerRegistry.RestoreAll(dataFolder); }
-            catch (Exception ex) { Log(ex); }
-        });
         _quiet = new NoticeQuiet(_dispatcher);
         _quiet.Changed += UpdateQuiet;
         _attentionTimer = new PromptTimer(_dispatcher, () => { _attentionTimer!.Stop(); _attentionAt = null; Apply(Attention.Tick(DateTimeOffset.UtcNow)); });
@@ -140,12 +132,31 @@ internal sealed partial class NoticeCenter : IDisposable
         {
             if (!_enabled || _disposed) return;
             Receive(NoticeTimeSources.Classify(input, TimeZoneInfo.Local));
+            // An application that notifies for the first time gets its settings key now.
+            if (Settings.NoticeHideBanners) _ = ApplyBanners();
         });
         _windows.Missed += input => _dispatcher.BeginInvoke(() => OnMissed(input));
         _windows.Removed += key => _dispatcher.BeginInvoke(() => { if (!_disposed) Hub.SourceRemoved(key); });
-        _windows.StateChanged += () => _dispatcher.BeginInvoke(() => Changed?.Invoke());
+        _windows.StateChanged += () => _dispatcher.BeginInvoke(() => { _ = ApplyBanners(); Changed?.Invoke(); });
         // Raised after the notices of a reading were handed over, so they are queued on the dispatcher before this.
         _windows.Synced += covers => _dispatcher.BeginInvoke(() => FinishResume(covers));
+    }
+
+    private bool _hideBanners, _bannerSwitch;
+    // Windows' banners follow the settings' switch, and are hidden only while DeckIsland reads the notifications: otherwise
+    // they would be seen nowhere. A showcase leaves the registry alone.
+    internal Task ApplyBanners()
+    {
+        if (_disposed || Showcase.On) return Task.CompletedTask;
+        _bannerSwitch = Settings.NoticeHideBanners;
+        _hideBanners = _bannerSwitch && WindowsState is NoticeSourceState.EventLog or NoticeSourceState.Polling;
+        return Task.Run(SyncBanners);
+    }
+
+    private void SyncBanners()
+    {
+        try { NoticeBannerRegistry.Sync(_app.Store.DirectoryPath, () => (_hideBanners, _bannerSwitch)); }
+        catch (Exception ex) { Log(ex); }
     }
 
     // Starts and stops sources to match the settings. Called at start-up and after every settings change.
@@ -163,6 +174,7 @@ internal sealed partial class NoticeCenter : IDisposable
         if (!_enabled)
         {
             _windows.Stop();
+            _ = ApplyBanners();
             EndWaits();
             _maintenance.Stop(); _quietCheck.Stop();
             ScheduleDue();
@@ -181,6 +193,7 @@ internal sealed partial class NoticeCenter : IDisposable
         // A showcase reads no Windows notifications: it lists its invented ones (Core.Showcase).
         if (Showcase.On) foreach (var input in Showcase.Notices(DateTimeOffset.Now)) Receive(input);
         else _windows.Start();
+        _ = ApplyBanners();
         // step 13: the WSL bridge starts here for settings.NoticeWslDistros. The chat readers (WeChat, DingTalk, Feishu, the
         // taskbar flash source) are not ported.
         _maintenance.Start();
@@ -1336,6 +1349,9 @@ internal sealed partial class NoticeCenter : IDisposable
         _pipe?.Dispose(); _pipe = null;
         _windows.Dispose();
         _disposed = true;
+        // Quitting gives the banners back.
+        _hideBanners = false;
+        if (!Showcase.On) SyncBanners();
         // DeckIsland exits: the senders that wait hear nothing more (their connections end with the pipe), and no timer of
         // theirs fires afterwards.
         foreach (var waiter in _waits.Values) { waiter.Timer.Stop(); waiter.Result.TrySetCanceled(); }

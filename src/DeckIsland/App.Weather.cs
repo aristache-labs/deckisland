@@ -20,6 +20,9 @@ public partial class App
     private bool _weatherDenied;
     private (double Latitude, double Longitude, string Label)? _weatherLocality;
     internal WeatherReading? CurrentWeather { get; private set; }
+    // The dock's weather panel shows the warnings the page does, on the place's clock.
+    internal WarningItem[] CurrentWarnings { get; private set; } = [];
+    internal TimeSpan WeatherWarningOffset { get; private set; }
     internal bool WeatherLoading { get; private set; }
     internal bool WeatherStale { get; private set; }
     internal bool WeatherNeedsLocation { get; private set; }
@@ -38,6 +41,7 @@ public partial class App
             if (Settings.WeatherEnabled && _weatherKey == key) return;
             _weatherKey = null;
             CurrentWeather = null;
+            CurrentWarnings = [];
             WeatherStale = WeatherNeedsLocation = false;
             return;
         }
@@ -52,6 +56,7 @@ public partial class App
         {
             _weatherKey = key;
             CurrentWeather = null;
+            CurrentWarnings = [];
             WeatherStale = false;
         }
         else if (!resumed) return;
@@ -133,6 +138,28 @@ public partial class App
         WeatherNeedsLocation = point is null;
         WeatherLoading = false;
         NotifyWeather();
+        if (point is not null) await RefreshWeatherWarnings(point, token);
+    }
+
+    private async Task RefreshWeatherWarnings(WeatherPoint point, CancellationToken token)
+    {
+        var city = new City(City.Compose(point.Name.Split(", ")), point.Latitude, point.Longitude);
+        try
+        {
+            WarningItem[] warnings = [];
+            if (WeatherSources.Owner(WeatherDomain.Warning, city, Settings.Weather, WeatherSettings.AutoSource) is not null)
+            {
+                var (part, _) = await WeatherAggregator.FetchPartAsync(city, Settings.Weather, WeatherSettings.AutoSource, [WeatherDomain.Warning], token);
+                // A failed fetch keeps the warnings already shown.
+                if (part?.Warnings is not { } read) return;
+                warnings = [.. read];
+            }
+            if (token.IsCancellationRequested) return;
+            CurrentWarnings = warnings;
+            WeatherWarningOffset = TimeSpan.FromHours(Geo.UtcOffsetHours(city));
+            NotifyWeather();
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[Weather warnings] " + ex.Message); }
     }
 
     private void InitializeWeatherAlerts()

@@ -68,7 +68,16 @@ public sealed partial class SettingsWindow
         var status = StatusBox(BoxTone.Good, Loc.T("正在接收 Windows 应用通知", "Receiving Windows notifications"), Loc.T("DeckIsland 正在读取 Windows 应用发送的通知。", "DeckIsland is reading the notifications Windows apps send."));
         void Follow() => status.Visibility = _app.NotificationAccess == NotificationAccess.Ready ? Visibility.Visible : Visibility.Collapsed;
         Follow(); _noticeStatusLines.Add(Follow);
+        string hide = Loc.T("隐藏所有 Windows 横幅", "Hide all Windows banners");
         Group(AccessRow(center), status,
+            Row(hide, NoticeToggle(hide, S.NoticeHideBanners, async value =>
+                {
+                    Change(s => s.NoticeHideBanners = value);
+                    await center.ApplyBanners();
+                    ShowPage(_page);
+                }),
+                TextLine(Loc.T("关闭所有应用的系统横幅，通知仍会显示在岛上。退出 DeckIsland 或关闭此开关后恢复原来的设置。新应用的第一条通知仍会弹出横幅。",
+                    "Turns the system banner off for every app; notices still reach the island. Your earlier settings come back when this is off or DeckIsland quits. A new app's first notification can still show a banner."), 11, TextSecondary)),
             Row(Loc.T("系统横幅", "System banners"),
                 Outline(ActionButton(Loc.T("打开 Windows 设置", "Open Windows settings"), () => UI.OpenUrl("ms-settings:notifications"))),
                 TextLine(Loc.T("Windows 仍会为每个应用显示自己的横幅。在下面添加应用后，可以单独关闭它的系统横幅，也可以在 Windows 的通知设置中关闭“显示通知横幅”。",

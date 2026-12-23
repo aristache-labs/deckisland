@@ -92,6 +92,37 @@ internal sealed class NoticeBannerRegistry : IBannerRegistry
 
     public static string LedgerPath(string dataFolder) => System.IO.Path.Combine(dataFolder, BannerLedger.FileName);
 
+    private static readonly object Gate = new();
+    // Turns the banner off for every application but DeckIsland (hide), or gives back what was turned off. switchOn is the user's
+    // switch: while it is on, an application whose banner the user turned on again is left alone. state is read inside the lock,
+    // so runs that queue up all end at the latest choice.
+    public static void Sync(string dataFolder, Func<(bool Hide, bool SwitchOn)> state)
+    {
+        lock (Gate)
+        {
+            var (hide, switchOn) = state();
+            string path = LedgerPath(dataFolder);
+            if (BannerLedger.Load(path) is not { } ledger) return;
+            var wanted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (hide)
+            {
+                wanted = NoticeBanners.Apps(ReadKey);
+                wanted.Remove(WindowsNoticeSource.OwnAppId);
+            }
+            NoticeBanners.Reconcile(wanted, switchOn, ledger, new NoticeBannerRegistry(), () => ledger.Save(path));
+        }
+    }
+
+    private static (int, string[]) ReadKey(string path)
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(path.Length == 0 ? NoticeBanners.SettingsKey : NoticeBanners.SettingsKey + "\\" + path);
+            return key is null ? (0, []) : (key.ValueCount, key.GetSubKeyNames());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return (0, []); }
+    }
+
     // Gives every banner DeckIsland turned off back to Windows (the uninstaller runs DeckIsland.exe --restore-banners). Returns
     // whether everything recorded was restored; when not, the ledger stays for another try, and the uninstaller keeps it.
     public static bool RestoreAll(string dataFolder)

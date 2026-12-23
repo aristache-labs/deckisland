@@ -126,12 +126,9 @@ public sealed partial class SettingsWindow
             Loc.T("从栏上最小化和还原的窗口会缩进图标并从中展开。", "Windows you minimize and restore from the bar shrink into their icon and grow out of it.")));
         rows.Add(DockSwitch(Loc.T("切换面板动画", "Animate switching panels"), d.PanelGlide, v => d.PanelGlide = v,
             Loc.T("打开另一个面板时，已打开的面板淡出，新面板弹出。关闭后立即切换。", "When you open another panel, the open one fades out and the new one springs in. Off, it switches at once.")));
-        var keys = (Grid)DockSwitch(Loc.T("在栏上使用 Windows 快捷键", "Windows keys on the bar"), d.WindowsKeys, v => d.WindowsKeys = v,
+        rows.Add(DockSwitch(Loc.T("在栏上使用 Windows 快捷键", "Windows keys on the bar"), d.WindowsKeys, v => d.WindowsKeys = v,
             Loc.T("Win+1 到 Win+9 和 Win+0 打开栏上的应用，Win+T 移动到应用，Win+B 移动到通知区域。",
-                "Win+1 to Win+9 and Win+0 open the bar's apps, Win+T moves to its apps and Win+B to the notification area."));
-        keys.Children.OfType<StackPanel>().First().Children.Add(DockWarningLine(Loc.T("开启或关闭会重启 Windows 资源管理器，可能会关闭已打开的文件资源管理器窗口。",
-            "Turning this on or off restarts Windows Explorer, which may close open File Explorer windows.")));
-        rows.Add(keys);
+                "Win+1 to Win+9 and Win+0 open the bar's apps, Win+T moves to its apps and Win+B to the notification area.")));
         if (d.WindowsKeys && _app.DockKeysFailed)
             rows.Add(DockCaution(Loc.T("DeckIsland 无法接管这些按键，它们仍归 Windows。", "DeckIsland could not take these keys; they stay with Windows.")));
         var displays = new List<FrameworkElement>();

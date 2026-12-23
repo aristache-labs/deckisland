@@ -13,7 +13,7 @@ namespace DeckIsland;
 // hours' precipitation, the first-use hint), four readings and the update time.
 internal sealed partial class WeatherView
 {
-    private const string PinIcon = "M3 11l19-9-9 19-2-8-8-2z", DownIcon = "m5 9 7 7 7-7", RefreshIcon = "M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5",
+    internal const string PinIcon = "M3 11l19-9-9 19-2-8-8-2z", DownIcon = "m5 9 7 7 7-7", RefreshIcon = "M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5",
         WarningIcon = "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01", BackIcon = "m15 5-7 7 7 7", NextIcon = "m9 5 7 7-7 7";
 
     private Button? _place;

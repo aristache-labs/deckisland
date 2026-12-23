@@ -49,7 +49,7 @@ internal static class NoticeBannerTests
         Reconcile(check);
         Released(check);
         Pending(check);
-        OtherKinds(check);
+        EveryApp(check); OtherKinds(check);
         Ledger(root, check);
         SettingsRoundTrip(root, check);
     }
@@ -253,6 +253,17 @@ internal static class NoticeBannerTests
         check("Banners: with the switch on but not applying, a banner turned on again is still remembered", pausedLedger.IsReleased("App"));
         NoticeBanners.Reconcile(new HashSet<string>(), true, pausedLedger, paused, () => true);
         check("Banners: and the list is kept until the switch goes off", pausedLedger.IsReleased("App"));
+    }
+
+    private static void EveryApp(Action<string, bool> check)
+    {
+        var tree = new Dictionary<string, (int, string[])>
+        {
+            [""] = (3, ["App", "{Folder}", "NotifyIconGeneratedAumid_1"]), ["App"] = (1, []), ["{Folder}"] = (0, ["tool.exe"]),
+            [@"{Folder}\tool.exe"] = (0, []), ["NotifyIconGeneratedAumid_1"] = (1, [])
+        };
+        check("Banners: every app's key is listed, without the folders above a program or tray balloons",
+            NoticeBanners.Apps(path => tree[path]).SetEquals(["App", @"{Folder}\tool.exe"]));
     }
 
     // A ShowBanner of another kind than a DWORD is recorded and put back as it was.

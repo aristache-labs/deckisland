@@ -29,7 +29,7 @@ public static class DockAutoHide
     /// <summary>The strip along the screen's edge that brings a slid-away bar back, in pixels.</summary>
     public const int Strip = 2;
     /// <summary>The wait before a bar slides away: a pointer that just left, or a window passing over it, does not send it down.</summary>
-    public static readonly TimeSpan SlideDelay = TimeSpan.FromMilliseconds(300);
+    public static readonly TimeSpan SlideDelay = TimeSpan.FromMilliseconds(100);
     /// <summary>How long a click on Start or the clock holds the bar up while Windows' surface comes to the front.</summary>
     public static readonly TimeSpan BriefHold = TimeSpan.FromMilliseconds(800);
     /// <summary>How long Windows' search panel must cover the bar before it steps aside.</summary>

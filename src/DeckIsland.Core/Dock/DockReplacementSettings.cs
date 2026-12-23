@@ -30,6 +30,8 @@ public sealed class DockReplacementSettings
     public int Height { get; set; } = 44;
     public int IconSize { get; set; } = 24;
     public int WidgetScale { get; set; } = 100;
+    /// <summary>Items drag along the bar at any time; off, only while the Settings window is open.</summary>
+    public bool DragWithoutSettings { get; set; } = true;
     public DockZones Zones { get; set; } = new([], ["start", "apps"], ["weather", "tray", "status", "clock", "deckisland"]);
     // Temporary, until the legacy Dock is removed (Step 35): with the Dock on, true runs this Dock instead of the legacy one.
     public bool Live { get; set; }

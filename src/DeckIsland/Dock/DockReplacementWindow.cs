@@ -24,7 +24,7 @@ internal sealed partial class DockReplacementWindow : Window
     private const uint SwpNoMove = 0x2, SwpNoSize = 0x1, SwpNoActivate = 0x10, SwpShowWindow = 0x40;
     // Room above the bar for what is drawn past it while an item is dragged (the trash); see-through, so clicks pass to the windows under it.
     private const int DragRoom = 72;
-    private static readonly IntPtr HwndTopmost = new(-1), HwndBottom = new(1);
+    private static readonly IntPtr HwndTopmost = new(-1), HwndNoTopmost = new(-2);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct AppBarData
@@ -91,7 +91,7 @@ internal sealed partial class DockReplacementWindow : Window
     }
     private IntPtr _handle;
     private uint _callbackMessage, _taskbarCreated;
-    private bool _registered, _reserved, _fullscreen;
+    private bool _registered, _reserved, _fullscreen, _shellFullscreen;
     private DockFit? _fit;
 
     public IntPtr Monitor { get; }
@@ -176,6 +176,7 @@ internal sealed partial class DockReplacementWindow : Window
     {
         DockSearchPanel.Stop(SearchPanelChanged);
         _hideWatch.Stop();
+        StopSlide();
         _glassTimer.Stop();
         StopApps();
         _preview?.Close();
@@ -275,8 +276,11 @@ internal sealed partial class DockReplacementWindow : Window
                 case AbnPosChanged: Place(); break;
                 // A full-screen app covers the screen: the bar drops behind it and comes back after.
                 case AbnFullscreenApp:
-                    _fullscreen = lParam != IntPtr.Zero; Topmost = !_fullscreen;
-                    SetWindowPos(_handle, _fullscreen ? HwndBottom : HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
+                    _shellFullscreen = lParam != IntPtr.Zero;
+                    // Posted: moving the window here, inside Explorer's notice, brings further notices in the middle of it.
+                    Dispatcher.BeginInvoke(ApplyFullscreen);
+                    // Watched while Windows says full-screen, with Auto-hide off too.
+                    if (_shellFullscreen && _hideWired) _hideWatch.Start();
                     break;
             }
             handled = true;

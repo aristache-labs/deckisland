@@ -975,6 +975,8 @@ public sealed class DeckSettings
     [JsonIgnore] public bool CodesHidden => NoticeCodeCopy && NoticeCodes;
     // Holds notices back during a Windows focus session or presentation mode.
     public bool NoticeRespectFocus { get; set; } = true;
+    // Turns Windows' banner off for every application while DeckIsland receives notices (NoticeBanners.Reconcile).
+    public bool NoticeHideBanners { get; set; }
     // Notices are held back until this time (DeckIsland's own pause); null when not paused.
     public DateTimeOffset? NoticesPausedUntil { get; set; }
     // The recent notices are saved for NoticeHistoryHours; with NoticeHistory off they are kept in memory only, until DeckIsland exits.

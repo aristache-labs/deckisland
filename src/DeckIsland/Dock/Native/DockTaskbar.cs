@@ -46,6 +46,7 @@ internal static class DockTaskbar
     private static readonly object Gate = new();
     private static bool _completeActive, _watchdogStarted;
     private static IntPtr _showHook;
+    private static System.Windows.Threading.DispatcherTimer? _check;
     private static WinEventProc? _showCallback;
 
     // True when complete hiding was asked for but Windows would not keep the taskbar hidden; auto-hide is used instead.
@@ -79,14 +80,19 @@ internal static class DockTaskbar
         HideTaskbars();
         lock (Gate) _completeActive = true;
         HookShows();
-        var check = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-        // Judged three times, 2 s apart: an Explorer just restarted shows its taskbars again while it starts.
+        _check?.Stop();
+        var check = _check = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        // Kept up while complete hiding is on: a taskbar on another screen can come back without the hook hearing of it.
+        // Judged only until it first holds, over 6 s: an Explorer just restarted shows its taskbars again while it starts.
         int tries = 0;
+        bool held = false;
         check.Tick += (_, _) =>
         {
             bool active; lock (Gate) active = _completeActive;
-            if (!active || HideTaskbars()) { check.Stop(); return; }
-            if (++tries < 3) return;
+            if (!active) { check.Stop(); return; }
+            // Judged from 2 s on, so a taskbar shown again just after the switch does not count as holding.
+            if (HideTaskbars()) { held |= ++tries >= 4; return; }
+            if (held || ++tries < 12) return;
             check.Stop();
             lock (Gate) _completeActive = false;
             ShowTaskbars(); CompleteFailed = true;

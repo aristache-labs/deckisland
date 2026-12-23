@@ -34,7 +34,7 @@ internal sealed class DockBarPanel
 
     // StaysOpen lets go of the mouse when something inside the panel captures it (the player's bars, its menu), and a click elsewhere then
     // no longer closes it: while it is open a press outside it is watched for here. A press on one of this app's other windows (a menu
-    // of the panel) does not count; a press on the bar does, and its item's own click then opens or closes as usual.
+    // of the panel, not Settings) does not count; a press on the bar does, and its item's own click then opens or closes as usual.
     private readonly DispatcherTimer _outside = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(40) };
     private bool _wasDown;
     // A press that opened (or switched to) the panel can be noticed by the watcher only after its click: it must not close what it opened.
@@ -61,7 +61,8 @@ internal sealed class DockBarPanel
         var under = GetAncestor(WindowFromPoint(at), 2);
         GetWindowThreadProcessId(under, out uint process);
         var bar = Window.GetWindow(_bar) is { } window ? new System.Windows.Interop.WindowInteropHelper(window).Handle : 0;
-        if (process == Environment.ProcessId && under != bar) return;
+        // Settings is a window of this app too, but a press on it is a press elsewhere.
+        if (process == Environment.ProcessId && under != bar && System.Windows.Interop.HwndSource.FromHwnd(under)?.RootVisual is not SettingsWindow) return;
         // A press on the bar may be on another item with a panel: its click switches panels, so the close waits for it.
         if (under == bar) { _deferredClose.Stop(); _deferredClose.Start(); return; }
         Close();
