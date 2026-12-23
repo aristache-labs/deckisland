@@ -19,12 +19,18 @@ internal sealed partial class DockReplacementBar
         "workbuddy" => ProviderId.WorkBuddy, _ => null,
     };
 
+    // The open windows of the AI tools' apps. The dock reads an app id only for packaged apps; a desktop install such as
+    // Cursor names itself on its window.
+    private static IEnumerable<(DockWindowInfo Window, ProviderId? Provider, string? AppId)> AgentWindows() => DockAppWindows.Collect()
+        .Select(w => (Window: w, AppId: w.AppId ?? AppIdentity.WindowId((nint)w.Handle)))
+        .Select(w => (w.Window, ProviderOf(AgentApps.Harness(w.AppId)), w.AppId))
+        .Where(w => w.Item2 is not null);
+
     private (FrameworkElement?, string?, string) AgentQuotaFace()
     {
         if (Application.Current is not App { Deck: { } deck } app) return (null, null, "");
         var apps = app.DataSettings().EnabledApps;
-        var windows = DockAppWindows.Collect().Select(w => (Window: w, Provider: ProviderOf(AgentApps.Harness(w.AppId))))
-            .Where(w => w.Provider is not null).ToList();
+        var windows = AgentWindows().ToList();
         var front = DockAppWindows.Foreground;
         var focusedWindow = windows.FirstOrDefault(w => w.Window.Handle == front);
         if (focusedWindow.Provider is not { } focusedProvider)
@@ -51,8 +57,8 @@ internal sealed partial class DockReplacementBar
             .OfType<UsageMetric>().ToList();
         if (rows.Count == 0) return MissingQuota(entry.QuotaSource);
 
-        var appId = windows.FirstOrDefault(w => w.Provider == entry.QuotaSource && w.Window.Handle == front).Window?.AppId
-            ?? windows.FirstOrDefault(w => w.Provider == entry.QuotaSource).Window?.AppId;
+        var appId = windows.FirstOrDefault(w => w.Provider == entry.QuotaSource && w.Window.Handle == front).AppId
+            ?? windows.FirstOrDefault(w => w.Provider == entry.QuotaSource).AppId;
         var row = Row(8 * K);
         row.Children.Add(QuotaIcon(entry.QuotaSource, appId));
         var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -104,7 +110,7 @@ internal sealed partial class DockReplacementBar
         if (_settings.UsageWidgetClick == DockQuotaClick.Usage) { ToggleUsage(from); return; }
         if (_settings.UsageWidgetClick != DockQuotaClick.App || _shownQuotaProvider is not { } provider) return;
 
-        var window = DockAppWindows.Collect().FirstOrDefault(w => ProviderOf(AgentApps.Harness(w.AppId)) == provider);
+        var window = AgentWindows().FirstOrDefault(w => w.Provider == provider).Window;
         if (window is not null) DockAppWindows.Focus((nint)window.Handle);
         else if (AgentApps.Ids(provider.ToString().ToLowerInvariant()).FirstOrDefault() is { } appId)
             DockAppWindows.Launch(@"shell:AppsFolder" + appId);
