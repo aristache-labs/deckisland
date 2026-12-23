@@ -1,0 +1,17 @@
+# Keep the graph under the Free plan's 25,000-node limit.
+tests/
+docs/
+releases/
+scripts/
+note-screen/
+tools/
+installer/
+build/
+.changeset/
+.github/
+.codex/
+.claude/
+.artifacts/
+graphify-out/
+# Port of an upstream project (~40k lines); drop first if still too large
+src/AgentSpeed.Port/
