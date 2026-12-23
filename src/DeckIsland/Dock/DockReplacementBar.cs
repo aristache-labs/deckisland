@@ -215,7 +215,8 @@ internal sealed partial class DockReplacementBar : Border
 
     private FrameworkElement Slot(string name, FrameworkElement content, int? width = null, bool open = false, bool active = false, DockProgress? progress = null)
     {
-        var slot = new Grid { Width = width ?? _icon + 16, Height = Height };
+        // 0: as wide as the content.
+        var slot = new Grid { Width = width == 0 ? double.NaN : width ?? _icon + 16, Height = Height };
         content.VerticalAlignment = VerticalAlignment.Center;
         content.HorizontalAlignment = HorizontalAlignment.Center;
         slot.Children.Add(content);

@@ -21,7 +21,7 @@ internal sealed record DockBarApp(DockApp App, ImageSource? Icon, bool Flashing,
 // says, the right one opens the app's menu, and dragging one along the apps moves it there among the pinned apps.
 internal sealed partial class DockReplacementBar
 {
-    private static readonly Brush Attention = new SolidColorBrush(Color.FromArgb(0x80, 0xFF, 0x9F, 0x0A));
+    private static readonly Brush Attention = new SolidColorBrush(Color.FromArgb(0xD9, 0xFF, 0x9F, 0x0A));
     private readonly IReadOnlyList<DockBarApp>? _realApps;
     private readonly IReadOnlyList<DockBarApp>? _perWindow;
     private StackPanel? _appsRow;
@@ -43,7 +43,9 @@ internal sealed partial class DockReplacementBar
         if (shown.Flashing)
         {
             var glow = new Border { Background = Attention, CornerRadius = new CornerRadius(size / 4), Margin = new Thickness(-size / 6) };
-            glow.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.35, TimeSpan.FromMilliseconds(700)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(3) });
+            // Seven blinks, as Windows' taskbar, then it stays lit until the app comes to the front.
+            if (!ReducedMotion)
+                glow.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.1, TimeSpan.FromMilliseconds(500)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(7) });
             face.Children.Add(glow);
         }
         face.Children.Add(shown.FolderApps is { } inside ? FolderFace(inside, size)
@@ -61,16 +63,17 @@ internal sealed partial class DockReplacementBar
         int? slotWidth = width;
         if (label is { } w && shown.Title is { } title)
         {
-            // A window's own button: its icon and title, as wide as the fit gives.
+            // A window's own button: its icon and title on one line, as wide as they need, up to what the fit gives.
             var text = Text(title, 12);
+            text.TextWrapping = TextWrapping.NoWrap;
             text.TextTrimming = TextTrimming.CharacterEllipsis;
             text.TextAlignment = TextAlignment.Left;
             text.Margin = new Thickness(8, 0, 0, 0);
-            var row = new DockPanel { Width = w - 16, LastChildFill = true };
+            var row = new DockPanel { MaxWidth = w - 16, Margin = new Thickness(8, 0, 8, 0), LastChildFill = true };
             row.Children.Add(face);
             row.Children.Add(text);
             content = row;
-            slotWidth = (int)w;
+            slotWidth = 0;
         }
         string name = shown.Title ?? app.Name;
         if (_settings.WindowCount && app.Windows.Count > 1) name = Loc.T($"{name}，{app.Windows.Count} 个窗口", $"{name}, {app.Windows.Count} windows");

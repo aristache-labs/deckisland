@@ -427,6 +427,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         if (page == ConverterSettingsPage) PageHeader(head, Loc.T("单位换算，以及按央行参考汇率的货币换算。", "Unit conversion, and currencies at the central banks' reference rates."));
         if (page == TerminalSettingsPage) PageHeader(head, Loc.T("在灵动岛里运行的命令行及其外观。", "The shell that runs inside the notch, and how it looks."));
         if (page == DockSettingsPage) PageHeader(head, Loc.T("Dock 的开关、布局和任务栏。它的设置单独保存。", "The dock's switch, layout and taskbar. Its settings are kept apart from the island's."));
+        if (page == DockSettingsPage) HeaderAction(head, DockRestoreButton());
         if (page == DockItemsPage) PageHeader(head, Loc.T("栏上的项目及其顺序。", "The items on the bar and their order."));
         if (page == DockWidgetsPage) PageHeader(head, Loc.T("选择栏上的小组件以及每个小组件的样子。", "Choose what sits on the bar and how each widget looks."));
         if (page == DockWidgetsPage) HeaderAction(head, DockBarSummary(_app.DockReplacement.Settings));

@@ -109,7 +109,7 @@ internal sealed partial class DockReplacementWindow
         {
             var apps = inside.Select(a => new DockBarApp(a, IconOf(a), Flashing(a))).ToList();
             var folder = place.App with { Name = place.App.Name.Length > 0 ? place.App.Name : FolderLabel(1) };
-            return new DockBarApp(folder, null, false, FolderApps: apps);
+            return new DockBarApp(folder, null, apps.Any(a => a.Flashing), FolderApps: apps);
         }
         var (overlay, progress) = DockReplacementDecor.ForButton(place.App.Windows.Select(w => w.Handle), _decor.Decor, DockAppWindows.Foreground);
         var picture = overlay is null ? default : _decor.Overlays.GetValueOrDefault(overlay.Window);
@@ -157,6 +157,30 @@ internal sealed partial class DockReplacementWindow
         bar.AppMoved += MoveApp;
         bar.AppFolded += FoldApp;
         bar.KeysDone += GiveKeyboardBack;
+        bar.MouseWheel += (_, e) => Wheel(bar, e);
+    }
+
+    private int _wheelRest;
+
+    // "Mouse wheel changes the volume": over an app's button that app's own level, elsewhere on the bar Windows' volume, which
+    // also takes it for an app that plays nothing. A panel over the bar keeps its wheel.
+    private void Wheel(DockReplacementBar bar, MouseWheelEventArgs e)
+    {
+        if (!Settings.WheelVolume) return;
+        DockApp? app = null;
+        for (var at = e.OriginalSource as DependencyObject; at is Visual && app is null; at = VisualTreeHelper.GetParent(at))
+            app = (at as Button)?.Tag as DockApp;
+        if (app is null && (e.OriginalSource is not Visual source || PresentationSource.FromVisual(source) != PresentationSource.FromVisual(bar))) return;
+        e.Handled = true;
+        // A touchpad sends parts of a notch; they add up to a whole one.
+        if (Math.Sign(e.Delta) != Math.Sign(_wheelRest)) _wheelRest = 0;
+        _wheelRest += e.Delta;
+        int notches = _wheelRest / Mouse.MouseWheelDeltaForOneLine;
+        if (notches == 0) return;
+        _wheelRest -= notches * Mouse.MouseWheelDeltaForOneLine;
+        // 2% a notch, as a press of the volume key.
+        if (app is null || !AudioMixer.StepAppLevel(app.Windows.Select(w => (nint)w.Handle), notches * 0.02f))
+            VolumeKeys.Press(notches > 0, Math.Abs(notches));
     }
 
     // A click on an app: with Window animation on, a minimize or a restore from the bar plays the genie into or out of its button.

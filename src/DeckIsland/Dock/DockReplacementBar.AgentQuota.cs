@@ -19,12 +19,18 @@ internal sealed partial class DockReplacementBar
         "workbuddy" => ProviderId.WorkBuddy, _ => null,
     };
 
+    // The open windows of the AI tools' apps. The dock reads an app id only for packaged apps; a desktop install such as
+    // Cursor names itself on its window.
+    private static IEnumerable<(DockWindowInfo Window, ProviderId? Provider, string? AppId)> AgentWindows() => DockAppWindows.Collect()
+        .Select(w => (Window: w, AppId: w.AppId ?? AppIdentity.WindowId((nint)w.Handle)))
+        .Select(w => (w.Window, ProviderOf(AgentApps.Harness(w.AppId)), w.AppId))
+        .Where(w => w.Item2 is not null);
+
     private (FrameworkElement?, string?, string) AgentQuotaFace()
     {
         if (Application.Current is not App { Deck: { } deck } app) return (null, null, "");
         var apps = app.DataSettings().EnabledApps;
-        var windows = DockAppWindows.Collect().Select(w => (Window: w, Provider: ProviderOf(AgentApps.Harness(w.AppId))))
-            .Where(w => w.Provider is not null).ToList();
+        var windows = AgentWindows().ToList();
         var front = DockAppWindows.Foreground;
         var focusedWindow = windows.FirstOrDefault(w => w.Window.Handle == front);
         if (focusedWindow.Provider is not { } focusedProvider)
@@ -51,11 +57,12 @@ internal sealed partial class DockReplacementBar
             .OfType<UsageMetric>().ToList();
         if (rows.Count == 0) return MissingQuota(entry.QuotaSource);
 
-        var appId = windows.FirstOrDefault(w => w.Provider == entry.QuotaSource && w.Window.Handle == front).Window?.AppId
-            ?? windows.FirstOrDefault(w => w.Provider == entry.QuotaSource).Window?.AppId;
+        var appId = windows.FirstOrDefault(w => w.Provider == entry.QuotaSource && w.Window.Handle == front).AppId
+            ?? windows.FirstOrDefault(w => w.Provider == entry.QuotaSource).AppId;
         var row = Row(8 * K);
         row.Children.Add(QuotaIcon(entry.QuotaSource, appId));
         var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetIsSharedSizeScope(column, true);
         row.Children.Add(column);
         var words = new List<string>();
         var levels = new List<int>();
@@ -104,7 +111,7 @@ internal sealed partial class DockReplacementBar
         if (_settings.UsageWidgetClick == DockQuotaClick.Usage) { ToggleUsage(from); return; }
         if (_settings.UsageWidgetClick != DockQuotaClick.App || _shownQuotaProvider is not { } provider) return;
 
-        var window = DockAppWindows.Collect().FirstOrDefault(w => ProviderOf(AgentApps.Harness(w.AppId)) == provider);
+        var window = AgentWindows().FirstOrDefault(w => w.Provider == provider).Window;
         if (window is not null) DockAppWindows.Focus((nint)window.Handle);
         else if (AgentApps.Ids(provider.ToString().ToLowerInvariant()).FirstOrDefault() is { } appId)
             DockAppWindows.Launch(@"shell:AppsFolder" + appId);
@@ -113,6 +120,7 @@ internal sealed partial class DockReplacementBar
     private FrameworkElement SampleAgentQuota(DockReplacementSettings settings)
     {
         var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetIsSharedSizeScope(column, true);
         void Add(string label, string reset, double used) => column.Children.Add(QuotaBar(
             settings.UsageWidgetResetTime ? $"{label} ({reset})" : label,
             settings.UsageWidgetRemaining ? 100 - used : used, QuotaWarningLevel(settings, used)));
@@ -136,10 +144,20 @@ internal sealed partial class DockReplacementBar
         var bar = new Grid { Width = width, Height = height, VerticalAlignment = VerticalAlignment.Center };
         bar.Children.Add(new Border { Background = _ink, Opacity = 0.2, CornerRadius = new CornerRadius(height / 2) });
         bar.Children.Add(new Border { Background = ink, Width = width * shown / 100, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(height / 2) });
-        var row = Row(6 * K);
-        row.Children.Add(Small(label, 11, _ink, null, 92 * K));
-        row.Children.Add(bar);
-        row.Children.Add(Small($"{shown:0}%", 11, ink, FontWeights.Medium, 32 * K));
+        var text = Small(label, 11, _ink);
+        text.TextWrapping = TextWrapping.NoWrap;
+        text.HorizontalAlignment = HorizontalAlignment.Left;
+        text.Margin = new Thickness(0, 0, 6 * K, 0);
+        var values = Row(6 * K);
+        values.Children.Add(bar);
+        values.Children.Add(Small($"{shown:0}%", 11, ink, FontWeights.Medium, 32 * K));
+        // The label stays on one line; the rows of a widget share its width, so their bars line up.
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = 92 * K, SharedSizeGroup = "QuotaLabel" });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(values, 1);
+        row.Children.Add(text);
+        row.Children.Add(values);
         return row;
     }
 
@@ -148,7 +166,7 @@ internal sealed partial class DockReplacementBar
     {
         { } minutes when minutes <= 1440 => Loc.T("会话", "Session"),
         { } => Loc.T("每周", "Weekly"),
-        _ => metric.Label.Split(' ', '·')[0],
+        _ => UI.QuotaLabel(new Quota(metric.Label, 0, null, metric.Window)),
     };
 
     // "2h", "5d22h", "14m".

@@ -86,7 +86,6 @@ public sealed partial class SettingsWindow
 
     private void DockGeneral(DockReplacementSettings d)
     {
-        var session = _app.DockReplacement;
         string Style(DockStatusStyle style) => style == DockStatusStyle.Apple ? Loc.T("iPhone 和 Mac", "iPhone and Mac") : style.ToString();
         var on = Badge(Loc.T("已开启", "On"), BoxTone.Good); on.Visibility = S.DockEnabled ? Visibility.Visible : Visibility.Collapsed;
         var enable = new CheckBox { Style = (Style)FindResource("SettingsToggle"), IsChecked = S.DockEnabled, Padding = new Thickness(0) };
@@ -173,17 +172,16 @@ public sealed partial class SettingsWindow
         DockGeneralSection(Loc.T("行为", "Behaviour"), Loc.T("栏如何移动、播放动画和响应。", "How the bar moves, animates and reacts."), rows);
         DockGeneralSection(Loc.T("显示器", "Displays"), Loc.T("哪些显示器显示栏、应用与时钟。", "Which monitors show the bar, its apps and the clock."), displays);
         DockGeneralSection(Loc.T("状态图标", "Status icons"), Loc.T("状态中 Wi-Fi、音量和电池的外观。", "The look of Wi-Fi, volume and battery in Status."), status);
-        var restore = ActionButton(Loc.T("恢复默认", "Restore defaults"), () =>
-        {
-            if (!Confirm(Loc.T("恢复默认", "Restore defaults"),
-                Loc.T("重置新 Dock 的设置和已导入的配置？", "Reset replacement Dock settings, including imported layouts and pins?"),
-                Loc.T("重置", "Reset"))) return;
-            session.Reset();
-            ShowPage(DockSettingsPage);
-        });
-        restore.HorizontalAlignment = HorizontalAlignment.Right;
-        Outer.Children.Add(restore);
     }
+
+    private Button DockRestoreButton() => ActionButton(Loc.T("恢复默认", "Restore defaults"), () =>
+    {
+        if (!Confirm(Loc.T("恢复默认", "Restore defaults"),
+            Loc.T("重置新 Dock 的设置和已导入的配置？", "Reset replacement Dock settings, including imported layouts and pins?"),
+            Loc.T("重置", "Reset"))) return;
+        _app.DockReplacement.Reset();
+        ShowPage(DockSettingsPage);
+    });
 
     private StackPanel DockGeneralSection(string title, string description, IEnumerable<FrameworkElement> rows, FrameworkElement? action = null)
     {
