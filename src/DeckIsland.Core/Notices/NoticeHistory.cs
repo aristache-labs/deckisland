@@ -168,7 +168,7 @@ public sealed class NoticeHistory(string directory, INoticeProtector protector)
                     stream.Write(Magic); stream.Write(protectedData);
                     stream.Flush(true);
                 }
-                File.Move(temporary, FilePath, true);
+                FileSwap.Replace(temporary, FilePath);
             }
             catch
             {

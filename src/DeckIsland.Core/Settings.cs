@@ -1886,6 +1886,6 @@ public sealed class SettingsStore(string directory, string? appVersion = null)
             // On the disk before it replaces the old file: a power cut must not leave an empty one in its place.
             stream.Flush(true);
         }
-        File.Move(temporary, FilePath, true);
+        FileSwap.Replace(temporary, FilePath);
     }
 }
