@@ -42,6 +42,8 @@ internal sealed class DockPreview : Window
     private readonly Func<DockEdge> _edge;
     private (DockApp App, FrameworkElement Tile)? _pending;
     private string _shownKey = "";
+    private bool _menu;
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern nint FindWindow(string className, string? title);
 
     // crest: the new Dock's card (Crest's 192 x 120 tiles, narrower with many windows, the titles as a list when they would be too
     // small or no thumbnail shows, on the pointer's screen, after its 400 ms rest).
@@ -61,7 +63,14 @@ internal sealed class DockPreview : Window
         };
         MouseEnter += (_, _) => _hide.Stop();
         MouseLeave += (_, _) => HideSoon();
-        _hide.Tick += (_, _) => HideNow();
+        // A window's menu opened from a card keeps the preview up: the timer keeps ticking until the menu has gone.
+        _hide.Tick += (_, _) =>
+        {
+            if (_menu && FindWindow("#32768", null) != 0) return;
+            _menu = false;
+            if (IsMouseOver) _hide.Stop();
+            else HideNow();
+        };
         _open.Tick += (_, _) => { _open.Stop(); if (_pending is { } p) Present(p.App, p.Tile); };
     }
 
@@ -79,7 +88,7 @@ internal sealed class DockPreview : Window
 
     public void HideNow()
     {
-        _open.Stop(); _hide.Stop(); _pending = null; _shownKey = "";
+        _open.Stop(); _hide.Stop(); _pending = null; _shownKey = ""; _menu = false;
         Clear();
         if (IsVisible) Hide();
     }
@@ -187,7 +196,7 @@ internal sealed class DockPreview : Window
         card.MouseEnter += (_, _) => card.Background = UI.Brush("#14FFFFFF");
         card.MouseLeave += (_, _) => card.Background = UI.Brush("#00FFFFFF");
         card.MouseLeftButtonUp += (_, _) => { DockAppWindows.Focus((nint)window.Handle); HideNow(); };
-        card.MouseRightButtonUp += (_, e) => { HideNow(); DockAppWindows.SystemMenu((nint)window.Handle); e.Handled = true; };
+        card.MouseRightButtonUp += (_, e) => { _menu = true; DockAppWindows.SystemMenu((nint)window.Handle); e.Handled = true; };
         if (height is not null) head.Height = height.Value;
         Canvas.SetLeft(card, left); Canvas.SetTop(card, Pad);
         return card;
