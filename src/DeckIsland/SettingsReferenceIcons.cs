@@ -134,8 +134,6 @@ public sealed partial class SettingsWindow
                 ("M4 5h16v14H4zM8 10l2 2-2 2M12 14h4", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
             AgentsSettingsPage when title == "Notice styles" || title == "提示样式" =>
                 ("M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
-            AgentsSettingsPage when title == "Other tools" || title == "其他工具" =>
-                ("M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0 -5.7-5.7l-1 1M14 10a4 4 0 0 0 -5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1", "#1F94A3B8", "#4C94A3B8", "#c2ccd9"),
             NoticeAppsSettingsPage when title == "Windows notifications" || title == "Windows 通知" =>
                 ("M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
             NoticeAppsSettingsPage when title == "Other apps" || title == "其他应用" =>

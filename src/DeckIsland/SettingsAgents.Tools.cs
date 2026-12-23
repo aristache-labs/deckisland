@@ -101,7 +101,7 @@ public sealed partial class SettingsWindow
         var title = TextLine(_agentsLooked ? Loc.T("未找到支持的工具", "No supported tool was found") : Loc.T("查找本机安装的 Agent", "Find the agents on this PC"), 13, TextPrimary, FontWeights.SemiBold);
         title.HorizontalAlignment = HorizontalAlignment.Center;
         var text = TextLine(Loc.T("目前支持：", "Supported now: ") + SupportedAgents() + (_agentsLooked
-            ? Loc.T("。其他工具可按下方“其他工具”中的方法连接。", ". Any other tool can be connected as “Other tools” below describes.") : Loc.T("。", ".")), 12, TextSecondary);
+            ? Loc.T("。其他工具可按页面顶部“查看连接方法”连接。", ". Any other tool can be connected as “How to connect” above describes.") : Loc.T("。", ".")), 12, TextSecondary);
         text.TextWrapping = TextWrapping.Wrap; text.TextAlignment = TextAlignment.Center; text.MaxWidth = 330; text.Margin = new Thickness(0, 6, 0, 0);
         text.LineHeight = 17.5; text.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
         panel.Children.Add(title); panel.Children.Add(text);

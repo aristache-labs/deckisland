@@ -434,7 +434,7 @@ public sealed partial class SettingsWindow
     // again in its place, not the page.
     private FrameworkElement MomentRow(AgentStyle style, AgentMoment moment, AgentHarness? sample)
     {
-        var holder = new Border { Tag = moment == AgentMoment.Start ? null : HalfTile };
+        var holder = new Border { Tag = moment == AgentMoment.Start ? null : moment == AgentMoment.Question ? CenteredHalfTile : HalfTile };
         holder.Child = MomentBody(holder, style, moment, sample, false);
         return holder;
     }

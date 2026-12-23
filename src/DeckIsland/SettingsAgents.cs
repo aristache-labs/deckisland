@@ -11,7 +11,7 @@ namespace DeckIsland;
 // "Agent" (AgentsSettingsPage): finds the coding agents installed on this PC and turns each on or off, which adds DeckIsland's
 // hooks to its settings or takes them out again. The tools' table says where each tool's approvals and questions are answered,
 // and what is still to do once one is on (SettingsAgents.Tools.cs); the styles of the tools' notices and the way to connect a
-// tool that is not listed follow (AgentStylesSection, OtherToolsSection).
+// tool that is not listed follow (AgentStylesSection).
 public sealed partial class SettingsWindow
 {
     internal const int AgentsSettingsPage = 31;
@@ -61,7 +61,6 @@ public sealed partial class SettingsWindow
         AgentToolsGroup(found, states, brim);
 
         AgentStylesSection([.. found.Where(h => states[h.Id] is HookState.Installed or HookState.Outdated)]);
-        OtherToolsSection();
     }
 
     // Each name kept on one line where the list wraps ("TRAE CN" broke after "TRAE").

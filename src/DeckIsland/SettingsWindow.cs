@@ -453,6 +453,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         if (page == AgendaSettingsPage) PageHeader(head, Loc.T("计划页中的月历、日程、待办和每天的便签，以及收起时显示其中的哪一种。计划页的开关和面板大小在“展开外观”中设置。",
             "The planner page's month, events, to-dos and daily notes, and which of them shows on the collapsed island. Whether the planner page shows and its size are set under Expanded view."));
         if (page == AgentsSettingsPage) PageHeader(head, Loc.T("启用工具后，灵动岛会显示会话状态，并在需要关注时提醒你。", "Once a tool is turned on, the island shows its sessions’ state and tells you when a turn finishes. The table shows whether each tool’s approvals and questions can be answered on the island."));
+        if (page == AgentsSettingsPage) HeaderAction(head, OtherToolsButton());
         if (page == MailSettingsPage) PageHeader(head, Loc.T("连接邮箱后，新邮件显示在通知页和岛上，邮件里的验证码可以直接复制。邮件客户端或网页邮箱已经发出 Windows 通知的，不需要再连接。",
             "Once a mailbox is connected, its new mail shows on the notices page and the island, and a verification code in it can be copied at once. Where a mail app or webmail already sends Windows notifications, no connection is needed."));
         if (page == MiniAppsPage) PageHeader(head, Loc.T("倒计时、番茄钟和秒表的设置。", "Settings for countdown, Pomodoro and stopwatch."));
@@ -468,7 +469,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         if (page is 0 or 1 or 2 or WeatherSettingsPage or ClipboardSyncSettingsPage or ClipboardSettingsPage or DevicesSettingsPage
             or SensorsPage or AgendaSettingsPage or TransferSettingsPage or InputMethodsPage or NoticesSettingsPage
             or ShelfLayoutSettingsPage or HotkeysPage or WidgetsSettingsPage or ProfilesPage or 3 or 5 or 6
-            or AgentSpeedSourcesPage or AgentSpeedTrafficPage or AgentSpeedCostPage or MusicGesturesPage or ModulesPage || page == ThemePage || ModuleDetailId(page) == "timers") ArrangeReferenceCards();
+            or AgentSpeedSourcesPage or AgentSpeedTrafficPage or AgentSpeedCostPage or MusicGesturesPage or ModulesPage or MailSettingsPage || page == ThemePage || ModuleDetailId(page) == "timers") ArrangeReferenceCards();
         if (_content.Children[^1] is Border lastGroup) lastGroup.Margin = new Thickness(lastGroup.Margin.Left, lastGroup.Margin.Top, lastGroup.Margin.Right, 0);
         // Apply the offset before the frame is drawn, so the rebuilt page never shows its top for a frame.
         if (keep > 0) { _scroll.UpdateLayout(); _scroll.ScrollToVerticalOffset(keep); _scroll.UpdateLayout(); }

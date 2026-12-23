@@ -19,7 +19,7 @@ public partial class SettingsWindow
     private const double LabelColumnMin = 180, LabelColumnMax = 240, SliderColumn = 280, GeneralCombo = 200, ThemeCardWidth = 88;
 
     // Marks a card part that follows the row above it without a line between them, such as the font preview.
-    private const string NoDivider = "no-divider", StretchControl = "stretch-control", HalfTile = "half-tile";
+    private const string NoDivider = "no-divider", StretchControl = "stretch-control", HalfTile = "half-tile", CenteredHalfTile = "centered-half-tile";
 
     // A row's short description: kept as the row's automation help text, which a screen reader announces as well, and drawn
     // under the setting's name when the card lays the row out.
@@ -145,6 +145,7 @@ public partial class SettingsWindow
             || title == Loc.T("待办", "To-dos") || title == Loc.T("通知", "Notices"),
         ClipboardSettingsPage => title != Loc.T("历史", "History"),
         DevicesSettingsPage => true,
+        MailSettingsPage => title == Loc.T("已连接的邮箱", "Connected mailboxes") || title == Loc.T("验证码", "Verification codes"),
         InputMethodsPage => title == Loc.T("工作模式", "Mode") || title == Loc.T("快捷切换", "Quick switching"),
         NoticesSettingsPage => title == LevelTitle(NoticeLevel.Lively) || title == LevelTitle(NoticeLevel.Persistent)
             || title == Loc.T("提示音", "Sounds") || title == Loc.T("免打扰", "Quiet times"),
@@ -180,15 +181,16 @@ public partial class SettingsWindow
     private Grid Tile(FrameworkElement row)
     {
         bool setting = row is Grid { ColumnDefinitions.Count: 2 } || row.Tag as string == HalfTile;
+        bool centered = row.Tag as string == CenteredHalfTile;
         if (row is Grid) row.Margin = new Thickness(0);
         // The round tile is chrome only, so a row overlay can paint over the rows below (see CardFrame).
-        var tile = new Grid { Margin = new Thickness(0, 0, TileGap, TileGap), Tag = setting ? SettingTile : null };
+        var tile = new Grid { Margin = new Thickness(0, 0, TileGap, TileGap), Tag = centered ? CenteredTile : setting ? SettingTile : null };
         tile.Children.Add(new Border { Background = UI.Brush(_palette.Tile), BorderBrush = UI.Brush(_palette.RowDivider), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10) });
         tile.Children.Add(new Border { Child = row, Padding = new Thickness(14), Margin = new Thickness(1) });
         tile.SetBinding(VisibilityProperty, new System.Windows.Data.Binding(nameof(Visibility)) { Source = row });
         return tile;
     }
-    private static readonly object SettingTile = new();
+    private static readonly object SettingTile = new(), CenteredTile = new();
 
     // The card's tiles: the open panel at its end, or a new one after content that is not a tile.
     private static TilePanel TileRow(StackPanel body)
@@ -214,7 +216,14 @@ public partial class SettingsWindow
                 while (Shares(i - before - 1)) before++;
                 bool alone = !Shares(i + 1) && before % 2 == 0;
                 bool two = width - TileGap >= TwoColumnsMin && Shares(i) && !alone && (Shares(i - 1) || Shares(i + 1));
-                shown[i].Width = Math.Max(0, Math.Floor(two ? width / 2 : width) - TileGap);
+                // A centred tile is as wide as one of a pair, on a line of its own in the middle.
+                bool centered = ReferenceEquals(shown[i].Tag, CenteredTile) && width - TileGap >= TwoColumnsMin;
+                shown[i].Width = Math.Max(0, Math.Floor(two || centered ? width / 2 : width) - TileGap);
+                if (ReferenceEquals(shown[i].Tag, CenteredTile))
+                {
+                    var margin = new Thickness(centered ? Math.Floor((width - TileGap - shown[i].Width) / 2) : 0, 0, TileGap, TileGap);
+                    if (shown[i].Margin != margin) shown[i].Margin = margin;
+                }
             }
             return base.MeasureOverride(constraint);
         }
