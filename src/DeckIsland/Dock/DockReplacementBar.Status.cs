@@ -31,7 +31,7 @@ internal sealed partial class DockReplacementBar
             Background = !pill ? null : _highContrast ? SystemColors.WindowBrush : new SolidColorBrush(Color.FromArgb(38, 255, 255, 255)),
         };
         FillStatus();
-        _statusButton = PreviewButton(DockReplacementStatus.Name(_status ?? SampleStatus, Loc.T), _statusFace);
+        _statusButton = BarButton(DockReplacementStatus.Name(_status ?? SampleStatus, Loc.T), _statusFace);
         return _tiles ? Surface(_statusButton, TileRadius()) : _statusButton;
     }
 

@@ -49,8 +49,11 @@ internal sealed partial class DockReplacementBar
         _quickNote = "";
         // Not while a slider is dragged; the open popup holds the mouse capture, so the button itself is asked.
         _quickRefresh = () => { if (Mouse.LeftButton == MouseButtonState.Released && _wifiAsk is null) Panel.Swap(QuickSize(), QuickView(), quiet: true); };
-        Panel.Toggle("status", _statusButton, QuickSize(), QuickView, focus: _statusButton.IsKeyboardFocused);
-        if (Panel.OpenKey != "status") return;
+        Panel.Toggle("status", _statusButton, QuickSize(), QuickView, focus: _statusButton.IsKeyboardFocused, opened: FollowQuick);
+    }
+
+    private void FollowQuick()
+    {
         ReadQuick();
         // While it shows, the volume follows the keys at once rather than at the bar's two-second reads.
         var follow = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };

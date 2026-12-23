@@ -28,9 +28,11 @@ internal sealed class DockBarPanel
     private readonly TranslateTransform _nudge = new();
     private (string Key, DockPanelAnchor Anchor)? _open;
     private FrameworkElement? _from;
-    // A press on the item it was open over starts closing it (WatchOutside) before that item's click: the click must not open it again.
-    private (string Key, DockPanelAnchor Anchor, DateTime At)? _justClosed;
-    private static readonly TimeSpan ClickAfterClose = TimeSpan.FromMilliseconds(400);
+    // The fade of a close under way. Only this one may close the popup when it ends: WPF also ends a fade that was replaced.
+    private DoubleAnimation? _closing;
+    // Clicks during a glide wait for it to land: what they add up to (null: closed), and how to show it.
+    private (string Key, DockPanelAnchor Anchor)? _wanted;
+    private Action? _next;
 
     // StaysOpen lets go of the mouse when something inside the panel captures it (the player's bars, its menu), and a click elsewhere then
     // no longer closes it: while it is open a press outside it is watched for here. A press on one of this app's other windows (a menu
@@ -39,7 +41,7 @@ internal sealed class DockBarPanel
     private bool _wasDown;
     // A press that opened (or switched to) the panel can be noticed by the watcher only after its click: it must not close what it opened.
     private DateTime _shownAt;
-    private readonly DispatcherTimer _deferredClose = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly DispatcherTimer _deferredClose = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(250) };
     [StructLayout(LayoutKind.Sequential)] private struct Pt { public int X, Y; }
     [DllImport("user32")] private static extern short GetAsyncKeyState(int key);
     [DllImport("user32")] private static extern bool GetCursorPos(out Pt point);
@@ -47,9 +49,11 @@ internal sealed class DockBarPanel
     [DllImport("user32")] private static extern nint GetAncestor(nint window, uint flags);
     [DllImport("user32")] private static extern uint GetWindowThreadProcessId(nint window, out uint process);
 
+    private static bool ButtonDown => (GetAsyncKeyState(0x01) & 0x8000) != 0 || (GetAsyncKeyState(0x02) & 0x8000) != 0;
+
     private void WatchOutside(object? sender, EventArgs e)
     {
-        bool down = (GetAsyncKeyState(0x01) & 0x8000) != 0 || (GetAsyncKeyState(0x02) & 0x8000) != 0;
+        bool down = ButtonDown;
         bool pressed = down && !_wasDown;
         _wasDown = down;
         if (!pressed || !_popup.IsOpen || DateTime.UtcNow - _shownAt < TimeSpan.FromMilliseconds(150)
@@ -94,13 +98,15 @@ internal sealed class DockBarPanel
             Child = _surface, AllowsTransparency = true, StaysOpen = true, Placement = PlacementMode.Absolute, PopupAnimation = PopupAnimation.None,
         };
         _outside.Tick += WatchOutside;
-        _deferredClose.Tick += (_, _) => { _deferredClose.Stop(); Close(); };
+        // Not before the press is over and its click handled (the timer runs after input), nor in the middle of a glide.
+        _deferredClose.Tick += (_, _) => { if (ButtonDown || _cancelMorph is not null) return; _deferredClose.Stop(); Close(); };
         _popup.Opened += (_, _) => { _wasDown = true; _outside.Start(); };
         _popup.Closed += (_, _) =>
         {
             _cancelMorph?.Invoke();
             _outside.Stop();
-            if (_open is { } was) _justClosed = (was.Key, was.Anchor, DateTime.UtcNow);
+            _deferredClose.Stop();
+            _closing = null;
             _open = null;
             Closed?.Invoke();
         };
@@ -115,22 +121,57 @@ internal sealed class DockBarPanel
 
     /// <summary>Opens <paramref name="content"/> (<paramref name="size"/>: what it wants, DIPs) over <paramref name="from"/>; a second click there closes it.</summary>
     /// <param name="underlay">Drawn behind the content over the whole surface, clipped to its rounded outline (the music card's cover colours).</param>
-    public void Toggle(string key, FrameworkElement from, (double W, double H) size, Func<FrameworkElement> content, bool focus = false, FrameworkElement? underlay = null)
+    /// <param name="opened">Run once it shows, after any glide there; not when the click closes it.</param>
+    public void Toggle(string key, FrameworkElement from, (double W, double H) size, Func<FrameworkElement> content, bool focus = false, FrameworkElement? underlay = null, Action? opened = null)
     {
-        if (_cancelMorph is not null) return;
-        var anchor = Anchor(from);
-        if (DockReplacementPanels.Closes(_open, key, anchor)) { Close(); return; }
-        if (_justClosed is { } c && DateTime.UtcNow - c.At < ClickAfterClose && DockReplacementPanels.Closes((c.Key, c.Anchor), key, anchor)) { _justClosed = null; return; }
-        // The press on this item armed WatchOutside's close; two items may share a key (Screen Time, Day timeline), so cancel it here.
+        // The press on this item armed WatchOutside's close; the click decides instead.
         _deferredClose.Stop();
-        Show(key, from, anchor, size, content(), focus, underlay: underlay);
+        var anchor = Anchor(from);
+        if (_cancelMorph is not null)
+        {
+            _wanted = DockReplacementPanels.AfterClick(_wanted, key, anchor);
+            _next = () => Open(key, from, anchor, size, content, focus, underlay, opened);
+            return;
+        }
+        if (_closing is null && DockReplacementPanels.Closes(_open, key, anchor)) { Close(); return; }
+        Open(key, from, anchor, size, content, focus, underlay, opened);
     }
+
+    // Opens over `from`, or switches there from the item it is open over.
+    private void Open(string key, FrameworkElement from, DockPanelAnchor anchor, (double W, double H) size, Func<FrameworkElement> content, bool focus, FrameworkElement? underlay, Action? opened)
+    {
+        if (Window.GetWindow(_bar) is not { } window) return;
+        if (_popup.IsOpen)
+        {
+            if (_closing is null && _glides() && !DockReplacementBar.ReducedMotion && _surface.ActualWidth > 0)
+            {
+                Morph(window, key, from, anchor, size, content(), focus, underlay, opened);
+                return;
+            }
+            // Without the animation, or already fading out: the open panel goes at once and the new one opens as from closed.
+            _popup.IsOpen = false;
+        }
+        Show(key, from, anchor, size, content(), focus, underlay: underlay);
+        opened?.Invoke();
+    }
+
+    // The glide has landed: what was clicked meanwhile, unless it is what shows now.
+    private void AfterGlide()
+    {
+        if (_next is not { } next) return;
+        _next = null;
+        if (_wanted is not { } wanted) Close();
+        else if (!DockReplacementPanels.Closes(_open, wanted.Key, wanted.Anchor)) next();
+    }
+
+    /// <summary>The press on the bar was a drag, not a click on it: the panel stays.</summary>
+    public void KeepOpen() => _deferredClose.Stop();
 
     /// <summary>The open panel shows <paramref name="content"/> at <paramref name="size"/> instead, over the same item (a Quick Settings page).</summary>
     /// <param name="quiet">Without the fade: the same view with new values.</param>
     public void Swap((double W, double H) size, FrameworkElement content, bool quiet = false)
     {
-        if (_cancelMorph is not null || _open is not { } open || _from is null || !_popup.IsOpen) return;
+        if (_cancelMorph is not null || _closing is not null || _open is not { } open || _from is null || !_popup.IsOpen) return;
         Show(open.Key, _from, open.Anchor, size, content, focus: false, animate: !quiet);
     }
 
@@ -141,14 +182,15 @@ internal sealed class DockBarPanel
 
     public void Close()
     {
-        if (!_popup.IsOpen) return;
+        if (!_popup.IsOpen || _closing is not null) return;
         _cancelMorph?.Invoke();
         if (DockReplacementBar.ReducedMotion) { _popup.IsOpen = false; return; }
         // As Crest's close (springs.close, 0.32 s, almost no bounce): it fades and shrinks back toward the bar.
         var time = new Duration(DockReplacementMotion.SpringTime(CloseVisual));
         var spring = new DockReplacementBar.SpringEase(CloseVisual, CloseBounce);
         var fade = new DoubleAnimation(0, time) { EasingFunction = spring };
-        fade.Completed += (_, _) => { if (_surface.Opacity == 0) _popup.IsOpen = false; };
+        _closing = fade;
+        fade.Completed += (_, _) => { if (_closing == fade) _popup.IsOpen = false; };
         _surface.BeginAnimation(UIElement.OpacityProperty, fade);
         _grow.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.96, time) { EasingFunction = spring });
         _grow.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.96, time) { EasingFunction = spring });
@@ -161,13 +203,6 @@ internal sealed class DockBarPanel
     private void Show(string key, FrameworkElement from, DockPanelAnchor anchor, (double W, double H) want, FrameworkElement content, bool focus, bool animate = true, FrameworkElement? underlay = null)
     {
         if (Window.GetWindow(_bar) is not { } window) return;
-        if (_popup.IsOpen && animate && _open is { } current && current.Key != key)
-        {
-            _deferredClose.Stop();
-            if (_glides() && !DockReplacementBar.ReducedMotion && _surface.ActualWidth > 0) { Morph(window, key, from, anchor, want, content, focus, underlay); return; }
-            // Without the animation: the open panel goes at once and the new one opens as from closed.
-            _popup.IsOpen = false;
-        }
         _from = from;
         // The AI usage and Now Playing panels are solid; the others keep the bar's slight see-through.
         if (!_highContrast && _surface.Background is SolidColorBrush tint)
@@ -227,11 +262,13 @@ internal sealed class DockBarPanel
     private Action? _cancelMorph;
     private static readonly TimeSpan ContentOut = TimeSpan.FromMilliseconds(55), ContentIn = TimeSpan.FromMilliseconds(125);
 
-    private void Morph(Window window, string key, FrameworkElement from, DockPanelAnchor anchor, (double W, double H) want, FrameworkElement content, bool focus, FrameworkElement? underlay)
+    private void Morph(Window window, string key, FrameworkElement from, DockPanelAnchor anchor, (double W, double H) want, FrameworkElement content, bool focus, FrameworkElement? underlay, Action? opened)
     {
-        // A close already begun by the press is called off.
+        _wanted = (key, anchor);
+        // An opening still springing in ends where it was going.
         _surface.BeginAnimation(UIElement.OpacityProperty, null); _surface.Opacity = 1;
         _grow.BeginAnimation(ScaleTransform.ScaleXProperty, null); _grow.BeginAnimation(ScaleTransform.ScaleYProperty, null); _grow.ScaleX = _grow.ScaleY = 1;
+        _nudge.BeginAnimation(TranslateTransform.YProperty, null);
         double scale = VisualTreeHelper.GetDpi(_surface).DpiScaleX;
         var origin = _surface.PointToScreen(new Point());
         var start = (X: origin.X / scale, Y: origin.Y / scale, W: _surface.ActualWidth, H: _surface.ActualHeight);
@@ -243,7 +280,7 @@ internal sealed class DockBarPanel
             _open = null;
             Closed?.Invoke();
             if (_popup.IsOpen) Show(key, from, anchor, want, content, focus: false, animate: false, underlay);
-        }, () => { if (focus) Focus(window); });
+        }, () => { if (focus) Focus(window); opened?.Invoke(); });
     }
 
     private void Slide((double X, double Y, double W, double H) start, (double X, double Y, double W, double H) end, UIElement? old, Action prepare, Action focus)
@@ -287,6 +324,7 @@ internal sealed class DockBarPanel
             _surface.Opacity = 1;
             _surface.Child?.BeginAnimation(UIElement.OpacityProperty, null);
             _cancelMorph = null;
+            _next = null;
         }
         void Frame(object? sender, EventArgs e)
         {
@@ -298,6 +336,7 @@ internal sealed class DockBarPanel
                 still.IsOpen = false;
                 _cancelMorph = null;
                 focus();
+                AfterGlide();
                 return;
             }
             if (setupFrames < 4)

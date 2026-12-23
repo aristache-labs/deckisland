@@ -90,6 +90,7 @@ internal sealed partial class DockReplacementBar
             bool drop = _dragging && !_cancelled;
             if (drop) CommitDrop(id, at);
             bool click = !_dragging && !_cancelled;
+            if (!click) _panel?.KeepOpen();
             EndDrag();
             element.ReleaseMouseCapture();
             if (click) ItemClicked?.Invoke(id, element);

@@ -21,6 +21,13 @@ public static class DockReplacementLayout
         return Math.Clamp(iconFactor * scale / 100, minimum, maximum);
     }
 
+    /// <summary>The hover fill's distance from a bar item's sides and ends: 4 round it, or a 2 ring where what it shows (8 in from the sides) nearly fills the bar.</summary>
+    public static (double X, double Y) StateInset(double height, double body)
+    {
+        double room = Math.Max(0, (height - body) / 2);
+        return room < 6 ? (6, Math.Max(0, room - 2)) : (4, 4);
+    }
+
     public static int EdgeGap(DockBarShape shape) => shape == DockBarShape.Docked ? 0 : FloatingGap;
     public static int SideGap(DockBarShape shape) => shape == DockBarShape.Capsule ? 0 : EdgeGap(shape);
     public static double CornerRadius(DockBarShape shape, int height) => shape switch

@@ -43,7 +43,7 @@ internal sealed partial class DockReplacementBar
             Padding = new Thickness(10, 0, 10, 0), Height = _tiles ? Height : Math.Round(Height * 0.68), VerticalAlignment = VerticalAlignment.Center,
             CornerRadius = new CornerRadius(_tiles ? 12 : Height / 2), Child = row,
         };
-        _weatherButton = PreviewButton(Loc.T("天气", "Weather"), face);
+        _weatherButton = BarButton(Loc.T("天气", "Weather"), face);
         void Changed() => Dispatcher.BeginInvoke(Show);
         // The readings run while some bar shows the item, as the island's do while it shows the weather.
         _weatherButton.Loaded += (_, _) => { Host.WeatherChanged += Changed; Host.PresentWeather(this, true); Show(); };

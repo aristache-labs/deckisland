@@ -46,6 +46,8 @@ internal static class DockReplacementSettingsTests
             restored.SchemaVersion == DockReplacementSettings.CurrentSchemaVersion &&
             restored.Zones.Center.SequenceEqual(defaults.Zones.Center) && restored.WidgetVariants["weather"] == "hours" && restored.UsageWidgetRemaining);
 
+        check("Dock hover fill is inset, and only a thin ring round a card that nearly fills the bar",
+            DockReplacementLayout.StateInset(44, 24) == (4, 4) && DockReplacementLayout.StateInset(44, 38) == (6, 1) && DockReplacementLayout.StateInset(32, 32) == (6, 0));
         check("Replacement Dock keeps applications centered with room on both sides",
             DockReplacementLayout.CenterStart(1200, 0, 160, 300) == 520);
         check("Replacement Dock moves the center clear of a wide right zone",

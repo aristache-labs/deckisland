@@ -232,11 +232,30 @@ internal sealed partial class DockReplacementBar : Border
                 Margin = new Thickness(0, 0, 0, Math.Max(1, Math.Round((Height - _icon - markHeight * 2) / 4))),
             });
         }
-        var button = PreviewButton(name, slot);
+        var button = BarButton(name, slot);
         return _tiles ? Surface(button, TileRadius()) : button;
     }
 
     private double TileRadius() => _glass == DockBarGlass.LiquidGlassPlus ? Height * .45 : 12;
+
+    // How far a bar item's hover and press fill stays inside its hit area.
+    private static readonly DependencyProperty StateInsetProperty =
+        DependencyProperty.RegisterAttached("StateInset", typeof(Thickness), typeof(DockReplacementBar), new PropertyMetadata(default(Thickness)));
+
+    // An item as tall as the bar: its hover fill hugs what it shows instead of the whole hit area. A pill or a tile fills its own shape.
+    private Button BarButton(string name, FrameworkElement content)
+    {
+        var button = PreviewButton(name, content);
+        if (_tiles || content.Height != Height) return button;
+        void Hug(double bodyHeight)
+        {
+            var (x, y) = DockReplacementLayout.StateInset(Height, bodyHeight);
+            button.SetValue(StateInsetProperty, new Thickness(x, y, x, y));
+        }
+        Hug(0);
+        if (content is Border { Child: FrameworkElement body }) body.SizeChanged += (_, e) => Hug(e.NewSize.Height);
+        return button;
+    }
 
     private Button PreviewButton(string name, FrameworkElement content)
     {
@@ -271,14 +290,15 @@ internal sealed partial class DockReplacementBar : Border
         {
             var fade = new FrameworkElementFactory(typeof(Border), part);
             fade.SetValue(Border.BackgroundProperty, new SolidColorBrush(color));
-            fade.SetValue(Border.CornerRadiusProperty, new CornerRadius(_tiles ? TileRadius() : 12));
+            fade.SetValue(Border.CornerRadiusProperty, new CornerRadius(_tiles ? TileRadius() : 11));
+            fade.SetValue(MarginProperty, new TemplateBindingExtension(StateInsetProperty));
             fade.SetValue(OpacityProperty, 0.0);
             fade.SetValue(IsHitTestVisibleProperty, false);
             stack.AppendChild(fade);
             var trigger = new Trigger { Property = property, Value = true };
             Storyboard To(double opacity)
             {
-                var animation = new DoubleAnimation(opacity, TimeSpan.FromMilliseconds(ReducedMotion ? 0 : 120));
+                var animation = new DoubleAnimation(opacity, TimeSpan.FromMilliseconds(ReducedMotion ? 0 : 180)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
                 Storyboard.SetTargetName(animation, part);
                 Storyboard.SetTargetProperty(animation, new PropertyPath(OpacityProperty));
                 return new Storyboard { Children = { animation } };

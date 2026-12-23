@@ -32,7 +32,7 @@ internal sealed partial class DockReplacementBar
     {
         var host = new ContentControl { VerticalAlignment = VerticalAlignment.Center, Focusable = false };
         var border = new Border { Padding = new Thickness(8, 0, 8, 0), Height = Height, Child = host, Background = Brushes.Transparent };
-        var button = PreviewButton(DockItemInfo.Name(id), border);
+        var button = BarButton(DockItemInfo.Name(id), border);
         void Draw()
         {
             var (body, words) = face();

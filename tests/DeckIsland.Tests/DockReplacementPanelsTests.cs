@@ -23,6 +23,19 @@ internal static class DockReplacementPanelsTests
         Is("closes: same item", DockReplacementPanels.Closes(("quick", stato), "quick", stato) && DockReplacementPanels.Closes(("quick", stato), "quick", new(1690, 104)));
         Is("closes: another item moves it", !DockReplacementPanels.Closes(("quick", stato), "quick", batteries) && !DockReplacementPanels.Closes(("quick", stato), "tray", stato));
 
+        // Screen Time and Day timeline open the same page: any run of clicks between them leaves it open at the last one.
+        (string Key, DockPanelAnchor Anchor)? open = null;
+        bool stayed = true;
+        for (int i = 0; i < 9; i++)
+        {
+            var at = i % 2 == 0 ? stato : batteries;
+            open = DockReplacementPanels.AfterClick(open, "screentime", at);
+            stayed &= open == ("screentime", at);
+        }
+        Is("clicks: switching never closes", stayed);
+        Is("clicks: the same item twice closes, again opens", DockReplacementPanels.AfterClick(open, "screentime", stato) is null
+            && DockReplacementPanels.AfterClick(null, "screentime", stato) == ("screentime", stato));
+
         Is("tray size", DockReplacementPanels.TraySize(24, 0) == (224, 64) && DockReplacementPanels.TraySize(24, 5) == (224, 64) && DockReplacementPanels.TraySize(24, 6) == (224, 104)
             && DockReplacementPanels.TraySize(24, 40) == (224, 184) && DockReplacementPanels.TraySize(16, 40) == (184, 152));
         Is("folder size", DockReplacementPanels.FolderSize(24, 1) == (200, 100) && DockReplacementPanels.FolderSize(24, 3) == (200, 100) && DockReplacementPanels.FolderSize(24, 5) == (224, 100)

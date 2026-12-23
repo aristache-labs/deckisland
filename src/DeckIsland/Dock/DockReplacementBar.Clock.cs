@@ -45,7 +45,7 @@ internal sealed partial class DockReplacementBar
             tick.Interval = DockReplacementClock.NextTick(now, _settings.ClockSeconds);
         }
         tick.Tick += (_, _) => Show();
-        _clockButton = PreviewButton("", face);
+        _clockButton = BarButton("", face);
         _clockButton.Loaded += (_, _) => { Show(); tick.Start(); };
         _clockButton.Unloaded += (_, _) => tick.Stop();
         Show();
@@ -81,8 +81,12 @@ internal sealed partial class DockReplacementBar
         _clockPicked = null;
         _noticeNote = null;
         _calendarOnly = calendarOnly;
-        Panel.Toggle(key, from, ClockFit().Size, ClockView, focus: from.IsKeyboardFocused);
-        if (Panel.OpenKey != key) return;
+        Panel.Toggle(key, from, ClockFit().Size, ClockView, focus: from.IsKeyboardFocused, opened: () => FollowClock(key, calendarOnly));
+    }
+
+    // While the panel shows: notices and events that change draw it again.
+    private void FollowClock(string key, bool calendarOnly)
+    {
         Host.RefreshCalendarIfOld(TimeSpan.FromMinutes(5));
         if (!calendarOnly) Host.Notices.Hub.MarkAllViewed();
         void Again() { if (Panel.OpenKey == key) Panel.Swap(ClockFit().Size, ClockView(), quiet: true); }
