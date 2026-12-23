@@ -108,6 +108,21 @@ internal sealed partial class DockReplacementBar
         };
     }
 
+    // Two icons take no click from a tray that is not Windows' own: Windows Security's arrives with no callback message, and
+    // FortiClient ignores the messages it is sent. A left click opens their window here instead.
+    private static bool OpenDeaf(string? path)
+    {
+        var target = System.IO.Path.GetFileName(path)?.ToLowerInvariant() switch
+        {
+            "securityhealthsystray.exe" => "windowsdefender:",
+            "fortitray.exe" => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path)!, "FortiClient.exe"),
+            _ => null,
+        };
+        if (target is null) return false;
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target) { UseShellExecute = true })?.Dispose(); return true; }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or System.IO.FileNotFoundException) { return false; }
+    }
+
     private FrameworkElement TrayButton(DockTrayIcon info, int? width, bool inPanel)
     {
         var icon = _tray!.Icons.First(i => i.Info.Key == info.Key).Icon;
@@ -138,6 +153,7 @@ internal sealed partial class DockReplacementBar
         uint DoubleClick() => DockShared.GetDoubleClickTime();
         void Send(MouseButton which)
         {
+            if (which == MouseButton.Left && OpenDeaf(icon.Path)) return;
             DockShared.Place(icon, button);
             icon.IconMouseDown(which, DockShared.CursorParam(), (int)DoubleClick());
             icon.IconMouseUp(which, DockShared.CursorParam(), (int)DoubleClick());
