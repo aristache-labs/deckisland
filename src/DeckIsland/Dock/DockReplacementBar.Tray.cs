@@ -108,7 +108,20 @@ internal sealed partial class DockReplacementBar
         };
     }
 
-    private DispatcherTimer? _trayClose;
+    // Two icons take no click from a tray that is not Windows' own: Windows Security's arrives with no callback message, and
+    // FortiClient ignores the messages it is sent. A left click opens their window here instead.
+    private static bool OpenDeaf(string? path)
+    {
+        var target = System.IO.Path.GetFileName(path)?.ToLowerInvariant() switch
+        {
+            "securityhealthsystray.exe" => "windowsdefender:",
+            "fortitray.exe" => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path)!, "FortiClient.exe"),
+            _ => null,
+        };
+        if (target is null) return false;
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target) { UseShellExecute = true })?.Dispose(); return true; }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or System.IO.FileNotFoundException) { return false; }
+    }
 
     private FrameworkElement TrayButton(DockTrayIcon info, int? width, bool inPanel)
     {
@@ -140,16 +153,10 @@ internal sealed partial class DockReplacementBar
         uint DoubleClick() => DockShared.GetDoubleClickTime();
         void Send(MouseButton which)
         {
+            if (which == MouseButton.Left && OpenDeaf(icon.Path)) return;
             DockShared.Place(icon, button);
             icon.IconMouseDown(which, DockShared.CursorParam(), (int)DoubleClick());
             icon.IconMouseUp(which, DockShared.CursorParam(), (int)DoubleClick());
-            // A left click opens the app's window or flyout: the panel makes way, after the time a second click has to arrive
-            // (FortiClient opens on a double click). A right click's menu opens over it.
-            if (!inPanel || which != MouseButton.Left) return;
-            _trayClose?.Stop();
-            var close = _trayClose = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(DoubleClick() + 100) };
-            close.Tick += (_, _) => { close.Stop(); if (button.IsLoaded) Panel.Close(); };
-            close.Start();
         }
         button.PreviewMouseDown += (_, e) => { _trayPressAt = e.GetPosition(this); _trayDragged = false; e.Handled = true; button.CaptureMouse(); };
         button.PreviewMouseMove += (_, e) =>
