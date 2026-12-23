@@ -42,7 +42,8 @@ internal static class WindowTaskbarIdentity
             taskbar.AddTab(window);
             Marshal.ReleaseComObject(taskbar);
         }
-        catch (Exception ex) when (ex is COMException or InvalidCastException or InvalidComObjectException) { }
+        // Windows answers "not implemented" while its taskbar is not taking requests (seen after Explorer restarted).
+        catch (Exception ex) when (ex is COMException or InvalidCastException or InvalidComObjectException or NotImplementedException) { }
     }
 
     // WPF's Window.Icon left the taskbar's small icon unset, so the button drew blank. Use the exe's own large and small icons.
