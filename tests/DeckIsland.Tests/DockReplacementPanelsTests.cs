@@ -36,8 +36,8 @@ internal static class DockReplacementPanelsTests
         Is("clicks: the same item twice closes, again opens", DockReplacementPanels.AfterClick(open, "screentime", stato) is null
             && DockReplacementPanels.AfterClick(null, "screentime", stato) == ("screentime", stato));
 
-        Is("tray size", DockReplacementPanels.TraySize(24, 0) == (224, 64) && DockReplacementPanels.TraySize(24, 5) == (224, 64) && DockReplacementPanels.TraySize(24, 6) == (224, 104)
-            && DockReplacementPanels.TraySize(24, 40) == (224, 184) && DockReplacementPanels.TraySize(16, 40) == (184, 152));
+        Is("tray size", DockReplacementPanels.TraySize(24, 0) == (226, 66) && DockReplacementPanels.TraySize(24, 1) == (66, 66) && DockReplacementPanels.TraySize(24, 5) == (226, 66)
+            && DockReplacementPanels.TraySize(24, 10) == (226, 106) && DockReplacementPanels.TraySize(24, 11) == (266, 106) && DockReplacementPanels.TraySize(16, 40) == (218, 250));
         Is("folder size", DockReplacementPanels.FolderSize(24, 1) == (200, 100) && DockReplacementPanels.FolderSize(24, 3) == (200, 100) && DockReplacementPanels.FolderSize(24, 5) == (224, 100)
             && DockReplacementPanels.FolderSize(24, 12) == (224, 180) && DockReplacementPanels.FolderSize(24, 30) == (224, 220));
         Is("folder cols", new[] { 1, 3, 4, 5, 30 }.Select(DockReplacementPanels.FolderCols).SequenceEqual([3, 3, 4, 5, 5]));

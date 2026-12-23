@@ -48,11 +48,14 @@ internal sealed partial class DockReplacementBar
             AutomationProperties.SetName(button, words is null ? DockItemInfo.Name(id) : $"{DockItemInfo.Name(id)}: {words}");
             button.ToolTip = words;
         }
-        void OnReading(MonitorSnapshot s) { if (id == "temps") RecordTemps(s); Dispatcher.BeginInvoke(Draw, DispatcherPriority.Background); }
+        bool pulse = id == "readings" && Variant(id) == "netcard";
+        void OnPulse() => Dispatcher.BeginInvoke(Draw, DispatcherPriority.Background);
+        void OnReading(MonitorSnapshot s) { if (pulse) return; if (id == "temps") RecordTemps(s); Dispatcher.BeginInvoke(Draw, DispatcherPriority.Background); }
         void OnDevices() => Dispatcher.BeginInvoke(Draw, DispatcherPriority.Background);
         button.Loaded += (_, _) =>
         {
             Host.MonitorUpdated += OnReading;
+            if (pulse) { NetworkPulse.Updated += OnPulse; NetworkPulse.Watch(); }
             Host.DevicesChanged += OnDevices;
             _hardwareShown.Add(id);
             Host.PresentBarWidgets(this, _hardwareShown);
@@ -61,6 +64,7 @@ internal sealed partial class DockReplacementBar
         button.Unloaded += (_, _) =>
         {
             Host.MonitorUpdated -= OnReading;
+            if (pulse) { NetworkPulse.Updated -= OnPulse; NetworkPulse.Unwatch(); }
             Host.DevicesChanged -= OnDevices;
             _hardwareShown.Remove(id);
             Host.PresentBarWidgets(this, _hardwareShown.Count > 0 ? _hardwareShown : null);
@@ -71,6 +75,7 @@ internal sealed partial class DockReplacementBar
 
     private (FrameworkElement? Body, string? Words) HardwareFace(string id)
     {
+        if (id == "readings" && Variant(id) == "netcard") return NetworkCard();
         var s = _sample ? SampleMonitor : Host.Monitor?.Latest;
         return id switch
         {

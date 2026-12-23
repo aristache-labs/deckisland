@@ -113,7 +113,7 @@ public partial class SettingsWindow
         "rings" => "usage",
         "title" or "mic" => "media",
         "readings" or "disk" or "processes" or "battery" or "temps" or "cpuram" or "bluetooth" or "keepawake" => "system",
-        "clock" or "calendar" or "weather" or "weathercond" or "todo" or "progress" or "date" or "world" => "plan",
+        "clock" or "calendar" or "weather" or "todo" or "progress" or "date" or "world" => "plan",
         _ when id.StartsWith(DockReplacementItems.WindowsPrefix, StringComparison.Ordinal) => "windows",
         _ => "tools",
     };
@@ -167,7 +167,9 @@ public partial class SettingsWindow
                 var (name, value, set, enabled) = toggles[i];
                 rows.Add(DockSwitch(name, value, set, i == 0 ? ToggleNote(id) : null, rebuild: true, enabled: enabled));
             }
-            if (id == "unread")
+            if (id == "clock" && G.VariantOf(d.WidgetVariants, "clock") == "zones") rows.Add(DockSecondCity(d));
+            // The WhatsApp card counts WhatsApp alone.
+            if (id == "unread" && G.VariantOf(d.WidgetVariants, "unread") != "whatsapp")
                 foreach (var app in UnreadChoices(d))
                     rows.Add(DockSwitch(app.Name, app.On, on => d.UnreadApps = UnreadPick(d.UnreadApps, app.Id, on),
                         app.First ? Loc.T("最多三个。通知中心里还在的通知会被计数。", "Up to three. What is still in the notification centre counts.") : null, rebuild: true,
@@ -428,9 +430,10 @@ public partial class SettingsWindow
     {
         switch (id)
         {
-            case "clock" when G.VariantOf(d.WidgetVariants, "clock") == "digital":
+            case "clock" when G.ShowsSeconds(G.VariantOf(d.WidgetVariants, "clock")):
                 return [(Loc.T("秒", "Seconds"), d.ClockSeconds, v => d.ClockSeconds = v, true)];
-            case "readings":
+            // Card Network shows the network alone, whatever readings are on.
+            case "readings" when G.VariantOf(d.WidgetVariants, "readings") != "netcard":
                 // The last reading on cannot be turned off.
                 int on = new[] { d.ReadCpu, d.ReadRam, d.ReadGpu, d.ReadNet }.Count(x => x);
                 return [("CPU", d.ReadCpu, v => d.ReadCpu = v, !d.ReadCpu || on > 1), ("RAM", d.ReadRam, v => d.ReadRam = v, !d.ReadRam || on > 1),
@@ -471,7 +474,6 @@ public partial class SettingsWindow
         "script" => Loc.T("脚本用 brim notify 发送的内容。", "What your scripts send with brim notify."),
         "downloads" => Loc.T("正在进行的下载。", "Downloads in progress."),
         "weather" => Loc.T("所在地点的当前天气。", "The weather now at your location."),
-        "weathercond" => Loc.T("天气状况、城市和温度，背景随天气变化。", "The conditions, city and temperature, on a sky that follows the weather."),
         "disk" => Loc.T("磁盘的可用空间。", "The space left on your disk."),
         "processes" => Loc.T("占用处理器最多的应用。", "The apps that use the processor most."),
         "battery" => Loc.T("这台电脑的电量。", "This PC's battery level."),
@@ -500,7 +502,7 @@ public partial class SettingsWindow
     {
         "github" when d.GithubUser.Trim().Length == 0 => Loc.T("需要你的 GitHub 用户名", "Needs your GitHub username"),
         "world" when (_app.Settings.DockWorldCities ?? _app.Settings.WorldClocks).Count == 0 => Loc.T("需要在“时钟”中添加城市", "Needs a city in Clock settings"),
-        "unread" when d.UnreadApps.Count == 0 => Loc.T("未选择应用", "No app chosen"),
+        "unread" when d.UnreadApps.Count == 0 && G.VariantOf(d.WidgetVariants, "unread") != "whatsapp" => Loc.T("未选择应用", "No app chosen"),
         _ => null,
     };
 
@@ -537,8 +539,8 @@ public partial class SettingsWindow
     // Each widget has its own radio group so selecting a variant keeps the other widgets' selections.
     private FrameworkElement DockVersions(DockReplacementSettings d, string id)
     {
-        var choices = G.Choices(id, zones: (_app.Settings.DockWorldCities ?? _app.Settings.WorldClocks).Count > 0);
-        int chosen = G.Chosen(id, d.WidgetVariants, d.ClockDate, zones: (_app.Settings.DockWorldCities ?? _app.Settings.WorldClocks).Count > 0);
+        var choices = G.Choices(id, zones: true);
+        int chosen = G.Chosen(id, d.WidgetVariants, d.ClockDate, zones: true);
         var group = new WrapPanel();
         AutomationProperties.SetName(group, Loc.T($"{DockItemInfo.Name(id)}版本", $"{DockItemInfo.Name(id)} version"));
         void Pick(int i) => DockEdit(s =>
@@ -549,7 +551,7 @@ public partial class SettingsWindow
         {
             int at = i;
             string label = G.Label(choices[i], Loc.T);
-            var face = VersionSample(id, choices[i].Variant, choices[i].Date != false) ?? new TextBlock
+            var face = VersionSample(id, choices[i].Variant, choices[i].Date != false, d) ?? new TextBlock
             {
                 Text = DockItemInfo.Glyph(id), FontFamily = DockSymbols, FontSize = 18,
                 Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
@@ -581,6 +583,63 @@ public partial class SettingsWindow
         "currency" => DockCurrencyFace.Build(DeckIsland.Core.DockReplacementCurrency.RateText(1.18354m, System.Globalization.CultureInfo.CurrentCulture), "GBP", "EUR", Brushes.White, 1),
         _ => DockReplacementBar.SampleFace(id, variant, date, quotaSettings),
     } is { } face ? face.Also(f => { f.HorizontalAlignment = HorizontalAlignment.Center; f.VerticalAlignment = VerticalAlignment.Center; }) : null;
+
+    private const int CityHits = 6;
+
+    // The Two time zones clock's second city: a search over every city with a time zone, its matches under the field. A click or Enter
+    // picks one, Up and Down move the choice, and Esc or leaving the field puts the shown city back.
+    private FrameworkElement DockSecondCity(DockReplacementSettings d)
+    {
+        string current = DockReplacementBar.SecondCity(d), title = Loc.T("第二个时钟的城市", "Second clock's city");
+        var box = new TextBox { Style = (Style)FindResource("SettingsField"), Text = current, Width = 180, Height = 30, ToolTip = Loc.T("搜索城市或时区，例如 Tokyo", "Search for a city or time zone, e.g. Tokyo") };
+        AutomationProperties.SetName(box, title);
+        var list = new StackPanel();
+        var hits = new List<(string City, Border Face)>();
+        int chosen = 0;
+        void Pick(string city) => DockEdit(s => s.ClockCity = city, rebuild: true);
+        void Choose(int index)
+        {
+            chosen = index;
+            for (int i = 0; i < hits.Count; i++)
+                if (i == chosen) hits[i].Face.SetResourceReference(Border.BackgroundProperty, "SettingsFillHover"); else hits[i].Face.Background = Brushes.Transparent;
+            if (chosen < hits.Count) AutomationProperties.SetHelpText(box, hits[chosen].City);
+        }
+        void Clear() { hits.Clear(); list.Children.Clear(); }
+        void Fill()
+        {
+            Clear();
+            foreach (var (city, _) in WorldClocks.Search(box.Text).Take(CityHits))
+            {
+                if (WorldClocks.Zone(city) is not { } zone) continue;
+                var line = new DockPanel { Height = 30 };
+                var offset = TextLine(DockReplacementBar.Offset(zone), 11.5, TextTertiary); offset.VerticalAlignment = VerticalAlignment.Center;
+                DockPanel.SetDock(offset, Dock.Right); line.Children.Add(offset);
+                var name = TextLine(city, 13, TextPrimary); name.VerticalAlignment = VerticalAlignment.Center; line.Children.Add(name);
+                var region = TextLine(DockReplacementBar.Region(zone), 11.5, TextTertiary); region.VerticalAlignment = VerticalAlignment.Center; region.Margin = new Thickness(8, 0, 8, 0);
+                line.Children.Add(region);
+                var face = new Border { Child = line, Padding = new Thickness(8, 0, 8, 0), CornerRadius = new CornerRadius(6), Cursor = Cursors.Hand };
+                int at = hits.Count;
+                face.MouseEnter += (_, _) => Choose(at);
+                // At the press: EmptyClickFocus then takes the field's focus, which empties the list before a release could count.
+                face.MouseLeftButtonDown += (_, _) => Pick(city);
+                hits.Add((city, face)); list.Children.Add(face);
+            }
+            if (hits.Count > 0) Choose(0);
+            else if (box.Text.Trim().Length > 0) list.Children.Add(DockCaption(Loc.T("没有找到。请试试同一时区的大城市。", "Not found. Try a larger city in the same time zone.")));
+        }
+        box.TextChanged += (_, _) => { if (box.IsKeyboardFocused) Fill(); };
+        box.GotKeyboardFocus += (_, _) => box.SelectAll();
+        box.LostKeyboardFocus += (_, _) => { box.Text = current; Clear(); };
+        box.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape && box.Text != current) { box.Text = current; box.SelectAll(); Clear(); e.Handled = true; }
+            if (hits.Count == 0) return;
+            if (e.Key == Key.Enter) { Pick(hits[chosen].City); e.Handled = true; }
+            else if (e.Key is Key.Down or Key.Up) { Choose(Math.Clamp(chosen + (e.Key == Key.Down ? 1 : -1), 0, hits.Count - 1)); e.Handled = true; }
+        };
+        var row = Row(title, box, DockCaption(Loc.T("输入以搜索。你的时间在上，这个城市的时间在下。", "Type to search. Your time is on top, this city's below.")));
+        return new StackPanel { Children = { row, list } };
+    }
 
     // A text row saved on Enter or on leaving it, as `clean` makes it; null from `clean` keeps the saved text and says it is not valid.
     private FrameworkElement DockField(string title, string value, string placeholder, Func<string, string?> clean, Action<string> set, string description)

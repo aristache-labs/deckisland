@@ -55,6 +55,18 @@ internal sealed partial class DockReplacementBar
         int gap = DockReplacementStatus.GlyphGap(!_tiles);
         var style = _settings.StatusIcons;
         void Add(FrameworkElement part) { if (row.Children.Count > 0) part.Margin = new Thickness(gap, 0, 0, 0); row.Children.Add(part); }
+        // What an app uses now, in the accent as Windows draws it; with the Privacy indicators button on the bar they are left out here.
+        if (!DockReplacementItems.OnBar(_settings.Zones, DockReplacementItems.WindowsPrefix + "privacy"))
+        {
+            if (s.Privacy.Location)
+            {
+                var arrow = Stroke("M14,2 L2,7 L7.5,8.5 L9,14 Z", width: 1.4);
+                if (!_highContrast) arrow.Stroke = QuickAccent;
+                Add(Box(size, 16, arrow));
+            }
+            if (s.Privacy.Mic) Add(Glyph("\uE720", size, QuickAccent));
+            if (s.Privacy.Camera) Add(Glyph("\uE714", size, QuickAccent));
+        }
         if (s.Network is { } n) Add(NetGlyph(style.Network, DockReplacementStatus.NetGlyph(n), size));
         if (DockReplacementStatus.SoundGlyph(s.Sound) is { } sound) Add(SoundGlyph(style.Sound, sound, size));
         if (!widget && s.Power is { } p && DockReplacementStatus.BatteryGlyph(p) is { } battery)
@@ -70,6 +82,8 @@ internal sealed partial class DockReplacementBar
             Add(group);
         }
         _statusFace!.Child = row;
+        var used = DockReplacementStatus.PrivacyWords(s, Loc.T);
+        _statusFace.ToolTip = used.Count > 0 ? string.Join("\n", used) : null;
         _statusFace.Visibility = row.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 

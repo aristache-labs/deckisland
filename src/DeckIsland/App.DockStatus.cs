@@ -46,7 +46,7 @@ public partial class App
         _dockStatusReading = true;
         try
         {
-            var next = new DockStatusState(ReadPower(), await ReadNetwork(), ReadSound());
+            var next = new DockStatusState(ReadPower(), await ReadNetwork(), ReadSound(), Showcase.On ? default : await Task.Run(WindowsButtons.Privacy));
             if (next == DockStatus) return;
             DockStatus = next;
             DockStatusChanged?.Invoke();

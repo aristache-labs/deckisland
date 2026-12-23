@@ -38,7 +38,6 @@ internal sealed partial class DockReplacementWindow
             else if (id is "progress" or "date") bar.ToggleClock(element);
             else if (id == "world") bar.ToggleWorld(element);
             else if (id == "weather") bar.ToggleWeather();
-            else if (id == "weathercond") bar.ToggleWeatherFrom(element);
             else if (id == "rings") bar.AgentQuotaClick(element);
             else if (id is "readings" or "disk" or "processes" or "temps" or "cpuram" or "battery") bar.ToggleHardware(element);
             else if (id is "title" or "mic") bar.MediaClick(id);
@@ -47,6 +46,7 @@ internal sealed partial class DockReplacementWindow
             else if (id == "todo") bar.ToggleTodos(element);
             else if (id == "calendar") bar.ToggleCalendar(element);
             else if (id == "note") bar.ToggleNote(element);
+            else if (id == "unread" && bar.UnreadIsWhatsApp) bar.ToggleWhatsApp(element);
             else if (id == "unread") { HoldBriefly(); bar.UnreadClick(); }
             else if (id == "currency") bar.ToggleConverter(element);
             else if (id == "bluetooth") bar.ToggleDevices(element);

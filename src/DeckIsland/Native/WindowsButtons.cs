@@ -151,11 +151,18 @@ internal static class WindowsButtons
     // --- Privacy: what an app uses now ---
 
     /// <summary>Whether the microphone, the camera and the location are in use, as Windows' icons by the tray.</summary>
-    public static (bool Mic, bool Camera, bool Location) Privacy() => (InUse("microphone"), InUse("webcam"), InUse("location"));
+    public static (bool Mic, bool Camera, bool Location) Privacy() => (InUse("microphone"), InUse("webcam"), LocationInUse());
 
-    private static bool InUse(string capability)
+    // Most apps ask for the location in well under a second: shown a little longer, as Windows does, or a reading every two seconds misses it.
+    private static readonly TimeSpan LocationLinger = TimeSpan.FromSeconds(5);
+
+    private static bool InUse(string capability) => Read(() => App.LiveApps(capability).Any(name => !CallAudio.IsDeckIsland(name)));
+    // DeckIsland's own weather and the services count, as in Windows.
+    private static bool LocationInUse() => Read(() => App.LiveApps("location", LocationLinger).Any() || App.LiveApps("location", LocationLinger, machine: true).Any());
+
+    private static bool Read(Func<bool> used)
     {
-        try { return App.LiveApps(capability).Any(name => !CallAudio.IsDeckIsland(name)); }
+        try { return used(); }
         catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; }
     }
 

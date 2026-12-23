@@ -9,6 +9,19 @@ public static class DockReplacementClock
 {
     // --- The clock ---
 
+    /// <summary>`culture` with the time written as Settings' time format asks; System keeps the culture's own.</summary>
+    public static CultureInfo Culture(CultureInfo culture, ClockTimeFormat format)
+    {
+        if (format == ClockTimeFormat.System) return culture;
+        var asked = (CultureInfo)culture.Clone();
+        var times = asked.DateTimeFormat;
+        bool h12 = format == ClockTimeFormat.Hour12;
+        (times.ShortTimePattern, times.LongTimePattern) = h12 ? ("h:mm tt", "h:mm:ss tt") : ("HH:mm", "HH:mm:ss");
+        // A culture that writes 24 hours may have no words for the halves of the day.
+        if (h12 && times.AMDesignator.Length == 0) (times.AMDesignator, times.PMDesignator) = ("AM", "PM");
+        return asked;
+    }
+
     /// <summary>The time as the culture writes it ("5:18 PM", "17:18"), with seconds when asked.</summary>
     public static string TimeText(DateTime now, bool seconds, CultureInfo culture) => now.ToString(seconds ? "T" : "t", culture);
 

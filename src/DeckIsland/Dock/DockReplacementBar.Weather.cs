@@ -246,7 +246,7 @@ internal sealed partial class DockReplacementBar
             var (icon, setIcon) = DockShared.StaticWeatherPicture(18);
             setIcon(h.Code, h.Daylight);
             icon.Margin = new Thickness(0, 4, 0, 4);
-            var label = QuickText(DockReplacementWeather.HourLabel(h.Time, i == 0, CultureInfo.CurrentCulture, Loc.T), 10.5, opacity: 0.5);
+            var label = QuickText(DockReplacementWeather.HourLabel(h.Time, i == 0, ClockCulture, Loc.T), 10.5, opacity: 0.5);
             var temp = QuickText(DockReplacementWeather.Temp(h.Temperature, unit), 11, FontWeights.SemiBold);
             foreach (var t in new[] { label, temp }) t.HorizontalAlignment = HorizontalAlignment.Center;
             string tip = MainWindow.WeatherCondition(h.Code, h.Daylight).Condition + (h.Chance is { } c and > 0 ? $" · {WeatherText.Percent(c)}" : "");

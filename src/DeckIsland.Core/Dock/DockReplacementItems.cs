@@ -13,7 +13,7 @@ public static class DockReplacementItems
     public static readonly IReadOnlyList<string> Widgets =
     [
         "timer", "rings", "title", "readings", "clock", "github", "calendar", "downloads",
-        "weather", "weathercond", "disk", "processes", "battery", "mic", "stopwatch", "todo", "note", "progress", "date", "world", "currency",
+        "weather", "disk", "processes", "battery", "mic", "stopwatch", "todo", "note", "progress", "date", "world", "currency",
         "temps", "cpuram", "bluetooth", "keepawake", "unread", "screentime", "timeline", "wallpaper",
     ];
 

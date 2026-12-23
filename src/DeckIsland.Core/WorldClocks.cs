@@ -173,6 +173,15 @@ public static class WorldClocks
         catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException) { return false; }
     }
 
+    /// <summary>The cities whose name or zone holds `query`, those that start with it first; none for an empty one.</summary>
+    public static IEnumerable<(string City, string Zone)> Search(string query)
+    {
+        string q = query.Trim();
+        return q.Length == 0 ? [] : Cities
+            .Where(c => c.City.Contains(q, StringComparison.CurrentCultureIgnoreCase) || c.Zone.Contains(q.Replace(' ', '_'), StringComparison.OrdinalIgnoreCase))
+            .OrderBy(c => c.City.StartsWith(q, StringComparison.CurrentCultureIgnoreCase) ? 0 : 1);
+    }
+
     public static TimeZoneInfo? Zone(string city)
     {
         foreach (var (name, zone) in Cities)

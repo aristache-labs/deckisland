@@ -277,6 +277,24 @@ internal static partial class DockAppWindows
 
     public static ImageSource? AppIdIcon(string? id, int size) => string.IsNullOrEmpty(id) ? null : Icon(AppsFolder + id, size);
 
+    // The largest size a program with no large icon still has.
+    private const int SmallIcon = 48;
+
+    // With the corners the other apps' tiles have.
+    private static ImageSource Rounded(ImageSource icon)
+    {
+        var visual = new DrawingVisual();
+        using (var context = visual.RenderOpen())
+        {
+            context.PushClip(new RectangleGeometry(new Rect(0, 0, SmallIcon, SmallIcon), SmallIcon / 5.0, SmallIcon / 5.0));
+            context.DrawImage(icon, new Rect(0, 0, SmallIcon, SmallIcon));
+        }
+        var bitmap = new RenderTargetBitmap(SmallIcon, SmallIcon, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        bitmap.Freeze();
+        return bitmap;
+    }
+
     // The shell's picture for a shortcut, exe, folder or shell item at this pixel size, with its transparency; null when there is
     // none. Cached unless the picture changes (the Recycle Bin's).
     public static ImageSource? Icon(string path, int size, bool cache = true)
@@ -301,7 +319,8 @@ internal static partial class DockAppWindows
                     Marshal.Copy(bitmap.Bits + (bitmap.Height > 0 ? height - 1 - row : row) * stride, pixels, row * stride, stride);
                 var source = BitmapSource.Create(bitmap.Width, height, 96, 96, PixelFormats.Pbgra32, null, pixels, stride);
                 source.Freeze();
-                icon = source;
+                icon = size > SmallIcon && DockReplacementTray.IsFramed(pixels, bitmap.Width, height) && Icon(path, SmallIcon, cache) is { } small
+                    ? Rounded(small) : source;
             }
         }
         catch (Exception ex) when (ex is COMException or ArgumentException or FileNotFoundException or UnauthorizedAccessException) { }

@@ -5,11 +5,23 @@ using DeckIsland.Core;
 
 namespace DeckIsland;
 
-// The Weather Conditions widget: a card with the conditions in words, the city, the temperature and the condition's picture, on a sky
-// that follows the weather (the colours of the weather page's own sky). Its click opens the same weather panel as the Weather widget.
+// The Weather widget's Weather Conditions style: a card with the conditions in words, the city, the temperature and the condition's picture, on a sky
+// that follows the weather (the colours of the weather page's own sky).
 internal sealed partial class DockReplacementBar
 {
-    private const double ConditionsCardWidth = 184;
+    // The least width, so short words do not shrink the card; long ones widen it, up to ConditionsWords for them.
+    private const double ConditionsWidth = 124, ConditionsWords = 104;
+    // White's contrast on the sky: under the words, and under the large figure at the far end.
+    private const double WordsContrast = 4.5, FigureContrast = 3;
+
+    // The sky's own hue, darkened only as far as white text needs: a bright fog or snow would swallow it.
+    private static Color SkyFor(string hex, double contrast)
+    {
+        var c = (Color)ColorConverter.ConvertFromString(hex);
+        double by = 1;
+        while (by > 0.2 && GlassReadability.Contrast(1, GlassReadability.Luminance((c.R / 255.0 * by, c.G / 255.0 * by, c.B / 255.0 * by))) < contrast) by -= 0.02;
+        return Color.FromRgb((byte)(c.R * by), (byte)(c.G * by), (byte)(c.B * by));
+    }
 
     // The sky behind the card, by the weather code: the kinds the weather page draws (WeatherView.Sky).
     private static string SkyOf(int? code) => (code ?? 3) switch
@@ -30,13 +42,15 @@ internal sealed partial class DockReplacementBar
         string place = r.Place.Name.Length == 0 ? Loc.T("当前位置", "Current location") : City.FirstOf(r.Place.Name).Split(',')[0].Trim();
         // White on the sky whatever the theme, as the weather page's own sky card; high contrast keeps the bar's ink and surface.
         Brush ink = _highContrast ? _ink : Brushes.White;
-        var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        left.Children.Add(CardText(condition, 12.5, ink, FontWeights.Bold));
-        var city = CardText(place, 10.5, ink, FontWeights.Normal);
-        city.Opacity = 0.8; city.TextTrimming = TextTrimming.CharacterEllipsis;
+        var left = new StackPanel { MaxWidth = ConditionsWords, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+        var words = CardText(condition, 12.5, ink, FontWeights.Bold);
+        words.TextTrimming = TextTrimming.CharacterEllipsis;
+        left.Children.Add(words);
+        var city = CardText(place, 10.5, ink, FontWeights.Medium);
+        city.Opacity = 0.92; city.TextTrimming = TextTrimming.CharacterEllipsis;
         left.Children.Add(city);
-        var degrees = CardText(temperature, 22, ink, FontWeights.Light);
-        degrees.VerticalAlignment = VerticalAlignment.Center; degrees.Margin = new Thickness(6, 0, 2, 0);
+        var degrees = CardText(temperature, 22, ink, FontWeights.Normal);
+        degrees.VerticalAlignment = VerticalAlignment.Center; degrees.Margin = new Thickness(10, 0, 2, 0);
         var (icon, set) = DockShared.StaticWeatherPicture(30);
         set(r.Code, r.Daylight);
         var row = new Grid { Margin = new Thickness(10, 0, 5, 0) };
@@ -45,22 +59,16 @@ internal sealed partial class DockReplacementBar
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         Grid.SetColumn(degrees, 1); Grid.SetColumn(icon, 2);
         row.Children.Add(left); row.Children.Add(degrees); row.Children.Add(icon);
-        var card = Card(ConditionsCardWidth, row);
+        var card = Card(double.NaN, row);
+        card.MinWidth = ConditionsWidth;
         if (!_highContrast)
         {
             var (top, bottom) = WeatherSkyArt.Colors(SkyOf(r.Code), r.Daylight);
-            var sky = new LinearGradientBrush((Color)ColorConverter.ConvertFromString(top), (Color)ColorConverter.ConvertFromString(bottom), new Point(0, 0), new Point(.4, 1));
+            var sky = new LinearGradientBrush(SkyFor(top, WordsContrast), SkyFor(bottom, FigureContrast), new Point(.3, 0), new Point(1, .4));
             sky.Freeze();
             card.Background = sky;
             card.BorderBrush = Frozen(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
         }
         return (card, Loc.T($"{condition}，{place}，{temperature}", $"{condition}, {place}, {temperature}"));
-    }
-
-    // The weather panel from this widget's own button (ToggleWeather opens it from the Weather widget's).
-    public void ToggleWeatherFrom(FrameworkElement from)
-    {
-        _weatherWarning = null;
-        Panel.Toggle("weather", from, DockReplacementWeather.Size, WeatherView, focus: from.IsKeyboardFocused);
     }
 }

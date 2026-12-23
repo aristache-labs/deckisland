@@ -55,9 +55,17 @@ public static class DockReplacementPanels
         return (Math.Max(200, cols * (icon + 16) + 2 * Pad), 36 + rows * (icon + 16) + 2 * Pad);
     }
 
-    /// <summary>The tray's hidden icons: five to a row, one to four rows.</summary>
-    public static (double W, double H) TraySize(double icon, int count) =>
-        (5 * (icon + 16) + 2 * Pad, Math.Min(Math.Max((count + 4) / 5, 1), MaxRows) * (icon + 16) + 2 * Pad);
+    /// <summary>The tray's hidden icons to a row: five, six once they pass two rows of five; fewer icons take one row.</summary>
+    public static int TrayCols(int count) => count > 10 ? 6 : Math.Clamp(count, 1, 5);
+
+    /// <summary>The tray panel around exactly its icons, its border included; with none, room for the hint.</summary>
+    public static (double W, double H) TraySize(double icon, int count)
+    {
+        const double chrome = 2 * Pad + 2;
+        if (count == 0) return (200 + chrome, 40 + chrome);
+        int cols = TrayCols(count);
+        return (cols * (icon + 16) + chrome, (count + cols - 1) / cols * (icon + 16) + chrome);
+    }
 
     /// <summary>Hidden items in rows as wide as fit RowMax, in order; as wide as the widest row, four rows at most.</summary>
     public static (double W, double H) WidgetsSize(IReadOnlyList<double> widths, double row, double gap)

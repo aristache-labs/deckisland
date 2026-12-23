@@ -21,9 +21,13 @@ internal sealed partial class DockReplacementBar
     private readonly Dictionary<string, FrameworkElement> _hostOf = [];
     private static readonly Brush CalendarRed = Frozen(Color.FromRgb(0xFF, 0x45, 0x3A));
     private static bool IsTime(string id) => id is "progress" or "date" or "world" or "timer" or "stopwatch";
-    private static bool H12 => CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('h');
+    // Settings → Basics → Widgets & tabs → Clock's time format.
+    private static CultureInfo ClockCulture => DockReplacementClock.Culture(CultureInfo.CurrentCulture, (Application.Current as App)?.Settings.TimeFormat ?? ClockTimeFormat.System);
+    private static bool H12 => ClockCulture.DateTimeFormat.ShortTimePattern.Contains('h');
     private static string Cap(string s) => s.Length == 0 ? s : char.ToUpper(s[0], CultureInfo.CurrentCulture) + s[1..];
-    private IReadOnlyList<TimeZoneInfo> Zones => Invented ? [.. SampleCities.Select(c => c.Zone)] : [.. DockWorldList.Select(WorldClocks.Zone).OfType<TimeZoneInfo>()];
+    // The Two time zones clock's second city.
+    internal static string SecondCity(DockReplacementSettings s) =>
+        T.SecondCity(s.ClockCity, (Application.Current as App)?.Settings is { } app ? app.DockWorldCities ?? app.WorldClocks : []);
     private IReadOnlyList<(string City, TimeZoneInfo Zone)> Cities => Invented ? SampleCities :
         [.. DockWorldList.Select(c => (City: c, Zone: WorldClocks.Zone(c))).Where(c => c.Zone is not null).Select(c => (c.City, c.Zone!))];
 
@@ -67,14 +71,17 @@ internal sealed partial class DockReplacementBar
     private FrameworkElement? ClockVersion()
     {
         string v = Variant("clock");
-        string Words() => DateTime.Now.ToString("t", CultureInfo.CurrentCulture);
+        string Words() => DateTime.Now.ToString("t", ClockCulture);
         return v switch
         {
             "analog" => TimeItem("clock", () => (Dial(DateTime.Now, T.Analog * K), Words())),
-            "zones" when Zones.Count > 0 => TimeItem("clock", ZonesFace),
+            "zones" => TimeItem("clock", ZonesFace),
             "flip" => TimeItem("clock", () => (FlipFace(), Words())),
             "segment" => TimeItem("clock", () => (SegmentFace(), Words())),
             "weather" => TimeItem("clock", () => (ClockWeatherFace(), Words()), present: WeatherWanted()),
+            "cardclock" => TimeItem("clock", () => (CardClockFace(), Words()), seconds: _settings.ClockSeconds),
+            "cardtoday" => TimeItem("clock", () => (CardTodayFace(), Words()), seconds: _settings.ClockSeconds, present: WeatherWanted()),
+            "cardflip" => TimeItem("clock", () => (CardFlipFace(), Words())),
             _ => null,
         };
     }
@@ -116,22 +123,24 @@ internal sealed partial class DockReplacementBar
 
     private static DateTime WallTime(TimeZoneInfo zone) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone);
     private static string Diff(TimeZoneInfo zone) => T.FormatDiff(T.ZoneDiff(DateTime.UtcNow, zone, TimeZoneInfo.Local));
-    private static string Short(DateTime t) => t.ToString("t", CultureInfo.CurrentCulture);
+    private static string Short(DateTime t) => t.ToString("t", ClockCulture);
 
-    // Two time zones: the time here over the first zone's difference and time.
+    // Two time zones: the time here over the second city, its UTC offset (as its search in Settings shows it) and its time.
     private (FrameworkElement?, string?) ZonesFace()
     {
-        var (city, zone) = Cities[0];
+        string city = Showcase.On ? SampleCities[0].City : SecondCity(_settings);
+        var zone = WorldClocks.Zone(city) ?? TimeZoneInfo.Local;
         var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         column.Children.Add(Line(Short(DateTime.Now), 13));
         var second = Row(4 * K);
-        second.Children.Add(Line(Diff(zone), 11, 0.45));
+        second.Children.Add(Line(city, 11, 0.7));
+        second.Children.Add(Line(Offset(zone), 11, 0.45));
         second.Children.Add(Line(Short(WallTime(zone)), 11));
         column.Children.Add(second);
         return (column, $"{Short(DateTime.Now)}, {city} {Short(WallTime(zone))}");
     }
 
-    private string Period(DateTime t) => H12 ? t.ToString("tt", CultureInfo.CurrentCulture) : "";
+    private string Period(DateTime t) => H12 ? t.ToString("tt", ClockCulture) : "";
 
     private string? _flipWas;
 
@@ -218,7 +227,7 @@ internal sealed partial class DockReplacementBar
         var now = DateTime.Now;
         var row = Row(8 * K);
         var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        column.Children.Add(Line(DockReplacementClock.TimeText(now, false, CultureInfo.CurrentCulture), 13));
+        column.Children.Add(Line(DockReplacementClock.TimeText(now, false, ClockCulture), 13));
         column.Children.Add(Line(DockReplacementClock.DateText(now, CultureInfo.CurrentCulture), 11));
         row.Children.Add(column);
         row.Children.Add(WeatherSlot(clock: true));

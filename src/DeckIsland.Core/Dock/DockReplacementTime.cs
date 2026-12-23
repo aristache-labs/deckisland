@@ -35,6 +35,10 @@ public static class DockReplacementTime
     public static int ZoneDiff(DateTime utc, TimeZoneInfo zone, TimeZoneInfo here) =>
         (int)Math.Round((zone.GetUtcOffset(utc) - here.GetUtcOffset(utc)).TotalMinutes);
 
+    /// <summary>The Two time zones clock's second city: the one chosen, else the first world clock, else London.</summary>
+    public static string SecondCity(string chosen, IEnumerable<string> world) =>
+        world.Prepend(chosen).FirstOrDefault(c => c.Length > 0 && WorldClocks.Zone(c) is not null) ?? "London";
+
     /// <summary>"+5:30 h", "-6 h", "0 h".</summary>
     public static string FormatDiff(int minutes)
     {

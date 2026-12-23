@@ -14,7 +14,8 @@ public sealed record DockSoundState(int Level, bool Muted);
 /// <summary>The machine's power: a battery or not, its charge (null unknown), charging, on mains, Energy saver.</summary>
 public sealed record DockPowerState(bool Battery, int? Percent, bool Charging, bool Ac, bool Saver);
 /// <summary>What the status item draws; null where nothing is known.</summary>
-public sealed record DockStatusState(DockPowerState? Power, DockNetState? Network, DockSoundState? Sound);
+public sealed record DockStatusState(DockPowerState? Power, DockNetState? Network, DockSoundState? Sound,
+    (bool Mic, bool Camera, bool Location) Privacy = default);
 
 // The rules of the bar's status item and its Quick Settings panel (Step 20), after Crest's statusModel.ts and panelModel.ts, with its
 // test values. Pure.
@@ -56,10 +57,20 @@ public static class DockReplacementStatus
     /// <summary>The battery's width over its height in each style.</summary>
     public static double BatteryRatio(DockStatusStyle style) => style switch { DockStatusStyle.Icons => 1, DockStatusStyle.Windows => 27 / 16.0, _ => 26 / 16.0 };
 
-    /// <summary>The status item's spoken name: network, volume, battery (only with a level).</summary>
-    public static string Name(DockStatusState s, Func<string, string, string> t)
+    /// <summary>What an app uses now, in the order the status item draws it.</summary>
+    public static List<string> PrivacyWords(DockStatusState s, Func<string, string, string> t)
     {
         var parts = new List<string>();
+        if (s.Privacy.Location) parts.Add(t("位置正在使用", "Location in use"));
+        if (s.Privacy.Mic) parts.Add(t("麦克风正在使用", "Microphone in use"));
+        if (s.Privacy.Camera) parts.Add(t("摄像头正在使用", "Camera in use"));
+        return parts;
+    }
+
+    /// <summary>The status item's spoken name: what apps use now, network, volume, battery (only with a level).</summary>
+    public static string Name(DockStatusState s, Func<string, string, string> t)
+    {
+        var parts = PrivacyWords(s, t);
         if (s.Network is { } n)
             parts.Add(n.Kind switch
             {

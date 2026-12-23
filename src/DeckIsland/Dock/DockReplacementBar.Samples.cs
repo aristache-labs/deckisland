@@ -47,6 +47,8 @@ internal sealed partial class DockReplacementBar
     private static FrameworkElement? Sampled(string id, string? variant, bool date = true, DockReplacementSettings? quotaSettings = null)
     {
         var bar = new DockReplacementBar(variant);
+        bar._settings.ClockSeconds = quotaSettings?.ClockSeconds ?? false;
+        bar._settings.ClockCity = quotaSettings?.ClockCity ?? "";
         FrameworkElement? body = id switch
         {
             _ when IsHardware(id) => bar.HardwareFace(id).Body,
@@ -57,7 +59,6 @@ internal sealed partial class DockReplacementBar
             "date" => variant == "week" ? bar.WeekFace() : variant == "sheet" ? bar.SheetFace() : bar.FullDateFace(),
             "world" => bar.WorldFace().Item1,
             "weather" => bar.WeatherFace(variant ?? "temp").Item1,
-            "weathercond" => bar.WeatherConditionsCard().Item1,
             "calendar" => bar.NextEventFace().Item1,
             "todo" => bar.TodoFace().Item1,
             "note" => bar.NoteFace().Item1,
@@ -123,9 +124,12 @@ internal sealed partial class DockReplacementBar
             case "flip": return FlipFace();
             case "segment": return SegmentFace();
             case "weather": return ClockWeatherFace();
+            case "cardclock": return CardClockFace();
+            case "cardtoday": return CardTodayFace();
+            case "cardflip": return CardFlipFace();
         }
         var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        column.Children.Add(Line(DockReplacementClock.TimeText(now, false, CultureInfo.CurrentCulture), 12));
+        column.Children.Add(Line(DockReplacementClock.TimeText(now, _settings.ClockSeconds, ClockCulture), 12));
         if (date) column.Children.Add(Line(DockReplacementClock.DateText(now, CultureInfo.CurrentCulture), 12));
         return column;
     }
