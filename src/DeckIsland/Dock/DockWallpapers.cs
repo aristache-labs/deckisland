@@ -220,15 +220,38 @@ internal static class DockWallpapers
     public static void Configure(bool restart = false)
     {
         var interval = TimeSpan.FromMinutes(State.Every);
-        if (interval <= TimeSpan.Zero) { _timer?.Stop(); return; }
+        if (interval <= TimeSpan.Zero) { _timer?.Stop(); SaveNextChange(null); return; }
         if (!restart && _timer is { IsEnabled: true } && _rotationInterval == interval) return;
 
+        // The first time since the app started, the saved deadline stands: a day's wait must not begin again with every start.
+        var latest = DateTimeOffset.UtcNow + interval;
+        var saved = !restart && _rotationInterval == default ? SavedNextChange() : null;
         _rotationInterval = interval;
-        _nextChange = DateTimeOffset.UtcNow + interval;
+        _nextChange = saved is { } at && at < latest ? at : latest;
+        SaveNextChange(_nextChange);
         // A short dispatcher tick checks the wall-clock deadline, including after Windows resumes.
         _timer ??= new DispatcherTimer(TimeSpan.FromSeconds(10), DispatcherPriority.Background, OnTick,
             System.Windows.Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher);
         _timer.Start();
+    }
+
+    private static string NextChangeFile => Path.Combine(Folder, "wallpaper-next.txt");
+
+    private static DateTimeOffset? SavedNextChange()
+    {
+        try { return DateTimeOffset.TryParse(File.ReadAllText(NextChangeFile), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var at) ? at : null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    private static void SaveNextChange(DateTimeOffset? at)
+    {
+        try
+        {
+            if (at is not { } time) { File.Delete(NextChangeFile); return; }
+            Directory.CreateDirectory(Folder);
+            File.WriteAllText(NextChangeFile, time.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     private static async void OnTick(object? sender, EventArgs e)
@@ -237,6 +260,7 @@ internal static class DockWallpapers
         if (_rotating || now < _nextChange) return;
 
         _nextChange = now + _rotationInterval;
+        SaveNextChange(_nextChange);
         _rotating = true;
         try { await StepAsync(1, automatic: true); }
         finally { _rotating = false; }

@@ -20,8 +20,11 @@ internal static class DockGithub
     internal static event Action? Changed;
 
     /// <summary>Forgets what was read, so the next Ensure reads it again (the panel's refresh button).</summary>
-    internal static void Invalidate() { Calendar = null; Overview = null; }
+    internal static void Invalidate() { Calendar = null; Overview = null; _calendarFailed = default; _countsFailed = default; }
     private static bool _reading;
+    // The last failed read of each: Changed redraws the widget, which asks again at once, so a failure has to be remembered.
+    private static (string? User, DateTime At) _calendarFailed;
+    private static (string? Scope, DateTime At) _countsFailed;
 
     /// <summary>Reads again what is older than its interval, or was read for another login or repository.</summary>
     internal static void Ensure(string user, string repo, bool overview)
@@ -30,6 +33,8 @@ internal static class DockGithub
         string scope = repo.Length > 0 ? repo : user;
         bool calendar = Calendar is not { } c || c.User != user || DateTime.UtcNow - c.At > G.CalendarEvery;
         bool counts = overview && (Overview is not { } o || o.Scope != scope || DateTime.UtcNow - o.At > G.OverviewEvery);
+        calendar &= _calendarFailed.User != user || DateTime.UtcNow - _calendarFailed.At > G.OverviewEvery;
+        counts &= _countsFailed.Scope != scope || DateTime.UtcNow - _countsFailed.At > G.OverviewEvery;
         if (!calendar && !counts) return;
         // A showcase reads nothing from GitHub: an invented year and counts stand in (Core.Showcase).
         if (Showcase.On)
@@ -42,12 +47,14 @@ internal static class DockGithub
         _reading = true;
         _ = Task.Run(async () =>
         {
+            bool calendarRead = false, countsRead = false;
             try
             {
                 if (calendar)
                 {
                     string html = await Http.GetStringAsync($"https://github.com/users/{user}/contributions").ConfigureAwait(false);
                     Calendar = (user, G.ParsePage(html), DateTime.UtcNow);
+                    calendarRead = true;
                 }
                 if (counts)
                 {
@@ -59,6 +66,7 @@ internal static class DockGithub
                     long prs = (await Json($"https://api.github.com/search/issues?q={q}+is:pr+is:open&per_page=1").ConfigureAwait(false)).GetProperty("total_count").GetInt64();
                     long issues = (await Json($"https://api.github.com/search/issues?q={q}+is:issue+is:open&per_page=1").ConfigureAwait(false)).GetProperty("total_count").GetInt64();
                     Overview = (scope, stars, prs, issues, DateTime.UtcNow);
+                    countsRead = true;
                 }
                 Error = null;
             }
@@ -78,8 +86,8 @@ internal static class DockGithub
             finally
             {
                 _reading = false;
-                // A failed read waits its interval too, so a missing login is not asked again each minute.
-                if (calendar && Calendar?.User != user) Calendar = (user, [], DateTime.UtcNow);
+                if (calendar && !calendarRead) _calendarFailed = (user, DateTime.UtcNow);
+                if (counts && !countsRead) _countsFailed = (scope, DateTime.UtcNow);
                 Changed?.Invoke();
             }
         });

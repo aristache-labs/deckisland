@@ -327,6 +327,15 @@ internal static class MailTests
             missing.Start();
             check("Mail watch: a mailbox whose saved code is gone waits for the user", await Until(() => seen.State is MailState.Refused or MailState.Retrying) );
         }
+
+        foreach (Exception failure in new Exception[] { new System.Net.Http.HttpRequestException("offline"), new System.Text.Json.JsonException("html"), new InvalidDataException("no token") })
+        {
+            var seen = new Seen();
+            int asked = 0;
+            using var watch = new MailWatch(new MailEndpoint("127.0.0.1", 9, "me@example.com", Tls: false), _ => { Interlocked.Increment(ref asked); throw failure; }, _ => { }, status => { lock (seen.States) seen.States.Add(status); }, Fast);
+            watch.Start();
+            check($"Mail watch: a sign-in that fails with {failure.GetType().Name} is tried again", await Until(() => Volatile.Read(ref asked) > 2));
+        }
     }
 
     // A small IMAP server on this PC, without TLS: one inbox, the commands MailKit sends to watch it, and a log of each command

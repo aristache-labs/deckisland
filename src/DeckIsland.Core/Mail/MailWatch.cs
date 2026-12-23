@@ -104,7 +104,9 @@ public sealed class MailWatch(MailEndpoint endpoint, Func<CancellationToken, Tas
 
     // What breaks a connection without saying anything about the account: the network, the server, a timeout.
     private static bool Transient(Exception ex) => ex is IOException or SocketException or ImapProtocolException or ImapCommandException or TimeoutException
-        or ServiceNotConnectedException or ServiceNotAuthenticatedException or SslHandshakeException or OperationCanceledException or InvalidOperationException or FolderNotFoundException;
+        or ServiceNotConnectedException or ServiceNotAuthenticatedException or SslHandshakeException or OperationCanceledException or InvalidOperationException or FolderNotFoundException
+        // Microsoft's token endpoint: unreachable, or an answer that cannot be read.
+        or HttpRequestException or System.Text.Json.JsonException or InvalidDataException;
 
     // The server's own words where it gave any, on one line.
     private static string Detail(Exception ex)
