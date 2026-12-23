@@ -34,6 +34,8 @@ internal sealed partial class DockReplacementBar
     private QuickPage _quickPage;
     private bool _quickOutputs;
     private string _quickNote = "";
+    // What the last connect or disconnect came to, said in that network's or device's own row.
+    private (string Id, string Text, bool Busy)? _rowNote;
     private Action? _quickRefresh;
     private List<QuickSystem.WifiNetwork>? _wifiNetworks;
     private List<QuickSystem.BluetoothItem>? _btDevices;
@@ -41,9 +43,11 @@ internal sealed partial class DockReplacementBar
     private static App Host => (App)Application.Current;
     private Brush QuickInk => _highContrast ? SystemColors.WindowTextBrush : _ink;
     private Brush QuickTile => _highContrast ? SystemColors.ControlBrush : MediaFill(0.08);
-    // White where it reads at 3:1 as symbols must, else the theme's own ink for its accent (dark, on a pale one).
-    private Brush OnQuickAccent => _highContrast ? SystemColors.HighlightTextBrush
-        : GlassReadability.Contrast(1, GlassReadability.Luminance((AccentColor.R / 255.0, AccentColor.G / 255.0, AccentColor.B / 255.0))) >= 3 ? Brushes.White
+    // White where it can be told from the accent (words want more than symbols), else the theme's own ink for it (dark, on a pale one).
+    private Brush OnQuickAccent => WhiteOnAccent(3);
+    private Brush IconOnAccent => WhiteOnAccent(1.8);
+    private Brush WhiteOnAccent(double contrast) => _highContrast ? SystemColors.HighlightTextBrush
+        : GlassReadability.Contrast(1, GlassReadability.Luminance((AccentColor.R / 255.0, AccentColor.G / 255.0, AccentColor.B / 255.0))) >= contrast ? Brushes.White
         : new SolidColorBrush(PanelTheme.ColorOf("onAccent"));
     private Brush QuickAccent => _highContrast ? SystemColors.HighlightBrush : new SolidColorBrush(PanelTheme.ColorOf("accent"));
 
@@ -53,8 +57,11 @@ internal sealed partial class DockReplacementBar
         _quickPage = QuickPage.Main;
         _quickOutputs = false;
         _quickNote = "";
-        // Not while a slider is dragged; the open popup holds the mouse capture, so the button itself is asked.
-        _quickRefresh = () => { if (Mouse.LeftButton == MouseButtonState.Released && _wifiAsk is null) Panel.Swap(QuickSize(), QuickView(), quiet: true); };
+        _rowNote = null;
+        _btAll = false;
+        _pageScroll = 0;
+        // Not while a slider is dragged or a row's menu is open; the open popup holds the mouse capture, so the button itself is asked.
+        _quickRefresh = () => { if (Mouse.LeftButton == MouseButtonState.Released && _wifiAsk is null && !_rowMenuOpen) Panel.Swap(QuickSize(), QuickView(), quiet: true); };
         Panel.Toggle("status", _statusButton, QuickSize(), QuickView, focus: _statusButton.IsKeyboardFocused, opened: FollowQuick);
     }
 
@@ -66,7 +73,7 @@ internal sealed partial class DockReplacementBar
         ReadOutputs(opened);
         // While it shows, the volume follows the keys at once rather than at the bar's two-second reads.
         var follow = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
-        follow.Tick += (_, _) => { if (Panel.OpenKey == "status") Host.ReadDockStatusNow(); else follow.Stop(); };
+        follow.Tick += (_, _) => { if (Panel.OpenKey == "status") Host.ReadDockStatusNow(); else follow.Stop(); FindBluetooth(); };
         follow.Start();
     }
 
@@ -95,16 +102,21 @@ internal sealed partial class DockReplacementBar
 
     private (double W, double H) QuickSize() => _quickPage switch
     {
-        QuickPage.Wifi => DockReplacementStatus.ListSize((_wifiNetworks?.Count ?? 0) + (_wifiAsk is null ? 0 : 1)),
-        QuickPage.Bluetooth => DockReplacementStatus.ListSize(_btDevices?.Count ?? 0),
-        QuickPage.Mixer => DockReplacementStatus.PageSize(1 + (_mixerApps ??= AudioMixer.Apps()).Count),
+        QuickPage.Wifi => DockReplacementStatus.ListSize((_wifiNetworks?.Count ?? 0) + (_wifiNetworks?.Any(WifiExpanded) == true ? 1 : 0)),
+        QuickPage.Bluetooth => DockReplacementStatus.ListSize(Quick.Bluetooth == true ? DockReplacementStatus.PageMaxRows : 0),
+        QuickPage.Mixer => DockReplacementStatus.PageSize(DockReplacementStatus.PageMaxRows),
         QuickPage.Project or QuickPage.Access => DockReplacementStatus.PageSize(4),
         _ => DockReplacementStatus.QuickSize(Quick.Wifi is not null || Quick.Bluetooth is not null, Quick.Brightness is not null,
             _quickOutputs ? Math.Min(MaxOutputs, Quick.Outputs?.Count ?? 0) : 0, Chips().Count),
     };
 
     private const int MaxOutputs = 6;
-    private static string? OutputName => Quick.Outputs?.FirstOrDefault(o => o.Default)?.Name;
+    private static AudioMixer.Output? CurrentOutput => Quick.Outputs?.FirstOrDefault(o => o.Default);
+    private static string? OutputName => CurrentOutput?.Name;
+    private static string OutputGlyph(AudioMixer.Output? output) => output?.Kind switch
+    {
+        AudioMixer.OutputKind.Headphones => "\uE7F6", AudioMixer.OutputKind.Headset => "\uE95B", AudioMixer.OutputKind.Display => "\uE7F4", _ => "\uE7F5",
+    };
     // The mixer's apps, read when it is measured and kept until it is drawn: one that starts playing in between would not fit.
     private List<AudioMixer.AppVolume>? _mixerApps;
 
@@ -123,9 +135,11 @@ internal sealed partial class DockReplacementBar
     private void Go(QuickPage page)
     {
         _quickPage = page;
+        _pageScroll = 0;
         Panel.Swap(QuickSize(), QuickView());
         if (page == QuickPage.Wifi) LoadWifi(scan: true);
         if (page == QuickPage.Bluetooth) LoadBluetooth();
+        if (page == QuickPage.Mixer) LoadSpatial();
     }
 
     // A switch that did not take opens its page in Settings and says so in the footer.
@@ -173,7 +187,7 @@ internal sealed partial class DockReplacementBar
 
     private FrameworkElement SplitTile(string zh, string en, bool on, string line, RadioKind kind, string page, QuickPage opens)
     {
-        var disc = new Border { Width = 36, Height = 36, CornerRadius = new CornerRadius(18), Background = on ? QuickAccent : QuickTile, Child = RadioIcon(kind, 19, on ? OnQuickAccent : QuickInk) };
+        var disc = new Border { Width = 36, Height = 36, CornerRadius = new CornerRadius(18), Background = on ? QuickAccent : QuickTile, Child = RadioIcon(kind, 19, on ? IconOnAccent : QuickInk) };
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 4, 0) };
         words.Children.Add(QuickText(Loc.T(zh, en), 13, FontWeights.SemiBold, trim: true));
         var state = QuickText(line, 11.5, opacity: 0.65, trim: true);
@@ -218,7 +232,7 @@ internal sealed partial class DockReplacementBar
         mixer.Margin = new Thickness(0, 4, 6, 4);
         string name = Quick.Outputs is null ? Loc.T("声音输出", "Sound output") : OutputName ?? Loc.T("没有声音输出", "No sound output");
         var face = new DockPanel();
-        var icon = new Border { Width = SliderIcon - 12, Margin = new Thickness(0, 0, 6, 0), Child = QuickIcon("\uE7F5", 16, QuickInk) };
+        var icon = new Border { Width = SliderIcon - 12, Margin = new Thickness(0, 0, 6, 0), Child = QuickIcon(OutputGlyph(CurrentOutput), 16, QuickInk) };
         var chevron = QuickIcon(_quickOutputs ? "\uE70E" : "\uE70D", 11, QuickInk);
         chevron.Margin = new Thickness(8, 0, 12, 0);
         DockPanel.SetDock(icon, Dock.Left); DockPanel.SetDock(chevron, Dock.Right);
@@ -239,9 +253,16 @@ internal sealed partial class DockReplacementBar
         foreach (var output in (Quick.Outputs ?? []).Take(MaxOutputs))
         {
             var row = new DockPanel { Height = 40 };
-            var mark = new Border { Width = SliderIcon - 12, Margin = new Thickness(0, 0, 6, 0), Child = output.Default ? QuickIcon("\uE73E", 14, QuickAccent) : null };
-            DockPanel.SetDock(mark, Dock.Left);
-            row.Children.Add(mark);
+            var icon = new Border { Width = SliderIcon - 12, Margin = new Thickness(0, 0, 6, 0), Child = QuickIcon(OutputGlyph(output), 16, QuickInk) };
+            DockPanel.SetDock(icon, Dock.Left);
+            row.Children.Add(icon);
+            if (output.Default)
+            {
+                var mark = QuickIcon("\uE73E", 14, QuickAccent);
+                mark.Margin = new Thickness(0, 0, 13, 0);
+                DockPanel.SetDock(mark, Dock.Right);
+                row.Children.Add(mark);
+            }
             var name = QuickText(output.Name, 12, output.Default ? FontWeights.SemiBold : null, trim: true);
             name.Margin = new Thickness(0, 0, 10, 0);
             row.Children.Add(name);
@@ -284,7 +305,7 @@ internal sealed partial class DockReplacementBar
             _ => ("\uEBC6", "投影", "Project", null, () => Go(QuickPage.Project)),
         };
         bool lit = on == true && Quick.Read;
-        var tile = new Border { Height = 48, CornerRadius = new CornerRadius(TileRound), Background = lit ? QuickAccent : QuickTile, Child = QuickIcon(glyph, 18, lit ? OnQuickAccent : QuickInk) };
+        var tile = new Border { Height = 48, CornerRadius = new CornerRadius(TileRound), Background = lit ? QuickAccent : QuickTile, Child = QuickIcon(glyph, 18, lit ? IconOnAccent : QuickInk) };
         var name = QuickText(Loc.T(zh, en), 11, opacity: 0.85, trim: true);
         name.HorizontalAlignment = HorizontalAlignment.Center;
         name.Height = 16;
@@ -305,14 +326,16 @@ internal sealed partial class DockReplacementBar
         catch (System.ComponentModel.Win32Exception) { return false; }
     }
 
-    private FrameworkElement QuickFooter(string link, Action open)
+    // The link at the right; on a page at the left, with the page's own buttons across from it.
+    private FrameworkElement QuickFooter(string link, Action open, bool page = false, IEnumerable<Button>? tools = null)
     {
         var footer = new DockPanel { Height = 32 };
         var gear = QuickIcon("\uE713", 14, QuickInk);
         gear.Margin = new Thickness(0, 0, 8, 0);
         var more = QuickButton(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 0, 12, 0), Children = { gear, QuickText(link, 12, FontWeights.SemiBold) } }, link, open);
-        DockPanel.SetDock(more, Dock.Right);
+        DockPanel.SetDock(more, page ? Dock.Left : Dock.Right);
         footer.Children.Add(more);
+        foreach (var tool in tools ?? []) { DockPanel.SetDock(tool, Dock.Right); footer.Children.Add(tool); }
         var note = QuickText(_quickNote, 11, opacity: 0.6, trim: true);
         note.Margin = new Thickness(4, 0, 0, 0);
         AutomationProperties.SetLiveSetting(note, AutomationLiveSetting.Polite);
@@ -322,7 +345,9 @@ internal sealed partial class DockReplacementBar
 
     // --- Pages ---
 
-    private FrameworkElement Page(string zh, string en, FrameworkElement? header, IEnumerable<FrameworkElement> rows, string settings)
+    private double _pageScroll;
+
+    private FrameworkElement Page(string zh, string en, FrameworkElement? header, IEnumerable<FrameworkElement> rows, string settings, string? more = null, IEnumerable<Button>? tools = null)
     {
         // Header, rows and footer fill the panel, so More settings stays in the bottom corner however few rows there are.
         var grid = new Grid { Height = QuickSize().H - 2 * DockReplacementPanels.Pad - 2 };
@@ -342,9 +367,12 @@ internal sealed partial class DockReplacementBar
         var list = new StackPanel();
         foreach (var row in rows) list.Children.Add(row);
         var scroll = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 10, 0, 10), Focusable = false };
+        // Drawn again (a device was found), it stays where it was scrolled to.
+        double at = _pageScroll;
+        scroll.Loaded += (_, _) => { scroll.ScrollToVerticalOffset(at); scroll.ScrollChanged += (_, e) => _pageScroll = e.VerticalOffset; };
         Grid.SetRow(scroll, 1);
         grid.Children.Add(scroll);
-        var footer = QuickFooter(Loc.T("更多设置", "More settings"), () => QuickSystem.OpenSettings(settings));
+        var footer = QuickFooter(more ?? Loc.T("更多设置", "More settings"), () => QuickSystem.OpenSettings(settings), page: true, tools);
         Grid.SetRow(footer, 2);
         grid.Children.Add(footer);
         return grid;
@@ -353,7 +381,7 @@ internal sealed partial class DockReplacementBar
     private FrameworkElement Line(string text) => new Border { Height = DockReplacementStatus.PageRow, Padding = new Thickness(10, 0, 10, 0), Child = QuickText(text, 12, opacity: 0.65) };
 
     // A page's row: its icon in a rounded tile (lit when it is the one in use), its name over what it is, and an action or mark at the right.
-    private Button PageRow(FrameworkElement icon, string title, string? line, FrameworkElement? right, Action click, bool active = false, bool? pressed = null, bool locked = false)
+    private Button PageRow(FrameworkElement icon, string title, string? line, FrameworkElement? right, Action click, bool active = false, bool? pressed = null)
     {
         var row = new DockPanel { Height = DockReplacementStatus.PageRow, Margin = new Thickness(6, 0, 10, 0) };
         var tile = IconTile(icon, active);
@@ -364,9 +392,8 @@ internal sealed partial class DockReplacementBar
         words.Children.Add(QuickText(title, 13, active || line is not null ? FontWeights.SemiBold : null, trim: true));
         if (line is not null)
         {
-            var under = new StackPanel { Orientation = Orientation.Horizontal, Opacity = 0.65, Margin = new Thickness(0, 1, 0, 0) };
-            if (locked) { var glyph = QuickIcon("\uE72E", 10, QuickInk); glyph.Margin = new Thickness(0, 0, 4, 0); under.Children.Add(glyph); }
-            under.Children.Add(QuickText(line, 11.5));
+            var under = QuickText(line, 11.5, opacity: 0.65, trim: true);
+            under.Margin = new Thickness(0, 1, 0, 0);
             words.Children.Add(under);
         }
         row.Children.Add(words);
@@ -376,7 +403,7 @@ internal sealed partial class DockReplacementBar
     private Border IconTile(FrameworkElement icon, bool active = false) =>
         new() { Width = 34, Height = 34, CornerRadius = new CornerRadius(10), Background = active ? QuickAccent : QuickTile, Child = icon, VerticalAlignment = VerticalAlignment.Center };
 
-    private Brush TileInk(bool active) => active ? OnQuickAccent : QuickInk;
+    private Brush TileInk(bool active) => active ? IconOnAccent : QuickInk;
 
     private FrameworkElement RadioSwitch(bool on, RadioKind kind, string page)
     {
@@ -394,23 +421,57 @@ internal sealed partial class DockReplacementBar
             : _wifiNetworks.Count == 0 ? [Line(Loc.T("未找到网络", "No networks found"))]
             : _wifiNetworks.Select(WifiRow);
         var refresh = QuickButton(QuickIcon("\uE72C", 15, QuickInk), Loc.T("刷新", "Refresh"), () => LoadWifi(scan: true));
-        refresh.Width = 36;
-        var header = new StackPanel { Orientation = Orientation.Horizontal, Children = { refresh, RadioSwitch(on, RadioKind.WiFi, "network-wifi") } };
-        return Page("WLAN", "Wi-Fi", header, rows, "network-wifi");
+        var speed = QuickButton(QuickIcon("\uEC4A", 16, QuickInk), Loc.T("测试网速", "Test internet speed"), QuickSystem.SpeedTest);
+        refresh.Width = speed.Width = 36;
+        refresh.ToolTip = Loc.T("刷新", "Refresh");
+        speed.ToolTip = Loc.T("测试网速", "Test internet speed");
+        refresh.IsEnabled = on;
+        return Page("WLAN", "Wi-Fi", RadioSwitch(on, RadioKind.WiFi, "network-wifi"), rows, "network-wifi", Loc.T("更多 WLAN 设置", "More Wi-Fi settings"), [refresh, speed]);
     }
 
     private string? _wifiOpen, _wifiAsk;
 
-    // A network's row: its signal, its name over a lock and its state, and at the right Disconnect for the one in use,
-    // Connect for the one clicked; a new secured network asks its password under it.
+    // "Connect automatically" as ticked here: for a network Windows has not saved it waits for the connection, a saved one's is saved at once.
+    private static readonly Dictionary<string, bool> WifiAutoChoice = [];
+    private static bool WifiAuto(QuickSystem.WifiNetwork n) => WifiAutoChoice.TryGetValue(n.Ssid, out bool auto) ? auto : n.Auto;
+
+    private async void FlipWifiAuto(QuickSystem.WifiNetwork n)
+    {
+        bool auto = WifiAutoChoice[n.Ssid] = !WifiAuto(n);
+        if (!n.Saved || await Task.Run(() => WifiProfiles.SetAuto(n.Ssid, auto))) return;
+        WifiAutoChoice.Remove(n.Ssid);
+        _rowNote = (n.Ssid, Loc.T("未能更改自动连接", "Couldn't change auto-connect"), false);
+        _quickRefresh?.Invoke();
+    }
+    private bool _rowMenuOpen;
+
+    // The clicked network has a line under it: Connect automatically, or its password.
+    private bool WifiExpanded(QuickSystem.WifiNetwork n) => _wifiAsk == n.Ssid || (_wifiOpen == n.Ssid && !n.Connected && !RowBusy(n.Ssid));
+
+    private string? RowNote(string id) => _rowNote is { } note && note.Id == id ? note.Text : null;
+    private bool RowBusy(string id) => _rowNote is { Busy: true } note && note.Id == id;
+
+    // How it ended; left out when the panel was reopened, or another row's turn began, meanwhile.
+    private void EndRowNote(string id, string text)
+    {
+        if (RowBusy(id)) _rowNote = text.Length > 0 ? (id, text, false) : null;
+    }
+
+
+    // A network's row: its signal, its name over its state, and at the right Disconnect and its settings for the one in use, Connect for
+    // the one clicked, with Connect automatically under it; a new secured network asks its password there. A right click has the same.
     private FrameworkElement WifiRow(QuickSystem.WifiNetwork n)
     {
-        string caption = n.Connected ? Loc.T("已连接", "Connected") : n.Secured ? Loc.T("安全", "Secured") : Loc.T("开放", "Open");
-        Button? act = n.Connected ? PillButton(Loc.T("断开连接", "Disconnect"), DisconnectWifi)
+        string caption = RowNote(n.Ssid) ?? (n.Connected ? n.Secured ? Loc.T("已连接，安全", "Connected, secured") : Loc.T("已连接", "Connected") : n.Secured ? Loc.T("安全", "Secured") : Loc.T("开放", "Open"));
+        FrameworkElement? act = RowBusy(n.Ssid) ? null : n.Connected ? InUse()
             : _wifiOpen == n.Ssid && _wifiAsk != n.Ssid ? PillButton(Loc.T("连接", "Connect"), () => JoinWifi(n, null), primary: true) : null;
-        var head = PageRow(WifiFan(18, n.Bars, TileInk(n.Connected)), n.Ssid, caption, act,
-            () => { _wifiOpen = _wifiOpen == n.Ssid ? null : n.Ssid; _wifiAsk = null; Panel.Swap(QuickSize(), QuickView(), quiet: true); }, active: n.Connected, locked: n.Secured);
-        if (_wifiAsk != n.Ssid) return head;
+        var head = PageRow(WifiFan(20, n.Bars, TileInk(n.Connected), n.Secured), n.Ssid, caption, act,
+            () => { _wifiOpen = _wifiOpen == n.Ssid ? null : n.Ssid; _wifiAsk = null; Panel.Swap(QuickSize(), QuickView(), quiet: true); }, active: n.Connected);
+        if (!RowBusy(n.Ssid)) head.ContextMenu = WifiMenu(n);
+        // The bar never takes focus; the menu needs it, or a click elsewhere would not close it.
+        head.ContextMenuOpening += (_, _) => { if (_statusButton is { } b && Window.GetWindow(b) is { } bar) DockAppWindows.Focus(new System.Windows.Interop.WindowInteropHelper(bar).Handle); };
+        if (!WifiExpanded(n)) return head;
+        if (_wifiAsk != n.Ssid) return new StackPanel { Children = { head, QuickCheck(Loc.T("自动连接", "Connect automatically"), WifiAuto(n), () => FlipWifiAuto(n)) } };
         var box = QuickPassword(Loc.T("网络安全密钥", "Network security key"));
         var join = PillButton(Loc.T("连接", "Connect"), () => JoinWifi(n, box.Password), primary: true);
         join.Margin = new Thickness(8, 0, 0, 0);
@@ -418,22 +479,66 @@ internal sealed partial class DockReplacementBar
         DockPanel.SetDock(join, Dock.Right);
         box.Loaded += (_, _) => box.Focus();
         return new StackPanel { Children = { head, new DockPanel { Height = DockReplacementStatus.PageRow, Margin = new Thickness(52, 0, 10, 0), Children = { join, box } } } };
+
+        FrameworkElement InUse()
+        {
+            var info = QuickButton(QuickIcon("\uE946", 16, QuickInk), Loc.T("属性", "Properties"), () => QuickSystem.OpenSettings("network-wifi"));
+            info.Width = 32; info.Margin = new Thickness(4, 0, -6, 0);
+            return new StackPanel { Orientation = Orientation.Horizontal, Children = { PillButton(Loc.T("断开连接", "Disconnect"), () => DisconnectWifi(n)), info } };
+        }
+    }
+
+    // As Windows' own: what can be done with the network, Forget only for one it has saved.
+    private ContextMenu WifiMenu(QuickSystem.WifiNetwork n)
+    {
+        var menu = DockReplacementWindow.DockMenus.Create();
+        menu.Resources["DockMenuBack"] = new SolidColorBrush(_tint with { A = 255 });
+        menu.Resources["DockMenuText"] = _ink;
+        menu.Resources["DockMenuRim"] = MediaFill(0.14);
+        menu.Resources["DockMenuHover"] = MediaFill(0.12);
+        void Add(string text, Action click)
+        {
+            var item = new MenuItem { Header = text };
+            item.Click += (_, _) => click();
+            menu.Items.Add(item);
+        }
+        if (n.Connected) Add(Loc.T("断开连接", "Disconnect"), () => DisconnectWifi(n));
+        else Add(Loc.T("连接", "Connect"), () => { _wifiOpen = n.Ssid; JoinWifi(n, null); });
+        if (n.Connected || n.Saved) Add(Loc.T("属性", "Properties"), () => QuickSystem.OpenSettings("network-wifi"));
+        if (n.Saved) Add(Loc.T("忘记", "Forget"), () => ForgetWifi(n));
+        menu.Opened += (_, _) => _rowMenuOpen = true;
+        menu.Closed += (_, _) => _rowMenuOpen = false;
+        return menu;
+    }
+
+    private async void ForgetWifi(QuickSystem.WifiNetwork n)
+    {
+        _wifiOpen = _wifiAsk = null;
+        bool done = await Task.Run(() => WifiProfiles.Forget(n.Ssid));
+        _rowNote = done ? null : (n.Ssid, Loc.T("无法忘记此网络", "Couldn't forget this network"), false);
+        // Windows leaves the network as it forgets it.
+        await Task.Delay(500);
+        Host.ReadDockStatusNow();
+        LoadWifi(scan: false);
     }
     private async void JoinWifi(QuickSystem.WifiNetwork n, string? password)
     {
-        _quickNote = Loc.T("正在连接…", "Connecting…");
+        _rowNote = (n.Ssid, Loc.T("正在连接…", "Connecting…"), true);
         _wifiAsk = null;
+        bool auto = WifiAuto(n);
         Panel.Swap(QuickSize(), QuickView(), quiet: true);
-        var status = await QuickSystem.JoinWifi(n.Ssid, password);
-        _quickNote = status switch
+        var status = await QuickSystem.JoinWifi(n.Ssid, password, auto);
+        // Joining a network Windows has saved keeps what its profile says.
+        bool saved = status != Windows.Devices.WiFi.WiFiConnectionStatus.Success || await Task.Run(() => WifiProfiles.SetAuto(n.Ssid, auto));
+        EndRowNote(n.Ssid, status switch
         {
-            Windows.Devices.WiFi.WiFiConnectionStatus.Success => "",
+            Windows.Devices.WiFi.WiFiConnectionStatus.Success => saved ? "" : Loc.T("已连接，未能更改自动连接", "Connected; auto-connect not changed"),
             Windows.Devices.WiFi.WiFiConnectionStatus.InvalidCredential when password is not null => Loc.T("密码错误", "Wrong password"),
             Windows.Devices.WiFi.WiFiConnectionStatus.InvalidCredential => "",
             Windows.Devices.WiFi.WiFiConnectionStatus.NetworkNotAvailable => Loc.T("网络不可用", "Network not available"),
             Windows.Devices.WiFi.WiFiConnectionStatus.Timeout => Loc.T("连接超时", "Timed out"),
             _ => Loc.T("没有成功", "That didn't work"),
-        };
+        });
         // A new secured network (or a wrong password) asks for its key in the row.
         if (status == Windows.Devices.WiFi.WiFiConnectionStatus.InvalidCredential) { _wifiOpen = _wifiAsk = n.Ssid; }
         else if (status == Windows.Devices.WiFi.WiFiConnectionStatus.Success) _wifiOpen = null;
@@ -441,11 +546,14 @@ internal sealed partial class DockReplacementBar
         LoadWifi(scan: false);
     }
 
-    private async void DisconnectWifi()
+    private async void DisconnectWifi(QuickSystem.WifiNetwork n)
     {
+        _rowNote = (n.Ssid, Loc.T("正在断开…", "Disconnecting…"), true);
+        Panel.Swap(QuickSize(), QuickView(), quiet: true);
         await QuickSystem.DisconnectWifi();
         _wifiOpen = null;
         await Task.Delay(500);
+        EndRowNote(n.Ssid, "");
         Host.ReadDockStatusNow();
         LoadWifi(scan: false);
     }
@@ -455,6 +563,8 @@ internal sealed partial class DockReplacementBar
         _wifiNetworks = null;
         var found = await QuickSystem.WifiNetworks(scan);
         _wifiNetworks = found;
+        // Windows has these saved: what it says now counts.
+        foreach (var n in found.Where(n => n.Saved)) WifiAutoChoice.Remove(n.Ssid);
         if (_quickPage == QuickPage.Wifi && Panel.OpenKey == "status") Panel.Swap(QuickSize(), QuickView(), quiet: true);
     }
 
@@ -467,15 +577,16 @@ internal sealed partial class DockReplacementBar
             : _btDevices is null ? [Line(Loc.T("正在读取设备…", "Reading devices…"))]
             : _btDevices.Count == 0 ? [Line(Loc.T("没有已配对的设备", "No paired devices"))]
             : _btDevices.Select(BluetoothRow);
-        return Page("蓝牙", "Bluetooth", RadioSwitch(on, RadioKind.Bluetooth, "bluetooth"), rows, "bluetooth");
+        if (on) rows = rows.Concat(NewBluetoothRows());
+        return Page("蓝牙", "Bluetooth", RadioSwitch(on, RadioKind.Bluetooth, "bluetooth"), rows, "bluetooth", Loc.T("更多蓝牙设置", "More Bluetooth settings"));
     }
 
     // A device's row, as the Wi-Fi rows: Disconnect for a connected audio device, Connect for the one clicked. Windows connects other
     // devices (mice, keyboards) by itself when they wake, so theirs opens Bluetooth settings.
     private FrameworkElement BluetoothRow(QuickSystem.BluetoothItem d)
     {
-        string caption = d.Connected ? Loc.T("已连接", "Connected") : Loc.T("已配对", "Paired");
-        Button? act = d.Connected && d.Audio ? PillButton(Loc.T("断开连接", "Disconnect"), () => LinkBluetooth(d, false))
+        string caption = RowNote(d.Id) ?? (d.Connected ? Loc.T("已连接", "Connected") : Loc.T("已配对", "Paired"));
+        Button? act = RowBusy(d.Id) ? null : d.Connected && d.Audio ? PillButton(Loc.T("断开连接", "Disconnect"), () => LinkBluetooth(d, false))
             : _btOpen == d.Id && !d.Connected ? d.Audio ? PillButton(Loc.T("连接", "Connect"), () => LinkBluetooth(d, true), primary: true)
                 : PillButton(Loc.T("设置", "Settings"), () => QuickSystem.OpenSettings("bluetooth"))
             : null;
@@ -486,13 +597,13 @@ internal sealed partial class DockReplacementBar
 
     private async void LinkBluetooth(QuickSystem.BluetoothItem d, bool connect)
     {
-        _quickNote = connect ? Loc.T("正在连接…", "Connecting…") : "";
+        _rowNote = (d.Id, connect ? Loc.T("正在连接…", "Connecting…") : Loc.T("正在断开…", "Disconnecting…"), true);
         Panel.Swap(QuickSize(), QuickView(), quiet: true);
         bool done = await Task.Run(() => BluetoothAudioLink.Connect(d.Address, connect));
-        _quickNote = done ? "" : connect ? Loc.T("无法连接，请确认设备已开启", "Couldn't connect; is the device on?") : Loc.T("没有成功", "That didn't work");
         _btOpen = null;
         // The link takes a moment to come up or go down.
-        await Task.Delay(connect ? 2500 : 800);
+        if (done) await Task.Delay(connect ? 2500 : 800);
+        EndRowNote(d.Id, done ? "" : connect ? Loc.T("无法连接，请确认设备已开启", "Couldn't connect; is the device on?") : Loc.T("没有成功", "That didn't work"));
         LoadBluetooth();
     }
 
@@ -552,11 +663,17 @@ internal sealed partial class DockReplacementBar
     {
         // The output itself first, as Windows' mixer, then each app with a session on it.
         string output = OutputName ?? Loc.T("扬声器", "Speakers");
-        var rows = new List<FrameworkElement> { MixerRow(QuickIcon("\uE7F5", 17, QuickInk), output, AudioMixer.Level(), v => AudioMixer.SetLevel((float)v)) };
+        var rows = new List<FrameworkElement> { MixerRow(QuickIcon(OutputGlyph(CurrentOutput), 17, QuickInk), output, AudioMixer.Level(), AudioMixer.Muted(),
+            v => AudioMixer.SetLevel((float)v), AudioMixer.SetMuted) };
         rows.AddRange((_mixerApps ??= AudioMixer.Apps()).Select(a => MixerRow(
             a.Path is { } path && DockAppWindows.Icon(path, 48) is { } picture ? new Image { Source = picture, Width = 20, Height = 20 } : QuickIcon("\uE767", 17, QuickInk),
-            a.Key == "system" ? Loc.T("系统声音", "System sounds") : a.Name, a.Level, v => AudioMixer.SetAppLevel(a.Key, (float)v))));
-        var page = Page("音量合成器", "Volume mixer", null, rows, "apps-volume");
+            a.Key == "system" ? Loc.T("系统声音", "System sounds") : a.Name, a.Level, a.Muted,
+            v => AudioMixer.SetAppLevel(a.Key, (float)v), muted => AudioMixer.SetAppMuted(a.Key, muted))));
+        rows.AddRange(SpatialRows());
+        var mixer = QuickButton(QuickIcon("\uE713", 15, QuickInk), Loc.T("音量合成器设置", "Volume mixer settings"), () => QuickSystem.OpenSettings("apps-volume"));
+        mixer.Width = 36;
+        mixer.ToolTip = Loc.T("音量合成器设置", "Volume mixer settings");
+        var page = Page("音量合成器", "Volume mixer", mixer, rows, "sound", Loc.T("更多音量设置", "More volume settings"));
         _mixerApps = null;
         return page;
     }
@@ -602,13 +719,34 @@ internal sealed partial class DockReplacementBar
     }
 
     // An app in the mixer: its icon, its name over its track, and its value.
-    private FrameworkElement MixerRow(FrameworkElement icon, string name, double value, Action<double> set)
+    // Its icon mutes it, as does the slider at 0; moved up again, it sounds again.
+    private FrameworkElement MixerRow(FrameworkElement icon, string name, double value, bool muted, Action<double> set, Action<bool> mute)
     {
         var row = new DockPanel { Height = DockReplacementStatus.PageRow, Margin = new Thickness(6, 0, 10, 0) };
-        var tile = IconTile(icon);
+        var badge = new Border
+        {
+            Width = 17, Height = 17, CornerRadius = new CornerRadius(8.5), Margin = new Thickness(0, 0, -4, -4), Background = new SolidColorBrush(_tint with { A = 255 }),
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Child = QuickIcon("\uE74F", 10.5, QuickInk),
+        };
+        Slider slider = null!;
+        double heard = Silent(value) ? 0.25 : value;
+        Button tile = null!;
+        tile = QuickButton(new Grid { Width = 34, Height = 34, Children = { IconTile(icon), badge } }, name, () =>
+        {
+            // Turned down to 0, it comes back at what it was.
+            if (muted && Silent(slider.Value)) slider.Value = heard;
+            else { mute(!muted); Show(!muted); }
+        });
+        tile.Width = tile.Height = 34;
         DockPanel.SetDock(tile, Dock.Left);
         row.Children.Add(tile);
-        var (slider, percent) = QuickSlider(name, value, set);
+        (slider, var percent) = QuickSlider(name, value, v =>
+        {
+            set(v);
+            if (!Silent(v)) heard = v;
+            if (Silent(v) != muted) { mute(Silent(v)); Show(Silent(v)); }
+        });
+        Show(muted || Silent(value));
         DockPanel.SetDock(percent, Dock.Right);
         row.Children.Add(percent);
         slider.Height = 20;
@@ -617,6 +755,17 @@ internal sealed partial class DockReplacementBar
         words.Children.Add(slider);
         row.Children.Add(words);
         return row;
+
+        static bool Silent(double level) => Math.Round(level * 100) <= 0;
+        void Show(bool silent)
+        {
+            muted = silent;
+            badge.Visibility = silent ? Visibility.Visible : Visibility.Collapsed;
+            icon.Opacity = silent ? 0.45 : 1;
+            string act = silent ? Loc.T("取消静音", "Unmute") : Loc.T("静音", "Mute");
+            tile.ToolTip = act;
+            AutomationProperties.SetName(tile, $"{act} {name}");
+        }
     }
 
     private (Slider Slider, TextBlock Percent) QuickSlider(string name, double value, Action<double> set)
@@ -624,7 +773,7 @@ internal sealed partial class DockReplacementBar
         var slider = new Slider
         {
             Minimum = 0, Maximum = 1, Value = Math.Clamp(value, 0, 1), SmallChange = 0.02, LargeChange = 0.1, VerticalAlignment = VerticalAlignment.Center,
-            IsMoveToPointEnabled = true, Template = SliderTemplate(),
+            IsMoveToPointEnabled = true, Template = SliderTemplate(), FocusVisualStyle = SliderFocus(),
         };
         AutomationProperties.SetName(slider, name);
         static string Words(double v) => $"{Math.Round(v * 100)}%";

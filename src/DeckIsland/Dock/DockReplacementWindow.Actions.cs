@@ -77,7 +77,13 @@ internal sealed partial class DockReplacementWindow
             else if (id == "unread") OpenMenu(null, bar.UnreadRows());
             else if (id == "wallpaper") OpenMenu(null, bar.WallpaperRows());
             else if (id == "downloads") OpenMenu(null, (Loc.T("打开下载文件夹", "Open Downloads folder"), DockReplacementBar.OpenDownloads));
-            else if (id is "clock" or "date" && bar.HasWeather) OpenMenu(null, (Loc.T("打开天气", "Open Weather"), bar.ToggleWeather));
+            else if (id == "status") OpenMenu(null, bar.StatusRows());
+            else if (id is "clock" or "date")
+            {
+                (string, Action?)[] weather = bar.HasWeather ? [(Loc.T("打开天气", "Open Weather"), bar.ToggleWeather)] : [];
+                OpenMenu(null, [.. weather, (Loc.T("调整日期和时间", "Adjust date and time"), () => QuickSystem.OpenSettings("dateandtime")),
+                    (Loc.T("通知设置", "Notification settings"), () => QuickSystem.OpenSettings("notifications"))]);
+            }
             else if (id == DockReplacementItems.WindowsPrefix + "recycle") OpenRecycleMenu(bar, element);
             else if (id == DockReplacementItems.WindowsPrefix + "hotspot")
                 OpenMenu(null, (Loc.T("热点设置", "Hotspot settings"), () => { HoldBriefly(); QuickSystem.OpenSettings("network-mobilehotspot"); }));
@@ -148,7 +154,7 @@ internal sealed partial class DockReplacementWindow
     }
 
     // A menu drawn as the legacy Dock's (DockMenu.xaml), dark as the bar's ink is light.
-    private static class DockMenus
+    internal static class DockMenus
     {
         private static ResourceDictionary? _styles;
         public static ContextMenu Create()

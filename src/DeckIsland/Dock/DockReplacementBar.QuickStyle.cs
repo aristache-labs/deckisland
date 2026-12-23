@@ -100,13 +100,21 @@ internal sealed partial class DockReplacementBar
         return box;
     }
 
-    /// <summary>The Wi-Fi fan: a point and three arcs, the first <paramref name="bars"/> of the four lit.</summary>
-    private FrameworkElement WifiFan(double size, int bars, Brush ink)
+    /// <summary>The Wi-Fi fan: a point and three arcs, the first <paramref name="bars"/> of the four lit; a secured network's has a lock over its corner, as Windows' own.</summary>
+    private FrameworkElement WifiFan(double size, int bars, Brush ink, bool locked = false)
     {
         double Lit(int bar) => bars >= bar ? 1 : 0.3;
-        return Drawn(size, 16, ink,
+        Path[] fan =
+        [
             Fill("M6.6,12.9 A1.4,1.4 0 1 1 9.4,12.9 A1.4,1.4 0 1 1 6.6,12.9 Z", Lit(1)),
-            Stroke(Arc(8, 13, 4.3, -43, 43), Lit(2), 1.6), Stroke(Arc(8, 13, 7.5, -43, 43), Lit(3), 1.6), Stroke(Arc(8, 13, 10.7, -43, 43), Lit(4), 1.6));
+            Stroke(Arc(8, 13, 4.3, -43, 43), Lit(2), 1.6), Stroke(Arc(8, 13, 7.5, -43, 43), Lit(3), 1.6), Stroke(Arc(8, 13, 10.7, -43, 43), Lit(4), 1.6),
+        ];
+        if (!locked) return Drawn(size, 16, ink, fan);
+        // The fan is cut back round the lock, so the two read apart on any background.
+        var room = Geometry.Combine(new RectangleGeometry(new Rect(-4, -4, 26, 26)), new RectangleGeometry(new Rect(9.6, 5.8, 10, 14), 2.6, 2.6), GeometryCombineMode.Exclude, null);
+        foreach (var part in fan) part.Clip = room;
+        return Drawn(size, 16, ink, [.. fan, Fill("M11.8,10.3 H16.4 A1,1 0 0 1 17.4,11.3 V14.9 A1,1 0 0 1 16.4,15.9 H11.8 A1,1 0 0 1 10.8,14.9 V11.3 A1,1 0 0 1 11.8,10.3 Z"),
+            Stroke("M12.4,10.4 V8.8 A1.7,1.7 0 0 1 15.8,8.8 V10.4", 1, 1.2)]);
     }
 
     private FrameworkElement BluetoothRune(double size, Brush ink) =>
@@ -127,24 +135,51 @@ internal sealed partial class DockReplacementBar
     }
 
     /// <summary>A switch, drawn only: the button round it takes the click.</summary>
+    // A tick box under a row, in line with its name.
+    private Button QuickCheck(string text, bool on, Action flip)
+    {
+        var box = new Border
+        {
+            Width = 18, Height = 18, CornerRadius = new CornerRadius(5), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 10, 0),
+            Background = on ? QuickAccent : Brushes.Transparent, BorderThickness = new Thickness(on ? 0 : 1.5), BorderBrush = MediaFill(0.5),
+            Child = on ? QuickIcon("\uE73E", 11, IconOnAccent) : null,
+        };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 10, 0), Children = { box, QuickText(text, 12.5) } };
+        var check = QuickButton(row, text, () => { flip(); Panel.Swap(QuickSize(), QuickView(), quiet: true); }, pressed: on);
+        check.Height = 34;
+        check.HorizontalAlignment = HorizontalAlignment.Left;
+        check.Margin = new Thickness(46, 4, 0, 10);
+        return check;
+    }
+
     private FrameworkElement QuickToggle(bool on) => new Border
     {
         Width = 38, Height = 22, CornerRadius = new CornerRadius(11), VerticalAlignment = VerticalAlignment.Center,
         Background = on ? QuickAccent : MediaFill(0.18), BorderThickness = new Thickness(_highContrast ? 1 : 0), BorderBrush = QuickInk,
         Child = new Border
         {
-            Width = 16, Height = 16, CornerRadius = new CornerRadius(8), Background = on ? OnQuickAccent : QuickInk,
+            Width = 16, Height = 16, CornerRadius = new CornerRadius(8), Background = on ? IconOnAccent : QuickInk,
             HorizontalAlignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left, Margin = new Thickness(_highContrast ? 2 : 3, 0, _highContrast ? 2 : 3, 0),
         },
     };
 
     private ControlTemplate? _sliderTemplate;
+    private Style? _sliderFocus;
+
+    // The ring round a slider reached with the keyboard: WPF leaves it out after a click.
+    private Style SliderFocus() => _sliderFocus ??= (Style)XamlReader.Parse($"""
+        <Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+          <Setter Property="Control.Template"><Setter.Value><ControlTemplate>
+            <Border BorderThickness="1.5" CornerRadius="6" Margin="-4,-2" BorderBrush="{(_highContrast ? Hex(SystemColors.HighlightColor) : InkHex(0xFF))}" />
+          </ControlTemplate></Setter.Value></Setter>
+        </Style>
+        """);
 
     // The theme's accent up to a white thumb, on a faint track of the bar's ink, so it reads on light and dark themes.
     private ControlTemplate SliderTemplate()
     {
         if (_sliderTemplate is not null) return _sliderTemplate;
-        string rest = _highContrast ? Hex(SystemColors.GrayTextColor) : InkHex(0x2E), focus = _highContrast ? Hex(SystemColors.HighlightColor) : InkHex(0xFF);
+        string rest = _highContrast ? Hex(SystemColors.GrayTextColor) : InkHex(0x2E);
         string Side(string color, string corners) => $"""
             <RepeatButton Focusable="False" IsTabStop="False"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton">
               <Border Background="Transparent"><Border Height="5" CornerRadius="{corners}" Background="{color}" /></Border>
@@ -160,11 +195,9 @@ internal sealed partial class DockReplacementBar
                   </ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
                   <Track.IncreaseRepeatButton>{Side(rest, "0,2.5,2.5,0")}</Track.IncreaseRepeatButton>
                 </Track>
-                <Border x:Name="Ring" BorderThickness="1.5" CornerRadius="6" Margin="-4,-2" IsHitTestVisible="False" />
               </Grid>
               <ControlTemplate.Triggers>
                 <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Knob" Property="Width" Value="18" /><Setter TargetName="Knob" Property="Height" Value="18" /></Trigger>
-                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{focus}" /></Trigger>
               </ControlTemplate.Triggers>
             </ControlTemplate>
             """);
