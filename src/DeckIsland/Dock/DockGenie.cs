@@ -25,7 +25,6 @@ internal sealed class DockGenie : Window
     private const int SwMinimize = 6, SwRestore = 9, DwmExtendedFrameBounds = 9;
 
     [StructLayout(LayoutKind.Sequential)] private struct Rect32 { public int Left, Top, Right, Bottom; }
-    [StructLayout(LayoutKind.Sequential)] private struct MonitorInfo { public int Size; public Rect32 Monitor, Work; public int Flags; }
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern nint GetWindowLongPtr(nint window, int index);
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)] private static extern nint SetWindowLongPtr(nint window, int index, nint value);
     [DllImport("user32.dll", SetLastError = true)] private static extern bool SetLayeredWindowAttributes(nint window, uint key, byte alpha, uint flags);
@@ -33,8 +32,6 @@ internal sealed class DockGenie : Window
     [DllImport("user32.dll")] private static extern bool PrintWindow(nint window, nint dc, uint flags);
     [DllImport("user32.dll")] private static extern bool ShowWindow(nint window, int command);
     [DllImport("user32.dll")] private static extern bool IsIconic(nint window);
-    [DllImport("user32.dll")] private static extern nint MonitorFromWindow(nint window, uint flags);
-    [DllImport("user32.dll")] private static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(nint window, nint after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] private static extern nint GetDC(nint window);
     [DllImport("user32.dll")] private static extern int ReleaseDC(nint window, nint dc);
@@ -50,18 +47,23 @@ internal sealed class DockGenie : Window
     private readonly (double L, double T, double R, double B) _window, _button;
     private readonly bool _into;
     private readonly Action _done;
-    private readonly DateTime _start = DateTime.UtcNow;
-    private readonly Rect32 _screen;
+    // The animation's own clock: it starts at the first frame drawn, and a slow frame holds it back rather than jumping ahead.
+    private TimeSpan _elapsed;
+    private TimeSpan? _drawn;
+    private static readonly TimeSpan MaxStep = TimeSpan.FromMilliseconds(34);
     private bool _finished;
 
     private DockGenie(BitmapSource copy, Rect32 screen, Rect32 window, Rect32 button, bool into, Action done)
     {
-        _screen = screen; _into = into; _done = done;
-        // Relative to the screen's corner, in pixels; the canvas is laid out in the overlay's pixels (it scales them back below).
+        _into = into; _done = done;
+        // Relative to the overlay's corner, in pixels; the canvas is laid out in the overlay's pixels (it scales them back below).
         _window = (window.Left - screen.Left, window.Top - screen.Top, window.Right - screen.Left, window.Bottom - screen.Top);
         _button = (button.Left - screen.Left, button.Top - screen.Top, button.Right - screen.Left, button.Bottom - screen.Top);
         WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ShowInTaskbar = false; Topmost = true;
         ShowActivated = false; ResizeMode = ResizeMode.NoResize; Content = _canvas;
+        // The overlay is drawn in software, so the cheap scaling is what keeps up with the screen; aliased edges leave no seams.
+        RenderOptions.SetBitmapScalingMode(_canvas, BitmapScalingMode.LowQuality);
+        RenderOptions.SetEdgeMode(_canvas, EdgeMode.Aliased);
         for (int i = 0; i < Strips; i++)
         {
             var brush = new ImageBrush(copy) { ViewboxUnits = BrushMappingMode.RelativeToBoundingBox, Viewbox = new Rect(0, (double)i / Strips, 1, 1.0 / Strips), Stretch = Stretch.Fill };
@@ -71,7 +73,9 @@ internal sealed class DockGenie : Window
         {
             var handle = new WindowInteropHelper(this).Handle;
             SetWindowLongPtr(handle, GwlExStyle, GetWindowLongPtr(handle, GwlExStyle) | ExLayered | ExTransparent | ExToolWindow | ExNoActivate);
-            SetWindowPos(handle, 0, screen.Left, screen.Top, screen.Right - screen.Left, screen.Bottom - screen.Top, SwpNoActivate | SwpShowWindow | SwpNoZOrder);
+            // Twice: landing on a monitor with another scale makes WPF resize the window, and the second call puts it right.
+            for (int i = 0; i < 2; i++)
+                SetWindowPos(handle, 0, screen.Left, screen.Top, screen.Right - screen.Left, screen.Bottom - screen.Top, SwpNoActivate | SwpShowWindow | SwpNoZOrder);
         };
         Frame(_into ? 0 : 1);
         CompositionTarget.Rendering += Tick;
@@ -82,7 +86,11 @@ internal sealed class DockGenie : Window
 
     private void Tick(object? sender, EventArgs e)
     {
-        double p = Math.Min(1, (DateTime.UtcNow - _start) / DockReplacementMotion.GenieTime);
+        var now = ((RenderingEventArgs)e).RenderingTime;
+        if (now == _drawn) return;
+        if (_drawn is { } last) _elapsed += now - last < MaxStep ? now - last : MaxStep;
+        _drawn = now;
+        double p = Math.Min(1, _elapsed / DockReplacementMotion.GenieTime);
         // A restore springs out of the button, as Crest's (bounce 0.12), within the same 420 ms; a minimize keeps its steady pull.
         Frame(_into ? p : p >= 1 ? 0 : Math.Max(0, 1 - DockReplacementMotion.Spring(p * DockReplacementMotion.GenieTime.TotalSeconds, GenieVisual, 0.12)));
         if (p >= 1) Finish();
@@ -117,8 +125,8 @@ internal sealed class DockGenie : Window
     /// <summary>Minimizes <paramref name="window"/> into <paramref name="button"/> (screen pixels); false, nothing done, when it cannot play.</summary>
     public static bool Minimize(nint window, Rect button)
     {
-        if (Copy(window) is not { } copy || Screen(window) is not { } screen) return false;
-        var genie = new DockGenie(copy.Picture, screen, copy.Frame, Px(button), into: true, () => Show(window, copy.Style));
+        if (Copy(window) is not { } copy) return false;
+        var genie = new DockGenie(copy.Picture, Span(copy.Frame, Px(button)), copy.Frame, Px(button), into: true, () => Show(window, copy.Style));
         genie.Show();
         bool hidden = Hide(window, out _);
         ShowWindow(window, SwMinimize);
@@ -134,8 +142,8 @@ internal sealed class DockGenie : Window
         focus();
         // A frame for the window to draw itself back before its picture is taken.
         await Task.Delay(60);
-        if (Copy(window) is not { } copy || Screen(window) is not { } screen) { Show(window, style); return false; }
-        var genie = new DockGenie(copy.Picture, screen, copy.Frame, Px(button), into: false, () => Show(window, style));
+        if (Copy(window) is not { } copy) { Show(window, style); return false; }
+        var genie = new DockGenie(copy.Picture, Span(copy.Frame, Px(button)), copy.Frame, Px(button), into: false, () => Show(window, style));
         genie.Show();
         Guard(genie, window, style, true);
         return true;
@@ -182,8 +190,8 @@ internal sealed class DockGenie : Window
             last = now; now = null;
             await Task.Delay(16);
         }
-        if (now is null || Copy(window) is not { } copy || Screen(window) is not { } screen) { Show(window, style); return; }
-        var genie = new DockGenie(copy.Picture, screen, copy.Frame, Px(button), into: false, () => Show(window, style));
+        if (now is null || Copy(window) is not { } copy) { Show(window, style); return; }
+        var genie = new DockGenie(copy.Picture, Span(copy.Frame, Px(button)), copy.Frame, Px(button), into: false, () => Show(window, style));
         genie.Show();
         Guard(genie, window, style, true);
     }
@@ -216,11 +224,11 @@ internal sealed class DockGenie : Window
         SetWindowLongPtr(window, GwlExStyle, style);
     }
 
-    private static Rect32? Screen(nint window)
+    // No larger than the way from the window to its button: less to draw each frame.
+    private static Rect32 Span(Rect32 a, Rect32 b) => new()
     {
-        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
-        return GetMonitorInfo(MonitorFromWindow(window, 2), ref info) ? info.Monitor : null;
-    }
+        Left = Math.Min(a.Left, b.Left) - 2, Top = Math.Min(a.Top, b.Top) - 2, Right = Math.Max(a.Right, b.Right) + 2, Bottom = Math.Max(a.Bottom, b.Bottom) + 2
+    };
 
     // The window's picture, cut to its visible frame (without Windows 10 and 11's invisible resize borders).
     private static (BitmapSource Picture, Rect32 Frame, nint Style)? Copy(nint window)
