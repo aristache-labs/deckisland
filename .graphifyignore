@@ -9,5 +9,9 @@ installer/
 build/
 .changeset/
 .github/
+.codex/
+.claude/
+.artifacts/
+graphify-out/
 # Port of an upstream project (~40k lines); drop first if still too large
 src/AgentSpeed.Port/
