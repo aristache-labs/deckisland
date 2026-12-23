@@ -130,6 +130,7 @@ public sealed partial class SettingsWindow
             DockSliderRow(Loc.T("高度", "Height"), null, d.Height, DockReplacementLayout.MinHeight, DockReplacementLayout.MaxHeight, 2, " px", v => d.Height = v),
             DockSliderRow(Loc.T("图标大小", "Icon size"), null, d.IconSize, DockReplacementLayout.MinIconSize, DockReplacementLayout.MaxIconSize, 2, " px", v => d.IconSize = v),
             DockSliderRow(Loc.T("小组件大小", "Widget size"), null, d.WidgetScale, DockReplacementLayout.MinWidgetScale, DockReplacementLayout.MaxWidgetScale, 5, " %", v => d.WidgetScale = v),
+            DockSliderRow(Loc.T("组件间距", "Spacing between widgets"), null, d.WidgetSpacing, DockReplacementLayout.MinWidgetSpacing, DockReplacementLayout.MaxWidgetSpacing, 1, " px", v => d.WidgetSpacing = v),
         ]);
         rows =
         [

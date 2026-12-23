@@ -163,6 +163,7 @@ internal static class DockReplacementSettingsTests
             next.UsageWidgetWarningColors = false;
             next.UsageWidgetWarnAt = 90;
             next.UsageWidgetClick = DockQuotaClick.App;
+            next.WidgetSpacing = DockReplacementLayout.MaxWidgetSpacing + 1;
             store.Save(next);
             check("Replacement Dock settings survive reload",
                 store.Load().Shape == DockBarShape.Capsule && store.Load().Pins?.Single().Path == "Example.exe");
@@ -170,6 +171,8 @@ internal static class DockReplacementSettingsTests
                 { UsageWidgetProvider: ProviderId.Codex, UsageWidgetSession: false, UsageWidgetWeekly: true,
                     UsageWidgetResetTime: false, UsageWidgetHideIdle: true, UsageWidgetWarningColors: false,
                     UsageWidgetWarnAt: 90, UsageWidgetClick: DockQuotaClick.App });
+            check("Dock widget spacing defaults to the item gap and loads held to its limits",
+                new DockReplacementSettings().WidgetSpacing == DockReplacementLayout.ItemGap && store.Load().WidgetSpacing == DockReplacementLayout.MaxWidgetSpacing);
             // A file saved before Import was removed still loads; its imported layouts are simply not read.
             File.WriteAllText(store.FilePath, File.ReadAllText(store.FilePath).Replace("\"Folders\"", "\"ImportedProfiles\": [], \"Folders\""));
             check("Replacement Dock reads a file that still lists imported layouts", store.Load().Shape == DockBarShape.Capsule);

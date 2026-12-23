@@ -30,6 +30,8 @@ public sealed class DockReplacementSettings
     public int Height { get; set; } = 44;
     public int IconSize { get; set; } = 24;
     public int WidgetScale { get; set; } = 100;
+    /// <summary>The gap between two neighbouring items on the bar; app buttons among themselves keep their own.</summary>
+    public int WidgetSpacing { get; set; } = DockReplacementLayout.ItemGap;
     /// <summary>Items drag along the bar at any time; off, only while the Settings window is open.</summary>
     public bool DragWithoutSettings { get; set; } = true;
     public DockZones Zones { get; set; } = new([], ["start", "apps"], ["weather", "tray", "status", "clock", "deckisland"]);

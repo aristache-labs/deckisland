@@ -52,7 +52,7 @@ internal sealed partial class DockReplacementBar
             return new DockFitEntry(id, item.DesiredSize.Width, GivesOf(id));
         }).ToList();
         // shortcut: the tray is its ^ alone until Step 19 brings its kept icons, so nothing goes back behind it yet.
-        var measure = new DockFitMeasure(width - 2 * sideGap - 2 * DockReplacementLayout.BarPadding, DockReplacementLayout.ItemGap,
+        var measure = new DockFitMeasure(width - 2 * sideGap - 2 * DockReplacementLayout.BarPadding, s.WidgetSpacing,
             s.Shape == DockBarShape.Capsule, apps, Entries(zones.Left), Entries(zones.Center), Entries(zones.Right),
             _appCount, _icon + 16, CompactWidth, WindowSplit(s), MoreWidth);
         return DockReplacementFit.Fit(measure, was);
@@ -177,7 +177,7 @@ internal sealed partial class DockReplacementBar
 
     private (FrameworkElement, (double, double)) ItemRows(List<FrameworkElement> made)
     {
-        double gap = DockReplacementLayout.ItemGap;
+        double gap = _settings.WidgetSpacing;
         var widths = made.Select(e => { e.Measure(new Size(double.PositiveInfinity, Height)); return Math.Ceiling(e.DesiredSize.Width); }).ToList();
         var rows = new StackPanel();
         var at = DockReplacementPanels.Rows(widths, gap);

@@ -6,6 +6,7 @@ public static class DockReplacementLayout
     public const int FloatingGap = 4;
     public const int BarPadding = 4;
     public const int ItemGap = 6;
+    public const int MinWidgetSpacing = 0, MaxWidgetSpacing = 24;
     public const int MinHeight = 32, MaxHeight = 64;
     public const int MinIconSize = 16, MaxIconSize = 40;
     public const int MinWidgetScale = 75, MaxWidgetScale = 125;

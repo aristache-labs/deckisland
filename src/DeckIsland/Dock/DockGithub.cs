@@ -47,7 +47,7 @@ internal static class DockGithub
         _reading = true;
         _ = Task.Run(async () =>
         {
-            bool calendarRead = false, countsRead = false;
+            bool calendarRead = false, countsRead = false, countsAsked = false;
             try
             {
                 if (calendar)
@@ -58,6 +58,7 @@ internal static class DockGithub
                 }
                 if (counts)
                 {
+                    countsAsked = true;
                     string q = repo.Length > 0 ? $"repo:{repo}" : $"user:{user}";
                     long stars = repo.Length > 0
                         ? (await Json($"https://api.github.com/repos/{repo}").ConfigureAwait(false)).GetProperty("stargazers_count").GetInt64()
@@ -87,7 +88,7 @@ internal static class DockGithub
             {
                 _reading = false;
                 if (calendar && !calendarRead) _calendarFailed = (user, DateTime.UtcNow);
-                if (counts && !countsRead) _countsFailed = (scope, DateTime.UtcNow);
+                if (countsAsked && !countsRead) _countsFailed = (scope, DateTime.UtcNow);
                 Changed?.Invoke();
             }
         });

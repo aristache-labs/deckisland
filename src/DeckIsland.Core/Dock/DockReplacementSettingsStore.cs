@@ -41,6 +41,7 @@ public sealed class DockReplacementSettingsStore(string directory)
         saved.Height = Math.Clamp(saved.Height, DockReplacementLayout.MinHeight, DockReplacementLayout.MaxHeight);
         saved.IconSize = Math.Clamp(saved.IconSize, DockReplacementLayout.MinIconSize, DockReplacementLayout.MaxIconSize);
         saved.WidgetScale = Math.Clamp(saved.WidgetScale, DockReplacementLayout.MinWidgetScale, DockReplacementLayout.MaxWidgetScale);
+        saved.WidgetSpacing = Math.Clamp(saved.WidgetSpacing, DockReplacementLayout.MinWidgetSpacing, DockReplacementLayout.MaxWidgetSpacing);
         saved.Transparency = Math.Clamp(saved.Transparency, 0, 100);
         saved.GlassRefraction = Math.Clamp(saved.GlassRefraction, 0, 200);
         saved.GlassFrost = Math.Clamp(saved.GlassFrost, 0, 200);

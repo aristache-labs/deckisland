@@ -79,7 +79,7 @@ internal sealed partial class DockReplacementBar : Border
         }
 
         bool docked = settings.Shape == DockBarShape.Docked;
-        var row = new ZonePanel(_tiles ? DockReplacementLayout.ItemGap : 0);
+        var row = new ZonePanel(_tiles ? settings.WidgetSpacing : 0);
         ClipSides(row);
         if (!docked) row.Margin = new Thickness(DockReplacementLayout.BarPadding, 0, DockReplacementLayout.BarPadding, 0);
         row.Children.Add(Zone(Shown(settings.Zones.Left), padFirst: docked));
@@ -126,7 +126,7 @@ internal sealed partial class DockReplacementBar : Border
                 Background = Brushes.Transparent,
                 Child = item,
             };
-            if (zone.Children.Count > 0) item.Margin = new Thickness(DockReplacementLayout.ItemGap, 0, 0, 0);
+            if (zone.Children.Count > 0) item.Margin = new Thickness(_settings.WidgetSpacing, 0, 0, 0);
             zone.Children.Add(item);
             Place(drawn[i].Id, item);
         }
