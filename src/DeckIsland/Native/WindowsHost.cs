@@ -660,20 +660,44 @@ public sealed class WindowsHost : IDisposable
         SetCapturable(window, capturable);
     }
     // WS_EX_NOACTIVATE keeps the window out of Alt+Tab, but makes WGC CreateForWindow fail with E_INVALIDARG, so recording
-    // apps cannot capture the window on its own. Capturable drops it (DeckSettings.WindowCapture).
+    // apps cannot capture the window on its own. Capturable drops it (DeckSettings.WindowCapture), except while the pointer is
+    // over the window: MA_NOACTIVATE alone still takes the foreground from the other app at a click, which a game can answer
+    // by pausing. The panel holding the keyboard is left able to be active (PanelKeyboard).
     public static void SetCapturable(Window window, bool capturable)
     {
         var handle = new WindowInteropHelper(window).Handle;
         if (handle == IntPtr.Zero) return;
+        if (capturable) Capturable.Add(handle); else Capturable.Remove(handle);
+        ApplyActivation(handle);
+    }
+    // Overlay windows recording apps may capture, and the one under the pointer. Both are used on the UI thread only.
+    private static readonly HashSet<IntPtr> Capturable = [];
+    private static IntPtr _pointed;
+    private static void ApplyActivation(IntPtr handle)
+    {
+        bool activates = Capturable.Contains(handle) && (handle != _pointed || handle == KeyboardPanel);
         long style = GetWindowLongPtr(handle, -20).ToInt64();
-        long wanted = capturable ? style & ~0x08000000L : style | 0x08000000L;
+        long wanted = activates ? style & ~0x08000000L : style | 0x08000000L;
         if (wanted != style) SetWindowLongPtr(handle, -20, new IntPtr(wanted));
     }
     private static IntPtr OverlayMessages(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (message != 0x0021) return IntPtr.Zero; // WM_MOUSEACTIVATE
-        handled = true;
-        return new IntPtr(3); // MA_NOACTIVATE: deliver the click without taking focus.
+        switch (message)
+        {
+            case 0x0200: _pointed = hwnd; ApplyActivation(hwnd); break; // WM_MOUSEMOVE
+            case 0x02A3: // WM_MOUSELEAVE
+                if (_pointed == hwnd) _pointed = IntPtr.Zero;
+                ApplyActivation(hwnd);
+                break;
+            case 0x0082: // WM_NCDESTROY
+                Capturable.Remove(hwnd);
+                if (_pointed == hwnd) _pointed = IntPtr.Zero;
+                break;
+            case 0x0021: // WM_MOUSEACTIVATE
+                handled = true;
+                return new IntPtr(3); // MA_NOACTIVATE: deliver the click without taking focus.
+        }
+        return IntPtr.Zero;
     }
     public void Dispose()
     {

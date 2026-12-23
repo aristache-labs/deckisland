@@ -188,7 +188,9 @@ public partial class MainWindow : Window
         _host.ContextChanged += context =>
         {
             _context = context;
-            if (_expanded && !_preview && ReminderAlertId is null && _detailPopup is null && _popupReturnArea is null && AnchorMenu?.IsOpen != true && !ShelfHolds && !AgendaHolds && !_vaultDialogOpen)
+            bool same = ScreenPolicy.IsFullScreen(FilledContext) && FilledContext == _filled;
+            _filled = FilledContext;
+            if (!same && _expanded && !_preview && ReminderAlertId is null && _detailPopup is null && _popupReturnArea is null && AnchorMenu?.IsOpen != true && !ShelfHolds && !AgendaHolds && !_vaultDialogOpen)
             {
                 _expanded = false;
                 PanelClosed();
@@ -1038,8 +1040,10 @@ public partial class MainWindow : Window
         HoverExtension.Width = stretch ? double.NaN : Math.Max(0, box.Width);
         // Collapsed, hovering is detected by polling the cursor (TrackPointer), so the strip is not drawn: its nearly transparent
         // pixels would still catch clicks for this layered window (Windows only lets clicks through fully transparent pixels).
-        HoverExtension.IsHitTestVisible = expanded;
-        HoverExtension.Visibility = expanded ? Visibility.Visible : Visibility.Hidden;
+        // Over a full-screen app opened by a click they have to: the indicator alone is a few pixels high, below the screen's edge.
+        bool strip = expanded || ScreenPolicy.IsFullScreen(FilledContext) && Opening.ClickOnly;
+        HoverExtension.IsHitTestVisible = strip;
+        HoverExtension.Visibility = strip ? Visibility.Visible : Visibility.Hidden;
         double boxTop = double.IsFinite(box.Top) ? box.Top : 0;
         // Collapsing runs in three stages: the content leaves first, the surface follows a moment later on the drawer's curve
         // (leaving at once, landing softly), the compact content lands last.

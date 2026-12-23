@@ -21,6 +21,19 @@ internal static class CaptureChecks
             WindowsHost.SetCapturable(window, true);
             check("capturable overlay drops the no-activate style", (GetWindowLongPtrW(handle, -20).ToInt64() & 0x08000000) == 0);
             check("capturable transparent overlay supports WGC", CreateItem(handle) == 0);
+            // While the pointer is over it a click must leave the other app in front, which needs the style.
+            bool Activates() => (GetWindowLongPtrW(handle, -20).ToInt64() & 0x08000000) == 0;
+            SendMessage(handle, 0x200, IntPtr.Zero, new IntPtr(0x00100010));
+            check("capturable overlay does not activate under the pointer", !Activates());
+            WindowsHost.SetCapturable(window, true);
+            check("applying the setting again keeps that under the pointer", !Activates());
+            WindowsHost.KeyboardPanel = handle;
+            WindowsHost.SetCapturable(window, true);
+            check("overlay holding the keyboard can activate under the pointer", Activates());
+            WindowsHost.KeyboardPanel = IntPtr.Zero;
+            SendMessage(handle, 0x200, IntPtr.Zero, new IntPtr(0x00100010));
+            SendMessage(handle, 0x2A3, IntPtr.Zero, IntPtr.Zero);
+            check("capturable overlay is capturable again once the pointer leaves", Activates() && CreateItem(handle) == 0);
             WindowsHost.SetCapturable(window, false);
             check("overlay takes the no-activate style back", (GetWindowLongPtrW(handle, -20).ToInt64() & 0x08000000) != 0);
         }

@@ -13,6 +13,8 @@ internal static class ScreenAndPictureTests
             check($"Opening, {context}: click only in full screen", ScreenPolicy.Opening(context, false, 200, FullScreenOpen.Click, 1000) == (full, 200, false));
             check($"Opening, {context}: click everywhere comes first", ScreenPolicy.Opening(context, true, 200, FullScreenOpen.Hold, 1000) == (true, 200, false));
         }
+        check("Opening: a full-screen window counts with and without the foreground", ScreenPolicy.Filled(ScreenContext.BackgroundFullscreen, ScreenContext.Borderless) == ScreenContext.Borderless
+            && ScreenPolicy.Filled(ScreenContext.BackgroundFullscreen, ScreenContext.Maximized) == ScreenContext.BackgroundFullscreen && ScreenPolicy.Filled(ScreenContext.Desktop, ScreenContext.Borderless) == ScreenContext.Desktop);
         check("Opening: a longer expand delay is kept over the hold", ScreenPolicy.Opening(ScreenContext.Exclusive, false, 1500, FullScreenOpen.Hold, 1000).DelayMs == 1500);
         var old = JsonSerializer.Deserialize<DeckSettings>("{}")!; old.Normalize();
         check("Full-screen opening: settings from before it open as usual", old.FullScreenOpen == FullScreenOpen.AsUsual && old.FullScreenHold == 1000);

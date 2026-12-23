@@ -74,7 +74,8 @@ internal static class QuickSystem
         if (await WifiAdapter() is not { } adapter) return [];
         try
         {
-            if (scan) await adapter.ScanAsync();
+            // A driver that never ends its scan leaves the networks Windows knows of already.
+            if (scan) try { await adapter.ScanAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(15)); } catch (TimeoutException) { }
             var profile = await adapter.NetworkAdapter.GetConnectedProfileAsync();
             string? connected = profile?.WlanConnectionProfileDetails?.GetConnectedSsid();
             var networks = adapter.NetworkReport.AvailableNetworks

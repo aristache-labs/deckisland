@@ -9,8 +9,8 @@ namespace DeckIsland.Native;
 // DDC/CI, asked over their cable. A monitor that answers neither is left out. Read can take a moment: callers run it off the UI thread.
 internal static class MonitorBrightness
 {
-    /// <summary>Id: the WMI instance of the built-in screen, the device path of another; Level 0..100.</summary>
-    public sealed record Screen(string Id, string Name, int Level);
+    /// <summary>Id: the WMI instance of the built-in screen, the device path of another; Level 0..100. Windows reports changes of the built-in one only.</summary>
+    public sealed record Screen(string Id, string Name, int Level, bool BuiltIn);
 
     private const byte BrightnessCode = 0x10;
     // Each monitor's own maximum, as it last said it.
@@ -20,7 +20,7 @@ internal static class MonitorBrightness
     public static List<Screen> Read()
     {
         var builtIn = ReadBuiltIn();
-        var screens = builtIn.Select(b => new Screen(b.Instance, Loc.T("内置显示器", "Built-in display"), b.Level)).ToList();
+        var screens = builtIn.Select(b => new Screen(b.Instance, Loc.T("内置显示器", "Built-in display"), b.Level, true)).ToList();
         foreach (var display in Displays.Current())
         {
             if (builtIn.Any(b => DockBrightness.Same(display.Id, b.Instance))) continue;
@@ -33,7 +33,7 @@ internal static class MonitorBrightness
                     { level = percent; Maxima[display.Id] = maximum; }
                 return level is not null;
             });
-            if (level is { } known) screens.Add(new Screen(display.Id, display.Name, known));
+            if (level is { } known) screens.Add(new Screen(display.Id, display.Name, known, false));
         }
         var names = DockBrightness.Names([.. screens.Select(s => s.Name)]);
         return [.. screens.Select((s, i) => s with { Name = names[i] })];

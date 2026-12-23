@@ -93,7 +93,7 @@ internal sealed partial class DockReplacementBar
     private async void ReadBrightness(Task opened)
     {
         int before = _brightnessSet;
-        List<MonitorBrightness.Screen> found = Showcase.On ? [new("", "", Showcase.Brightness)] : await Task.Run(MonitorBrightness.Read);
+        List<MonitorBrightness.Screen> found = Showcase.On ? [new("", "", Showcase.Brightness, true)] : await Task.Run(MonitorBrightness.Read);
         await opened;
         if (before != _brightnessSet || Quick.Screens.SequenceEqual(found)) return;
         Quick.Screens = found;
@@ -105,7 +105,9 @@ internal sealed partial class DockReplacementBar
         int level = (int)Math.Round(value * 100);
         _brightnessSet++;
         Quick.Screens = [.. Quick.Screens.Select(s => s.Id == screen.Id ? s with { Level = level } : s)];
-        if (!Showcase.On) MonitorBrightness.Set(screen.Id, level);
+        if (Showcase.On) return;
+        MonitorBrightness.Set(screen.Id, level);
+        if (!screen.BuiltIn) Host.ShowBrightness(level);
     }
 
     private async void ReadQuick(Task opened)
@@ -441,13 +443,32 @@ internal sealed partial class DockReplacementBar
             : _wifiNetworks is null ? [Line(Loc.T("正在查找网络…", "Looking for networks…"))]
             : _wifiNetworks.Count == 0 ? [Line(Loc.T("未找到网络", "No networks found"))]
             : _wifiNetworks.Select(WifiRow);
-        var refresh = QuickButton(QuickIcon("\uE72C", 15, QuickInk), Loc.T("刷新", "Refresh"), () => LoadWifi(scan: true));
+        var refresh = QuickButton(QuickIcon("\uE72C", 15, QuickInk), Loc.T("刷新", "Refresh"), () => LoadWifi(scan: true, keep: true));
         var speed = QuickButton(QuickIcon("\uEC4A", 16, QuickInk), Loc.T("测试网速", "Test internet speed"), QuickSystem.SpeedTest);
         refresh.Width = speed.Width = 36;
         refresh.ToolTip = Loc.T("刷新", "Refresh");
         speed.ToolTip = Loc.T("测试网速", "Test internet speed");
         refresh.IsEnabled = on;
+        _wifiRefresh = refresh;
+        ShowWifiScan();
         return Page("WLAN", "Wi-Fi", RadioSwitch(on, RadioKind.WiFi, "network-wifi"), rows, "network-wifi", Loc.T("更多 WLAN 设置", "More Wi-Fi settings"), [refresh, speed]);
+    }
+
+    private Button? _wifiRefresh;
+    private int _wifiScans;
+
+    // A scan takes some seconds: the refresh button turns meanwhile, and takes no second press.
+    private void ShowWifiScan()
+    {
+        if (_wifiRefresh is not { Content: FrameworkElement icon } button) return;
+        bool scanning = _wifiScans > 0;
+        button.IsHitTestVisible = !scanning;
+        button.Opacity = scanning ? 0.6 : 1;
+        icon.RenderTransformOrigin = new Point(0.5, 0.5);
+        var turn = new RotateTransform();
+        icon.RenderTransform = turn;
+        if (scanning && Soft.For(Host.Settings))
+            turn.BeginAnimation(RotateTransform.AngleProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 360, TimeSpan.FromSeconds(1)) { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever });
     }
 
     private string? _wifiOpen, _wifiAsk;
@@ -606,13 +627,18 @@ internal sealed partial class DockReplacementBar
         LoadWifi(scan: false);
     }
 
-    private async void LoadWifi(bool scan)
+    // keep: the list stays, and can be used, until the new one is there.
+    private async void LoadWifi(bool scan, bool keep = false)
     {
-        _wifiNetworks = null;
+        if (!keep) _wifiNetworks = null;
+        if (scan) { _wifiScans++; ShowWifiScan(); }
         var found = await QuickSystem.WifiNetworks(scan);
+        if (scan) { _wifiScans--; ShowWifiScan(); }
         _wifiNetworks = found;
         // Windows has these saved: what it says now counts.
         foreach (var n in found.Where(n => n.Saved)) WifiAutoChoice.Remove(n.Ssid);
+        // A password being typed meanwhile is not wiped.
+        if (keep && _wifiAsk is not null) return;
         if (_quickPage == QuickPage.Wifi && Panel.OpenKey == "status") Panel.Swap(QuickSize(), QuickView(), quiet: true);
     }
 

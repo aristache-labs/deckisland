@@ -9,8 +9,13 @@ namespace DeckIsland;
 // pixels for the cursor checks, and the box of the nearly transparent HoverExtension layer that receives the mouse there.
 public partial class MainWindow
 {
+    // The context as it is for the user looking at this screen (ScreenPolicy.Filled).
+    private ScreenContext FilledContext => ScreenPolicy.Filled(_context, _host.BackgroundKind);
+    // The one the panel was last told of, to tell a real change from the full-screen window only gaining or losing the foreground.
+    private ScreenContext _filled;
+
     internal (bool ClickOnly, int DelayMs, bool Hold) Opening =>
-        ScreenPolicy.Opening(_context, Settings.ClickToExpand, Settings.OpenDelay, Settings.FullScreenOpen, Settings.FullScreenHold);
+        ScreenPolicy.Opening(FilledContext, Settings.ClickToExpand, Settings.OpenDelay, Settings.FullScreenOpen, Settings.FullScreenHold);
 
     // The line along the surface that fills while the pointer holds the panel's opening over a full-screen app. The timer is
     // stopped from many places: TrackPointer takes the line away once it no longer runs.

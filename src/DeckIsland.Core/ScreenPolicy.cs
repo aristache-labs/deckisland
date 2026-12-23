@@ -17,12 +17,19 @@ public static class ScreenPolicy
          : appName != previousName || appPath != previousPath ? ForegroundChange.App
          : ForegroundChange.None;
 
+    /// <summary>The context for how the panel opens and whether it stays open: a full-screen window that is not the foreground one still
+    /// fills the panel's screen, so it counts as when it is (backgroundKind); any other context counts as it is.</summary>
+    public static ScreenContext Filled(ScreenContext context, ScreenContext backgroundKind)
+        => context == ScreenContext.BackgroundFullscreen && IsFullScreen(backgroundKind) ? backgroundKind : context;
+
+    public static bool IsFullScreen(ScreenContext context) => context is ScreenContext.Borderless or ScreenContext.Exclusive;
+
     /// <summary>How the collapsed panel opens in this context: only on a click, or after the pointer has rested on it for DelayMs;
     /// Hold when that is the full-screen hold, which shows its progress. Opening on a click everywhere comes before the rest.</summary>
     public static (bool ClickOnly, int DelayMs, bool Hold) Opening(ScreenContext context, bool clickToExpand, int openDelay, FullScreenOpen fullScreen, int fullScreenHold)
     {
         if (clickToExpand) return (true, openDelay, false);
-        if (context is not (ScreenContext.Borderless or ScreenContext.Exclusive)) return (false, openDelay, false);
+        if (!IsFullScreen(context)) return (false, openDelay, false);
         return fullScreen switch
         {
             FullScreenOpen.Click => (true, openDelay, false),
