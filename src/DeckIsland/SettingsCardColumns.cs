@@ -11,6 +11,8 @@ internal sealed class CardColumnsPanel : Panel
     private const double Gap = 20, TwoColumnsFrom = 1060;
     private int[] _columns = [];
     private double _sharedAt = -1;
+    // One section, as wide as a column, in the middle of the page.
+    public bool Centered { get; init; }
 
     protected override Size MeasureOverride(Size available)
     {
@@ -41,7 +43,8 @@ internal sealed class CardColumnsPanel : Panel
             double height = Children[i].DesiredSize.Height;
             // A lone section keeps its own height.
             if (last && two && Children.Count > 1) height = end - y[column];
-            Children[i].Arrange(new Rect(column * (item + Gap), y[column], item, height));
+            double x = Centered && two ? (size.Width - item) / 2 : column * (item + Gap);
+            Children[i].Arrange(new Rect(x, y[column], item, height));
             y[column] += height;
         }
         return size;
