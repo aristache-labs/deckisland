@@ -108,6 +108,8 @@ internal sealed partial class DockReplacementBar
         };
     }
 
+    private DispatcherTimer? _trayClose;
+
     private FrameworkElement TrayButton(DockTrayIcon info, int? width, bool inPanel)
     {
         var icon = _tray!.Icons.First(i => i.Info.Key == info.Key).Icon;
@@ -141,8 +143,13 @@ internal sealed partial class DockReplacementBar
             DockShared.Place(icon, button);
             icon.IconMouseDown(which, DockShared.CursorParam(), (int)DoubleClick());
             icon.IconMouseUp(which, DockShared.CursorParam(), (int)DoubleClick());
-            // A left click opens the app's window or flyout: the panel makes way. A right click's menu opens over it.
-            if (inPanel && which == MouseButton.Left) Panel.Close();
+            // A left click opens the app's window or flyout: the panel makes way, after the time a second click has to arrive
+            // (FortiClient opens on a double click). A right click's menu opens over it.
+            if (!inPanel || which != MouseButton.Left) return;
+            _trayClose?.Stop();
+            var close = _trayClose = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(DoubleClick() + 100) };
+            close.Tick += (_, _) => { close.Stop(); if (button.IsLoaded) Panel.Close(); };
+            close.Start();
         }
         button.PreviewMouseDown += (_, e) => { _trayPressAt = e.GetPosition(this); _trayDragged = false; e.Handled = true; button.CaptureMouse(); };
         button.PreviewMouseMove += (_, e) =>
