@@ -143,7 +143,6 @@ public partial class SettingsWindow
         WeatherSettingsPage => title == Loc.T("位置", "Location") || title == Loc.T("显示", "Display"),
         AgendaSettingsPage => title == Loc.T("月历", "Month") || title == Loc.T("日程", "Events")
             || title == Loc.T("待办", "To-dos") || title == Loc.T("通知", "Notices"),
-        ModulesPage => title == Loc.T("插件系统", "Plugin system"),
         ClipboardSettingsPage => title == Loc.T("剪贴板工具", "Clipboard tools") || title == Loc.T("分类", "Categories"),
         DevicesSettingsPage => title == Loc.T("收起时", "When collapsed") || title == Loc.T("电量阈值", "Battery thresholds"),
         InputMethodsPage => title == Loc.T("工作模式", "Mode") || title == Loc.T("快捷切换", "Quick switching"),

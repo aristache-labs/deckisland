@@ -488,14 +488,13 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             while (i < _content.Children.Count && _content.Children[i] is Border { Tag: var next } card && ReferenceEquals(next, ReferenceCardTag))
             { _content.Children.RemoveAt(i); cards.Add(card); }
             // On these pages an odd last section stands under the two columns, as wide as one and in the middle.
-            if (_page is ProfilesPage or 6 or AgentSpeedCostPage && cards.Count > 1 && cards.Count % 2 == 1)
+            if (_page is ProfilesPage or 6 or AgentSpeedCostPage or ModulesPage && cards.Count > 1 && cards.Count % 2 == 1)
             {
                 var below = new CardColumnsPanel { Centered = true };
                 cards[^1].Margin = new Thickness(0, 0, 0, 20); below.Children.Add(cards[^1]); cards.RemoveAt(cards.Count - 1);
                 _content.Children.Insert(i, below);
             }
-            // The Modules page keeps its one small card at half the width.
-            if (cards.Count == 1 && _page != ModulesPage) { _content.Children.Insert(i++, cards[0]); continue; }
+            if (cards.Count == 1) { _content.Children.Insert(i++, cards[0]); continue; }
             var grid = new CardColumnsPanel();
             foreach (var card in cards) { card.Margin = new Thickness(0, 0, 0, 20); grid.Children.Add(card); }
             _content.Children.Insert(i, grid);
