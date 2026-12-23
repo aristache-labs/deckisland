@@ -158,6 +158,7 @@ public partial class App : Application
         // used to skip every later one, which left a panel with no tray icon, no saving and no answer to a second start.
         Step(Deck.Show);
         Step(Notices.ApplySettings);
+        Step(WarnClipboardHistory);
         Step(Mail.ApplySettings);
         Step(() => Agenda.Notices = Notices);
         // A showcase shows its invented screen time (SeedShowcase) and counts none.

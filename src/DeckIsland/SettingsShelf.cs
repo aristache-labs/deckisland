@@ -36,6 +36,9 @@ public partial class SettingsWindow
             help: Loc.T("从最后一次复制起计算。", "Counted from the last copy."));
         SectionTitle(Loc.T("历史", "History"), description: Loc.T("记录哪些内容，以及保留多久。", "What is recorded, and for how long."));
         Group(record, _excludedHost = new Border { Child = ExcludedAppsContent(), Tag = HalfTile }, keep, length);
+        // Said here too, for those with notices off.
+        if (_app.Shelf.HistoryUnreadable)
+            Group(Row(Loc.T("历史无法读取", "History unreadable"), new Border(), TextLine(ShelfService.HistoryUnreadableText, 11, _palette.Negative)));
         SectionTitle(Loc.T("剪贴板工具", "Clipboard tools"), description: Loc.T("复制内容的附加功能。", "Extras for what you copy."));
         Group(
             Toggle(Loc.T("解码标签", "Decode chips"), S.ClipboardDecode, value => Change(s => s.ClipboardDecode = value)),

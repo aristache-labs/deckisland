@@ -24,6 +24,10 @@ internal sealed class ShelfService : IDisposable
     private readonly DispatcherTimer _save;
     private ClipboardWatch? _watch;
     private bool _unreadable;
+    // The saved history could not be read at start: nothing is saved until a restart reads it.
+    public bool HistoryUnreadable => _unreadable;
+    public static string HistoryUnreadableText => Loc.T("无法读取剪贴板历史，本次运行不会保存。重启 DeckIsland 可重试。",
+        "The clipboard history can't be read, so nothing is saved this time. Restart DeckIsland to try again.");
     public ShelfData Data { get; private set; } = new();
     // A copy was recorded, an entry changed, files were added: the panels show the page again.
     public event Action? Changed;

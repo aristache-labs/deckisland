@@ -1880,7 +1880,12 @@ public sealed class SettingsStore(string directory, string? appVersion = null)
     {
         Directory.CreateDirectory(DirectoryPath);
         var temporary = FilePath + ".tmp";
-        File.WriteAllText(temporary, text);
+        using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            stream.Write(System.Text.Encoding.UTF8.GetBytes(text));
+            // On the disk before it replaces the old file: a power cut must not leave an empty one in its place.
+            stream.Flush(true);
+        }
         File.Move(temporary, FilePath, true);
     }
 }

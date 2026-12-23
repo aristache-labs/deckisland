@@ -46,6 +46,22 @@ jobs:
         run: |
           dotnet run --project tests/DeckIsland.Tests -c Release --no-build
           if ($LASTEXITCODE -ne 0) { throw 'Core tests failed.' }
+      - name: Agent Speed tests
+        run: |
+          dotnet test tests/AgentSpeed.Port.Tests -c Release --no-build
+          if ($LASTEXITCODE -ne 0) { throw 'Agent Speed tests failed.' }
+      - name: Traffic helper tests
+        run: |
+          dotnet test tests/DeckIsland.TrafficHelper.Tests -c Release --no-build
+          if ($LASTEXITCODE -ne 0) { throw 'Traffic helper tests failed.' }
+      - name: Statusline helper tests
+        run: |
+          dotnet test tests/DeckIsland.StatuslineHelper.Tests -c Release --no-build
+          if ($LASTEXITCODE -ne 0) { throw 'Statusline helper tests failed.' }
+      - name: Module tests
+        run: |
+          dotnet run --project tests/DeckIsland.ModuleTests -c Release --no-build
+          if ($LASTEXITCODE -ne 0) { throw 'Module tests failed.' }
       - name: Media tests
         run: |
           dotnet run --project tests/DeckIsland.MediaTests -c Release --no-build

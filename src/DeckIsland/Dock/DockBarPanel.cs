@@ -121,6 +121,8 @@ internal sealed class DockBarPanel
         var anchor = Anchor(from);
         if (DockReplacementPanels.Closes(_open, key, anchor)) { Close(); return; }
         if (_justClosed is { } c && DateTime.UtcNow - c.At < ClickAfterClose && DockReplacementPanels.Closes((c.Key, c.Anchor), key, anchor)) { _justClosed = null; return; }
+        // The press on this item armed WatchOutside's close; two items may share a key (Screen Time, Day timeline), so cancel it here.
+        _deferredClose.Stop();
         Show(key, from, anchor, size, content(), focus, underlay: underlay);
     }
 
