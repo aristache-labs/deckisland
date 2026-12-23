@@ -187,6 +187,7 @@ internal sealed class DockPreview : Window
         card.MouseEnter += (_, _) => card.Background = UI.Brush("#14FFFFFF");
         card.MouseLeave += (_, _) => card.Background = UI.Brush("#00FFFFFF");
         card.MouseLeftButtonUp += (_, _) => { DockAppWindows.Focus((nint)window.Handle); HideNow(); };
+        card.MouseRightButtonUp += (_, e) => { HideNow(); DockAppWindows.SystemMenu((nint)window.Handle); e.Handled = true; };
         if (height is not null) head.Height = height.Value;
         Canvas.SetLeft(card, left); Canvas.SetTop(card, Pad);
         return card;
