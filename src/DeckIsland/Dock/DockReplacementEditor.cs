@@ -126,7 +126,6 @@ internal sealed class DockReplacementEditor : StackPanel
         Choice(Loc.T("双击空白区域", "Double-click empty space"), S.EmptySpaceDoubleClick, v => S.EmptySpaceDoubleClick = v);
         Choice(Loc.T("窗口动画", "Window animation"), S.WindowAnimation, v => S.WindowAnimation = v);
         Check(Loc.T("在 Dock 中使用 Windows 快捷键", "Windows keys on the bar"), S.WindowsKeys, v => S.WindowsKeys = v);
-        Note(Loc.T("在 Windows 中启用这些快捷键可能需要重启资源管理器。", "Enabling these shortcuts on Windows may require an Explorer restart."));
         Check(Loc.T("滚轮调节音量", "Wheel changes volume"), S.WheelVolume, v => S.WheelVolume = v);
         Check(Loc.T("电池百分比", "Battery percentage"), S.BatteryPercentage, v => S.BatteryPercentage = v);
         Choice(Loc.T("网络图标", "Network icon"), S.StatusIcons.Network, v => S.StatusIcons = S.StatusIcons with { Network = v });

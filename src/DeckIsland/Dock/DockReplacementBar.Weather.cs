@@ -14,6 +14,8 @@ internal sealed partial class DockReplacementBar
 {
     private Button? _weatherButton;
     private Action? _weatherFace;
+    // The warning whose whole text the panel shows; null shows the forecast.
+    private int? _weatherWarning;
     private const double SkyWidth = 272;
 
     private FrameworkElement WeatherItem()
@@ -55,6 +57,7 @@ internal sealed partial class DockReplacementBar
     {
         // The Time and weather clock has no weather widget of its own: its weather half opens the panel over the clock.
         if ((_weatherButton ?? _clockButton) is not { } from) return;
+        _weatherWarning = null;
         Panel.Toggle("weather", from, DockReplacementWeather.Size, WeatherView, focus: from.IsKeyboardFocused);
     }
 
@@ -72,12 +75,93 @@ internal sealed partial class DockReplacementBar
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.Children.Add(WeatherNow(r));
         var right = new DockPanel();
+        var warnings = WeatherText.Active(Host.CurrentWarnings, DateTimeOffset.Now);
+        if (_weatherWarning is { } index && warnings.Length > 0)
+        {
+            var detail = WeatherWarningDetail(warnings, Math.Min(index, warnings.Length - 1));
+            Grid.SetColumn(detail, 2);
+            grid.Children.Add(detail);
+            return grid;
+        }
+        if (warnings.Length > 0)
+        {
+            var warning = WeatherWarningRow(warnings);
+            DockPanel.SetDock(warning, Dock.Top);
+            right.Children.Add(warning);
+        }
         var hours = WeatherHours(r);
         if (hours is not null) { hours.Margin = new Thickness(0, 0, 0, 8); DockPanel.SetDock(hours, Dock.Top); right.Children.Add(hours); }
         right.Children.Add(WeatherWeek(r));
         Grid.SetColumn(right, 2);
         grid.Children.Add(right);
         return grid;
+    }
+
+    private Color WeatherWarningColor(WarningItem warning) => _highContrast ? SystemColors.WindowTextColor
+        : (Color)ColorConverter.ConvertFromString(WeatherNotices.Swatch(WeatherText.Tone(warning)));
+
+    private void ShowWeatherWarning(int? index)
+    {
+        _weatherWarning = index;
+        Panel.Swap(DockReplacementWeather.Size, WeatherView(), quiet: true);
+    }
+
+    // As the page's: the highest warning's name and how many more, over a tint of its colour; a click opens the text.
+    private FrameworkElement WeatherWarningRow(WarningItem[] warnings)
+    {
+        var color = WeatherWarningColor(warnings[0]);
+        string words = WeatherText.WarningName(warnings[0]) + WeatherText.WarningCount(warnings.Length);
+        var text = QuickText("\u26A0  " + words + "  \u203A", 12.5, FontWeights.SemiBold, trim: true);
+        text.Foreground = new SolidColorBrush(color);
+        var face = new Border
+        {
+            Height = 26, CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 0, 8, 0), Child = text,
+            Background = new SolidColorBrush(Color.FromArgb(0x26, color.R, color.G, color.B)),
+        };
+        var button = PreviewButton(words, face);
+        button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        button.Margin = new Thickness(0, 0, 0, 8);
+        button.Click += (_, _) => ShowWeatherWarning(0);
+        return button;
+    }
+
+    private FrameworkElement WeatherWarningDetail(WarningItem[] warnings, int index)
+    {
+        var warning = warnings[index];
+        var stack = new StackPanel();
+        TextBlock Add(string words, double size, FontWeight? weight = null, double opacity = 1)
+        {
+            var line = QuickText(words, size, weight, opacity);
+            line.TextWrapping = TextWrapping.Wrap;
+            line.Margin = new Thickness(0, 0, 0, 6);
+            stack.Children.Add(line);
+            return line;
+        }
+        Add(WeatherText.WarningName(warning), 15, FontWeights.SemiBold).Foreground = new SolidColorBrush(WeatherWarningColor(warning));
+        if (!string.IsNullOrWhiteSpace(warning.Sender)) Add(warning.Sender.Trim(), 11.5, opacity: 0.6);
+        var facts = WeatherText.WarningFacts(warning, Host.WeatherWarningOffset);
+        if (facts is { } told)
+        {
+            if (told.Level.Length > 0) Add(told.Level, 12.5, FontWeights.SemiBold);
+            if (told.Period.Length > 0) Add(told.Period, 12, opacity: 0.7);
+        }
+        foreach (var paragraph in WeatherText.Paragraphs(warning.Text)) Add(paragraph, 12.5);
+        if (facts is { Areas.Length: > 0 } where) Add(where.Areas, 12, opacity: 0.7);
+
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+        bar.Children.Add(PillButton(Loc.T("返回", "Back"), () => ShowWeatherWarning(null)));
+        if (warnings.Length > 1)
+        {
+            var next = PillButton($"{index + 1}/{warnings.Length}  \u203A", () => ShowWeatherWarning((index + 1) % warnings.Length));
+            System.Windows.Automation.AutomationProperties.SetName(next, Loc.T("下一条", "Next"));
+            next.Margin = new Thickness(8, 0, 0, 0);
+            bar.Children.Add(next);
+        }
+        var panel = new DockPanel();
+        DockPanel.SetDock(bar, Dock.Top);
+        panel.Children.Add(bar);
+        panel.Children.Add(new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        return panel;
     }
 
     private FrameworkElement WeatherEmpty(double height, string title, bool settings)
