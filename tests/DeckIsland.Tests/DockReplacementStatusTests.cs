@@ -23,13 +23,13 @@ internal static class DockReplacementStatusTests
         Is("sound", DockReplacementStatus.SoundGlyph(null) is null && DockReplacementStatus.SoundGlyph(new(50, true)) == DockSoundGlyph.Muted
             && DockReplacementStatus.SoundGlyph(new(0, false)) == DockSoundGlyph.Muted && DockReplacementStatus.SoundGlyph(new(33, false)) == DockSoundGlyph.Low
             && DockReplacementStatus.SoundGlyph(new(34, false)) == DockSoundGlyph.Mid && DockReplacementStatus.SoundGlyph(new(67, false)) == DockSoundGlyph.High);
-        Is("battery", DockReplacementStatus.BatteryGlyph(new(false, 50, false, true, false)) is null
-            && DockReplacementStatus.BatteryGlyph(new(true, 5, true, true, false)) == DockBatteryGlyph.Charging
-            && DockReplacementStatus.BatteryGlyph(new(true, null, false, false, false)) == DockBatteryGlyph.High
-            && DockReplacementStatus.BatteryGlyph(new(true, 90, false, false, false)) == DockBatteryGlyph.Full
-            && DockReplacementStatus.BatteryGlyph(new(true, 30, false, false, false)) == DockBatteryGlyph.Medium
-            && DockReplacementStatus.BatteryGlyph(new(true, 9, false, false, false)) == DockBatteryGlyph.Warning
-            && DockReplacementStatus.BatteryGlyph(new(true, 9, false, true, false)) == DockBatteryGlyph.Low);
+        DockBatteryTone? Tone(int? percent, bool charging, bool ac, bool saver) => DockReplacementStatus.BatteryTone(new(true, percent, charging, ac, saver));
+        Is("battery colour", DockReplacementStatus.BatteryTone(new(false, 50, false, true, false)) is null
+            && Tone(5, true, true, true) == DockBatteryTone.Charging && Tone(79, false, true, false) == DockBatteryTone.Charging
+            && Tone(20, false, false, true) == DockBatteryTone.Low && Tone(21, false, false, true) == DockBatteryTone.Saver
+            && Tone(21, false, false, false) == DockBatteryTone.Normal && Tone(null, false, false, false) == DockBatteryTone.Normal);
+        Is("battery icon", DockReplacementStatus.BatteryIcon(100, false) == '\uE83F' && DockReplacementStatus.BatteryIcon(94, false) == '\uE859' && DockReplacementStatus.BatteryIcon(0, false) == '\uE850'
+            && DockReplacementStatus.BatteryIcon(100, true) == '\uEA93' && DockReplacementStatus.BatteryIcon(90, true) == '\uE83E' && DockReplacementStatus.BatteryIcon(40, true) == '\uE85E');
         Is("name", DockReplacementStatus.Name(new(new(true, 64, true, true, false), new(DockNetKind.Wireless, true, 4, "Home"), new(30, false)), T)
             == "Wi-Fi: Home, Volume 30%, Battery 64%, charging" && DockReplacementStatus.Name(new(null, null, null), T) == "Status");
         Is("privacy", DockReplacementStatus.Name(new(null, null, new(30, false), (true, false, true)), T) == "Location in use, Microphone in use, Volume 30%"

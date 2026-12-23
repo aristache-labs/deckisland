@@ -154,13 +154,14 @@ internal sealed partial class DockReplacementBar
     private Brush LoadInk(string mark)
     {
         if (_highContrast) return _ink;
-        var (onDark, onLight) = mark switch
+        return OnBar(mark switch
         {
             "C" => LoadCpu, "M" => LoadMemory, "G" => LoadGpu, "↓" => LoadDownload, "↑" => LoadUpload, _ => (_ink, _ink),
-        };
-        bool light = 0.2126 * _tint.ScR + 0.7152 * _tint.ScG + 0.0722 * _tint.ScB > 0.3;
-        return light ? onLight : onDark;
+        });
     }
+
+    /// <summary>The one of the two that reads on the bar's own background.</summary>
+    private Brush OnBar((Brush OnDark, Brush OnLight) ink) => 0.2126 * _tint.ScR + 0.7152 * _tint.ScG + 0.0722 * _tint.ScB > 0.3 ? ink.OnLight : ink.OnDark;
 
     private TextBlock LoadRate(string arrow, double bytes)
     {

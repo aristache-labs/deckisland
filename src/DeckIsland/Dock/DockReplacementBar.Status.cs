@@ -71,10 +71,10 @@ internal sealed partial class DockReplacementBar
         }
         if (s.Network is { } n) Add(Part("net", NetGlyph(style.Network, DockReplacementStatus.NetGlyph(n), size)));
         if (DockReplacementStatus.SoundGlyph(s.Sound) is { } sound) Add(Part("sound", SoundGlyph(style.Sound, sound, size)));
-        if (!widget && s.Power is { } p && DockReplacementStatus.BatteryGlyph(p) is { } battery)
+        if (!widget && s.Power is { } p && DockReplacementStatus.BatteryTone(p) is { } tone)
         {
             var group = new StackPanel { Orientation = Orientation.Horizontal, Tag = "power" };
-            group.Children.Add(BatteryGlyph(style.Battery, p, battery, size));
+            group.Children.Add(BatteryGlyph(style.Battery, p, tone, size));
             if (_settings.BatteryPercentage && p.Percent is { } percent)
                 group.Children.Add(new TextBlock
                 {
@@ -110,10 +110,15 @@ internal sealed partial class DockReplacementBar
 
     // --- Glyphs, on a box 16 units tall ---
 
-    private Brush? BatteryTint(DockPowerState p, DockBatteryGlyph g) => _highContrast ? null
-        : g == DockBatteryGlyph.Warning ? new SolidColorBrush(Color.FromRgb(0xFF, 0x45, 0x3A))
-        : p.Saver ? new SolidColorBrush(Color.FromRgb(0xFF, 0xCC, 0x00))
-        : p.Charging ? new SolidColorBrush(Color.FromRgb(0x30, 0xD1, 0x58)) : null;
+    private static readonly (Brush OnDark, Brush OnLight) BatteryGreen = (UI.Brush("#30D158"), UI.Brush("#248A3D")), BatteryYellow = (UI.Brush("#FFD60A"), UI.Brush("#B88600")), BatteryRed = (UI.Brush("#FF453A"), UI.Brush("#D70015"));
+
+    private Brush? BatteryTint(DockBatteryTone tone) => _highContrast ? null : tone switch
+    {
+        DockBatteryTone.Charging => OnBar(BatteryGreen),
+        DockBatteryTone.Saver => OnBar(BatteryYellow),
+        DockBatteryTone.Low => OnBar(BatteryRed),
+        _ => null,
+    };
 
     private FrameworkElement Box(double size, double width, params UIElement[] parts)
     {
@@ -204,15 +209,14 @@ internal sealed partial class DockReplacementBar
         return Box(size, 18, drawn);
     }
 
-    private FrameworkElement BatteryGlyph(DockStatusStyle style, DockPowerState p, DockBatteryGlyph g, double size)
+    private FrameworkElement BatteryGlyph(DockStatusStyle style, DockPowerState p, DockBatteryTone tone, double size)
     {
-        var tint = BatteryTint(p, g);
+        var tint = BatteryTint(tone);
         var fill = tint ?? _ink;
         double share = Math.Clamp(p.Percent ?? 100, 0, 100);
         if (style == DockStatusStyle.Icons)
         {
-            var icon = Glyph(p.Charging ? "" : ((char)(0xE850 + (int)Math.Round(share / 10))).ToString(), size * 1.25, tint); // the font's battery is a flat shape in a square
-            return icon;
+            return Glyph(DockReplacementStatus.BatteryIcon(p.Percent, p.Charging).ToString(), size * 1.25, tint); // the font's battery is a flat shape in a square
         }
         double width = 16 * DockReplacementStatus.BatteryRatio(style);
         var parts = new List<UIElement>();
