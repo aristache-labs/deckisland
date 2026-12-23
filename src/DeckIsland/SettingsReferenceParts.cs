@@ -303,5 +303,15 @@ public sealed partial class SettingsWindow
     }
 
     // The number at the start of such a row, by which it is also dragged (RefreshRowNumbers).
-    private GripHandle NumberHandle() => new() { Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.SizeAll, Child = Mark(""), VerticalAlignment = VerticalAlignment.Center };
+    private GripHandle NumberHandle() => new() { Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.SizeAll, VerticalAlignment = VerticalAlignment.Center,
+        Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { DragGlyph(), Mark("") } } };
+
+    private static Border HandleNumber(GripHandle handle) => (Border)((Panel)handle.Child).Children[1];
+
+    // The mark that says a row can be dragged.
+    private TextBlock DragGlyph() => new()
+    {
+        Text = "\uE76F", FontFamily = DockSymbols, FontSize = 18, Foreground = UI.Brush(TextSecondary),
+        VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0)
+    };
 }

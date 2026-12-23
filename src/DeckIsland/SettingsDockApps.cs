@@ -50,7 +50,7 @@ public sealed partial class SettingsWindow
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         AutomationProperties.SetName(row, pin.Name);
 
-        Add(0, new TextBlock { Text = "", FontFamily = DockSymbols, FontSize = 12, Foreground = UI.Brush(TextTertiary), Margin = new Thickness(0, 0, 10, 0) });
+        Add(0, DragGlyph());
         FrameworkElement icon = DockAppWindows.Icon(pin.Path, 32) is { } source
             ? new Image { Source = source, Width = 18, Height = 18 }
             : new TextBlock { Text = "", FontFamily = DockSymbols, FontSize = 15, Foreground = UI.Brush(TextSecondary) };
