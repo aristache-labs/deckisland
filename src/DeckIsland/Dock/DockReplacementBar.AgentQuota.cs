@@ -62,6 +62,7 @@ internal sealed partial class DockReplacementBar
         var row = Row(8 * K);
         row.Children.Add(QuotaIcon(entry.QuotaSource, appId));
         var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetIsSharedSizeScope(column, true);
         row.Children.Add(column);
         var words = new List<string>();
         var levels = new List<int>();
@@ -119,6 +120,7 @@ internal sealed partial class DockReplacementBar
     private FrameworkElement SampleAgentQuota(DockReplacementSettings settings)
     {
         var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetIsSharedSizeScope(column, true);
         void Add(string label, string reset, double used) => column.Children.Add(QuotaBar(
             settings.UsageWidgetResetTime ? $"{label} ({reset})" : label,
             settings.UsageWidgetRemaining ? 100 - used : used, QuotaWarningLevel(settings, used)));
@@ -142,10 +144,20 @@ internal sealed partial class DockReplacementBar
         var bar = new Grid { Width = width, Height = height, VerticalAlignment = VerticalAlignment.Center };
         bar.Children.Add(new Border { Background = _ink, Opacity = 0.2, CornerRadius = new CornerRadius(height / 2) });
         bar.Children.Add(new Border { Background = ink, Width = width * shown / 100, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(height / 2) });
-        var row = Row(6 * K);
-        row.Children.Add(Small(label, 11, _ink, null, 92 * K));
-        row.Children.Add(bar);
-        row.Children.Add(Small($"{shown:0}%", 11, ink, FontWeights.Medium, 32 * K));
+        var text = Small(label, 11, _ink);
+        text.TextWrapping = TextWrapping.NoWrap;
+        text.HorizontalAlignment = HorizontalAlignment.Left;
+        text.Margin = new Thickness(0, 0, 6 * K, 0);
+        var values = Row(6 * K);
+        values.Children.Add(bar);
+        values.Children.Add(Small($"{shown:0}%", 11, ink, FontWeights.Medium, 32 * K));
+        // The label stays on one line; the rows of a widget share its width, so their bars line up.
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = 92 * K, SharedSizeGroup = "QuotaLabel" });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(values, 1);
+        row.Children.Add(text);
+        row.Children.Add(values);
         return row;
     }
 
@@ -154,7 +166,7 @@ internal sealed partial class DockReplacementBar
     {
         { } minutes when minutes <= 1440 => Loc.T("会话", "Session"),
         { } => Loc.T("每周", "Weekly"),
-        _ => metric.Label.Split(' ', '·')[0],
+        _ => UI.QuotaLabel(new Quota(metric.Label, 0, null, metric.Window)),
     };
 
     // "2h", "5d22h", "14m".
