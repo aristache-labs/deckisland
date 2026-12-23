@@ -68,7 +68,7 @@ public partial class SettingsWindow
 
     private const double HeaderTitleMin = 200;
     // The card's frame, added where sections go (Outer), and its body, empty, for what goes under the header.
-    private StackPanel CardFrame(string title, string description, FrameworkElement? action, Func<string>? help, bool body)
+    private StackPanel CardFrame(string title, string description, FrameworkElement? action, Func<string>? help, bool body, FrameworkElement? badge = null)
     {
         var rows = new StackPanel { Margin = _referenceLayout ? new Thickness(20, 0, 20, 10) : new Thickness(20, 2, 20, 2) };
         var frame = new StackPanel { Margin = new Thickness(1) };
@@ -78,7 +78,13 @@ public partial class SettingsWindow
             var about = TextLine(description, _referenceLayout ? 13 : 12.5, TextSecondary);
             about.TextWrapping = TextWrapping.Wrap; about.Margin = new Thickness(0, 3, 0, 0);
             var name = TextLine(title, _referenceLayout ? 18 : 15, TextPrimary, _referenceLayout ? FontWeights.Bold : FontWeights.SemiBold);
-            var text = new StackPanel { Children = { help is null ? name : new HelpHeading(name, HelpIcon(title, help, 14)) { HorizontalAlignment = HorizontalAlignment.Left } } };
+            FrameworkElement heading = help is null ? name : new HelpHeading(name, HelpIcon(title, help, 14)) { HorizontalAlignment = HorizontalAlignment.Left };
+            if (badge is not null)
+            {
+                badge.Margin = new Thickness(10, 0, 0, 0); badge.VerticalAlignment = VerticalAlignment.Center;
+                heading = new StackPanel { Orientation = Orientation.Horizontal, Children = { heading, badge } };
+            }
+            var text = new StackPanel { Children = { heading } };
             if (description.Length > 0) text.Children.Add(about);
             _cardAbout = about;
             var header = new DockPanel { Margin = _referenceLayout ? new Thickness(20) : new Thickness(20, 16, 20, 14) };
@@ -194,10 +200,10 @@ public partial class SettingsWindow
     private static readonly object SettingTile = new(), CenteredTile = new();
 
     // The card's tiles: the open panel at its end, or a new one after content that is not a tile.
-    private static TilePanel TileRow(StackPanel body)
+    private TilePanel TileRow(StackPanel body)
     {
         if (body.Children.Count > 0 && body.Children[^1] is TilePanel open) return open;
-        var tiles = new TilePanel { Margin = new Thickness(0, 0, -TileGap, 0) };
+        var tiles = new TilePanel { Margin = new Thickness(0, 0, -TileGap, 0), KeepsHalf = _page == DockItemsPage };
         body.Children.Add(tiles);
         return tiles;
     }
@@ -205,6 +211,9 @@ public partial class SettingsWindow
     // Gives every shown tile its width before the lines are filled: half for settings with a neighbour, the whole width otherwise.
     private sealed class TilePanel : WrapPanel
     {
+        // Dock items keep their half width with nothing beside them.
+        public bool KeepsHalf { get; init; }
+
         protected override Size MeasureOverride(Size constraint)
         {
             double width = constraint.Width;
@@ -215,8 +224,8 @@ public partial class SettingsWindow
                 // The odd one out at the end of a run takes the whole line, so no half of it stands empty.
                 int before = 0;
                 while (Shares(i - before - 1)) before++;
-                bool alone = !Shares(i + 1) && before % 2 == 0;
-                bool two = width - TileGap >= TwoColumnsMin && Shares(i) && !alone && (Shares(i - 1) || Shares(i + 1));
+                bool alone = !KeepsHalf && !Shares(i + 1) && before % 2 == 0;
+                bool two = width - TileGap >= TwoColumnsMin && Shares(i) && !alone && (KeepsHalf || Shares(i - 1) || Shares(i + 1));
                 // A centred tile is as wide as one of a pair, on a line of its own in the middle.
                 bool centered = ReferenceEquals(shown[i].Tag, CenteredTile) && width - TileGap >= TwoColumnsMin;
                 shown[i].Width = Math.Max(0, Math.Floor(two || centered ? width / 2 : width) - TileGap);

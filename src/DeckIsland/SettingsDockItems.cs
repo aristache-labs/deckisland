@@ -29,7 +29,7 @@ public sealed partial class SettingsWindow
         {
             var ids = DockReplacementItems.Of(d.Zones, zone);
             string count = Loc.T($"{ids.Count} 项", Loc.Count(ids.Count, "item", "items"));
-            var body = CardFrame(DockZoneName(zone) + " - " + count, Loc.T("拖动以排序", "Drag to reorder"), DockZoneActions(d.Zones, zone), null, body: true);
+            var body = CardFrame(DockZoneName(zone), Loc.T("拖动以排序", "Drag to reorder"), DockZoneActions(d.Zones, zone), null, body: true, badge: CountPill(count));
             HeadingDrop(body, DockItemFormat, dragged => DockEdit(s => s.Zones = DockReplacementItems.MoveBefore(s.Zones, dragged, zone, ids.Count > 0 ? ids[0] : null), rebuild: true));
             var rows = new List<FrameworkElement>();
             for (int i = 0; i < ids.Count; i++) rows.Add(DockItemRow(zone, ids[i], i == 0, i == ids.Count - 1));
