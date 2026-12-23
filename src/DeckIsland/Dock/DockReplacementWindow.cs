@@ -277,7 +277,8 @@ internal sealed partial class DockReplacementWindow : Window
                 // A full-screen app covers the screen: the bar drops behind it and comes back after.
                 case AbnFullscreenApp:
                     _shellFullscreen = lParam != IntPtr.Zero;
-                    ApplyFullscreen();
+                    // Posted: moving the window here, inside Explorer's notice, brings further notices in the middle of it.
+                    Dispatcher.BeginInvoke(ApplyFullscreen);
                     // Watched while Windows says full-screen, with Auto-hide off too.
                     if (_shellFullscreen && _hideWired) _hideWatch.Start();
                     break;

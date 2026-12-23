@@ -124,7 +124,9 @@ internal sealed partial class DockReplacementWindow
             && !(IsZoomed(front) && (GetWindowLong(front, GwlStyle) & WsCaption) == WsCaption)
             && Frame(front) is { } f && f.Left <= _screen.Left && f.Top <= _screen.Top && f.Right >= _screen.Right && f.Bottom >= _screen.Bottom;
         TraceFullscreen(full);
-        if (full == _fullscreen) return;
+        // The window's own flag is read too: in the run of notices round F11 it can lose "on top" with the bar not meaning it to.
+        bool topmost = (GetWindowLong(_handle, GwlExStyle) & WsExTopmost) != 0;
+        if (full == _fullscreen && topmost != full) return;
         _fullscreen = full; Topmost = !full;
         SetWindowPos(_handle, full ? HwndBottom : HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
     }
