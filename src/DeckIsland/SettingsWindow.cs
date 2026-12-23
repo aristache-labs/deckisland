@@ -488,7 +488,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             while (i < _content.Children.Count && _content.Children[i] is Border { Tag: var next } card && ReferenceEquals(next, ReferenceCardTag))
             { _content.Children.RemoveAt(i); cards.Add(card); }
             // On these pages an odd last section stands under the two columns, as wide as one and in the middle.
-            if (_page is ProfilesPage or 6 or AgentSpeedCostPage or ModulesPage && cards.Count > 1 && cards.Count % 2 == 1)
+            if (_page is ProfilesPage or 6 or AgentSpeedCostPage or ModulesPage or ClipboardSettingsPage or ClipboardSyncSettingsPage or DevicesSettingsPage && cards.Count > 1 && cards.Count % 2 == 1)
             {
                 var below = new CardColumnsPanel { Centered = true };
                 cards[^1].Margin = new Thickness(0, 0, 0, 20); below.Children.Add(cards[^1]); cards.RemoveAt(cards.Count - 1);

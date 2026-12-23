@@ -129,7 +129,7 @@ public partial class SettingsWindow
     {
         0 => false,
         2 => title != Loc.T("显示的页面", "Pages shown"),
-        ClipboardSyncSettingsPage => title != Loc.T("本机", "This device"),
+        ClipboardSyncSettingsPage => true,
         ThemePage => title != Loc.T("基础", "Basics") && title != Loc.T("更多主题", "More themes") && title != Loc.T("颜色", "Colors")
             && title != Loc.T("应用默认颜色", "Default app colors"),
         _ when ModuleDetailId(_page) is not null => title != Loc.T("小应用", "Mini apps") && !title.Contains(ModuleVersionMark, StringComparison.Ordinal),
@@ -143,8 +143,8 @@ public partial class SettingsWindow
         WeatherSettingsPage => title == Loc.T("位置", "Location") || title == Loc.T("显示", "Display"),
         AgendaSettingsPage => title == Loc.T("月历", "Month") || title == Loc.T("日程", "Events")
             || title == Loc.T("待办", "To-dos") || title == Loc.T("通知", "Notices"),
-        ClipboardSettingsPage => title == Loc.T("剪贴板工具", "Clipboard tools") || title == Loc.T("分类", "Categories"),
-        DevicesSettingsPage => title == Loc.T("收起时", "When collapsed") || title == Loc.T("电量阈值", "Battery thresholds"),
+        ClipboardSettingsPage => title != Loc.T("历史", "History"),
+        DevicesSettingsPage => true,
         InputMethodsPage => title == Loc.T("工作模式", "Mode") || title == Loc.T("快捷切换", "Quick switching"),
         NoticesSettingsPage => title == LevelTitle(NoticeLevel.Lively) || title == LevelTitle(NoticeLevel.Persistent)
             || title == Loc.T("提示音", "Sounds") || title == Loc.T("免打扰", "Quiet times"),
