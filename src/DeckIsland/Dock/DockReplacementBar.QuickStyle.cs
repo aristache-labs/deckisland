@@ -3,6 +3,8 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Markup;
 using System.Windows.Media;
+using DeckIsland.Native;
+using Path = System.Windows.Shapes.Path;
 
 namespace DeckIsland;
 
@@ -47,7 +49,7 @@ internal sealed partial class DockReplacementBar
         var button = new Button
         {
             Template = template, Height = 28, VerticalAlignment = VerticalAlignment.Center, Cursor = System.Windows.Input.Cursors.Hand,
-            Content = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = primary && !_highContrast ? Brushes.White : QuickInk },
+            Content = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = !primary || _highContrast ? QuickInk : tint is null ? OnQuickAccent : Brushes.White },
         };
         AutomationProperties.SetName(button, text);
         button.Click += (_, _) => click();
@@ -79,5 +81,92 @@ internal sealed partial class DockReplacementBar
         // The hint shows only while the box is empty.
         box.PasswordChanged += (_, _) => { if (box.Template.FindName("Hint", box) is TextBlock h) h.Visibility = box.Password.Length > 0 ? Visibility.Collapsed : Visibility.Visible; };
         return box;
+    }
+
+    // Windows 11's rounder icons, the same code points as MDL2's, which draws them on Windows 10.
+    private static readonly FontFamily QuickSymbols = new("Segoe Fluent Icons, Segoe MDL2 Assets");
+
+    private static TextBlock QuickIcon(string glyph, double size, Brush ink) => new()
+    {
+        Text = glyph, FontFamily = QuickSymbols, FontSize = size, Foreground = ink, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    // Drawn on a 16 px square about its middle: the icon fonts' own Wi-Fi sits off centre.
+    private FrameworkElement Drawn(double size, double width, Brush ink, params Path[] parts)
+    {
+        foreach (var part in parts) { if (part.Stroke is not null) part.Stroke = ink; if (part.Fill is not null) part.Fill = ink; }
+        var box = Box(size, width, parts);
+        box.HorizontalAlignment = HorizontalAlignment.Center;
+        return box;
+    }
+
+    /// <summary>The Wi-Fi fan: a point and three arcs, the first <paramref name="bars"/> of the four lit.</summary>
+    private FrameworkElement WifiFan(double size, int bars, Brush ink)
+    {
+        double Lit(int bar) => bars >= bar ? 1 : 0.3;
+        return Drawn(size, 16, ink,
+            Fill("M6.6,12.9 A1.4,1.4 0 1 1 9.4,12.9 A1.4,1.4 0 1 1 6.6,12.9 Z", Lit(1)),
+            Stroke(Arc(8, 13, 4.3, -43, 43), Lit(2), 1.6), Stroke(Arc(8, 13, 7.5, -43, 43), Lit(3), 1.6), Stroke(Arc(8, 13, 10.7, -43, 43), Lit(4), 1.6));
+    }
+
+    private FrameworkElement BluetoothRune(double size, Brush ink) =>
+        Drawn(size, 16, ink, Stroke("M4.4,4.7 L11.6,11.3 L8,14.6 L8,1.4 L11.6,4.7 L4.4,11.3", 1, 1.5));
+
+    // The two screens of a projection choice: filled where the picture shows.
+    private FrameworkElement ScreensIcon(QuickSwitches.Projection to, Brush ink)
+    {
+        const string Left = "M1.7,4 H9.3 V12 H1.7 Z", Right = "M12.7,4 H20.3 V12 H12.7 Z";
+        Path[] parts = to switch
+        {
+            QuickSwitches.Projection.Clone => [Stroke("M5,9.5 H2.7 V2.5 H13.3 V4.5", 1, 1.4), Fill("M8,7 H19.3 V14 H8 Z"), Stroke("M8,7 H19.3 V14 H8 Z", 1, 1.4)],
+            QuickSwitches.Projection.Extend => [Fill(Left), Stroke(Left, 1, 1.4), Fill(Right), Stroke(Right, 1, 1.4)],
+            QuickSwitches.Projection.External => [Stroke(Left, 0.6, 1.4), Fill(Right), Stroke(Right, 1, 1.4)],
+            _ => [Fill(Left), Stroke(Left, 1, 1.4), Stroke(Right, 0.6, 1.4)],
+        };
+        return Drawn(15, 22, ink, parts);
+    }
+
+    /// <summary>A switch, drawn only: the button round it takes the click.</summary>
+    private FrameworkElement QuickToggle(bool on) => new Border
+    {
+        Width = 38, Height = 22, CornerRadius = new CornerRadius(11), VerticalAlignment = VerticalAlignment.Center,
+        Background = on ? QuickAccent : MediaFill(0.18), BorderThickness = new Thickness(_highContrast ? 1 : 0), BorderBrush = QuickInk,
+        Child = new Border
+        {
+            Width = 16, Height = 16, CornerRadius = new CornerRadius(8), Background = on ? OnQuickAccent : QuickInk,
+            HorizontalAlignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left, Margin = new Thickness(_highContrast ? 2 : 3, 0, _highContrast ? 2 : 3, 0),
+        },
+    };
+
+    private ControlTemplate? _sliderTemplate;
+
+    // The theme's accent up to a white thumb, on a faint track of the bar's ink, so it reads on light and dark themes.
+    private ControlTemplate SliderTemplate()
+    {
+        if (_sliderTemplate is not null) return _sliderTemplate;
+        string rest = _highContrast ? Hex(SystemColors.GrayTextColor) : InkHex(0x2E), focus = _highContrast ? Hex(SystemColors.HighlightColor) : InkHex(0xFF);
+        string Side(string color, string corners) => $"""
+            <RepeatButton Focusable="False" IsTabStop="False"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton">
+              <Border Background="Transparent"><Border Height="5" CornerRadius="{corners}" Background="{color}" /></Border>
+            </ControlTemplate></RepeatButton.Template></RepeatButton>
+            """;
+        return _sliderTemplate = (ControlTemplate)XamlReader.Parse($"""
+            <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="Slider">
+              <Grid Background="Transparent" MinHeight="20">
+                <Track x:Name="PART_Track">
+                  <Track.DecreaseRepeatButton>{Side(Hex(AccentColor), "2.5,0,0,2.5")}</Track.DecreaseRepeatButton>
+                  <Track.Thumb><Thumb x:Name="Knob" Width="16" Height="16" Focusable="False"><Thumb.Template><ControlTemplate TargetType="Thumb">
+                    <Grid><Ellipse Fill="White" Stroke="#30000000" StrokeThickness="1" /></Grid>
+                  </ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+                  <Track.IncreaseRepeatButton>{Side(rest, "0,2.5,2.5,0")}</Track.IncreaseRepeatButton>
+                </Track>
+                <Border x:Name="Ring" BorderThickness="1.5" CornerRadius="6" Margin="-4,-2" IsHitTestVisible="False" />
+              </Grid>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Knob" Property="Width" Value="18" /><Setter TargetName="Knob" Property="Height" Value="18" /></Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{focus}" /></Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+            """);
     }
 }

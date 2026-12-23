@@ -100,16 +100,20 @@ public static class DockReplacementStatus
     /// <summary>The panel's width: wider than Crest's 360, so the chips' names fit on one line.</summary>
     public const int QuickWidth = 400;
 
-    /// <summary>The Quick Settings panel's size: 12 round, radios 56, volume 40, brightness 40, chips three to a row, footer 32, 10 apart, plus an open output list.</summary>
-    public static (double W, double H) QuickSize(bool radios, bool brightness, int list, int chips)
+    public const int ChipColumns = 4;
+
+    /// <summary>The Quick Settings panel's size: 12 and a 1 px border round, then 12 apart: radios 60, the card of sliders (44 each) over the
+    /// sound output's 44 and its open list, the chips (a 48 tile over its name, 70, 10 apart) four to a row, footer 32.</summary>
+    public static (double W, double H) QuickSize(bool radios, bool brightness, int outputs, int chips)
     {
-        int lines = Math.Max(1, (int)Math.Ceiling(chips / 3.0));
-        var heights = new[] { radios ? 56 : 0, 40, brightness ? 40 : 0, lines * 40 + (lines - 1) * 8, 32 }.Where(h => h > 0).ToList();
-        return (QuickWidth, 24 + heights.Sum() + 10 * (heights.Count - 1) + list);
+        int lines = Math.Max(1, (int)Math.Ceiling(chips / (double)ChipColumns));
+        int card = 12 + 44 + (brightness ? 44 : 0) + 1 + 44 + outputs * 40;
+        var heights = new[] { radios ? 60 : 0, card, lines * 70 + (lines - 1) * 10, 32 }.Where(h => h > 0).ToList();
+        return (QuickWidth, 26 + heights.Sum() + 12 * (heights.Count - 1));
     }
 
-    public const int PageRow = 40, PageMaxRows = 6;
+    public const int PageRow = 48, PageMaxRows = 6;
 
-    /// <summary>A Wi-Fi, Bluetooth or mixer page: 12 round, header 32, its rows (1 to 6), footer 32, 10 apart.</summary>
-    public static (double W, double H) PageSize(int rows) => (QuickWidth, 24 + 32 + 10 + Math.Clamp(rows, 1, PageMaxRows) * PageRow + 10 + 32);
+    /// <summary>A Wi-Fi, Bluetooth or mixer page: 12 and a 1 px border round, header 36, its rows (1 to 6), footer 32, 10 apart.</summary>
+    public static (double W, double H) PageSize(int rows) => (QuickWidth, 26 + 36 + 10 + Math.Clamp(rows, 1, PageMaxRows) * PageRow + 10 + 32);
 }
