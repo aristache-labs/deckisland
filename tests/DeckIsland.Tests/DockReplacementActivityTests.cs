@@ -12,6 +12,10 @@ internal static class DockReplacementActivityTests
         check("Dock activity: badges", A.CountBadge(0) is null && A.CountBadge(7) == "7" && A.CountBadge(120) == "99+");
         check("Dock activity: WhatsApp's notices", A.IsWhatsApp("5319275a.whatsappdesktop_cv1g1gvanyjgm!app", "") && A.IsWhatsApp("Chrome._crx_abc", "WhatsApp")
             && !A.IsWhatsApp("MSTeams_8wekyb3d8bbwe!MSTeams", "Teams"));
+        // A 16 px picture: a faint edge, nothing inside it, a solid middle; and one filled edge to edge.
+        byte[] Picture(Func<int, int, byte> alpha) => [.. Enumerable.Range(0, 256).SelectMany(i => new byte[] { 0, 0, 0, alpha(i % 16, i / 16) })];
+        byte Framed(int x, int y) => x is 0 or 15 || y is 0 or 15 ? (byte)40 : x is > 5 and < 10 && y is > 5 and < 10 ? (byte)255 : (byte)0;
+        check("Dock activity: a small icon's frame", DockReplacementTray.IsFramed(Picture(Framed), 16, 16) && !DockReplacementTray.IsFramed(Picture((_, _) => 255), 16, 16));
         check("Dock activity: the app in front", A.UnreadLead([2, 5, 5]) == 1 && A.UnreadLead([]) == -1);
         check("Dock activity: unread slot", A.UnreadSlotAt(10, 3) == 0 && A.UnreadSlotAt(40, 3) == 1 && A.UnreadSlotAt(500, 3) == 2
             && A.UnreadSlotAt(10, 1) is null && A.UnreadSlotAt(null, 3) is null);

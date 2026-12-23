@@ -9,6 +9,18 @@ public sealed record DockTrayIcon(string Id, string Key, string Tip);
 // which wait in the panel behind it, and how a drag changes that. Pure.
 public static class DockReplacementTray
 {
+    /// <summary>Whether a 32-bit picture is the shell's stand-in for a program with no large icon: a faint outline along its edges,
+    /// empty inside it, the small picture in the middle.</summary>
+    public static bool IsFramed(byte[] bgra, int width, int height)
+    {
+        if (width < 12 || height < 12 || bgra.Length < width * height * 4) return false;
+        int Alpha(int x, int y) => bgra[(y * width + x) * 4 + 3];
+        // From the middle of each edge inwards: faint at the edge, then nothing within a few pixels.
+        bool Side(Func<int, int> at) => at(0) is > 0 and < 128 && (at(1) < 16 || at(4) == 0);
+        return Side(i => Alpha(i, height / 2)) && Side(i => Alpha(width - 1 - i, height / 2))
+            && Side(i => Alpha(width / 2, i)) && Side(i => Alpha(width / 2, height - 1 - i));
+    }
+
     /// <summary>A tray icon's size beside apps' icons of <paramref name="size"/>: Windows' 16 to 24.</summary>
     public static int IconSize(int size) => (int)Math.Round(size * 2 / 3.0, MidpointRounding.AwayFromZero);
 
