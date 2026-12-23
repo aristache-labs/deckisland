@@ -9,8 +9,8 @@ namespace DeckIsland;
 // that follows the weather (the colours of the weather page's own sky).
 internal sealed partial class DockReplacementBar
 {
-    // Short words keep the width "Partly cloudy" takes; long ones widen the card, up to ConditionsWords for them.
-    private const double ConditionsWidth = 166, ConditionsWords = 104;
+    // The least width, so short words do not shrink the card; long ones widen it, up to ConditionsWords for them.
+    private const double ConditionsWidth = 124, ConditionsWords = 104;
     // White's contrast on the sky: under the words, and under the large figure at the far end.
     private const double WordsContrast = 4.5, FigureContrast = 3;
 

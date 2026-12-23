@@ -38,7 +38,7 @@ public static class DockReplacementWidgetGallery
     public static bool HasMenu(string id) => id is "title" or "stopwatch" or "todo" or "keepawake" or "unread" or "wallpaper" or "clock" or "date";
 
     /// <summary>The clock's versions that can show seconds.</summary>
-    public static bool ShowsSeconds(string? clock) => clock is "digital" or "cardclock" or "cardtoday" or "cardflip";
+    public static bool ShowsSeconds(string? clock) => clock is "digital" or "cardclock" or "cardtoday";
 
     public static bool HasVersions(string id) => Variants.ContainsKey(id);
 

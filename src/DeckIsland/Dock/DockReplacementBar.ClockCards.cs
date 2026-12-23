@@ -76,11 +76,11 @@ internal sealed partial class DockReplacementBar
 
     private string? _flapsWas;
 
-    // Two flaps each for the hour, the minute and, when asked, the second; the ones that changed turn over.
+    // Four flaps, the hour's two and the minute's two; the ones that changed turn over.
     private FrameworkElement CardFlipFace()
     {
         var now = DateTime.Now;
-        string text = T.ClockText(now.Hour, now.Minute, H12).Replace(":", "").PadLeft(4, '0') + (_settings.ClockSeconds ? now.ToString("ss") : ""), was = _flapsWas ?? text;
+        string text = T.ClockText(now.Hour, now.Minute, H12).Replace(":", "").PadLeft(4, '0'), was = _flapsWas ?? text;
         _flapsWas = text;
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 0, H12 ? 7 : 4, 0) };
         for (int i = 0; i < text.Length; i++)

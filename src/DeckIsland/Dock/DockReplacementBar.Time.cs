@@ -79,7 +79,7 @@ internal sealed partial class DockReplacementBar
             "weather" => TimeItem("clock", () => (ClockWeatherFace(), Words()), present: WeatherWanted()),
             "cardclock" => TimeItem("clock", () => (CardClockFace(), Words()), seconds: _settings.ClockSeconds),
             "cardtoday" => TimeItem("clock", () => (CardTodayFace(), Words()), seconds: _settings.ClockSeconds, present: WeatherWanted()),
-            "cardflip" => TimeItem("clock", () => (CardFlipFace(), Words()), seconds: _settings.ClockSeconds),
+            "cardflip" => TimeItem("clock", () => (CardFlipFace(), Words())),
             _ => null,
         };
     }

@@ -13,8 +13,8 @@ internal static class DockReplacementClockTests
         var de = CultureInfo.GetCultureInfo("de-DE");
         check("Dock clock: Settings' time format", At(en, ClockTimeFormat.Hour24, false) == "17:18" && At(en, ClockTimeFormat.Hour24, true) == "17:18:42"
             && At(de, ClockTimeFormat.Hour12, false) == "5:18 PM" && At(de, ClockTimeFormat.System, false) == "17:18");
-        check("Dock clock: which versions show seconds", new[] { "digital", "cardclock", "cardtoday", "cardflip" }.All(DockReplacementWidgetGallery.ShowsSeconds)
-            && !new[] { "analog", "zones", "flip", "segment", "weather" }.Any(DockReplacementWidgetGallery.ShowsSeconds));
+        check("Dock clock: which versions show seconds", new[] { "digital", "cardclock", "cardtoday" }.All(DockReplacementWidgetGallery.ShowsSeconds)
+            && !new[] { "analog", "zones", "flip", "segment", "weather", "cardflip" }.Any(DockReplacementWidgetGallery.ShowsSeconds));
         check("Dock clock: time and date", DockReplacementClock.TimeText(now, false, en) == "5:18 PM"
             && DockReplacementClock.TimeText(now, true, en) == "5:18:42 PM" && DockReplacementClock.DateText(now, en) == "Wed, Dec 16");
         check("Dock clock: date samples cover the year", DockReplacementClock.DateSamples(2026, en).Count() == 84);
