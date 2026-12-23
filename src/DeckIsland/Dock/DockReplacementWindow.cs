@@ -91,7 +91,7 @@ internal sealed partial class DockReplacementWindow : Window
     }
     private IntPtr _handle;
     private uint _callbackMessage, _taskbarCreated;
-    private bool _registered, _reserved, _fullscreen;
+    private bool _registered, _reserved, _fullscreen, _shellFullscreen;
     private DockFit? _fit;
 
     public IntPtr Monitor { get; }
@@ -275,8 +275,8 @@ internal sealed partial class DockReplacementWindow : Window
                 case AbnPosChanged: Place(); break;
                 // A full-screen app covers the screen: the bar drops behind it and comes back after.
                 case AbnFullscreenApp:
-                    _fullscreen = lParam != IntPtr.Zero; Topmost = !_fullscreen;
-                    SetWindowPos(_handle, _fullscreen ? HwndBottom : HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
+                    _shellFullscreen = lParam != IntPtr.Zero;
+                    ApplyFullscreen();
                     break;
             }
             handled = true;

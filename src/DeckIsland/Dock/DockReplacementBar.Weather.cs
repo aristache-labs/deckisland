@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using DeckIsland.Core;
+using DeckIsland.Core.Notices;
 
 namespace DeckIsland;
 
@@ -83,12 +84,6 @@ internal sealed partial class DockReplacementBar
             grid.Children.Add(detail);
             return grid;
         }
-        if (warnings.Length > 0)
-        {
-            var warning = WeatherWarningRow(warnings);
-            DockPanel.SetDock(warning, Dock.Top);
-            right.Children.Add(warning);
-        }
         var hours = WeatherHours(r);
         if (hours is not null) { hours.Margin = new Thickness(0, 0, 0, 8); DockPanel.SetDock(hours, Dock.Top); right.Children.Add(hours); }
         right.Children.Add(WeatherWeek(r));
@@ -97,8 +92,15 @@ internal sealed partial class DockReplacementBar
         return grid;
     }
 
+    // The page's tone colours (WeatherView.ToneColor).
     private Color WeatherWarningColor(WarningItem warning) => _highContrast ? SystemColors.WindowTextColor
-        : (Color)ColorConverter.ConvertFromString(WeatherNotices.Swatch(WeatherText.Tone(warning)));
+        : (Color)ColorConverter.ConvertFromString(WeatherText.Tone(warning) switch
+        {
+            WarningTone.Yellow => PanelTheme.Hex("caution"),
+            WarningTone.Orange => NoticeTones.Warning,
+            WarningTone.Red => PanelTheme.Hex("danger"),
+            _ => AccentColor.ToString(),
+        });
 
     private void ShowWeatherWarning(int? index)
     {
@@ -106,61 +108,115 @@ internal sealed partial class DockReplacementBar
         Panel.Swap(DockReplacementWeather.Size, WeatherView(), quiet: true);
     }
 
-    // As the page's: the highest warning's name and how many more, over a tint of its colour; a click opens the text.
+    private static FrameworkElement WeatherStroke(string data, double size, Brush ink) => new System.Windows.Shapes.Path
+    {
+        Data = Geometry.Parse(data), Stretch = Stretch.Uniform, Width = size, Height = size, Stroke = ink, StrokeThickness = 1.4,
+        StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    // As the page's: the highest warning's name and how many more, over a tint of its colour; a click opens or shuts the text.
     private FrameworkElement WeatherWarningRow(WarningItem[] warnings)
     {
         var color = WeatherWarningColor(warnings[0]);
+        var ink = new SolidColorBrush(color);
         string words = WeatherText.WarningName(warnings[0]) + WeatherText.WarningCount(warnings.Length);
-        var text = QuickText("\u26A0  " + words + "  \u203A", 12.5, FontWeights.SemiBold, trim: true);
-        text.Foreground = new SolidColorBrush(color);
+        var row = new DockPanel();
+        var icon = WeatherStroke(global::DeckIsland.WeatherView.WarningIcon, 13, ink);
+        var chevron = WeatherStroke(global::DeckIsland.WeatherView.NextIcon, 9, ink);
+        DockPanel.SetDock(icon, Dock.Left);
+        DockPanel.SetDock(chevron, Dock.Right);
+        var text = QuickText(words, 12.5, FontWeights.SemiBold, trim: true);
+        text.Foreground = ink;
+        text.Margin = new Thickness(6, 0, 6, 0);
+        row.Children.Add(icon);
+        row.Children.Add(chevron);
+        row.Children.Add(text);
         var face = new Border
         {
-            Height = 26, CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 0, 8, 0), Child = text,
+            Height = 26, CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 0, 8, 0), Child = row,
             Background = new SolidColorBrush(Color.FromArgb(0x26, color.R, color.G, color.B)),
+            BorderBrush = ink, BorderThickness = new Thickness(_weatherWarning is null ? 0 : 1),
         };
-        var button = PreviewButton(words, face);
+        var button = QuickButton(face, words, () => ShowWeatherWarning(_weatherWarning is null ? 0 : null));
         button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-        button.Margin = new Thickness(0, 0, 0, 8);
-        button.Click += (_, _) => ShowWeatherWarning(0);
+        button.Margin = new Thickness(0, 8, 0, 0);
         return button;
     }
 
+    // The page's warning pane: back and the title, the counter and arrows for more than one, then the whole text.
     private FrameworkElement WeatherWarningDetail(WarningItem[] warnings, int index)
     {
         var warning = warnings[index];
+        var ink = new SolidColorBrush(WeatherWarningColor(warning));
+        Button Arrow(string data, string name, int? to, bool enabled)
+        {
+            var arrow = QuickButton(new Border { Width = 24, Height = 24, Background = Brushes.Transparent, Child = WeatherStroke(data, 11, QuickInk) },
+                name, () => ShowWeatherWarning(to));
+            arrow.IsEnabled = enabled;
+            arrow.Opacity = enabled ? 1 : 0.35;
+            return arrow;
+        }
+        var head = new DockPanel { Height = 24, LastChildFill = false };
+        var back = Arrow(global::DeckIsland.WeatherView.BackIcon, Loc.T("返回", "Back"), null, true);
+        back.Margin = new Thickness(-6, 0, 4, 0);
+        head.Children.Add(back);
+        head.Children.Add(QuickText(Loc.T("气象预警", "Weather warnings"), 15, FontWeights.SemiBold));
+        if (warnings.Length > 1)
+        {
+            var counter = QuickText($"{index + 1} / {warnings.Length}", 11.5, opacity: 0.5);
+            counter.Margin = new Thickness(0, 0, 4, 0);
+            var turn = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Children =
+                {
+                    counter,
+                    Arrow(global::DeckIsland.WeatherView.BackIcon, Loc.T("上一条", "Previous"), index - 1, index > 0),
+                    Arrow(global::DeckIsland.WeatherView.NextIcon, Loc.T("下一条", "Next"), index + 1, index < warnings.Length - 1),
+                },
+            };
+            DockPanel.SetDock(turn, Dock.Right);
+            head.Children.Add(turn);
+        }
+
         var stack = new StackPanel();
-        TextBlock Add(string words, double size, FontWeight? weight = null, double opacity = 1)
+        TextBlock Add(string words, double size, double top, FontWeight? weight = null, double opacity = 1)
         {
             var line = QuickText(words, size, weight, opacity);
             line.TextWrapping = TextWrapping.Wrap;
-            line.Margin = new Thickness(0, 0, 0, 6);
+            line.Margin = new Thickness(0, top, 0, 0);
             stack.Children.Add(line);
             return line;
         }
-        Add(WeatherText.WarningName(warning), 15, FontWeights.SemiBold).Foreground = new SolidColorBrush(WeatherWarningColor(warning));
-        if (!string.IsNullOrWhiteSpace(warning.Sender)) Add(warning.Sender.Trim(), 11.5, opacity: 0.6);
+        var named = QuickText(WeatherText.WarningName(warning), 15, FontWeights.SemiBold);
+        named.Foreground = ink;
+        var mark = WeatherStroke(global::DeckIsland.WeatherView.WarningIcon, 15, ink);
+        mark.Margin = new Thickness(0, 0, 7, 0);
+        stack.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { mark, named } });
+        if (warning.Url.Length > 0)
+        {
+            var link = UI.Link(warning.Sender, warning.Url, 11.5, 17);
+            link.HorizontalAlignment = HorizontalAlignment.Left;
+            link.Margin = new Thickness(0, 2, 0, 0);
+            stack.Children.Add(link);
+        }
+        else if (!string.IsNullOrWhiteSpace(warning.Sender)) Add(warning.Sender.Trim(), 11.5, 2, opacity: 0.5);
         var facts = WeatherText.WarningFacts(warning, Host.WeatherWarningOffset);
         if (facts is { } told)
         {
-            if (told.Level.Length > 0) Add(told.Level, 12.5, FontWeights.SemiBold);
-            if (told.Period.Length > 0) Add(told.Period, 12, opacity: 0.7);
+            if (told.Level.Length > 0) Add(told.Level, 12.5, 12, FontWeights.SemiBold).Foreground = ink;
+            if (told.Period.Length > 0) Add(told.Period, 12, 2, opacity: 0.7);
         }
-        foreach (var paragraph in WeatherText.Paragraphs(warning.Text)) Add(paragraph, 12.5);
-        if (facts is { Areas.Length: > 0 } where) Add(where.Areas, 12, opacity: 0.7);
+        var paragraphs = WeatherText.Paragraphs(warning.Text).ToArray();
+        for (int i = 0; i < paragraphs.Length; i++)
+            Add(paragraphs[i], i == 0 ? 14 : 12.5, i == 0 ? 12 : 6, i == 0 ? FontWeights.SemiBold : null);
+        if (facts is { Areas.Length: > 0 } where) Add(where.Areas, 12, 8, opacity: 0.7);
 
-        var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
-        bar.Children.Add(PillButton(Loc.T("返回", "Back"), () => ShowWeatherWarning(null)));
-        if (warnings.Length > 1)
-        {
-            var next = PillButton($"{index + 1}/{warnings.Length}  \u203A", () => ShowWeatherWarning((index + 1) % warnings.Length));
-            System.Windows.Automation.AutomationProperties.SetName(next, Loc.T("下一条", "Next"));
-            next.Margin = new Thickness(8, 0, 0, 0);
-            bar.Children.Add(next);
-        }
         var panel = new DockPanel();
-        DockPanel.SetDock(bar, Dock.Top);
-        panel.Children.Add(bar);
-        panel.Children.Add(new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        DockPanel.SetDock(head, Dock.Top);
+        panel.Children.Add(head);
+        panel.Children.Add(new ScrollViewer { Content = stack, Margin = new Thickness(0, 10, 0, 0), VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         return panel;
     }
 
@@ -253,6 +309,14 @@ internal sealed partial class DockReplacementBar
         head.Children.Add(words);
         DockPanel.SetDock(head, Dock.Top);
         card.Children.Add(head);
+
+        var warnings = WeatherText.Active(Host.CurrentWarnings, DateTimeOffset.Now);
+        if (warnings.Length > 0)
+        {
+            var warning = WeatherWarningRow(warnings);
+            DockPanel.SetDock(warning, Dock.Top);
+            card.Children.Add(warning);
+        }
 
         // At the foot: when it was read, over the four readings.
         var stamp = QuickText(Host.WeatherStale ? Loc.T("上次更新 · Open-Meteo", "Last available · Open-Meteo") : "Open-Meteo", 11, opacity: 0.5);

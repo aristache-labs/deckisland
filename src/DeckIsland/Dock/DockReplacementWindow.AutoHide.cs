@@ -18,6 +18,7 @@ internal sealed partial class DockReplacementWindow
     private const int GwOwner = 4, GaRootOwner = 3, WsExToolWindow = 0x80, DwmCloaked = 14, DwmExtendedFrameBounds = 9;
     private const uint MonitorDefaultToNull = 0;
     private const uint SwpHideWindow = 0x80;
+    private const int GwlStyle = -16, WsCaption = 0x00C00000;
     // Crest's slide: springs.snappy (0.24 s, a small bounce).
     private const double SlideVisual = 0.24, SlideBounce = 0.12;
     private static readonly TimeSpan SlideTime = DockReplacementMotion.SpringTime(SlideVisual);
@@ -31,6 +32,7 @@ internal sealed partial class DockReplacementWindow
     [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr window, int flags);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool IsZoomed(IntPtr window);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out Rect32 rect);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out int process);
     [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
@@ -68,7 +70,7 @@ internal sealed partial class DockReplacementWindow
     private void AutoHideTick()
     {
         // Away, only the edge is watched every tick, so the bar comes back at once without reading every window 60 times a second.
-        if (_pollTick++ % PollEvery == 0) { _slide = Settings.AutoHide && ShouldSlide(); (_aside, _asideWait) = SearchCovers(); }
+        if (_pollTick++ % PollEvery == 0) { _slide = Settings.AutoHide && ShouldSlide(); (_aside, _asideWait) = SearchCovers(); if (_shellFullscreen) ApplyFullscreen(); }
         else if (_reveal == 0 && AtEdge()) _slide = false;
         var now = DateTime.UtcNow;
         if (!_slide) _slideWanted = DateTime.MaxValue;
@@ -87,6 +89,16 @@ internal sealed partial class DockReplacementWindow
         // Never below 0, so the bar is not hidden and shown again while the spring passes its end.
         _reveal = progress >= 1 ? _target : Math.Max(0, _slideStart + (_target - _slideStart) * DockReplacementMotion.Spring(progress * SlideTime.TotalSeconds, SlideVisual, SlideBounce));
         Move();
+    }
+
+    // With the taskbar auto-hidden a maximized window covers the whole screen, and Windows can report it as full-screen (Chrome).
+    // A maximized window keeps its caption style, a full-screen one drops it; read again while polling, for F11 from maximized.
+    private void ApplyFullscreen()
+    {
+        bool full = _shellFullscreen && !(Stack() is [var front, ..] && IsZoomed(front) && (GetWindowLong(front, GwlStyle) & WsCaption) == WsCaption);
+        if (full == _fullscreen) return;
+        _fullscreen = full; Topmost = !full;
+        SetWindowPos(_handle, full ? HwndBottom : HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
     }
 
     // Windows' search panel showed or went (Crest's taskbar/search.rs): the bars it covers step aside whatever Auto-hide says,
