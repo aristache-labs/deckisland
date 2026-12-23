@@ -1,4 +1,4 @@
-# Turns the pending changesets (.changeset/*.md) into releases/<next version>.md, then lets Changesets bump package.json.
+﻿# Turns the pending changesets (.changeset/*.md) into releases/<next version>.md, then lets Changesets bump package.json.
 # Changesets decides the version (package.json) and collects what changed; releases/<version>.md stays what Publish-Release.ps1 and
 # Update-ReleaseNotes.ps1 read (ReleaseNotes.ps1). Run it on the branch you release from, review the notes file, then run Publish-Release.ps1.
 #
