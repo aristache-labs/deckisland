@@ -30,6 +30,8 @@ internal static partial class DockAppWindows
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint pid);
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint window);
+    [StructLayout(LayoutKind.Sequential)] private struct CursorPoint { public int X, Y; }
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out CursorPoint point);
     [DllImport("user32.dll")] private static extern bool BringWindowToTop(nint window);
     [DllImport("user32.dll")] private static extern bool ShowWindow(nint window, int command);
     [DllImport("user32.dll")] private static extern void SwitchToThisWindow(nint window, bool altTab);
@@ -220,6 +222,18 @@ internal static partial class DockAppWindows
 
     private const uint WmSysCommand = 0x0112;
     private const nint ScMinimize = 0xF020;
+
+    // What Explorer posts for a right click on a taskbar picture: the window shows its own system menu at the point, with whatever
+    // it adds to it (Chrome's tab items). A window running as administrator does not get the message.
+    private const uint WmPopupSystemMenu = 0x0313;
+
+    public static void SystemMenu(nint window)
+    {
+        if (!GetCursorPos(out var at)) return;
+        // In front first, so the menu takes the keys and closes on a click elsewhere.
+        SetForegroundWindow(window);
+        PostMessage(window, WmPopupSystemMenu, 0, (at.Y << 16) | (at.X & 0xFFFF));
+    }
 
     public static void Close(nint window) => PostMessage(window, WmClose, 0, 0);
 
