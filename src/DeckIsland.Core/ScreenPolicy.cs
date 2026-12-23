@@ -17,6 +17,20 @@ public static class ScreenPolicy
          : appName != previousName || appPath != previousPath ? ForegroundChange.App
          : ForegroundChange.None;
 
+    /// <summary>How the collapsed panel opens in this context: only on a click, or after the pointer has rested on it for DelayMs;
+    /// Hold when that is the full-screen hold, which shows its progress. Opening on a click everywhere comes before the rest.</summary>
+    public static (bool ClickOnly, int DelayMs, bool Hold) Opening(ScreenContext context, bool clickToExpand, int openDelay, FullScreenOpen fullScreen, int fullScreenHold)
+    {
+        if (clickToExpand) return (true, openDelay, false);
+        if (context is not (ScreenContext.Borderless or ScreenContext.Exclusive)) return (false, openDelay, false);
+        return fullScreen switch
+        {
+            FullScreenOpen.Click => (true, openDelay, false),
+            FullScreenOpen.Hold => (false, Math.Max(openDelay, fullScreenHold), true),
+            _ => (false, openDelay, false),
+        };
+    }
+
     public static ScreenContext Classify(bool exclusive, bool coversMonitor, bool hasCaption, bool maximized)
     {
         if (exclusive) return ScreenContext.Exclusive;

@@ -40,6 +40,9 @@
              so ClearType is safe here. Text under a fade, a mask or another clip falls back to grayscale until that ends. -->
         <!-- Turned back upright when the panel hangs from another edge than the top (MainWindow.Edge.cs). -->
         <Grid x:Name="IslandContent" RenderOptions.ClearTypeHint="Enabled">
+          <Border x:Name="HoldLine" Height="2" Margin="14,0" CornerRadius="1" VerticalAlignment="Bottom" Panel.ZIndex="1" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
+              <Border.RenderTransform><ScaleTransform x:Name="HoldFill"/></Border.RenderTransform>
+          </Border>
           <Border x:Name="MusicIndicator" Height="4" HorizontalAlignment="Left" VerticalAlignment="Center" Background="#FF55555A" CornerRadius="2" Visibility="Collapsed" IsHitTestVisible="False"/>
           <!-- Compact music, quotas and the clock share the fixed content area; quota alerts take precedence. -->
           <Grid x:Name="Compact" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">

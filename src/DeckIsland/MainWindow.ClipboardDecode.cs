@@ -87,6 +87,7 @@ public partial class MainWindow
     private FrameworkElement ClipDetailWithDecode(ClipEntry entry, ShelfLayout layout)
     {
         var original = ClipDetail(entry, layout);
+        if (CanDecodeClipboard && entry.Kind == ClipKind.Image) return PictureDetail(original);
         if (!CanDecodeClipboard || entry.Kind == ClipKind.Image || ClipboardDecode.Detect(entry.Text) is not { } value)
             return original;
 

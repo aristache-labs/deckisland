@@ -1205,7 +1205,7 @@ public partial class MainWindow : Window
     private void Island_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         bool pressed = _islandPressed; _islandPressed = false;
-        if (!pressed || _expanded || _preview || _moveArmed || IsSuppressed || !Settings.ClickToExpand) return;
+        if (!pressed || _expanded || _preview || _moveArmed || IsSuppressed || !Opening.ClickOnly) return;
         e.Handled = true;
         _hover.Stop(); _leave.Stop();
         OpenAtPointer();
@@ -1221,6 +1221,7 @@ public partial class MainWindow : Window
     { if (_expanded && _inputMethodSelection is null) PointerChanged(false); }
     internal void TrackPointer()
     {
+        if (_holding && !_hover.IsEnabled) EndHold();
         CheckMoveOvertaken();
         if (_inputMethodSelection is not null || _preview && _previewExpanded || IsSuppressed || !IsVisible || PresentationSource.FromVisual(Stage) is null || Resizing || BootHoldsPointer) return;
         var cursor = WindowsHost.Cursor();
@@ -1296,8 +1297,11 @@ public partial class MainWindow : Window
             _leave.Stop();
             if (_expanded && !_preview) _app.Notices?.DeckLeaving(this, false);
             if (_expanded || IsSuppressed) return;
-            _hover.Stop(); if (Settings.ClickToExpand) return;
-            _hover.Interval = TimeSpan.FromMilliseconds(Math.Max(1, Settings.OpenDelay)); _hover.Start();
+            _hover.Stop();
+            var opening = Opening;
+            if (opening.ClickOnly) return;
+            _hover.Interval = TimeSpan.FromMilliseconds(Math.Max(1, opening.DelayMs)); _hover.Start();
+            if (opening.Hold) ShowHold(opening.DelayMs);
         }
         else
         {

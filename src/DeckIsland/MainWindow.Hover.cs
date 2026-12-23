@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using DeckIsland.Core;
 
 namespace DeckIsland;
@@ -7,6 +9,27 @@ namespace DeckIsland;
 // pixels for the cursor checks, and the box of the nearly transparent HoverExtension layer that receives the mouse there.
 public partial class MainWindow
 {
+    internal (bool ClickOnly, int DelayMs, bool Hold) Opening =>
+        ScreenPolicy.Opening(_context, Settings.ClickToExpand, Settings.OpenDelay, Settings.FullScreenOpen, Settings.FullScreenHold);
+
+    // The line along the surface that fills while the pointer holds the panel's opening over a full-screen app. The timer is
+    // stopped from many places: TrackPointer takes the line away once it no longer runs.
+    private bool _holding;
+    private void ShowHold(int milliseconds)
+    {
+        _holding = true;
+        HoldLine.Background = UI.Brush(Look.Accent);
+        HoldLine.Visibility = Visibility.Visible;
+        HoldFill.BeginAnimation(ScaleTransform.ScaleXProperty, Settings.Animations && SystemParameters.ClientAreaAnimation
+            ? new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(milliseconds)) : null);
+    }
+    private void EndHold()
+    {
+        _holding = false;
+        HoldFill.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        HoldLine.Visibility = Visibility.Collapsed;
+    }
+
     // The sensing area in device pixels, comparable with GetCursorPos. Empty while the window has no presentation source.
     private Rect CompactHoverScreenRect()
     {

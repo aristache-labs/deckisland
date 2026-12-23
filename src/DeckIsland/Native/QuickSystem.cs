@@ -92,8 +92,8 @@ internal static class QuickSystem
     // Joins a network Windows already knows (or an open one); a new secured network needs its password, given in Settings.
     public static async Task<bool> ConnectWifi(string ssid) => await JoinWifi(ssid) == WiFiConnectionStatus.Success;
 
-    /// <summary>Joins <paramref name="ssid"/>, with <paramref name="password"/> for a new secured network; InvalidCredential asks for one.</summary>
-    public static async Task<WiFiConnectionStatus> JoinWifi(string ssid, string? password = null, bool auto = true)
+    /// <summary>Joins <paramref name="ssid"/>, with <paramref name="password"/> for a new secured network; InvalidCredential asks for one. Throws when canceled.</summary>
+    public static async Task<WiFiConnectionStatus> JoinWifi(string ssid, string? password = null, bool auto = true, CancellationToken cancel = default)
     {
         if (await WifiAdapter() is not { } adapter) return WiFiConnectionStatus.AccessRevoked;
         var again = auto ? WiFiReconnectionKind.Automatic : WiFiReconnectionKind.Manual;
@@ -101,9 +101,11 @@ internal static class QuickSystem
         {
             var network = adapter.NetworkReport.AvailableNetworks.Where(net => net.Ssid == ssid).OrderByDescending(net => net.SignalBars).FirstOrDefault();
             if (network is null) return WiFiConnectionStatus.NetworkNotAvailable;
-            var result = password is null
-                ? await adapter.ConnectAsync(network, again)
-                : await adapter.ConnectAsync(network, again, new Windows.Security.Credentials.PasswordCredential { Password = password });
+            var joining = password is null
+                ? adapter.ConnectAsync(network, again)
+                : adapter.ConnectAsync(network, again, new Windows.Security.Credentials.PasswordCredential { Password = password });
+            // Not every driver ends the attempt when asked: the wait ends all the same.
+            var result = await joining.AsTask(cancel).WaitAsync(cancel);
             return result.ConnectionStatus;
         }
         catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or InvalidOperationException) { return WiFiConnectionStatus.UnspecifiedFailure; }

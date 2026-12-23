@@ -102,12 +102,13 @@ public static class DockReplacementStatus
 
     public const int ChipColumns = 4;
 
-    /// <summary>The Quick Settings panel's size: 12 and a 1 px border round, then 12 apart: radios 60, the card of sliders (44 each) over the
+    /// <summary>The Quick Settings panel's size: 12 and a 1 px border round, then 12 apart: radios 60, the card of sliders (44 each, a brightness under its
+    /// screen's name 48) over the
     /// sound output's 44 and its open list, the chips (a 48 tile over its name, 70, 10 apart) four to a row, footer 32.</summary>
-    public static (double W, double H) QuickSize(bool radios, bool brightness, int outputs, int chips)
+    public static (double W, double H) QuickSize(bool radios, int screens, int outputs, int chips)
     {
         int lines = Math.Max(1, (int)Math.Ceiling(chips / (double)ChipColumns));
-        int card = 12 + 44 + (brightness ? 44 : 0) + 1 + 44 + outputs * 40;
+        int card = 12 + 44 + (screens > 1 ? screens * PageRow : screens * 44) + 1 + 44 + outputs * 40;
         var heights = new[] { radios ? 60 : 0, card, lines * 70 + (lines - 1) * 10, 32 }.Where(h => h > 0).ToList();
         return (QuickWidth, 26 + heights.Sum() + 12 * (heights.Count - 1));
     }

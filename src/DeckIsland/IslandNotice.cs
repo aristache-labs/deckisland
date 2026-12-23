@@ -376,8 +376,11 @@ internal sealed partial class IslandNotice : Window
         // NoticeHoverStays, resting on a notice that shows its buttons. An agent's approval or question still opens the panel,
         // where it is answered.
         if (_item is null || _leaving || _arrivedUnderPointer || Settings.ClickToExpand) return;
-        if (_item.Kind == AttentionKind.Notice && AgentAsk(Notice) is null && NoticeActions.HoverStays(Settings.NoticeHoverStays, Form, _part is not null)) return;
-        _hoverOpen.Interval = TimeSpan.FromMilliseconds(Math.Max(1, Settings.OpenDelay));
+        bool ask = _item.Kind == AttentionKind.Notice && AgentAsk(Notice) is not null;
+        var opening = _deck.Opening;
+        if (opening.ClickOnly && !ask) return;
+        if (_item.Kind == AttentionKind.Notice && !ask && NoticeActions.HoverStays(Settings.NoticeHoverStays, Form, _part is not null)) return;
+        _hoverOpen.Interval = TimeSpan.FromMilliseconds(Math.Max(1, ask ? Settings.OpenDelay : opening.DelayMs));
         _hoverOpen.Start();
     }
 
@@ -1316,7 +1319,7 @@ internal sealed partial class IslandNotice : Window
     // the gap before them. A click on a button does what it says; anywhere else on the notice opens the notices page as before.
     private double BuildButtons(double scale, double inset, double available)
     {
-        if (_item is not { Kind: AttentionKind.Notice } || Notice is not { } notice || !NoticeActions.OnIsland(Settings.ClickToExpand, Settings.OpenDelay, Form, _part is not null, Settings.NoticeHoverStays)) return 0;
+        if (_item is not { Kind: AttentionKind.Notice } || Notice is not { } notice || !NoticeActions.OnIsland(_deck.Opening.ClickOnly, _deck.Opening.DelayMs, Form, _part is not null, Settings.NoticeHoverStays)) return 0;
         // "View event" and "Remind in 5 min" stay on the notices page, as on the collapsed strip.
         if (AgendaReminders.Owns(notice)) return 0;
         bool hasCode = NoticeCodes.Code(notice, Settings.NoticeCodeCopy) is not null;
