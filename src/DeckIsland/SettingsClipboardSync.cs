@@ -40,7 +40,7 @@ public sealed partial class SettingsWindow
         var note = TextLine(Loc.T("只同步开启之后新复制的内容。", "Only what is copied after syncing is turned on is synced.") + " ", 12, TextSecondary);
         note.Inlines.Add(InlineLink(Loc.T("使用说明 ↗", "How it works ↗"),
             Updates.GitHubUpdates.RepositoryUrl + Loc.T("/blob/main/docs/zh-CN/clipboard-sync.md", "/blob/main/docs/en-US/clipboard-sync.md")));
-        note.TextWrapping = TextWrapping.Wrap; note.Margin = new Thickness(4, 4, 4, 14); _content.Children.Add(note);
+        note.TextWrapping = TextWrapping.Wrap; note.Margin = new Thickness(4, 0, 4, 14); note.Tag = CardNoteTag; _content.Children.Add(note);
         _syncShape = SyncShape();
         RefreshSyncStatus();
         // The names the paired WeType devices show can change on those devices at any time.

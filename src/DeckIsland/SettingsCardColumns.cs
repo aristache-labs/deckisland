@@ -13,12 +13,17 @@ internal sealed class CardColumnsPanel : Panel
     private double _sharedAt = -1;
     // One section, as wide as a column, in the middle of the page.
     public bool Centered { get; init; }
+    // A centred section that needs more than a column's width.
+    public double CenteredWidth { get; init; }
+
+    private double Item(double width) => width < TwoColumnsFrom ? width
+        : Math.Max((width - Gap) / 2, Centered ? Math.Min(CenteredWidth, width) : 0);
 
     protected override Size MeasureOverride(Size available)
     {
         double width = double.IsInfinity(available.Width) ? TwoColumnsFrom : available.Width;
         bool two = width >= TwoColumnsFrom;
-        double item = two ? (width - Gap) / 2 : width;
+        double item = Item(width);
         foreach (UIElement child in Children) child.Measure(new Size(item, double.PositiveInfinity));
         // Shared out again only when the width changes, so a section that grows while in use does not jump to the other column.
         if (_columns.Length != Children.Count || _sharedAt != width)
@@ -34,7 +39,7 @@ internal sealed class CardColumnsPanel : Panel
     protected override Size ArrangeOverride(Size size)
     {
         bool two = size.Width >= TwoColumnsFrom;
-        double item = two ? (size.Width - Gap) / 2 : size.Width, end = Math.Max(Height(0), Height(1));
+        double item = Item(size.Width), end = Math.Max(Height(0), Height(1));
         double[] y = [0, 0];
         for (int i = 0; i < Children.Count; i++)
         {

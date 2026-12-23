@@ -479,6 +479,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             });
         RestoreFocus();
     }
+    private const string CardNoteTag = "card-note";
     private void ArrangeReferenceCards()
     {
         for (int i = 0; i < _content.Children.Count; i++)
@@ -490,8 +491,17 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             // On these pages an odd last section stands under the two columns, as wide as one and in the middle.
             if (_page is ProfilesPage or 6 or AgentSpeedCostPage or ModulesPage or ClipboardSettingsPage or ClipboardSyncSettingsPage or DevicesSettingsPage && cards.Count > 1 && cards.Count % 2 == 1)
             {
-                var below = new CardColumnsPanel { Centered = true };
-                cards[^1].Margin = new Thickness(0, 0, 0, 20); below.Children.Add(cards[^1]); cards.RemoveAt(cards.Count - 1);
+                // The devices table needs more than half the page to keep a device on one line.
+                var below = new CardColumnsPanel { Centered = true, CenteredWidth = _page == DevicesSettingsPage ? 1000 : 0 };
+                var last = cards[^1]; cards.RemoveAt(cards.Count - 1);
+                last.Margin = new Thickness(0, 0, 0, 20);
+                // A line written under the last section stays under it, as wide as it is.
+                if (i < _content.Children.Count && _content.Children[i] is TextBlock { Tag: CardNoteTag } note)
+                {
+                    _content.Children.RemoveAt(i); last.Margin = new Thickness(0, 0, 0, 8);
+                    below.Children.Add(new StackPanel { Children = { last, note } });
+                }
+                else below.Children.Add(last);
                 _content.Children.Insert(i, below);
             }
             if (cards.Count == 1) { _content.Children.Insert(i++, cards[0]); continue; }
