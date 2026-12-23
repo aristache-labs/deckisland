@@ -57,6 +57,7 @@ internal sealed partial class DockReplacementBar
             "date" => variant == "week" ? bar.WeekFace() : variant == "sheet" ? bar.SheetFace() : bar.FullDateFace(),
             "world" => bar.WorldFace().Item1,
             "weather" => bar.WeatherFace(variant ?? "temp").Item1,
+            "weathercond" => bar.WeatherConditionsCard().Item1,
             "calendar" => bar.NextEventFace().Item1,
             "todo" => bar.TodoFace().Item1,
             "note" => bar.NoteFace().Item1,

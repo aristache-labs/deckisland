@@ -21,7 +21,7 @@ namespace DeckIsland;
 internal sealed partial class DockReplacementBar
 {
     private static readonly Brush Purple = Frozen(Color.FromRgb(0xBF, 0x5A, 0xF2));
-    private static bool IsActivity(string id) => id is "downloads" or "unread" or "screentime" or "timeline" or "wallpaper";
+    private static bool IsActivity(string id) => id is "downloads" or "unread" or "screentime" or "timeline" or "wallpaper" or "weathercond";
     private long _downloadedBefore;
     private DateTime _downloadedAt;
     private double _downloadSpeed;
@@ -29,6 +29,7 @@ internal sealed partial class DockReplacementBar
     private FrameworkElement ActivityWidget(string id) => id switch
     {
         "downloads" => TimeItem(id, DownloadsFace, seconds: true),
+        "weathercond" => TimeItem(id, WeatherConditionsCard, present: WeatherWanted()),
         "unread" => TimeItem(id, UnreadFace, present: on => { if (on) Host.Notices.Hub.Changed += Redraw; else Host.Notices.Hub.Changed -= Redraw; }),
         "screentime" or "timeline" => TimeItem(id, id == "timeline" ? TimelineFace : ScreenFace, present: on =>
         {

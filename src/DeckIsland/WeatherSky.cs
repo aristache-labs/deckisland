@@ -42,7 +42,7 @@ internal static class WeatherSkyArt
     private const int FrameRate = 30;
 
     // The gradient, top to bottom, of each sky by day and by night.
-    private static (string Top, string Bottom) Colors(string kind, bool day) => (kind, day) switch
+    internal static (string Top, string Bottom) Colors(string kind, bool day) => (kind, day) switch
     {
         ("clear", true) => ("#2F80D6", "#7DB9EE"),
         ("clear", false) => ("#0A1633", "#1F3060"),

@@ -20,7 +20,7 @@ internal static class DockItemInfo
             "title" => Loc.T("歌曲标题", "Song title"), "readings" => Loc.T("系统负载", "System load"), "equalizer" => Loc.T("均衡器", "Equalizer"),
             "clock" => Loc.T("时钟", "Clock"), "github" => Loc.T("今日 GitHub", "GitHub today"), "leetcode" => Loc.T("今日 LeetCode", "LeetCode today"),
             "calendar" => Loc.T("下一个日程", "Next event"), "script" => Loc.T("脚本提示 (brim notify)", "Script parts (brim notify)"),
-            "downloads" => Loc.T("下载", "Downloads"), "weather" => Loc.T("天气", "Weather"), "disk" => Loc.T("磁盘空间", "Disk space"),
+            "downloads" => Loc.T("下载", "Downloads"), "weather" => Loc.T("天气", "Weather"), "weathercond" => Loc.T("天气状况", "Weather Conditions"), "disk" => Loc.T("磁盘空间", "Disk space"),
             "processes" => Loc.T("占用最高的应用", "Top apps"), "battery" => Loc.T("电池", "Battery"), "mic" => Loc.T("麦克风", "Microphone"),
             "stopwatch" => Loc.T("秒表", "Stopwatch"), "todo" => Loc.T("下一个待办", "Next to-do"), "note" => Loc.T("笔记预览", "Note preview"),
             "progress" => Loc.T("时间进度", "Time progress"), "date" => Loc.T("日期", "Date"), "world" => Loc.T("世界时间", "World time"),
@@ -61,6 +61,7 @@ internal static class DockItemInfo
     // Segoe Fluent Icons glyphs, close to Crest's icons; anything without its own shows its kind's.
     public static string Glyph(string id) => id switch
     {
+        "weathercond" => Glyph("weather"),
         "start" => "\uf0e2", "apps" => "", "tray" => "", "status" => "", "deckisland" => "",
         "weather" => "", "clock" or "stopwatch" or "world" => "", "timer" => "", "battery" => "", "mic" => "",
         "title" or "equalizer" => "", "readings" or "temps" or "cpuram" => "", "disk" => "", "calendar" or "date" => "",

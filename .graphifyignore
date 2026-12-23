@@ -17,3 +17,7 @@ graphify-out/
 src/AgentSpeed.Port/
 mods/
 src/DeckIsland.TrafficHelper/
+.changeset/
+.superdesign/
+.pytest_cache/
+media-review/
