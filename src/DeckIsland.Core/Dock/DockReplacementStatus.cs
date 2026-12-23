@@ -112,8 +112,11 @@ public static class DockReplacementStatus
         return (QuickWidth, 26 + heights.Sum() + 12 * (heights.Count - 1));
     }
 
-    public const int PageRow = 48, PageMaxRows = 6;
+    public const int PageRow = 48, PageMaxRows = 6, ListMinRows = 5;
 
     /// <summary>A Wi-Fi, Bluetooth or mixer page: 12 and a 1 px border round, header 36, its rows (1 to 6), footer 32, 10 apart.</summary>
     public static (double W, double H) PageSize(int rows) => (QuickWidth, 26 + 36 + 10 + Math.Clamp(rows, 1, PageMaxRows) * PageRow + 10 + 32);
+
+    /// <summary>A Wi-Fi or Bluetooth list's page: as tall as <see cref="ListMinRows"/> with fewer, so it neither shrinks to a strip nor jumps as they are found.</summary>
+    public static (double W, double H) ListSize(int rows) => PageSize(Math.Max(ListMinRows, rows));
 }

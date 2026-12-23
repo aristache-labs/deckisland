@@ -22,6 +22,8 @@ internal sealed partial class DockReplacementBar
         public bool Airplane, Dnd, Saver, MicMuted, Hotspot, Nearby;
         public bool? Night;
         public int? Brightness;
+        // Null until read: Windows takes most of a second to name them.
+        public List<AudioMixer.Output>? Outputs;
         public bool Read;
     }
 
@@ -58,40 +60,51 @@ internal sealed partial class DockReplacementBar
 
     private void FollowQuick()
     {
-        ReadQuick();
+        // What they find is drawn once the panel has opened: drawing it again on the way would stop the motion.
+        var opened = Task.Delay(DockReplacementMotion.SpringTime(DockBarPanel.OpenVisual));
+        ReadQuick(opened);
+        ReadOutputs(opened);
         // While it shows, the volume follows the keys at once rather than at the bar's two-second reads.
         var follow = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
         follow.Tick += (_, _) => { if (Panel.OpenKey == "status") Host.ReadDockStatusNow(); else follow.Stop(); };
         follow.Start();
     }
 
-    private async void ReadQuick()
+    private async void ReadOutputs(Task opened)
+    {
+        var found = await Task.Run(AudioMixer.Outputs);
+        await opened;
+        if (Quick.Outputs is { } known && known.SequenceEqual(found)) return;
+        Quick.Outputs = found;
+        if (Panel.OpenKey == "status") _quickRefresh?.Invoke();
+    }
+
+    private async void ReadQuick(Task opened)
     {
         Quick.Wifi = await QuickSystem.RadioOn(RadioKind.WiFi);
         Quick.Bluetooth = await QuickSystem.RadioOn(RadioKind.Bluetooth);
-        Quick.Airplane = QuickSystem.AirplaneOn();
-        Quick.Dnd = QuickSystem.DoNotDisturbOn();
-        Quick.Saver = QuickSystem.EnergySaverOn();
         Quick.MicMuted = Host.MicMuted;
-        Quick.Hotspot = QuickSystem.HotspotOn();
-        Quick.Night = QuickSwitches.NightLightOn();
-        Quick.Nearby = QuickSwitches.NearbyOn();
+        var (airplane, dnd, saver, hotspot, night, nearby) = await Task.Run(() => (QuickSystem.AirplaneOn(), QuickSystem.DoNotDisturbOn(),
+            QuickSystem.EnergySaverOn(), QuickSystem.HotspotOn(), QuickSwitches.NightLightOn(), QuickSwitches.NearbyOn()));
+        (Quick.Airplane, Quick.Dnd, Quick.Saver, Quick.Hotspot, Quick.Night, Quick.Nearby) = (airplane, dnd, saver, hotspot, night, nearby);
         Quick.Brightness = Showcase.On ? Showcase.Brightness : await Task.Run(MonitorBrightness.Read);
+        await opened;
         Quick.Read = true;
         if (Panel.OpenKey == "status") _quickRefresh?.Invoke();
     }
 
     private (double W, double H) QuickSize() => _quickPage switch
     {
-        QuickPage.Wifi => DockReplacementStatus.PageSize((_wifiNetworks?.Count ?? DockReplacementStatus.PageMaxRows) + (_wifiAsk is null ? 0 : 1)),
-        QuickPage.Bluetooth => DockReplacementStatus.PageSize(_btDevices?.Count ?? 1),
+        QuickPage.Wifi => DockReplacementStatus.ListSize((_wifiNetworks?.Count ?? 0) + (_wifiAsk is null ? 0 : 1)),
+        QuickPage.Bluetooth => DockReplacementStatus.ListSize(_btDevices?.Count ?? 0),
         QuickPage.Mixer => DockReplacementStatus.PageSize(1 + (_mixerApps ??= AudioMixer.Apps()).Count),
         QuickPage.Project or QuickPage.Access => DockReplacementStatus.PageSize(4),
         _ => DockReplacementStatus.QuickSize(Quick.Wifi is not null || Quick.Bluetooth is not null, Quick.Brightness is not null,
-            _quickOutputs ? Math.Min(MaxOutputs, AudioMixer.Outputs().Count) : 0, Chips().Count),
+            _quickOutputs ? Math.Min(MaxOutputs, Quick.Outputs?.Count ?? 0) : 0, Chips().Count),
     };
 
     private const int MaxOutputs = 6;
+    private static string? OutputName => Quick.Outputs?.FirstOrDefault(o => o.Default)?.Name;
     // The mixer's apps, read when it is measured and kept until it is drawn: one that starts playing in between would not fit.
     private List<AudioMixer.AppVolume>? _mixerApps;
 
@@ -124,7 +137,7 @@ internal sealed partial class DockReplacementBar
         if (!done) QuickSystem.OpenSettings(page);
         await Task.Delay(300);
         Host.ReadDockStatusNow();
-        ReadQuick();
+        ReadQuick(Task.CompletedTask);
     }
 
     // --- The main view ---
@@ -203,7 +216,7 @@ internal sealed partial class DockReplacementBar
         mixer.ToolTip = Loc.T("音量合成器", "Volume mixer");
         mixer.Width = 40;
         mixer.Margin = new Thickness(0, 4, 6, 4);
-        string name = AudioMixer.DefaultName() ?? Loc.T("没有声音输出", "No sound output");
+        string name = Quick.Outputs is null ? Loc.T("声音输出", "Sound output") : OutputName ?? Loc.T("没有声音输出", "No sound output");
         var face = new DockPanel();
         var icon = new Border { Width = SliderIcon - 12, Margin = new Thickness(0, 0, 6, 0), Child = QuickIcon("\uE7F5", 16, QuickInk) };
         var chevron = QuickIcon(_quickOutputs ? "\uE70E" : "\uE70D", 11, QuickInk);
@@ -223,7 +236,7 @@ internal sealed partial class DockReplacementBar
     private FrameworkElement OutputList()
     {
         var list = new StackPanel { Margin = new Thickness(6, 0, 6, 0) };
-        foreach (var output in AudioMixer.Outputs().Take(MaxOutputs))
+        foreach (var output in (Quick.Outputs ?? []).Take(MaxOutputs))
         {
             var row = new DockPanel { Height = 40 };
             var mark = new Border { Width = SliderIcon - 12, Margin = new Thickness(0, 0, 6, 0), Child = output.Default ? QuickIcon("\uE73E", 14, QuickAccent) : null };
@@ -235,6 +248,7 @@ internal sealed partial class DockReplacementBar
             list.Children.Add(QuickButton(row, output.Name, () =>
             {
                 AudioMixer.SetDefaultOutput(output.Id);
+                Quick.Outputs = Quick.Outputs?.Select(o => o with { Default = o.Id == output.Id }).ToList();
                 _quickOutputs = false;
                 Host.ReadDockStatusNow();
                 Panel.Swap(QuickSize(), QuickView(), quiet: true);
@@ -537,7 +551,7 @@ internal sealed partial class DockReplacementBar
     private FrameworkElement MixerPage()
     {
         // The output itself first, as Windows' mixer, then each app with a session on it.
-        string output = AudioMixer.DefaultName() ?? Loc.T("扬声器", "Speakers");
+        string output = OutputName ?? Loc.T("扬声器", "Speakers");
         var rows = new List<FrameworkElement> { MixerRow(QuickIcon("\uE7F5", 17, QuickInk), output, AudioMixer.Level(), v => AudioMixer.SetLevel((float)v)) };
         rows.AddRange((_mixerApps ??= AudioMixer.Apps()).Select(a => MixerRow(
             a.Path is { } path && DockAppWindows.Icon(path, 48) is { } picture ? new Image { Source = picture, Width = 20, Height = 20 } : QuickIcon("\uE767", 17, QuickInk),

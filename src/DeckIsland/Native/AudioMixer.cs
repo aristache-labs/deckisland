@@ -23,7 +23,6 @@ internal static class AudioMixer
         catch (Exception ex) when (ex is COMException or InvalidOperationException or ArgumentException) { return default; }
     }
 
-    public static string? DefaultName() => WithDefault(device => device.FriendlyName);
     public static bool Muted() => WithDefault(device => device.AudioEndpointVolume.Mute);
     public static void SetMuted(bool muted) => WithDefault(device => device.AudioEndpointVolume.Mute = muted);
     public static float Level() => WithDefault(device => device.AudioEndpointVolume.MasterVolumeLevelScalar);
