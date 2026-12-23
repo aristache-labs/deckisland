@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using DeckIsland.Core;
@@ -18,7 +19,7 @@ internal sealed partial class DockReplacementWindow
     private const int GwOwner = 4, GaRootOwner = 3, WsExToolWindow = 0x80, DwmCloaked = 14, DwmExtendedFrameBounds = 9;
     private const uint MonitorDefaultToNull = 0;
     private const uint SwpHideWindow = 0x80;
-    private const int GwlStyle = -16, WsCaption = 0x00C00000;
+    private const int GwlStyle = -16, WsCaption = 0x00C00000, WsExTopmost = 0x8;
     // Crest's slide: springs.snappy (0.24 s, a small bounce).
     private const double SlideVisual = 0.24, SlideBounce = 0.12;
     private static readonly TimeSpan SlideTime = DockReplacementMotion.SpringTime(SlideVisual);
@@ -42,27 +43,33 @@ internal sealed partial class DockReplacementWindow
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out Rect32 value, int size);
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
 
-    private readonly DispatcherTimer _hideWatch = new() { Interval = TimeSpan.FromMilliseconds(16) };
+    // Above Background, so the glass, the weather and other drawing never hold the watch back.
+    private readonly DispatcherTimer _hideWatch = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(16) };
     private PixelRect _screen, _band, _windowRect;
     private DockFrontSeen _seen;
     private (IntPtr Window, bool FromBar)? _firstOther;
     // How far the bar is shown (1 in place, 0 away), where it is going, and since when it has been wanting to slide.
     private double _reveal = 1, _target = 1, _slideStart;
-    private DateTime _slideFrom, _slideWanted = DateTime.MaxValue;
+    private DateTime _slideWanted = DateTime.MaxValue, _polled;
+    // The slide is stepped once a drawn frame: the time of it played, and the last frame's.
+    private bool _sliding;
+    private TimeSpan _slid, _frameAt;
     private bool _hideWired, _staysUp, _slide, _aside, _asideWait;
     // Since when Windows' search panel has shown (MaxValue while it does not).
     private DateTime _searchSince = DateTime.MaxValue;
-    private int _pollTick;
-    // The windows are read every PollEvery ticks (about 100 ms); the slide itself moves every tick.
-    private const int PollEvery = 6;
+    // How often the windows are read; by the clock, as timer ticks come further apart than asked.
+    private static readonly TimeSpan PollEvery = TimeSpan.FromMilliseconds(80);
+    // A stalled frame stretches the slide instead of jumping to its end.
+    private static readonly TimeSpan MaxStep = TimeSpan.FromMilliseconds(34);
 
     // Started while Auto-hide is on or Windows' search panel shows; otherwise the bar is put back where it belongs at once.
     private void WatchAutoHide()
     {
         _staysUp = StaysUp();
         if (!_hideWired) { _hideWired = true; _hideWatch.Tick += (_, _) => AutoHideTick(); }
-        if (Settings.AutoHide || DockSearchPanel.IsOpen) { if (!_hideWatch.IsEnabled) _hideWatch.Start(); return; }
+        if (Settings.AutoHide || DockSearchPanel.IsOpen || _shellFullscreen) { if (!_hideWatch.IsEnabled) _hideWatch.Start(); return; }
         _hideWatch.Stop();
+        StopSlide();
         _reveal = _target = 1; _slideWanted = DateTime.MaxValue;
         _desktop.Opacity = 1;
     }
@@ -70,35 +77,70 @@ internal sealed partial class DockReplacementWindow
     private void AutoHideTick()
     {
         // Away, only the edge is watched every tick, so the bar comes back at once without reading every window 60 times a second.
-        if (_pollTick++ % PollEvery == 0) { _slide = Settings.AutoHide && ShouldSlide(); (_aside, _asideWait) = SearchCovers(); if (_shellFullscreen) ApplyFullscreen(); }
-        else if (_reveal == 0 && AtEdge()) _slide = false;
         var now = DateTime.UtcNow;
+        if (now - _polled >= PollEvery) { _polled = now; _slide = Settings.AutoHide && ShouldSlide(); (_aside, _asideWait) = SearchCovers(); ApplyFullscreen(); }
+        else if (_reveal == 0 && AtEdge()) _slide = false;
         if (!_slide) _slideWanted = DateTime.MaxValue;
         else if (_slideWanted == DateTime.MaxValue) _slideWanted = now;
         // While the search panel's cover waits out AsideDelay the bar stays where it is, as Crest's: Search counts as Start, whose
         // hold would otherwise lift it for that moment before it steps aside.
         double target = _asideWait ? _target : _aside || _slide && now - _slideWanted >= DockAutoHide.SlideDelay ? 0 : 1;
-        if (target != _target) { _target = target; _slideFrom = now; _slideStart = _reveal; }
-        if (_reveal == _target)
+        if (target != _target)
         {
-            // Back in place with Auto-hide off and the search panel gone: nothing left to watch.
-            if (_reveal == 1 && !Settings.AutoHide && !DockSearchPanel.IsOpen) _hideWatch.Stop();
-            return;
+            _target = target; _slid = TimeSpan.Zero; _slideStart = _reveal;
+            if (!_sliding) { _sliding = true; _frameAt = TimeSpan.Zero; CompositionTarget.Rendering += SlideStep; }
         }
-        double progress = Math.Clamp((now - _slideFrom) / SlideTime, 0, 1);
+        // Back in place with Auto-hide off and the search panel gone: nothing left to watch.
+        if (!_sliding && _reveal == 1 && !Settings.AutoHide && !DockSearchPanel.IsOpen && !_shellFullscreen) _hideWatch.Stop();
+    }
+
+    private void SlideStep(object? sender, EventArgs e)
+    {
+        var at = ((RenderingEventArgs)e).RenderingTime;
+        if (at == _frameAt) return;
+        var step = _frameAt == TimeSpan.Zero || at - _frameAt > MaxStep ? MaxStep / 2 : at - _frameAt;
+        _frameAt = at;
+        _slid += step;
+        double progress = Math.Clamp(_slid / SlideTime, 0, 1);
         // Never below 0, so the bar is not hidden and shown again while the spring passes its end.
         _reveal = progress >= 1 ? _target : Math.Max(0, _slideStart + (_target - _slideStart) * DockReplacementMotion.Spring(progress * SlideTime.TotalSeconds, SlideVisual, SlideBounce));
         Move();
+        if (progress >= 1) StopSlide();
     }
 
-    // With the taskbar auto-hidden a maximized window covers the whole screen, and Windows can report it as full-screen (Chrome).
-    // A maximized window keeps its caption style, a full-screen one drops it; read again while polling, for F11 from maximized.
+    private void StopSlide()
+    {
+        if (!_sliding) return;
+        _sliding = false;
+        CompositionTarget.Rendering -= SlideStep;
+    }
+
+    // Windows also reports a screen as full-screen for a maximized window when no room is reserved (Chrome), and goes on saying so
+    // while other windows come in front. So the bar drops only while the window in front there really is full-screen: over the whole
+    // screen, and not a maximized one, which keeps its caption. Windows kept on top (a video in a corner) are passed over.
     private void ApplyFullscreen()
     {
-        bool full = _shellFullscreen && !(Stack() is [var front, ..] && IsZoomed(front) && (GetWindowLong(front, GwlStyle) & WsCaption) == WsCaption);
+        bool full = _shellFullscreen && Stack().FirstOrDefault(w => (GetWindowLong(w, GwlExStyle) & WsExTopmost) == 0) is var front && front != 0
+            && !(IsZoomed(front) && (GetWindowLong(front, GwlStyle) & WsCaption) == WsCaption)
+            && Frame(front) is { } f && f.Left <= _screen.Left && f.Top <= _screen.Top && f.Right >= _screen.Right && f.Bottom >= _screen.Bottom;
+        TraceFullscreen(full);
         if (full == _fullscreen) return;
         _fullscreen = full; Topmost = !full;
         SetWindowPos(_handle, full ? HwndBottom : HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
+    }
+
+    // TEMPORARY: what the bar decided and why, to find the monitor 2 full-screen bug. Remove once found.
+    private string _traced = "";
+    private void TraceFullscreen(bool full)
+    {
+        var w = Stack().FirstOrDefault(w => (GetWindowLong(w, GwlExStyle) & WsExTopmost) == 0);
+        string line = $"mon={Monitor} shell={_shellFullscreen} was={_fullscreen} full={full} topmost={(GetWindowLong(_handle, GwlExStyle) & WsExTopmost) != 0} " +
+            $"reveal={_reveal:0.##} screen={_screen.Left},{_screen.Top},{_screen.Right},{_screen.Bottom} front={(w == 0 ? "none" : ClassOf(w) + " pid=" + ProcessOf(w) + " zoom=" + IsZoomed(w) + " style=" + GetWindowLong(w, GwlStyle).ToString("X8") + " frame=" + Frame(w))}";
+        var key = line[..line.IndexOf(" reveal=", StringComparison.Ordinal)] + line[line.IndexOf(" front=", StringComparison.Ordinal)..];
+        if (key == _traced) return;
+        _traced = key;
+        try { System.IO.File.AppendAllText(System.IO.Path.Combine(Core.Showcase.DataFolder, "dock-fullscreen.log"), $"{DateTime.Now:HH:mm:ss.fff} {line}{Environment.NewLine}"); }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { }
     }
 
     // Windows' search panel showed or went (Crest's taskbar/search.rs): the bars it covers step aside whatever Auto-hide says,
@@ -108,7 +150,7 @@ internal sealed partial class DockReplacementWindow
         _searchSince = DockSearchPanel.IsOpen ? DateTime.UtcNow : DateTime.MaxValue;
         if (!DockSearchPanel.IsOpen) _aside = _asideWait = false;
         // Read at the next tick, before Search's hold can lift the bar.
-        _pollTick = 0;
+        _polled = default;
         if (_hideWired && !_hideWatch.IsEnabled) _hideWatch.Start();
     }
 

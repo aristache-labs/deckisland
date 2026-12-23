@@ -176,6 +176,7 @@ internal sealed partial class DockReplacementWindow : Window
     {
         DockSearchPanel.Stop(SearchPanelChanged);
         _hideWatch.Stop();
+        StopSlide();
         _glassTimer.Stop();
         StopApps();
         _preview?.Close();
@@ -277,6 +278,8 @@ internal sealed partial class DockReplacementWindow : Window
                 case AbnFullscreenApp:
                     _shellFullscreen = lParam != IntPtr.Zero;
                     ApplyFullscreen();
+                    // Watched while Windows says full-screen, with Auto-hide off too.
+                    if (_shellFullscreen && _hideWired) _hideWatch.Start();
                     break;
             }
             handled = true;
