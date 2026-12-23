@@ -30,8 +30,8 @@ internal sealed partial class DockReplacementBar
         double scale = Math.Min(K, (Height - 4) / CardHeight);
         return new Border
         {
-            Width = width, Height = CardHeight, CornerRadius = new CornerRadius(9), Background = _highContrast ? null : WidgetPlate(CardLift),
-            BorderBrush = _highContrast ? _ink : MediaFill(0.18 * PlateOpacity), BorderThickness = new Thickness(1), Child = content,
+            Width = width, Height = CardHeight, CornerRadius = new CornerRadius(9), Background = _highContrast ? null : Frozen(Lifted(CardLift)),
+            BorderBrush = _highContrast ? _ink : MediaFill(0.18), BorderThickness = new Thickness(1), Child = content,
             LayoutTransform = new ScaleTransform(scale, scale), VerticalAlignment = VerticalAlignment.Center,
         };
     }

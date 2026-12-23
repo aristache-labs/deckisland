@@ -48,7 +48,7 @@ internal static class DockReplacementSettingsTests
 
         check("Dock hover fill is inset, and only a thin ring round a card that nearly fills the bar",
             DockReplacementLayout.StateInset(44, 24) == (4, 4) && DockReplacementLayout.StateInset(44, 38) == (6, 1) && DockReplacementLayout.StateInset(32, 32) == (6, 0));
-        check("Dock widget backgrounds take their own opacity, or the bar's when asked",
+        check("Dock expanded pages take their own opacity, or the bar's when asked",
             DockReplacementAppearance.WidgetOpacity(new(), DockBarGlass.Off, true) == 1
             && DockReplacementAppearance.WidgetOpacity(new() { WidgetOpacity = 40, Transparency = 25 }, DockBarGlass.Off, true) == 0.4
             && DockReplacementAppearance.WidgetOpacity(new() { WidgetOpacity = 40, Transparency = 25, WidgetOpacityFollowsBar = true }, DockBarGlass.Off, true) == 0.75);

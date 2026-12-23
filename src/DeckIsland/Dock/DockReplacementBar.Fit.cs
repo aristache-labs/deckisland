@@ -136,7 +136,7 @@ internal sealed partial class DockReplacementBar
         get
         {
             if (_panel is not null) return _panel;
-            _panel = new DockBarPanel(this, _settings.Edge == DockEdge.Top, _highContrast, _tint, () => KeysDone?.Invoke(), () => _settings.PanelGlide);
+            _panel = new DockBarPanel(this, _settings.Edge == DockEdge.Top, _highContrast, _tint, DockReplacementAppearance.WidgetOpacity(_settings, _glass, _transparencyAllowed), () => KeysDone?.Invoke(), () => _settings.PanelGlide);
             // The bar drawn again (or closed) takes its panel with it.
             Unloaded += (_, _) => _panel.CloseNow();
             return _panel;

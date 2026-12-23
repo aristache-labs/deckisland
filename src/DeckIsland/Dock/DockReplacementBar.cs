@@ -192,15 +192,7 @@ internal sealed partial class DockReplacementBar : Border
         return windows;
     }
 
-    // A widget's own background: the bar's colour moved toward its ink, so it suits any theme, as solid as the settings ask.
-    private Brush WidgetPlate(double lift)
-    {
-        var c = Lifted(lift);
-        return Frozen(Color.FromArgb((byte)Math.Round(255 * PlateOpacity), c.R, c.G, c.B));
-    }
-
-    private double PlateOpacity => DockReplacementAppearance.WidgetOpacity(_settings, _glass, _transparencyAllowed);
-
+    // The bar's colour moved toward its ink, so it suits any theme.
     private Color Lifted(double by)
     {
         var ink = ((SolidColorBrush)_ink).Color;
@@ -222,7 +214,7 @@ internal sealed partial class DockReplacementBar : Border
             Height = _tiles ? Height : Math.Round(Height * 0.68),
             CornerRadius = new CornerRadius(_tiles ? 12 : Height / 2),
             Background = _tiles ? null : _highContrast ? SystemColors.WindowBrush
-                : WidgetPlate(0.15),
+                : MediaFill(0.15),
             Child = row,
         };
         FrameworkElement button = PreviewButton(name, pill);

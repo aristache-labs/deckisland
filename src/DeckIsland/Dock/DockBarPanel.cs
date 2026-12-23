@@ -21,6 +21,7 @@ internal sealed class DockBarPanel
 {
     private readonly FrameworkElement _bar;
     private readonly bool _top, _highContrast;
+    private readonly double _opacity;
     private readonly Action? _keysBack;
     private readonly Popup _popup;
     private readonly Border _surface;
@@ -76,18 +77,19 @@ internal sealed class DockBarPanel
     public event Action? Closed;
 
     // The panel is the bar's own colour (black on the Island background, as Crest's), so the two read as one surface.
-    public DockBarPanel(FrameworkElement bar, bool top, bool highContrast, Color tint, Action? keysBack = null, Func<bool>? glides = null)
+    public DockBarPanel(FrameworkElement bar, bool top, bool highContrast, Color tint, double opacity, Action? keysBack = null, Func<bool>? glides = null)
     {
-        _bar = bar; _top = top; _highContrast = highContrast; _keysBack = keysBack; _glides = glides ?? (() => true);
+        _bar = bar; _top = top; _highContrast = highContrast; _opacity = highContrast ? 1 : opacity; _keysBack = keysBack; _glides = glides ?? (() => true);
         _surface = new Border
         {
-            Background = highContrast ? SystemColors.WindowBrush : new SolidColorBrush(Color.FromArgb(0xF2, tint.R, tint.G, tint.B)),
+            // Never quite 0: a click on a fully clear pixel would go to the window behind.
+            Background = highContrast ? SystemColors.WindowBrush : new SolidColorBrush(Color.FromArgb((byte)Math.Max(1, Math.Round(255 * opacity)), tint.R, tint.G, tint.B)),
             BorderBrush = highContrast ? SystemColors.WindowTextBrush : new SolidColorBrush(tint.R + tint.G + tint.B > 382 ? Color.FromArgb(0x26, 0, 0, 0) : Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
             BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(DockReplacementPanels.Radius),
             Padding = new Thickness(DockReplacementPanels.Pad),
-            // Room for the shadow round it.
+            // Room for the shadow round it. Seen through the surface it would only darken the page, so a see-through one has none.
             Margin = new Thickness(16),
-            Effect = highContrast ? null : new DropShadowEffect { BlurRadius = 24, ShadowDepth = 4, Direction = 270, Opacity = 0.35 },
+            Effect = highContrast || opacity < 1 ? null : new DropShadowEffect { BlurRadius = 24, ShadowDepth = 4, Direction = 270, Opacity = 0.35 },
             RenderTransformOrigin = new Point(0.5, top ? 0 : 1),
             RenderTransform = new TransformGroup { Children = { _grow, _nudge } },
         };
@@ -204,9 +206,6 @@ internal sealed class DockBarPanel
     {
         if (Window.GetWindow(_bar) is not { } window) return;
         _from = from;
-        // The AI usage and Now Playing panels are solid; the others keep the bar's slight see-through.
-        if (!_highContrast && _surface.Background is SolidColorBrush tint)
-            _surface.Background = new SolidColorBrush(Color.FromArgb(key is "usage" or "nowplaying" or "hardware" or "shelf" or "github" or "todo" or "note" or "world" or "converter" or "devices" or "screentime" or "wallpapers" ? (byte)0xFF : (byte)0xF2, tint.Color.R, tint.Color.G, tint.Color.B));
         var (x, y, w, h) = Placement(window, anchor, want);
         _surface.Width = w; _surface.Height = h;
         var scroller = new ScrollViewer
@@ -222,6 +221,7 @@ internal sealed class DockBarPanel
             underlay.Margin = new Thickness(-_surface.Padding.Left, -_surface.Padding.Top, -_surface.Padding.Right, -_surface.Padding.Bottom);
             underlay.Clip = new RectangleGeometry(new Rect(0, 0, w - 2 * inset, h - 2 * inset), radius, radius);
             underlay.IsHitTestVisible = false;
+            underlay.Opacity *= _opacity;
             _surface.Child = new Grid { Children = { underlay, scroller } };
         }
         // Absolute placement is in screen DIPs; less the shadow's margin.
@@ -294,10 +294,24 @@ internal sealed class DockBarPanel
             Background = _surface.Background, BorderBrush = _surface.BorderBrush, BorderThickness = _surface.BorderThickness,
             CornerRadius = _surface.CornerRadius,
         };
-        // The open panel as it stands, over the box: nothing changes on screen until it moves.
+        // What the open panel shows, over the box in its place: nothing changes on screen until it moves.
+        var (fill, effect) = (_surface.Background, _surface.Effect);
+        (_surface.Background, _surface.Effect) = (null, null);
+        _surface.UpdateLayout();
         var picture = new RenderTargetBitmap((int)Math.Ceiling((start.W + 2 * m) * scale), (int)Math.Ceiling((start.H + 2 * m) * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
         picture.Render(_surface);
         picture.Freeze();
+        (_surface.Background, _surface.Effect) = (fill, effect);
+        // The panel and the box are two windows, and Windows may show a change to one a frame before the other: a plain swap can leave a
+        // frame with neither. So the background goes over in steps, the two together always as dense as one; the content stays on both.
+        const int Steps = 3;
+        void HandOver(Border to, Border from, int step)
+        {
+            double t = (double)step / Steps;
+            to.Background = Dimmed(t);
+            from.Background = Dimmed(step == Steps ? 0 : (1 - t) / (1 - t * _opacity));
+        }
+        Brush Dimmed(double by) { var brush = fill.CloneCurrentValue(); brush.Opacity = by; brush.Freeze(); return brush; }
         var shrink = new ScaleTransform();
         var old = new Canvas
         {
@@ -331,6 +345,7 @@ internal sealed class DockBarPanel
             CompositionTarget.Rendering -= Frame;
             still.IsOpen = false;
             _surface.Opacity = 1;
+            _surface.Background = fill;
             _cancelMorph = null;
             _next = null;
         }
@@ -340,8 +355,9 @@ internal sealed class DockBarPanel
             if (previous == now) return;
             if (landed)
             {
-                // Both stand alike in the same place: the box stays until the panel under it is surely on screen.
-                if (++landedFrames < 2) { previous = now; return; }
+                previous = now;
+                if (++landedFrames <= Steps) { HandOver(_surface, box, landedFrames); return; }
+                _surface.Background = fill;
                 CompositionTarget.Rendering -= Frame;
                 still.IsOpen = false;
                 _cancelMorph = null;
@@ -349,7 +365,7 @@ internal sealed class DockBarPanel
                 AfterGlide();
                 return;
             }
-            if (setupFrames < 5)
+            if (setupFrames < Steps + 4)
             {
                 previous = now;
                 switch (++setupFrames)
@@ -360,12 +376,13 @@ internal sealed class DockBarPanel
                         Put(start);
                         break;
                     case 2:
+                        box.Background = Dimmed(0);
                         stage.Opacity = 1;
                         break;
-                    case 3:
-                        // Rendering runs before presentation. The panel goes only once its picture covers it, or a frame shows neither.
+                    case <= Steps + 2:
+                        HandOver(box, _surface, setupFrames - 2);
                         break;
-                    case 4:
+                    case Steps + 3:
                         _surface.Opacity = 0;
                         break;
                     default:
@@ -416,6 +433,7 @@ internal sealed class DockBarPanel
             }
             var elapsed = now - began;
             if (elapsed < duration) return;
+            _surface.Background = Dimmed(0);
             _surface.Opacity = 1;
             landed = true;
         }

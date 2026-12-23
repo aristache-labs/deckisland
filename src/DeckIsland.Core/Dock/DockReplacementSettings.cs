@@ -32,7 +32,7 @@ public sealed class DockReplacementSettings
     public int WidgetScale { get; set; } = 100;
     /// <summary>The gap between two neighbouring items on the bar; app buttons among themselves keep their own.</summary>
     public int WidgetSpacing { get; set; } = DockReplacementLayout.ItemGap;
-    /// <summary>How solid the widgets' own backgrounds are, in percent; <see cref="WidgetOpacityFollowsBar"/> takes the bar's transparency instead.</summary>
+    /// <summary>How solid the background of the widgets' expanded pages is, in percent; <see cref="WidgetOpacityFollowsBar"/> takes the bar's transparency instead.</summary>
     public int WidgetOpacity { get; set; } = 100;
     public bool WidgetOpacityFollowsBar { get; set; }
     /// <summary>Items drag along the bar at any time; off, only while the Settings window is open.</summary>
