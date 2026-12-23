@@ -63,16 +63,17 @@ internal sealed partial class DockReplacementBar
         int? slotWidth = width;
         if (label is { } w && shown.Title is { } title)
         {
-            // A window's own button: its icon and title, as wide as the fit gives.
+            // A window's own button: its icon and title on one line, as wide as they need, up to what the fit gives.
             var text = Text(title, 12);
+            text.TextWrapping = TextWrapping.NoWrap;
             text.TextTrimming = TextTrimming.CharacterEllipsis;
             text.TextAlignment = TextAlignment.Left;
             text.Margin = new Thickness(8, 0, 0, 0);
-            var row = new DockPanel { Width = w - 16, LastChildFill = true };
+            var row = new DockPanel { MaxWidth = w - 16, Margin = new Thickness(8, 0, 8, 0), LastChildFill = true };
             row.Children.Add(face);
             row.Children.Add(text);
             content = row;
-            slotWidth = (int)w;
+            slotWidth = 0;
         }
         string name = shown.Title ?? app.Name;
         if (_settings.WindowCount && app.Windows.Count > 1) name = Loc.T($"{name}，{app.Windows.Count} 个窗口", $"{name}, {app.Windows.Count} windows");
