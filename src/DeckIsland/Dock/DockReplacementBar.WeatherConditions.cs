@@ -9,7 +9,8 @@ namespace DeckIsland;
 // that follows the weather (the colours of the weather page's own sky).
 internal sealed partial class DockReplacementBar
 {
-    private const double ConditionsCardWidth = 184;
+    // The card is as wide as its words, up to this much for them.
+    private const double ConditionsWords = 104;
 
     // The sky behind the card, by the weather code: the kinds the weather page draws (WeatherView.Sky).
     private static string SkyOf(int? code) => (code ?? 3) switch
@@ -30,22 +31,24 @@ internal sealed partial class DockReplacementBar
         string place = r.Place.Name.Length == 0 ? Loc.T("当前位置", "Current location") : City.FirstOf(r.Place.Name).Split(',')[0].Trim();
         // White on the sky whatever the theme, as the weather page's own sky card; high contrast keeps the bar's ink and surface.
         Brush ink = _highContrast ? _ink : Brushes.White;
-        var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        left.Children.Add(CardText(condition, 12.5, ink, FontWeights.Bold));
+        var left = new StackPanel { MaxWidth = ConditionsWords, VerticalAlignment = VerticalAlignment.Center };
+        var words = CardText(condition, 12.5, ink, FontWeights.Bold);
+        words.TextTrimming = TextTrimming.CharacterEllipsis;
+        left.Children.Add(words);
         var city = CardText(place, 10.5, ink, FontWeights.Normal);
         city.Opacity = 0.8; city.TextTrimming = TextTrimming.CharacterEllipsis;
         left.Children.Add(city);
         var degrees = CardText(temperature, 22, ink, FontWeights.Light);
-        degrees.VerticalAlignment = VerticalAlignment.Center; degrees.Margin = new Thickness(6, 0, 2, 0);
+        degrees.VerticalAlignment = VerticalAlignment.Center; degrees.Margin = new Thickness(10, 0, 2, 0);
         var (icon, set) = DockShared.StaticWeatherPicture(30);
         set(r.Code, r.Daylight);
         var row = new Grid { Margin = new Thickness(10, 0, 5, 0) };
-        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         Grid.SetColumn(degrees, 1); Grid.SetColumn(icon, 2);
         row.Children.Add(left); row.Children.Add(degrees); row.Children.Add(icon);
-        var card = Card(ConditionsCardWidth, row);
+        var card = Card(double.NaN, row);
         if (!_highContrast)
         {
             var (top, bottom) = WeatherSkyArt.Colors(SkyOf(r.Code), r.Daylight);

@@ -9,7 +9,7 @@ internal static class DockReplacementWidgetGalleryTests
         var none = new Dictionary<string, string>();
 
         check("Dock gallery: every widget with versions is a widget", G.Variants.Keys.All(DockReplacementItems.Widgets.Contains));
-        check("Dock gallery: clock choices", G.Choices("clock", false).Count == 6 && G.Choices("clock", true).Count == 7
+        check("Dock gallery: clock choices", G.Choices("clock", false).Count == 9 && G.Choices("clock", true).Count == 10
             && G.Choices("clock", false)[0] == new DockWidgetChoice("digital", true) && G.Choices("clock", false)[1] == new DockWidgetChoice("digital", false));
         check("Dock gallery: a widget without versions has one", G.Choices("todo", false) is [{ Variant: null }]);
         check("Dock gallery: unknown saved versions fall back", G.VariantOf(new Dictionary<string, string> { ["weather"] = "bogus" }, "weather") == "temp"

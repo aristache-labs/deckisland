@@ -12,7 +12,7 @@ public static class DockReplacementWidgetGallery
     {
         ["weather"] = ["temp", "icon", "condition", "hours", "range", "details", "forecast", "sun", "sky"],
         ["github"] = ["today", "overview"],
-        ["clock"] = ["digital", "analog", "zones", "flip", "segment", "weather"],
+        ["clock"] = ["digital", "analog", "zones", "flip", "segment", "weather", "cardclock", "cardtoday", "cardflip"],
         ["readings"] = ["dials", "bars", "line", "net"],
         ["timer"] = ["countdown", "ring"],
         ["disk"] = ["system", "all", "fullest"],
@@ -31,7 +31,7 @@ public static class DockReplacementWidgetGallery
         ["wallpaper"] = ["thumb", "keys"],
     };
 
-    private static readonly string[] ClockFaces = ["analog", "flip", "segment", "weather"];
+    private static readonly string[] ClockFaces = ["analog", "flip", "segment", "weather", "cardclock", "cardtoday", "cardflip"];
 
     /// <summary>The widgets whose right-click menu has rows of its own before DeckIsland's (Crest's hasWidgetMenu, with the clock and
     /// the date, whose menu opens Weather).</summary>
@@ -107,7 +107,7 @@ public static class DockReplacementWidgetGallery
         "gauge" => t("指针", "Needle"), "dots" => t("圆点", "Dots"), "classic" => t("经典", "Classic"), "coin" => t("币种", "Coin"), "stock" => t("股票", "Stock"),
         "portfolio" => t("组合", "Portfolio"), "text" => t("标题", "Title line"), "play" => t("带播放键", "With play button"), "cover" => t("封面和按键", "Cover and controls"),
         "disc" => t("圆形", "Round"), "track" => t("带进度", "With progress"), "mic" => t("仅麦克风", "Microphone only"), "both" => t("麦克风和声音", "Microphone and sound"),
-        "flip" => t("翻页", "Flip"), "segment" => t("数码管", "Segment display"), "weather" => t("时间和天气", "Time and weather"), "fulldate" => t("星期和日期", "Weekday and date"),
+        "flip" => t("翻页", "Flip"), "segment" => t("数码管", "Segment display"), "weather" => t("时间和天气", "Time and weather"), "cardclock" => t("时钟卡片", "Card Clock"), "cardtoday" => t("今日卡片", "Card Today"), "cardflip" => t("翻页卡片", "Card Flip"), "fulldate" => t("星期和日期", "Weekday and date"),
         "sheet" => t("日历页", "Calendar sheet"), "week" => t("周", "Week"), "world" => t("其他城市", "Another city"), "cities" => t("世界时钟", "World clocks"),
         "day" or "today" => t("今天", "Today"), "overview" => t("概览", "Overview"), "month" => t("本月", "Month"), "year" => t("今年", "Year"),
         "range" => t("最高和最低", "High and low"), "details" => t("详情", "Details"), "forecast" => t("未来几天", "Next days"), "sun" => t("日出和日落", "Sunrise and sunset"), "sky" => t("天气状况卡片", "Weather Conditions card"),

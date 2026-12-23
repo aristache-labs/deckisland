@@ -122,6 +122,9 @@ internal sealed partial class DockReplacementBar
             case "flip": return FlipFace();
             case "segment": return SegmentFace();
             case "weather": return ClockWeatherFace();
+            case "cardclock": return CardClockFace();
+            case "cardtoday": return CardTodayFace();
+            case "cardflip": return CardFlipFace();
         }
         var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         column.Children.Add(Line(DockReplacementClock.TimeText(now, false, CultureInfo.CurrentCulture), 12));
