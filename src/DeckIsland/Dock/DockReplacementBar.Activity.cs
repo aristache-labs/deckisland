@@ -137,6 +137,7 @@ internal sealed partial class DockReplacementBar
 
     private (FrameworkElement?, string?) ScreenFace()
     {
+        if (Variant("screentime") == "card") return ScreenCard();
         var (apps, hours) = Today();
         int total = ScreenTime.Total(apps);
         // The island's own figure and hourglass, a size up from the first cut: the widget read small beside Crest's.
@@ -191,6 +192,7 @@ internal sealed partial class DockReplacementBar
     {
         var now = DateTime.Now;
         string v = Variant("timeline");
+        if (v == "card") return DayCard();
         var (from, to) = A.StripWindow(v, now);
         double w = A.TimelineWidth, h = 16;
         var canvas = new Canvas { Width = w, Height = h, LayoutTransform = new ScaleTransform(K, K), VerticalAlignment = VerticalAlignment.Center, ClipToBounds = true };

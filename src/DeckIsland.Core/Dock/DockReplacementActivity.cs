@@ -61,6 +61,26 @@ public static class DockReplacementActivity
         return (now.Date, now.Date.AddDays(1));
     }
 
+    /// <summary>The hour the Day timeline card starts at: 7, or the first hour with anything in it when that is earlier.</summary>
+    public static int CardStart(IEnumerable<int> busyHours) => Math.Clamp(busyHours.Append(7).Min(), 0, 7);
+
+    /// <summary>An hour's stack, from the foot: each part's offset and height, the whole at most `max` tall and full at an hour.</summary>
+    public static IReadOnlyList<(int Index, double Y, double H)> Stack(IReadOnlyList<int> seconds, double max)
+    {
+        int total = seconds.Sum();
+        if (total <= 0) return [];
+        double height = BarHeight(total, max), y = 0;
+        var parts = new List<(int, double, double)>();
+        for (int i = 0; i < seconds.Count; i++)
+        {
+            if (seconds[i] <= 0) continue;
+            double h = height * seconds[i] / total;
+            parts.Add((i, y, h));
+            y += h;
+        }
+        return parts;
+    }
+
     public static double XOf(DateTime t, DateTime from, DateTime to, double width) => (t - from) / (to - from) * width;
 
     /// <summary>Each span that touches the window as its x and width there, cut at the edges and at least `min` wide, kept inside.</summary>

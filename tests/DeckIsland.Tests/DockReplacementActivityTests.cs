@@ -22,6 +22,21 @@ internal static class DockReplacementActivityTests
         var day = now.Date;
         var blocks = A.Blocks([(day.AddHours(6), day.AddHours(12)), (day.AddHours(-3), day.AddHours(1)), (day.AddDays(2), day.AddDays(3)), (day.AddHours(23.99), day.AddDays(1))], day, day.AddDays(1), 144);
         check("Dock activity: timeline blocks", blocks.Count == 3 && blocks[0] == (36, 36) && blocks[1] == (0, 6) && blocks[2] == (142, 2));
+        check("Dock activity: day card start", A.CardStart([]) == 7 && A.CardStart([9, 14]) == 7 && A.CardStart([5, 9]) == 5);
+        var stack = A.Stack([1800, 0, 900], 12);
+        check("Dock activity: day card stack", stack.Count == 2 && stack[0] == (0, 0, 6) && stack[1] == (2, 6, 3) && A.Stack([0, 0], 12).Count == 0
+            && Math.Abs(A.Stack([3600, 3600], 12).Sum(p => p.H) - 12) < 0.001);
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = new DockReplacementSettingsStore(folder.FullName);
+            store.Save(new() { Zones = new(["rings", "daycard", "screencard"], ["start", "apps", "screentime"], []), WidgetVariants = new() { ["timeline"] = "fullday" } });
+            var loaded = store.Load();
+            check("Dock activity: a separate card becomes its widget's Card style", loaded.Zones.Left.SequenceEqual(["rings", "timeline"])
+                && loaded.Zones.Center.Contains("screentime") && loaded.WidgetVariants["timeline"] == "card" && loaded.WidgetVariants["screentime"] == "card"
+                && DockReplacementWidgetGallery.Choices("screentime", false).Count == 4 && DockReplacementWidgetGallery.Choices("timeline", false).Count == 3);
+        }
+        finally { folder.Delete(true); }
         check("Dock activity: wallpaper keys", A.WallpaperKey(true, 5) == -1 && A.WallpaperKey(true, 40) == 0 && A.WallpaperKey(true, 70) == 1
             && A.WallpaperKey(false, 5) is null && A.WallpaperKey(true, null) is null);
     }

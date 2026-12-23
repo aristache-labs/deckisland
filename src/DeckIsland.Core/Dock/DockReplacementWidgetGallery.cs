@@ -26,8 +26,8 @@ public static class DockReplacementWidgetGallery
         ["bluetooth"] = ["lowest", "devices"],
         ["keepawake"] = ["icon", "left"],
         ["unread"] = ["badge", "each"],
-        ["screentime"] = ["total", "apps", "hourly"],
-        ["timeline"] = ["fullday", "ahead"],
+        ["screentime"] = ["total", "apps", "hourly", "card"],
+        ["timeline"] = ["fullday", "ahead", "card"],
         ["wallpaper"] = ["thumb", "keys"],
     };
 
@@ -113,7 +113,7 @@ public static class DockReplacementWidgetGallery
         "range" => t("最高和最低", "High and low"), "details" => t("详情", "Details"), "forecast" => t("未来几天", "Next days"), "sun" => t("日出和日落", "Sunrise and sunset"),
         "history" => t("最近 10 分钟", "Last 10 minutes"), "fans" => t("风扇", "Fans"), "lowest" => t("电量最低", "Lowest battery"), "devices" => t("所有设备", "All devices"),
         "left" => t("带剩余时间", "With time left"), "badge" => t("图标和计数", "Icon with count"), "each" => t("每个应用", "Each app on its own"), "total" => t("总时间", "Total time"),
-        "apps" => t("常用应用", "Top apps"), "hourly" => t("按小时", "By hour"), "fullday" => t("全天", "Whole day"), "thumb" => t("预览", "Preview"),
+        "apps" => t("常用应用", "Top apps"), "hourly" => t("按小时", "By hour"), "fullday" => t("全天", "Whole day"), "card" => t("卡片", "Card"), "thumb" => t("预览", "Preview"),
         "keys" => t("预览和按键", "Preview and buttons"), "mrr" => "MRR", "visits" => t("访问", "Visits"), "traffic" => t("流量", "Traffic"), "workers" => "Workers",
         _ => c.Variant,
     };

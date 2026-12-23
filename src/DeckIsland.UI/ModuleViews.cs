@@ -139,7 +139,10 @@ public sealed record ActivityState(bool Active, double Progress, bool Indetermin
     public double Seconds { get; init; }
     /// <summary>Stopwatch laps taken, for Dock bar faces.</summary>
     public int Laps { get; init; }
+    /// <summary>Today's finished focus rounds, for the Dock's Day Timeline card.</summary>
+    public IReadOnlyList<ActivityRound> Rounds { get; init; } = [];
 }
+public sealed record ActivityRound(DateTime Start, DateTime End);
 // The room a compact view asks for in the collapsed row, in DIPs at scale 1 (the row scales it like the built-in
 // readings). PreferredWidth is its share of a horizontal row; PreferredHeight is the length it takes down a side column
 // (a notch on a screen edge), where the row's width is the column's and the part adds a line of that height. Null means

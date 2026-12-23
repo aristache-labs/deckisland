@@ -49,6 +49,19 @@ public sealed class DockReplacementSettingsStore(string directory)
         if (saved.Zones?.Left is null || saved.Zones.Center is null || saved.Zones.Right is null ||
             saved.WidgetVariants is null || saved.StatusIcons is null)
             throw new JsonException("The saved Dock configuration is incomplete.");
+        CardWidgetToStyle(saved, "screencard", "screentime");
+        CardWidgetToStyle(saved, "daycard", "timeline");
         return saved;
+    }
+
+    // The two cards were briefly widgets of their own: one left on a bar becomes the widget with its Card style.
+    private static void CardWidgetToStyle(DockReplacementSettings saved, string card, string widget)
+    {
+        if (!DockReplacementItems.OnBar(saved.Zones, card)) return;
+        saved.Zones = DockReplacementItems.OnBar(saved.Zones, widget)
+            ? DockReplacementItems.Remove(saved.Zones, card)
+            : new([.. saved.Zones.Left.Select(Named)], [.. saved.Zones.Center.Select(Named)], [.. saved.Zones.Right.Select(Named)]);
+        saved.WidgetVariants = new(saved.WidgetVariants) { [widget] = "card" };
+        string Named(string id) => id == card ? widget : id;
     }
 }

@@ -65,6 +65,7 @@ internal sealed class TimerWorkspace : IDisposable
     internal string SaveWarning { get; private set; } = "";
     internal int Completion { get; private set; }
     internal long CompletedUntil { get; private set; }
+    internal IReadOnlyList<ActivityRound> Rounds { get; private set; } = [];
     internal event Action? Changed;
 
     internal TimerWorkspace(IModuleContext context)
@@ -75,6 +76,7 @@ internal sealed class TimerWorkspace : IDisposable
         try { _notices = context.GetService<IModuleNotifications>(); }
         catch (Exception error) when (error is ModuleApiException or InvalidOperationException) { context.Report("service notices", error); }
         Options = Read<TimerOptions>("preferences") ?? new(); Options.Normalize(); Options.ApplyDefaultMode();
+        Rounds = Read<List<ActivityRound>>("rounds") ?? [];
         var saved = Read<TimerSnapshot>("session");
         if (saved is not null && Options.Allows(saved.Mode)) Timer.Restore(saved);
         Timer.Changed += OnChanged; Timer.PhaseCompleted += OnCompleted;
@@ -119,6 +121,13 @@ internal sealed class TimerWorkspace : IDisposable
     }
     private void OnCompleted(TimerPhase phase)
     {
+        if (phase == TimerPhase.Focus)
+        {
+            // Only today's rounds are kept.
+            var now = DateTime.Now;
+            Rounds = [.. Rounds.Where(r => r is not null && r.End.Date == now.Date), new(now.AddMinutes(-Timer.Options.FocusMinutes), now)];
+            Write("rounds", Rounds);
+        }
         Completion++; CompletedUntil = Environment.TickCount64 + 900; Raise();
         Announce(phase);
         // No pulse runs while the timer waits, so look once more after the finish moment: the deck drops a waiting timer then.
