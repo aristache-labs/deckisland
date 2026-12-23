@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Shapes;
 using DeckIsland.Core;
@@ -22,28 +23,17 @@ public sealed partial class SettingsWindow
 
     private void SensorsSettings()
     {
-        // The guide's link follows the sentence it explains, in the same line of text.
-        var intro = TextLine(Loc.T("安装 PawnIO 并启用后，可以直接从处理器读取 CPU 温度和功耗。适用于读不到这两项的电脑。",
-            "With PawnIO installed and this turned on, the CPU's temperature and power are read from the processor itself. For PCs that show neither."), 12.5, TextSecondary);
-        intro.TextWrapping = TextWrapping.Wrap; intro.Margin = new Thickness(0, 0, 0, 24);
-        intro.Inlines.Add(new Run(" "));
-        intro.Inlines.Add(InlineLink(Loc.T("了解详情 ↗", "Learn more ↗"), Updates.GitHubUpdates.RepositoryUrl + Loc.T("/blob/main/docs/zh-CN/enhanced-sensors.md", "/blob/main/docs/en-US/enhanced-sensors.md")));
-        _content.Children.Add(intro);
-
-        // Each step: its name at the left, with a second line only for the version or a hint; at the right, its state as a dot and
-        // a word, then the button that changes it.
-        var pawnIo = new StepState(this);
-        var service = new StepState(this);
-        var reading = TextLine("", 12.5, TextSecondary);
-        var readingRow = Row(Loc.T("当前读数", "Reading now"), reading);
+        // Each step: a box in its state's color with the state, a line only for the version or a hint, and the button that changes it.
+        var pawnIo = new StepState(this, "PawnIO");
+        var service = new StepState(this, Loc.T("传感器服务", "Sensor service"));
+        // What is read now, a tile per reading, or why nothing is.
+        var readings = new UniformGrid { Rows = 1, Margin = new Thickness(0, 0, -TileGap, 0), Tag = NoDivider };
         SectionTitle(Loc.T("第一步：PawnIO 驱动", "Step 1: PawnIO driver"), description: Loc.T("读取处理器所需的驱动。", "The driver that reads the processor."));
-        Group(Row("PawnIO", pawnIo.Root, pawnIo.Detail));
+        Group(pawnIo.Root);
         SectionTitle(Loc.T("第二步：传感器服务", "Step 2: Sensor service"), description: Loc.T("通过驱动读取温度和功耗的服务。", "The service that reads temperature and power through the driver."));
-        Group(Row(Loc.T("传感器服务", "Sensor service"), service.Root, service.Detail), readingRow);
-        var fallback = TextLine(Loc.T("未启用时，也会读取正在运行的 HWiNFO（需打开共享内存）或 LibreHardwareMonitor（需打开远程网页服务）。",
-            "Until then, a running HWiNFO (with shared memory on) or LibreHardwareMonitor (with its remote web server on) is read too."), 12, TextTertiary);
-        fallback.TextWrapping = TextWrapping.Wrap;
-        _content.Children.Add(fallback);
+        Group(readings, service.Root);
+        PageNote(Loc.T("未启用时，也会读取正在运行的 HWiNFO（需打开共享内存）或 LibreHardwareMonitor（需打开远程网页服务）。",
+            "Until then, a running HWiNFO (with shared memory on) or LibreHardwareMonitor (with its remote web server on) is read too."));
 
         void Fill()
         {
@@ -83,23 +73,24 @@ public sealed partial class SettingsWindow
                 service.Show(installed ? Step.Done : Step.Off, installed ? Loc.T("已启用", "On") : Loc.T("未启用", "Off"), action, failure, Step.Failed);
             else if (installed && state == Native.SensorSetupState.NoPawnIo)
                 service.Show(Step.Caution, Loc.T("无法读数", "Not reading"), action, Loc.T("PawnIO 未安装", "PawnIO is not installed"), Step.Caution);
-            else if (installed) service.Show(Step.Done, Loc.T("已启用", "On"), action);
+            else if (installed) service.Show(Step.Done, Loc.T("已启用", "On"), action, Loc.T("在后台运行。", "Running in the background."));
             else if (state == Native.SensorSetupState.NoPawnIo)
                 service.Show(Step.Off, Loc.T("未启用", "Off"), action, Loc.T("需要先安装 PawnIO", "Install PawnIO first"));
             else service.Show(Step.Off, Loc.T("未启用", "Off"), action);
 
-            readingRow.Visibility = installed ? Visibility.Visible : Visibility.Collapsed;
+            readings.Visibility = installed ? Visibility.Visible : Visibility.Collapsed;
             if (installed)
             {
-                reading.Text = Loc.T("读取中…", "Reading…");
-                reading.SetResourceReference(TextBlock.ForegroundProperty, "SettingsTextSecondary");
+                readings.Children.Clear();
+                readings.Children.Add(ReadingTile(Loc.T("当前读数", "Reading now"), Loc.T("读取中…", "Reading…"), TextSecondary, 14));
                 // The service is started and asked off the window's thread; a newer fill drops an older answer.
                 _ = Task.Run(Native.SensorClient.ReadOnce).ContinueWith(task =>
                 {
                     if (generation != _sensorsGeneration || !IsLoaded) return;
-                    var (text, read) = ReadingText(task.IsCompletedSuccessfully ? task.Result : null);
-                    reading.Text = text;
-                    if (!read) reading.Foreground = UI.Brush(_palette.Negative);
+                    var (parts, problem) = Readings(task.IsCompletedSuccessfully ? task.Result : null);
+                    readings.Children.Clear();
+                    if (problem is not null) readings.Children.Add(ReadingTile(Loc.T("当前读数", "Reading now"), problem, _palette.Negative, 14));
+                    foreach (var (label, value, hot) in parts) readings.Children.Add(ReadingTile(label, value, hot ? CautionColor : TextPrimary, 20));
                 }, TaskScheduler.FromCurrentSynchronizationContext());
             }
         }
@@ -109,43 +100,32 @@ public sealed partial class SettingsWindow
 
     private enum Step { Off, Done, Caution, Failed }
 
-    // A step's state at the right of its row (a dot and a word, then its button) and the second line under its name, shown only
-    // when there is something to add.
-    private sealed class StepState
+    private Border ReadingTile(string label, string value, string color, double size)
     {
-        private readonly SettingsWindow _owner;
-        private readonly Ellipse _dot = new() { Width = 7, Height = 7, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
-        private readonly TextBlock _word;
-        public StackPanel Root { get; } = new() { Orientation = Orientation.Horizontal };
-        public TextBlock Detail { get; }
-
-        public StepState(SettingsWindow owner)
+        var text = TextLine(value, size, color, FontWeights.Bold); text.TextWrapping = TextWrapping.Wrap; text.Margin = new Thickness(0, 6, 0, 0);
+        return new Border
         {
-            _owner = owner;
-            _word = owner.TextLine("", 12.5, owner.TextSecondary); _word.VerticalAlignment = VerticalAlignment.Center;
-            Detail = owner.TextLine("", 12, owner.TextTertiary); Detail.TextWrapping = TextWrapping.Wrap; Detail.Margin = new Thickness(0, 4, 0, 0);
-            Root.Children.Add(_dot); Root.Children.Add(_word); Root.Children.Add(new Border());
-        }
+            Child = new StackPanel { Children = { TextLine(label, 12, TextSecondary), text } }, Padding = new Thickness(16, 12, 16, 12), Margin = new Thickness(0, 0, TileGap, TileGap), CornerRadius = new CornerRadius(10),
+            Background = UI.Brush(_palette.Tile), BorderBrush = UI.Brush(_palette.RowDivider), BorderThickness = new Thickness(1)
+        };
+    }
+
+    // A step's box, built again for each state.
+    private sealed class StepState(SettingsWindow owner, string name)
+    {
+        public Border Root { get; } = new() { Tag = NoDivider };
 
         public void Show(Step step, string word, Button button, string? detail = null, Step detailTone = Step.Off)
         {
-            _dot.Fill = UI.Brush(Color(step));
-            _word.Text = word;
-            // The buttons share one width, so the dots and words of both steps end at the same place.
-            button.MinWidth = 64;
-            Root.Children.RemoveAt(2); button.Margin = new Thickness(16, 0, 0, 0); button.VerticalAlignment = VerticalAlignment.Center; Root.Children.Add(button);
-            Detail.Text = detail ?? "";
-            Detail.Visibility = detail is null ? Visibility.Collapsed : Visibility.Visible;
-            Detail.Foreground = UI.Brush(detailTone == Step.Off ? _owner.TextTertiary : Color(detailTone));
+            button.VerticalAlignment = VerticalAlignment.Center;
+            Root.Child = owner.StatusBox((detailTone == Step.Off ? step : detailTone) switch
+            {
+                Step.Done => BoxTone.Good,
+                Step.Caution => BoxTone.Caution,
+                Step.Failed => BoxTone.Problem,
+                _ => BoxTone.Neutral
+            }, name + " · " + word, detail ?? "", button);
         }
-
-        private string Color(Step step) => step switch
-        {
-            Step.Done => _owner._palette.Positive,
-            Step.Caution => _owner.CautionColor,
-            Step.Failed => _owner._palette.Negative,
-            _ => _owner.TextTertiary
-        };
     }
 
     // A link inside a line of text: the accent color, underlined under the pointer or with keyboard focus.
@@ -160,23 +140,27 @@ public sealed partial class SettingsWindow
         return link;
     }
 
-    // What the service reads now, or why it reads nothing; Read is false for the latter.
-    private static (string Text, bool Read) ReadingText(SensorReport? report)
+    // A processor at or above this is running hot, and its reading takes the caution color.
+    private const double HotCelsius = 80;
+
+    // What the service reads now, or why it reads nothing.
+    private static (List<(string Label, string Value, bool Hot)> Parts, string? Problem) Readings(SensorReport? report)
     {
-        if (report is null) return (Loc.T("服务没有响应", "The service did not answer"), false);
-        if (report.Version < SensorReport.CurrentVersion) return (Loc.T("服务版本较旧，请停用后重新启用", "The service is out of date: turn it off and on again"), false);
+        (List<(string, string, bool)>, string?) None(string why) => ([], why);
+        if (report is null) return None(Loc.T("服务没有响应", "The service did not answer"));
+        if (report.Version < SensorReport.CurrentVersion) return None(Loc.T("服务版本较旧，请停用后重新启用", "The service is out of date: turn it off and on again"));
+        var parts = new List<(string, string, bool)>();
+        if (report.Package is { } celsius) parts.Add((Loc.T("当前读数 · CPU", "Reading now · CPU"), Temperatures.Detail(celsius), celsius >= HotCelsius));
+        if (report.PackageWatts is { } watts) parts.Add((Loc.T("功耗", "Power"), PowerFormat.Watts(watts) + " W", false));
+        if (report.Cores.Count > 0)
+            parts.Add((report.CoresAreCcds ? "CCD" : Loc.T("核心", "Cores"), Temperatures.Format(report.Cores.Min()) + "–" + Temperatures.Format(report.Cores.Max()) + " " + Temperatures.Unit, false));
         return report.Status switch
         {
-            SensorStatus.NoDriver => (Loc.T("PawnIO 驱动未运行", "The PawnIO driver is not running"), false),
-            SensorStatus.NoModule => (Loc.T("缺少 PawnIO 模块，请停用后重新启用", "PawnIO's modules are missing: turn it off and on again"), false),
-            SensorStatus.Unsupported => (Loc.T("不支持此处理器", "This processor is not supported"), false),
-            SensorStatus.Failed => (Loc.T("读取失败", "Could not read"), false),
-            _ => string.Join(" · ", new[]
-            {
-                report.Package is { } celsius ? "CPU " + Temperatures.Detail(celsius) : null,
-                report.PackageWatts is { } watts ? PowerFormat.Watts(watts) + " W" : null,
-                report.Cores.Count > 0 ? (report.CoresAreCcds ? "CCD " : Loc.T("核心 ", "cores ")) + Temperatures.Format(report.Cores.Min()) + "–" + Temperatures.Format(report.Cores.Max()) + " " + Temperatures.Unit : null
-            }.Where(part => part is not null)) is { Length: > 0 } text ? (text, true) : (Loc.T("处理器没有给出读数", "The processor gave no reading"), false)
+            SensorStatus.NoDriver => None(Loc.T("PawnIO 驱动未运行", "The PawnIO driver is not running")),
+            SensorStatus.NoModule => None(Loc.T("缺少 PawnIO 模块，请停用后重新启用", "PawnIO's modules are missing: turn it off and on again")),
+            SensorStatus.Unsupported => None(Loc.T("不支持此处理器", "This processor is not supported")),
+            SensorStatus.Failed => None(Loc.T("读取失败", "Could not read")),
+            _ => parts.Count > 0 ? (parts, null) : None(Loc.T("处理器没有给出读数", "The processor gave no reading"))
         };
     }
 

@@ -1049,9 +1049,16 @@ public partial class MainWindow
         if (asSession is null && shown.HasCode && notice.Title.Length > 0) AutomationProperties.SetName(title, shown.SpokenTitle);
         who.Children.Add(TrimmedLine(title));
         string context = asSession is not null ? shown.Title
+            : notice.Warning is { Level.Length: > 0 } leveled ? leveled.Level
             : NoticeFormOpen(notice) && NoticeText.Summary(shown.Body) is { Length: > 0 } summary ? summary : ShownPresent(notice) ? NoticeText.CategoryName(notice.Category) : Loc.T("来源已关闭这条通知", "Closed at the source");
         Grid? contextLine = null;
         if (context.Length > 0) { var ctx = SelectableWords(context, 12, 17, alert is not null ? UI.Secondary : UI.Tertiary, line: true); ctx.Margin = new Thickness(0, 2, 0, 0); contextLine = TrimmedLine(ctx); who.Children.Add(contextLine); }
+        if (notice.Warning is { Period.Length: > 0 } dated)
+        {
+            var period = SelectableWords(dated.Period, 12, 17, UI.Secondary, line: false);
+            period.Margin = new Thickness(0, 2, 0, 0);
+            who.Children.Add(period);
+        }
         // On a narrow column the cover is smaller, and the third line is left out where it does not fit whole: cut, it says too
         // little to keep. The title and the line above it end in "…" (TrimmedLine).
         sheet.SizeChanged += (_, e) =>
@@ -1089,6 +1096,12 @@ public partial class MainWindow
         var words = new ViewportStack { Margin = new Thickness(0, 0, 0, WordsFadeHeight) };
         if (NoticeTimeLine(notice, now) is { } timeLine) { timeLine.FontSize = 13; timeLine.FontWeight = FontWeights.SemiBold; timeLine.Margin = new Thickness(0, 0, 0, 4); words.Children.Add(timeLine); }
         string bodyText = mailNotice ? MailBody(shown.Body).More : shown.Body;
+        if (notice.Warning is not null && bodyText.Split('\n', 2) is [{ Length: > 0 } told, .. var places])
+        {
+            // A weather warning: what it says first, then its counties in plainer words.
+            words.Children.Add(SelectableWords(told, 15, 23, UI.Primary, line: false, FontWeights.SemiBold));
+            bodyText = string.Concat(places);
+        }
         if (bodyText.Length > 0)
         {
             var body = SelectableWords(bodyText, group.Count > 1 ? 14 : 13, group.Count > 1 ? 22 : 21, mailNotice ? UI.Secondary : UI.Primary, line: false);
@@ -1105,6 +1118,12 @@ public partial class MainWindow
                 words.Children.Add(newest);
             }
             else words.Children.Add(body);
+        }
+        if (notice.Warning is { Url.Length: > 0 } published)
+        {
+            var link = UI.Link(published.Publisher, published.Url, 12, 18);
+            link.Margin = new Thickness(0, 10, 0, 0);
+            words.Children.Add(link);
         }
         if (notice.Code.Length > 0) words.Children.Add(NoticeCodeBlock(notice.Code));
         if (notice.Progress is { } progress) words.Children.Add(ProgressTrack(progress, accent));

@@ -49,29 +49,6 @@ public sealed partial class SettingsWindow
             Loc.T("实时数值", "Live Value"), Loc.T("用于仪表盘。每个圆环有自己的单位。",
                 "Used by the dashboard. Each orb has its own unit."), units), 24));
 
-        CostHeading(Loc.T("订阅", "Subscriptions"), Loc.T("标为订阅的来源默认不计入 API 等价费用。",
-            "Mark flat-rate plans such as Claude Max or ChatGPT Pro to exclude them from API-equivalent costs by default."));
-        var subscriptions = new StackPanel();
-        foreach (var source in SpeedSources.Catalog)
-        {
-            if (subscriptions.Children.Count > 0)
-                subscriptions.Children.Add(new Border { Height = 1, Background = UI.Brush(_palette.RowDivider) });
-            var toggle = CostToggle(S.SpeedSubscriptions.Contains(source.Id), source.Name, value => Change(s =>
-            {
-                s.SpeedSubscriptions.Remove(source.Id);
-                if (value) s.SpeedSubscriptions.Add(source.Id);
-            }));
-            var row = AgentSpeedRow(null, Loc.T(source.Id == SpeedSources.ClaudeDesktop ? "Claude 桌面版" : source.Name, source.Name), "", toggle);
-            var marker = new System.Windows.Shapes.Ellipse { Width = 10, Height = 10, Fill = UI.Brush(source.Colour),
-                VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
-            row.Children.Add(marker);
-            subscriptions.Children.Add(row);
-        }
-        Target.Children.Add(AgentSpeedCard(subscriptions));
-        Target.Children.Add(AgentSpeedCard(AgentSpeedRow(CostRefreshGlyph, Loc.T("按 API 等价费用计入订阅", "Count Subscriptions at API-Equivalent Cost"),
-            Loc.T("打开后，仪表盘和用量历史的费用包含订阅来源。", "Include subscription sources in dashboard and Usage History costs."),
-            CostToggle(S.SpeedCountSubscriptions, Loc.T("计入订阅费用", "Count subscription costs"), value => Change(s => s.SpeedCountSubscriptions = value))), 24));
-
         CostHeading(Loc.T("价格表", "Price Table"));
         var table = _app.SpeedPriceTable;
         var sync = _app.SpeedPriceSync;
@@ -100,6 +77,29 @@ public sealed partial class SettingsWindow
             Target.Children.Add(AgentSpeedCard(AgentSpeedRow("M 8,1 A 7,7 0 1 1 7.99,1 M 8,7 V 11 M 8,4 V 5",
                 Loc.T("今日无价格的模型 · ", "Models without a price today · ") + names, "")));
         }
+
+        CostHeading(Loc.T("订阅", "Subscriptions"), Loc.T("标为订阅的来源默认不计入 API 等价费用。",
+            "Mark flat-rate plans such as Claude Max or ChatGPT Pro to exclude them from API-equivalent costs by default."));
+        var subscriptions = new StackPanel();
+        foreach (var source in SpeedSources.Catalog)
+        {
+            if (subscriptions.Children.Count > 0)
+                subscriptions.Children.Add(new Border { Height = 1, Background = UI.Brush(_palette.RowDivider) });
+            var toggle = CostToggle(S.SpeedSubscriptions.Contains(source.Id), source.Name, value => Change(s =>
+            {
+                s.SpeedSubscriptions.Remove(source.Id);
+                if (value) s.SpeedSubscriptions.Add(source.Id);
+            }));
+            var row = AgentSpeedRow(null, Loc.T(source.Id == SpeedSources.ClaudeDesktop ? "Claude 桌面版" : source.Name, source.Name), "", toggle);
+            var marker = new System.Windows.Shapes.Ellipse { Width = 10, Height = 10, Fill = UI.Brush(source.Colour),
+                VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
+            row.Children.Add(marker);
+            subscriptions.Children.Add(row);
+        }
+        Target.Children.Add(AgentSpeedCard(subscriptions));
+        Target.Children.Add(AgentSpeedCard(AgentSpeedRow(CostRefreshGlyph, Loc.T("按 API 等价费用计入订阅", "Count Subscriptions at API-Equivalent Cost"),
+            Loc.T("打开后，仪表盘和用量历史的费用包含订阅来源。", "Include subscription sources in dashboard and Usage History costs."),
+            CostToggle(S.SpeedCountSubscriptions, Loc.T("计入订阅费用", "Count subscription costs"), value => Change(s => s.SpeedCountSubscriptions = value))), 24));
     }
 
     private async Task RefreshCostRates(string code, bool force)

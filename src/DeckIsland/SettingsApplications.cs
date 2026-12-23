@@ -58,7 +58,7 @@ public sealed partial class SettingsWindow
     private AppDrag? _appDrag;
     private readonly Dictionary<Border, long> _appRowMotionVersions = [];
     private long _appRowMotionVersion;
-    // A drag in a list of rows of one height (the app list, the collapsed readings); Reordered saves the rows' new order.
+    // A drag in a list of rows of one height (the app list, the collapsed readings) or in a grid of equal tiles; Reordered saves the rows' new order.
     private sealed class AppDrag(Panel list, double height, Action<Panel> reordered, Border[] rows, Border row, Border handle, double grabOffset)
     {
         public Panel List { get; } = list;
@@ -70,31 +70,36 @@ public sealed partial class SettingsWindow
         public double GrabOffset { get; } = grabOffset;
         public int From { get; } = Array.IndexOf(rows, row);
         public int Target { get; set; } = Array.IndexOf(rows, row);
+        // A grid's cells, and where in the dragged tile the pointer holds it.
+        public Point[] Slots { get; init; } = [];
+        public Vector Grab { get; init; }
     }
 
     private static TranslateTransform RowTransform(Border row) => (TranslateTransform)row.RenderTransform;
-    private void SetRowOffset(Border row, double offset)
+    private void SetRowOffset(Border row, double offset, double x = 0)
     {
         _appRowMotionVersions[row] = ++_appRowMotionVersion;
         var transform = RowTransform(row);
         transform.BeginAnimation(TranslateTransform.YProperty, null);
         transform.Y = offset;
+        transform.BeginAnimation(TranslateTransform.XProperty, null);
+        transform.X = x;
     }
 
-    private void AnimateRow(Border row, double target, Action? completed = null, bool animate = true)
+    private void AnimateRow(Border row, double target, Action? completed = null, bool animate = true, double x = 0)
     {
         var transform = RowTransform(row);
-        double start = transform.Y;
-        if (!animate || !Soft.Enabled || Math.Abs(start - target) < .1)
+        double start = transform.Y, startX = transform.X;
+        if (!animate || !Soft.Enabled || Math.Abs(start - target) < .1 && Math.Abs(startX - x) < .1)
         {
-            SetRowOffset(row, target);
+            SetRowOffset(row, target, x);
             completed?.Invoke();
             return;
         }
         // A new WPF animation clock starts on the next render tick. Keep the
         // current position as the base value so neither that tick nor a rapid
         // direction change can briefly expose the destination position.
-        SetRowOffset(row, start);
+        SetRowOffset(row, start, startX);
         long version = _appRowMotionVersions[row];
         // The monitor's glide between choices, whatever the panel's animation length (motion-review C5).
         var motion = new DoubleAnimation(start, target, TimeSpan.FromMilliseconds(Soft.Choose))
@@ -106,14 +111,15 @@ public sealed partial class SettingsWindow
             // Replaced clocks can still complete; they must not move a row
             // that has since been dragged, reversed or returned on cancellation.
             if (_appRowMotionVersions.GetValueOrDefault(row) != version) return;
-            SetRowOffset(row, target); completed?.Invoke();
+            SetRowOffset(row, target, x); completed?.Invoke();
         };
+        transform.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(startX, x, TimeSpan.FromMilliseconds(Soft.Choose)) { EasingFunction = Soft.Out });
         transform.BeginAnimation(TranslateTransform.YProperty, motion);
     }
 
-    private static void ResetDragAppearance(Border row)
+    private void ResetDragAppearance(Border row)
     {
-        row.Background = row.Parent is WrapPanel ? null : Brushes.Transparent;
+        row.Background = row is RowTile ? UI.Brush(_palette.Tile) : row.Parent is WrapPanel ? null : Brushes.Transparent;
         Panel.SetZIndex(row, 0);
     }
 
@@ -166,40 +172,45 @@ public sealed partial class SettingsWindow
                 AutomationNotificationKind.ActionCompleted, AutomationNotificationProcessing.ImportantMostRecent, text, "DeckIsland.Reorder");
         }
         bool listening = false;
+        void Begin(Func<Panel, Point> pointer)
+        {
+            if (list() is not { } rows || handle.Parent is not Grid { Parent: Border row }) return;
+            handle.Focus(); // Commits any name being edited before beginning the drag.
+            StartAppDrag(rows, height, reordered, starting, row, handle, pointer(rows));
+        }
         handle.Loaded += (_, _) =>
         {
             if (listening || handle.Parent is not Grid line) return;
             listening = true;
+            // A tile in a grid is also dragged by the rest of its first line, past the system's drag distance, so clicks stay clicks.
+            if (line.Parent is Border { Parent: WrapPanel } tile)
+            {
+                Point? press = null;
+                tile.PreviewMouseLeftButtonDown += (_, e) =>
+                    press = e.GetPosition(tile) is var at && at.Y < height && !OnControl(e.OriginalSource as DependencyObject, tile) ? at : null;
+                tile.PreviewMouseMove += (_, e) =>
+                {
+                    if (press is not { } from || _appDrag is not null) return;
+                    if (e.LeftButton != MouseButtonState.Pressed) { press = null; return; }
+                    var moved = e.GetPosition(tile) - from;
+                    if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+                    press = null;
+                    // Where it was pressed, not where the pointer is now, so the tile does not lag behind.
+                    Begin(rows => tile.TranslatePoint(from, rows));
+                };
+            }
             line.PreviewKeyDown += (_, e) =>
             {
                 if (Keyboard.Modifiers != ModifierKeys.Alt || e.Key != Key.System || e.SystemKey is not (Key.Up or Key.Down)) return;
                 Move(e.SystemKey == Key.Up ? -1 : 1); e.Handled = true;
             };
         };
-        handle.MouseLeftButtonDown += (_, e) =>
-        {
-            if (list() is not { } rows || handle.Parent is not Grid { Parent: Border row }) return;
-            handle.Focus(); // Commits any name being edited before beginning the drag.
-            double position = rows is WrapPanel ? rows.Children.IndexOf(row) * height : e.GetPosition(rows).Y;
-            StartAppDrag(rows, height, reordered, starting, row, handle, position);
-            e.Handled = true;
-        };
+        handle.MouseLeftButtonDown += (_, e) => { Begin(rows => e.GetPosition(rows)); e.Handled = true; };
         handle.MouseMove += (_, e) =>
         {
             if (_appDrag?.Handle != handle || !handle.IsMouseCaptured) return;
-            var drag = _appDrag;
-            var point = e.GetPosition(drag.List);
-            if (drag.List is WrapPanel)
-            {
-                for (int i = 0; i < drag.Rows.Length; i++)
-                {
-                    var item = drag.Rows[i];
-                    var origin = item.TranslatePoint(new Point(), drag.List);
-                    if (!new Rect(origin, item.RenderSize).Contains(point)) continue;
-                    drag.Target = i;
-                    break;
-                }
-            }
+            var point = e.GetPosition(_appDrag.List);
+            if (_appDrag.List is WrapPanel) UpdateGridDrag(point);
             else UpdateAppDrag(point.Y);
         };
         handle.MouseLeftButtonUp += (_, e) =>
@@ -210,7 +221,14 @@ public sealed partial class SettingsWindow
         handle.LostMouseCapture += (_, _) => { if (_appDrag?.Handle == handle) EndAppDrag(false); };
     }
 
-    private void StartAppDrag(Panel list, double height, Action<Panel> reordered, Action? starting, Border row, Border handle, double pointerY)
+    private static bool OnControl(DependencyObject? source, DependencyObject within)
+    {
+        for (; source is Visual && source != within; source = VisualTreeHelper.GetParent(source))
+            if (source is Control) return true;
+        return false;
+    }
+
+    private void StartAppDrag(Panel list, double height, Action<Panel> reordered, Action? starting, Border row, Border handle, Point pointer)
     {
         EndAppDrag(false, false);
         starting?.Invoke();
@@ -218,11 +236,37 @@ public sealed partial class SettingsWindow
         foreach (var item in rows) ResetDragAppearance(item);
         int from = Array.IndexOf(rows, row);
         if (from < 0) return;
-        _appDrag = new AppDrag(list, height, reordered, rows, row, handle, pointerY - from * height - RowTransform(row).Y);
+        Point[] slots = [];
+        if (list is WrapPanel)
+        {
+            foreach (var item in rows) SetRowOffset(item, 0);
+            list.UpdateLayout(); // Options closed by starting give their room back first.
+            slots = rows.Select(item => item.TranslatePoint(new Point(), list)).ToArray();
+        }
+        _appDrag = new AppDrag(list, height, reordered, rows, row, handle, pointer.Y - from * height - RowTransform(row).Y)
+        { Slots = slots, Grab = list is WrapPanel ? pointer - slots[from] : default };
         // Keep the visual tree and mouse capture intact until release. Only transforms move during a drag.
         SetRowOffset(row, RowTransform(row).Y);
-        row.Background = UI.Brush(Inset); if (list is not WrapPanel) row.CornerRadius = new CornerRadius(6); Panel.SetZIndex(row, 2);
+        row.Background = UI.Brush(Inset); if (list is not WrapPanel && row is not RowTile) row.CornerRadius = new CornerRadius(6); Panel.SetZIndex(row, 2);
         if (!handle.CaptureMouse()) EndAppDrag(false, false);
+    }
+
+    // The tile follows the pointer within the grid and the others glide to the cells they would take.
+    private void UpdateGridDrag(Point pointer)
+    {
+        if (_appDrag is not { } drag) return;
+        var at = pointer - drag.Grab;
+        at = new Point(Math.Clamp(at.X, drag.Slots.Min(p => p.X), drag.Slots.Max(p => p.X)), Math.Clamp(at.Y, drag.Slots.Min(p => p.Y), drag.Slots.Max(p => p.Y)));
+        SetRowOffset(drag.Row, at.Y - drag.Slots[drag.From].Y, at.X - drag.Slots[drag.From].X);
+        int target = GridReorder.NearestSlot([.. drag.Slots.Select(p => (p.X, p.Y))], at.X, at.Y);
+        if (target == drag.Target) return;
+        drag.Target = target;
+        for (int i = 0; i < drag.Rows.Length; i++)
+        {
+            if (i == drag.From) continue;
+            var move = drag.Slots[GridReorder.SlotAfterMove(i, drag.From, target)] - drag.Slots[i];
+            AnimateRow(drag.Rows[i], move.Y, x: move.X);
+        }
     }
 
     internal void UpdateAppDrag(double pointerY)
@@ -236,9 +280,7 @@ public sealed partial class SettingsWindow
         for (int i = 0; i < drag.Rows.Length; i++)
         {
             if (i == drag.From) continue;
-            int slot = i;
-            if (i > drag.From && i <= target) slot--;
-            else if (i < drag.From && i >= target) slot++;
+            int slot = GridReorder.SlotAfterMove(i, drag.From, target);
             AnimateRow(drag.Rows[i], (slot - i) * drag.Height);
         }
     }
@@ -249,6 +291,8 @@ public sealed partial class SettingsWindow
         _appDrag = null;
         if (drag.Handle.IsMouseCaptured) drag.Handle.ReleaseMouseCapture();
         var list = drag.List;
+        // A grid's tiles keep their places on screen through the reordering, then glide into their cells; a cancel returns them.
+        var shown = drag.Slots.Select((slot, i) => slot + new Vector(RowTransform(drag.Rows[i]).X, RowTransform(drag.Rows[i]).Y)).ToArray();
         var positions = drag.Rows.Select((row, i) => (row, y: i * drag.Height + RowTransform(row).Y)).ToArray();
         bool changed = commit && drag.From != drag.Target;
         if (changed)
@@ -259,7 +303,13 @@ public sealed partial class SettingsWindow
         }
         if (list is WrapPanel)
         {
-            ResetDragAppearance(drag.Row);
+            for (int i = 0; i < drag.Rows.Length; i++)
+            {
+                var item = drag.Rows[i];
+                var from = shown[i] - drag.Slots[changed ? GridReorder.SlotAfterMove(i, drag.From, drag.Target) : i];
+                SetRowOffset(item, from.Y, from.X);
+                AnimateRow(item, 0, () => { if (_appDrag?.Row != item) ResetDragAppearance(item); }, animate);
+            }
             if (changed) drag.Reordered(list);
             return;
         }

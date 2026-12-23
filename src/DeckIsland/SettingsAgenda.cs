@@ -25,24 +25,19 @@ public sealed partial class SettingsWindow
 
     private void AgendaSettings()
     {
-        var intro = TextLine(Loc.T("计划页中的月历、日程、待办和每天的便签，以及收起时显示其中的哪一种。计划页的开关和面板大小在“展开外观”中设置。",
-            "The planner page's month, events, to-dos and daily notes, and which of them shows on the collapsed island. Whether the planner page shows and its size are set under Expanded view."), 12.5, TextSecondary);
-        intro.TextWrapping = TextWrapping.Wrap; intro.Margin = new Thickness(0, 0, 0, 24);
-        _content.Children.Add(intro);
-
         AgendaStripSection();
 
-        SectionTitle(Loc.T("月历", "Month"));
+        SectionTitle(Loc.T("月历", "Month"), description: Loc.T("月历的排列方式。", "How the calendar is laid out."));
         Group(MusicChoice(Loc.T("每周第一天", "Week starts on"), S.AgendaWeekStart,
             [(AgendaWeekStart.Monday, Loc.T("周一", "Monday")), (AgendaWeekStart.Sunday, Loc.T("周日", "Sunday"))],
             value => Change(s => s.AgendaWeekStart = value), width: 216));
 
-        SectionTitle(Loc.T("日程", "Events"));
+        SectionTitle(Loc.T("日程", "Events"), description: Loc.T("新建日程的默认值。", "Defaults for events you create."));
         var lengths = AgendaCalendar.EventLengths;
         Group(Row(Loc.T("新日程的默认时长", "A new event lasts"), ProfileCombo(Loc.T("新日程的默认时长", "A new event lasts"), [.. lengths.Select(LengthText)],
             Math.Max(0, lengths.ToList().IndexOf(S.AgendaEventMinutes)), index => Change(s => s.AgendaEventMinutes = lengths[index]), 150)));
 
-        SectionTitle(Loc.T("提醒", "Reminders"));
+        SectionTitle(Loc.T("提醒", "Reminders"), description: Loc.T("何时以及如何提醒你。", "When and how you are reminded."));
         Group(RemindRow(Loc.T("新日程的默认提醒", "A new event reminds"), false, S.AgendaRemindTimed, value => Change(s => s.AgendaRemindTimed = value)),
             RemindRow(Loc.T("全天日程的默认提醒", "A new all-day event reminds"), true, S.AgendaRemindAllDay, value => Change(s => s.AgendaRemindAllDay = value)),
             Row(Loc.T("稍后提醒", "Remind again after"), ProfileCombo(Loc.T("稍后提醒", "Remind again after"),
@@ -52,7 +47,7 @@ public sealed partial class SettingsWindow
             Row(Loc.T("提示音", "Alert sound"), SegmentBorder(ReminderSoundChoices()),
                 help: () => Loc.T("“重复”会一直响，直到你回应或推迟。", "Repeat keeps chiming until you answer or snooze.")));
 
-        SectionTitle(Loc.T("待办", "To-dos"));
+        SectionTitle(Loc.T("待办", "To-dos"), description: Loc.T("以前的和已完成的待办如何处理。", "What happens to old and ticked to-dos."));
         Group(MusicChoice(Loc.T("以前未完成的待办", "Unfinished to-dos of earlier days"), S.AgendaLeftTodos,
                 [(AgendaLeftTodos.Ask, Loc.T("提示后移动", "Ask, then move")), (AgendaLeftTodos.Move, Loc.T("自动移到今天", "Move to today"))],
                 value => Change(s => s.AgendaLeftTodos = value), width: 260,
@@ -61,7 +56,7 @@ public sealed partial class SettingsWindow
                 [(AgendaDoneTodos.Stay, Loc.T("留在原处", "Stay in place")), (AgendaDoneTodos.Last, Loc.T("移到末尾", "Move to the end")), (AgendaDoneTodos.Hidden, Loc.T("不显示", "Hide"))],
                 value => Change(s => s.AgendaDoneTodos = value), width: 324));
 
-        SectionTitle(Loc.T("通知", "Notices"));
+        SectionTitle(Loc.T("通知", "Notices"), description: Loc.T("把通知变成日程。", "Turn notices into events."));
         Group(Toggle(Loc.T("从通知中识别日程时间", "Find event times in notices"), S.AgendaFromNotices, value => Change(s => s.AgendaFromNotices = value),
             help: Loc.T("认出时间的通知上会出现“加入日程”按钮，点击后才加入，不会自动加入。关闭后不再识别，仍可以手动填写后加入。",
                 "A notice whose time is recognized offers an \"Add to events\" button; nothing is added until it is clicked. Off, no times are looked for, and an event can still be filled in by hand and added.")));
@@ -73,9 +68,9 @@ public sealed partial class SettingsWindow
     // the kind is.
     private void AgendaStripSection()
     {
-        SectionTitle(Loc.T("收起时显示", "On the island"), ActionButton(Loc.T("收起外观", "Collapsed view"), () => ShowPage(1)),
-            () => Loc.T("在“收起外观”的显示内容中打开“计划”并排序。", "Turn on and place \"Planner\" in Collapsed view's content."));
-        _content.Children.Add(AgendaPreview());
+        SectionTitle(Loc.T("收起时显示", "On the island"), PageLink(Loc.T("收起外观", "Collapsed view"), 1),
+            () => Loc.T("在“收起外观”的显示内容中打开“计划”并排序。", "Turn on and place \"Planner\" in Collapsed view's content."), Loc.T("收起时显示计划中的哪些内容。", "What the collapsed island shows from your planner."));
+        Target.Children.Add(AgendaPreview());
         Group(MusicChoice(Loc.T("显示方式", "Shows"), S.AgendaStripMode,
                 [(AgendaStripMode.Auto, Loc.T("自动", "Auto")), (AgendaStripMode.All, Loc.T("全部", "All"))],
                 value => { Change(s => s.AgendaStripMode = value); FillAgendaPreview(); }, width: 216,
@@ -98,8 +93,7 @@ public sealed partial class SettingsWindow
     private Border? _agendaPreview;
     private FrameworkElement AgendaPreview()
     {
-        _agendaPreview = new Border { Height = 64, CornerRadius = new CornerRadius(8), Background = UI.Brush(_palette.Inset), Margin = new Thickness(0, 0, 0, 8), IsHitTestVisible = false };
-        AutomationProperties.SetName(_agendaPreview, Loc.T("收起时的预览", "Preview of the island"));
+        _agendaPreview = PreviewStage(Loc.T("收起时的预览", "Preview of the island"));
         FillAgendaPreview();
         return _agendaPreview;
     }
@@ -121,11 +115,7 @@ public sealed partial class SettingsWindow
         var look = PanelTheme.Main;
         var part = AgendaStripView.Row(content, shown, now, S.AgendaStripEventForm, S.AgendaStripTodoForm, 0, 0, 1, VisualTreeHelper.GetDpi(this).DpiScaleX, look).Element;
         part.VerticalAlignment = VerticalAlignment.Center;
-        preview.Child = new Border
-        {
-            Background = UI.Brush(look.Hex("surface")), CornerRadius = new CornerRadius(16), Height = 32, Padding = new Thickness(14, 0, 14, 0),
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = part
-        };
+        preview.Child = PreviewIsland(look.Hex("surface"), part);
     }
 
     // One kind of the collapsed part: its title, the choice of its form, and its switch at the right. The form's segments turn off
@@ -169,7 +159,7 @@ public sealed partial class SettingsWindow
     {
         AgendaCenter? agenda = _app.Agenda;
         Button Action(string text, Action action) { var button = ActionButton(text, action); button.Style = (Style)FindResource("SettingsOutlineButton"); button.IsEnabled = agenda is { Ready: true }; return button; }
-        SectionTitle(Loc.T("数据", "Data"));
+        SectionTitle(Loc.T("数据", "Data"), description: Loc.T("计划的存放位置和备份。", "Where the planner is stored, and backups."));
         var open = Action(Loc.T("打开文件夹", "Open folder"), () =>
         {
             if (agenda is null) return;

@@ -33,11 +33,22 @@ public sealed partial class SettingsWindow
     }
     private void RenderModuleWidgets(IReadOnlyList<Contribution<ModuleWidget>> widgets)
     {
-        var rows = new StackPanel();
+        var rows = new StackPanel { Tag = NoDivider, Margin = new Thickness(0, 0, 0, TileGap - ListGap) };
         foreach (var widget in widgets) rows.Children.Add(ModuleWidgetManagementRow(widget, rows));
-        UpdateDividers(rows);
+        RefreshWidgetArrows(rows);
         Group(rows);
     }
+
+    // The first row cannot go up nor the last one down.
+    private static void RefreshWidgetArrows(Panel rows)
+    {
+        for (int i = 0; i < rows.Children.Count; i++)
+        {
+            var arrows = ((Grid)((Border)rows.Children[i]).Child).Children.OfType<StackPanel>().Last().Children.OfType<Button>().Where(button => button.Tag is WidgetArrow).ToList();
+            foreach (var arrow in arrows) arrow.IsEnabled = arrow.Tag is WidgetArrow.Up ? i > 0 : i < rows.Children.Count - 1;
+        }
+    }
+    private enum WidgetArrow { Up, Down }
 
     private void MiniAppsSettingsPage()
     {
@@ -86,16 +97,33 @@ public sealed partial class SettingsWindow
     {
         string title = Loc.T(entry.Value.Name, entry.Value.NameEn);
         var row = new Grid { Background = Brushes.Transparent };
-        row.ColumnDefinitions.Add(new() { Width = new GridLength(PartHandleWidth) }); row.ColumnDefinitions.Add(new()); row.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new() { Width = new GridLength(PartHandleWidth) }); row.ColumnDefinitions.Add(new() { Width = new GridLength(46) }); row.ColumnDefinitions.Add(new()); row.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         var handle = new Border { Width = 22, Background = Brushes.Transparent, Cursor = entry.Value.MoveTo is null ? Cursors.Arrow : Cursors.SizeAll,
             HorizontalAlignment = HorizontalAlignment.Left, Child = Grip(TextTertiary), Opacity = entry.Value.MoveTo is null ? .3 : 1 };
         row.Children.Add(handle);
-        var label = SettingLabel(title); Grid.SetColumn(label, 1); row.Children.Add(label);
+        var mark = Mark(Initials(title, 1)); mark.HorizontalAlignment = HorizontalAlignment.Left; Grid.SetColumn(mark, 1); row.Children.Add(mark);
+        var label = SettingLabel(title); Grid.SetColumn(label, 2); row.Children.Add(label);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        Border? tile = null;
+        if (entry.Value.MoveTo is not null)
+        {
+            Button Arrow(WidgetArrow direction)
+            {
+                var arrow = ArrowButton(direction == WidgetArrow.Up, title, () =>
+                {
+                    int target = rows.Children.IndexOf(tile!) + (direction == WidgetArrow.Up ? -1 : 1);
+                    if (target < 0 || target >= rows.Children.Count) return;
+                    rows.Children.Remove(tile!); rows.Children.Insert(target, tile!); SaveOrder(rows);
+                });
+                arrow.Tag = direction;
+                return arrow;
+            }
+            actions.Children.Add(Arrow(WidgetArrow.Up)); actions.Children.Add(Arrow(WidgetArrow.Down));
+        }
         if (ModuleSettingEntry(entry.Value.SettingsId) is { } settingsEntry && settingsEntry.ModuleId == entry.ModuleId)
         {
-            var settings = ActionButton(Loc.T("设置", "Settings"), () => ShowModuleSettings(entry.Value.SettingsId));
-            settings.Visibility = WidgetEnabled(entry) ? Visibility.Visible : Visibility.Hidden; settings.Margin = new Thickness(0, 0, 12, 0);
+            var settings = Outline(ActionButton(Loc.T("设置", "Settings"), () => ShowModuleSettings(entry.Value.SettingsId)));
+            settings.Visibility = WidgetEnabled(entry) ? Visibility.Visible : Visibility.Hidden; settings.Margin = new Thickness(16, 0, 16, 0);
             AutomationProperties.SetName(settings, title + Loc.T("设置", " settings")); actions.Children.Add(settings);
         }
         var toggle = ModuleToggle(title, WidgetEnabled(entry), enabled =>
@@ -105,9 +133,10 @@ public sealed partial class SettingsWindow
             RefreshMiniAppsNavigation();
         });
         AutomationProperties.SetAutomationId(toggle, "widget-enable-" + entry.Id); actions.Children.Add(toggle);
-        Grid.SetColumn(actions, 2); row.Children.Add(actions);
-        if (entry.Value.MoveTo is not null) AttachDrag(handle, title, () => rows, PartRowHeight, list =>
+        Grid.SetColumn(actions, 3); row.Children.Add(actions);
+        void SaveOrder(Panel list)
         {
+            RefreshWidgetArrows(list);
             var order = list.Children.OfType<Border>().Select(item => item.Tag as string).Where(id => id is not null).ToArray();
             var current = ModuleWidgetEntries(entry.ModuleId);
             if (!current.Any(w => ReferenceEquals(w, entry)) || order.Length != current.Count
@@ -122,8 +151,10 @@ public sealed partial class SettingsWindow
                 _moduleStructure = ModuleStructure(); // Keep the drag's existing row animation alive during the queued host refresh.
             }
             finally { _miniAppsReordering = false; }
-        });
+        }
+        if (entry.Value.MoveTo is not null) AttachDrag(handle, title, () => rows, WidgetRowHeight + ListGap, SaveOrder);
         AutomationProperties.SetHelpText(handle, Loc.T("拖动调整", "Drag to reorder ") + title);
-        return new Border { Child = row, Height = PartRowHeight, BorderBrush = UI.Brush(_palette.RowDivider), Tag = entry.Id, RenderTransform = new TranslateTransform() };
+        return tile = ListTile(row, WidgetRowHeight, entry.Id);
     }
+    private const double WidgetRowHeight = 58;
 }

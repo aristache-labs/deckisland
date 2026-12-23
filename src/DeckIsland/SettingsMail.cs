@@ -41,36 +41,30 @@ public sealed partial class SettingsWindow
     private void MailSettings()
     {
         _mailRows.Clear();
-        var intro = TextLine(Loc.T("连接邮箱后，新邮件显示在通知页和岛上，邮件里的验证码可以直接复制。邮件客户端或网页邮箱已经发出 Windows 通知的，不需要再连接。",
-            "Once a mailbox is connected, its new mail shows on the notices page and the island, and a verification code in it can be copied at once. Where a mail app or webmail already sends Windows notifications, no connection is needed."), 12.5, TextSecondary);
-        intro.TextWrapping = TextWrapping.Wrap; intro.Margin = new Thickness(0, 0, 0, 24);
-        _content.Children.Add(intro);
         if (!S.NoticesEnabled)
         {
-            var paused = TextLine(Loc.T("通知关闭时，邮箱会暂停接收。", "Mailboxes pause while notices are off."), 12, TextSecondary);
-            paused.TextWrapping = TextWrapping.Wrap;
-            paused.Margin = new Thickness(0, 0, 0, 16);
-            _content.Children.Add(paused);
+            _content.Children.Add(StatusBox(BoxTone.Caution, Loc.T("通知关闭时，邮箱会暂停接收。", "Mailboxes pause while notices are off."), ""));
         }
 
         string title = Loc.T("已连接的邮箱", "Connected mailboxes");
+        string about = Loc.T("新邮件显示在通知页和岛上。", "New mail shows on the notices page and the island.");
         string Help() => Loc.T("只读取收件箱里新到的邮件，不改变已读状态，不发送也不删除邮件。授权码或登录凭据加密保存在本机，只发往邮箱服务商的服务器。",
             "Only mail new to the inbox is read; nothing is marked read, sent or deleted. The authorization code or sign-in credential is stored encrypted on this PC and sent only to the mail provider's servers.");
         if (S.MailAccounts.Count == 0)
         {
-            SectionTitle(title, help: Help);
+            SectionTitle(title, help: Help, description: about);
             Group(MailEmpty());
         }
         else
         {
-            SectionTitle(title, MailAddButton(), Help);
+            SectionTitle(title, MailAddButton(), Help, about);
             var rows = new List<FrameworkElement> { MailColumns() };
             foreach (var account in S.MailAccounts) rows.Add(MailRow(account));
             Group([.. rows]);
         }
 
         // Recognizing codes applies to every notice, not only mail; it sits here, where codes matter most.
-        SectionTitle(Loc.T("验证码", "Verification codes"));
+        SectionTitle(Loc.T("验证码", "Verification codes"), description: Loc.T("邮件和通知中的验证码。", "Codes found in mail and notices."));
         Group(Toggle(Loc.T("识别验证码", "Recognize verification codes"), S.NoticeCodeCopy, value => { Change(s => s.NoticeCodeCopy = value); ShowPage(MailSettingsPage); },
                 help: Loc.T("识别邮件和应用通知里的验证码，在岛上和通知页提供“复制验证码”按钮。",
                     "Recognizes a verification code in mail and app notices and offers a \"Copy code\" button on the island and the notices page.")),
@@ -113,13 +107,8 @@ public sealed partial class SettingsWindow
 
     private Button MailAddButton()
     {
-        var add = new Button { Style = (Style)FindResource("SettingsOutlineButton"), VerticalAlignment = VerticalAlignment.Center };
-        var content = new StackPanel { Orientation = Orientation.Horizontal };
-        content.Children.Add(MailGlyph("M 6,2.5 V 9.5 M 2.5,6 H 9.5", 12, 12));
-        content.Children.Add(new TextBlock { Text = Loc.T("添加邮箱", "Add mailbox"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) });
-        add.Content = content;
+        var add = ActionButton("+ " + Loc.T("添加邮箱", "Add mailbox"), () => ShowMailDialog(null), primary: true);
         AutomationProperties.SetName(add, Loc.T("添加邮箱", "Add mailbox"));
-        add.Click += (_, _) => ShowMailDialog(null);
         return add;
     }
 
@@ -147,7 +136,7 @@ public sealed partial class SettingsWindow
     private FrameworkElement MailColumns()
     {
         var row = MailGrid();
-        row.MinHeight = 28;
+        row.MinHeight = 28; row.Tag = NoDivider; row.Margin = new Thickness(15, 0, 15, 4);
         row.Children.Add(Heading(2, Loc.T("岛上提示", "Island"), () => Loc.T("关闭后，新邮件只进入通知页，不在岛上提示。", "When off, new mail only goes to the notices page and does not show on the island.")));
         row.Children.Add(Heading(3, Loc.T("接收", "Receive"), () => Loc.T("关闭后断开这个邮箱，不再收取新邮件。凭据仍保存在本机，重新打开即可恢复。",
             "When off, the mailbox is disconnected and no new mail comes in. Its credential stays on this PC; turning it on again connects it.")));

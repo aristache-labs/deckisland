@@ -28,34 +28,21 @@ public sealed partial class SettingsWindow
         foreach (var zone in Enum.GetValues<DockZone>())
         {
             var ids = DockReplacementItems.Of(d.Zones, zone);
-            var count = new Border
-            {
-                CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 3, 8, 3),
-                Background = UI.Brush(_palette.Dark ? "#2A2A31" : "#E8EAF0"),
-                Child = TextLine(Loc.T($"{ids.Count} 项", Loc.Count(ids.Count, "item", "items")), 11, TextSecondary),
-            };
-            var body = CardFrame(DockZoneName(zone), Loc.T("拖动以排序", "Drag to reorder"), count, null, body: true);
-            if (body.Parent is StackPanel frame && frame.Children[0] is DockPanel heading)
-            {
-                frame.Children.RemoveAt(0);
-                var target = new Grid { Background = Brushes.Transparent, AllowDrop = true, Children = { heading } };
-                frame.Children.Insert(0, target);
-                AttachDrop(target, DockItemFormat, top: true, (dragged, _) =>
-                    DockEdit(s => s.Zones = DockReplacementItems.MoveBefore(s.Zones, dragged, zone, ids.Count > 0 ? ids[0] : null), rebuild: true));
-            }
+            string count = Loc.T($"{ids.Count} 项", Loc.Count(ids.Count, "item", "items"));
+            var body = CardFrame(DockZoneName(zone), Loc.T("拖动以排序", "Drag to reorder"), DockZoneActions(d.Zones, zone), null, body: true, badge: CountPill(count));
+            HeadingDrop(body, DockItemFormat, dragged => DockEdit(s => s.Zones = DockReplacementItems.MoveBefore(s.Zones, dragged, zone, ids.Count > 0 ? ids[0] : null), rebuild: true));
             var rows = new List<FrameworkElement>();
             for (int i = 0; i < ids.Count; i++) rows.Add(DockItemRow(zone, ids[i], i == 0, i == ids.Count - 1));
-            if (rows.Count > 0) body.Children.Add(DockTiles(rows));
-            body.Children.Add(DockZoneActions(d.Zones, zone));
+            CardRows(body, rows);
         }
         if (d.Shape == DockBarShape.Capsule)
-            DockCard([DockNote(Loc.T("胶囊", "Capsule"), Loc.T("胶囊形状会把三个区域在中间排成一行：左、中、右。这里的区域保持不变。",
-                "As a capsule, the taskbar lines the three areas up in the middle: left, center, right. The areas here stay as they are."))]);
+            Outer.Children.Add(StatusBox(BoxTone.Neutral, Loc.T("胶囊", "Capsule"), Loc.T("胶囊形状会把三个区域在中间排成一行：左、中、右。这里的区域保持不变。",
+                "As a capsule, the taskbar lines the three areas up in the middle: left, center, right. The areas here stay as they are.")));
     }
 
     private FrameworkElement DockZoneActions(DockZones zones, DockZone zone)
     {
-        var adds = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
+        var adds = new WrapPanel();
         AddMenu(Loc.T("添加小组件", "Add widget"), DockReplacementItems.AddableWidgets(zones));
         AddMenu(Loc.T("添加工具", "Add tool"), DockReplacementItems.AddableTools(zones, id => DockReplacementTools.Shown(id, _app.Settings)));
         AddMenu(Loc.T("添加 Windows 按钮", "Add Windows button"), DockReplacementItems.AddableWindowsButtons(zones));
@@ -66,7 +53,7 @@ public sealed partial class SettingsWindow
             if (offered.Count == 0) return;
             var button = DockMenuButton(title, offered.Select(id => (DockItemInfo.Name(id), (Action)(() =>
                 DockEdit(s => s.Zones = DockReplacementItems.Add(s.Zones, id, zone), rebuild: true)))).ToList());
-            button.Margin = new Thickness(0, 3, 8, 3);
+            button.Margin = new Thickness(8, 3, 0, 3);
             adds.Children.Add(button);
         }
     }
@@ -77,7 +64,7 @@ public sealed partial class SettingsWindow
         var content = new StackPanel { Orientation = Orientation.Horizontal };
         content.Children.Add(new TextBlock { Text = "", FontFamily = DockSymbols, FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
         content.Children.Add(new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center });
-        var button = new Button { Content = content, Style = (Style)FindResource("SettingsButton") };
+        var button = new Button { Content = content, Style = (Style)FindResource("SettingsOutlineButton") };
         AutomationProperties.SetName(button, title);
 
         var list = new StackPanel { Margin = new Thickness(4) };
@@ -105,20 +92,23 @@ public sealed partial class SettingsWindow
 
     private FrameworkElement DockItemRow(DockZone zone, string id, bool first, bool last)
     {
-        var row = new Grid { MinHeight = 72, Background = Brushes.Transparent, AllowDrop = true, Cursor = Cursors.SizeAll, Margin = new Thickness(0, 8, 0, 8) };
+        var row = new Grid { Background = Brushes.Transparent, AllowDrop = true, Cursor = Cursors.SizeAll, Tag = HalfTile };
         row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        foreach (var width in new[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), new GridLength(24), new GridLength(24), new GridLength(24) })
+        foreach (var width in new[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, new GridLength(32), new GridLength(32), new GridLength(32) })
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         AutomationProperties.SetName(row, DockItemInfo.Name(id));
 
         Add(0, 0, new TextBlock { Text = "", FontFamily = DockSymbols, FontSize = 12, Foreground = UI.Brush(TextTertiary), Margin = new Thickness(0, 0, 10, 0) });
-        Add(0, 1, new TextBlock { Text = DockItemInfo.Glyph(id), FontFamily = DockSymbols, FontSize = 15, Foreground = UI.Brush(TextSecondary), Margin = new Thickness(0, 0, 12, 0) });
+        var mark = Mark(new TextBlock { Text = DockItemInfo.Glyph(id), FontFamily = DockSymbols, FontSize = 16, Foreground = UI.Brush(TextPrimary), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+        mark.Margin = new Thickness(0, 0, 12, 0); Add(0, 1, mark);
         var labels = new StackPanel { Margin = new Thickness(0, 2, 12, 2) };
+        // What the item adds under its name stands on a second line, clear of the position and the buttons.
+        var more = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
         var name = TextLine(DockItemInfo.Name(id), 13, TextPrimary, FontWeights.SemiBold); name.TextTrimming = TextTrimming.CharacterEllipsis;
         labels.Children.Add(name);
         if (id == "start")
-            labels.Children.Add(DockCaption(Loc.T("开始菜单在 Windows 放置的位置打开，取决于其任务栏的对齐方式。",
+            more.Children.Add(DockCaption(Loc.T("开始菜单在 Windows 放置的位置打开，取决于其任务栏的对齐方式。",
                 "Start opens where Windows puts it, depending on the alignment of its taskbar.")));
         // As Crest's Items: the item's own switches beside its name, then what it shows nothing without.
         var d = _app.DockReplacement.Settings;
@@ -134,36 +124,32 @@ public sealed partial class SettingsWindow
                 var word = TextLine(title, 11.5, TextSecondary); word.Margin = new Thickness(0, 0, 4, 0); word.VerticalAlignment = VerticalAlignment.Center;
                 line.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 12, 0), Children = { word, box } });
             }
-            labels.Children.Add(line);
+            more.Children.Add(line);
         }
         string? note = id.StartsWith(DockReplacementItems.ToolPrefix, StringComparison.Ordinal) && !DockReplacementTools.Shown(id, _app.Settings)
             ? Loc.T("岛中已关闭", "Off in the island") : WidgetNeeds(d, id);
-        if (note is not null) labels.Children.Add(DockCaption(note));
+        if (note is not null) more.Children.Add(DockCaption(note));
         Add(0, 2, labels);
-        Add(0, 3, DockGlyphButton("", Loc.T("上移", "Move up"), !first, () => DockEdit(s => s.Zones = DockReplacementItems.Step(s.Zones, id, -1), rebuild: true)));
-        Add(0, 4, DockGlyphButton("", Loc.T("下移", "Move down"), !last, () => DockEdit(s => s.Zones = DockReplacementItems.Step(s.Zones, id, 1), rebuild: true)));
+        if (more.Children.Count > 0) { Add(1, 2, more); Grid.SetColumnSpan(more, 5); }
+        Add(0, 4, DockGlyphButton("", Loc.T("上移", "Move up"), !first, () => DockEdit(s => s.Zones = DockReplacementItems.Step(s.Zones, id, -1), rebuild: true)));
+        Add(0, 5, DockGlyphButton("", Loc.T("下移", "Move down"), !last, () => DockEdit(s => s.Zones = DockReplacementItems.Step(s.Zones, id, 1), rebuild: true)));
         if (DockReplacementItems.IsRemovable(id))
         {
             var remove = DockGlyphButton("", Loc.T("移除", "Remove"), true, () => DockEdit(s => s.Zones = DockReplacementItems.Remove(s.Zones, id), rebuild: true));
-            if (remove.Content is TextBlock glyph) glyph.Foreground = UI.Brush("#E07A8A");
-            Add(0, 5, remove);
+            if (remove.Content is TextBlock glyph) glyph.Foreground = UI.Brush(_palette.Negative);
+            Add(0, 6, remove);
         }
-        var position = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-        var positionLabel = TextLine(Loc.T("位置", "Position"), 12, TextSecondary);
-        positionLabel.VerticalAlignment = VerticalAlignment.Center; positionLabel.Margin = new Thickness(0, 0, 10, 0);
-        position.Children.Add(positionLabel);
-        var zones = Enum.GetValues<DockZone>();
-        var segs = new UniformGrid { Columns = 3, Width = Loc.IsEnglish ? 198 : 240 };
-        foreach (var target in zones)
+        var segs = new UniformGrid { Columns = 3, Width = Loc.IsEnglish ? 174 : 210 };
+        foreach (var target in Enum.GetValues<DockZone>())
         {
             var choice = new RadioButton { Style = (Style)FindResource("SettingsSegment"), Content = DockZoneName(target), GroupName = "DockItemZone" + id, IsChecked = target == zone };
             AutomationProperties.SetName(choice, DockItemInfo.Name(id) + " " + DockZoneName(target));
             choice.Checked += (_, _) => { if (target != zone) DockEdit(s => s.Zones = DockReplacementItems.MoveTo(s.Zones, id, target), rebuild: true); };
             segs.Children.Add(choice);
         }
-        position.Children.Add(SegmentBorder(segs));
-        Grid.SetRow(position, 1); Grid.SetColumn(position, 0); Grid.SetColumnSpan(position, 6);
-        row.Children.Add(position);
+        var position = SegmentBorder(segs); position.Margin = new Thickness(0, 0, 8, 0);
+        AutomationProperties.SetName(position, Loc.T("位置", "Position"));
+        Add(0, 3, position);
 
         AttachDrag(row, DockItemFormat, id);
         AttachDrop(row, DockItemFormat, top: null, (dragged, upper) =>
@@ -245,7 +231,7 @@ public sealed partial class SettingsWindow
         var button = new Button
         {
             Content = new TextBlock { Text = glyph, FontFamily = DockSymbols, FontSize = 11 },
-            Style = (Style)FindResource("SettingsGlyphButton"), Width = 24, Height = 24, IsEnabled = enabled, Opacity = enabled ? 1 : 0.35,
+            Style = (Style)FindResource("SettingsGlyphButton"), Width = 30, Height = 30, Padding = new Thickness(0), IsEnabled = enabled, Opacity = enabled ? 1 : 0.35,
             ToolTip = name,
         };
         AutomationProperties.SetName(button, name);

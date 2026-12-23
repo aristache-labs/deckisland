@@ -86,7 +86,8 @@ public sealed partial class SettingsWindow
     // The selected option's fill is one shared highlight that slides between options.
     private Border SegmentBorder(FrameworkElement content, bool slide = true)
     {
-        var frame = new Border { Background = UI.Brush(Inset), CornerRadius = new CornerRadius(7), Padding = new Thickness(3), Margin = new Thickness(0, 4, 0, 4) };
+        var frame = new Border { Background = UI.Brush(_palette.Dark ? "#0F0F12" : Inset), BorderBrush = UI.Brush(_palette.RowDivider), BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10), Padding = new Thickness(3), Margin = new Thickness(0, _referenceLayout ? 0 : 4, 0, _referenceLayout ? 0 : 4) };
         if (!slide) { frame.Child = content; return frame; }
         var options = ((Panel)content).Children.OfType<RadioButton>().ToList();
         string group = options.FirstOrDefault()?.GroupName ?? "";
@@ -176,22 +177,6 @@ public sealed partial class SettingsWindow
         input.KeyDown+=(_,e)=>{if(e.Key==Key.Enter){Commit();e.Handled=true;}if(e.Key==Key.Escape){input.Text=Shown(slider.Value);e.Handled=true;}};
         return(slider,chip,Refresh);
     }
-    private FrameworkElement Dimension(string title, double value, double min, double max, Action<double> changed, string unit = "DIP", double tick = 10)
-        => Dimension(title, value, min, max, changed, out _, unit, tick);
-
-    private FrameworkElement Dimension(string title, double value, double min, double max, Action<double> changed, out Action<double> refresh, string unit = "DIP", double tick = 10)
-    {
-        var panel=new StackPanel();
-        var controls=NumericControls(title,value,min,max,tick,unit,changed);
-        refresh = controls.Refresh;
-        KeepPreview(controls.Slider); KeepPreview(controls.Number);
-        var head=new DockPanel();DockPanel.SetDock(controls.Number,Dock.Right);head.Children.Add(controls.Number);
-        var label=TextLine(title,13,TextPrimary);label.VerticalAlignment=VerticalAlignment.Center;head.Children.Add(label);panel.Children.Add(head);
-        controls.Slider.Margin=new Thickness(0,24,0,6);panel.Children.Add(controls.Slider);
-        var scale=new DockPanel();var last=TextLine(max.ToString("0"),10,TextTertiary);DockPanel.SetDock(last,Dock.Right);scale.Children.Add(last);scale.Children.Add(TextLine(min.ToString("0"),10,TextTertiary));panel.Children.Add(scale);
-        return panel;
-    }
-
     // A question before an action that cannot be undone, in a small dialog over the settings: Cancel (Esc) or the action, in red
     // (in the accent color when it is not a danger).
     private bool Confirm(string title, string message, string action, bool danger = true)

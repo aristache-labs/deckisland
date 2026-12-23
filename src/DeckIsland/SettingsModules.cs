@@ -92,13 +92,10 @@ public sealed partial class SettingsWindow
         var countdownParts = id == "timers:countdown"
             ? fields.ToDictionary(field => field.Definition.Key, field => Convert.ToInt32(field.Value))
             : null;
-        TextBlock? countdownSummary = null;
-        void UpdateCountdownSummary()
-        {
-            if (countdownSummary is null || countdownParts is null) return;
-            countdownSummary.Text = Loc.T("新倒计时", "New countdown") + " · "
-                + $"{countdownParts["hours"]:00}:{countdownParts["minutes"]:00}:{countdownParts["seconds"]:00}";
-        }
+        // The Countdown page says under its title what the three sliders add up to.
+        TextBlock? countdownLine = null;
+        string CountdownNow() => countdownParts is null ? "" : Loc.T($"当前为 {countdownParts["hours"]} 小时 {countdownParts["minutes"]} 分 {countdownParts["seconds"]} 秒。",
+            $"Currently {countdownParts["hours"]} h {countdownParts["minutes"]} min {countdownParts["seconds"]} s.");
         if (_referenceLayout && ModuleSettingsId(_page) == id)
         {
             switch (id)
@@ -107,7 +104,7 @@ public sealed partial class SettingsWindow
                     SectionTitle(Loc.T("时长", "Durations"), description: Loc.T("各阶段的持续时间。", "How long each part lasts."));
                     break;
                 case "timers:countdown":
-                    SectionTitle(Loc.T("起始时间", "Starting time"), description: Loc.T("新倒计时的默认时长。", "Default duration for a new countdown."));
+                    SectionTitle(Loc.T("起始时间", "Starting time"), description: CountdownNow());
                     break;
                 case "timers:stopwatch":
                     SectionTitle(Loc.T("计圈", "Laps"), description: Loc.T("记录和显示计圈。", "Recording and showing laps."));
@@ -138,7 +135,7 @@ public sealed partial class SettingsWindow
                     else
                     {
                         SaveStatus("", false);
-                        if (countdownParts is not null) { countdownParts[field.Key] = Convert.ToInt32(next); UpdateCountdownSummary(); }
+                        if (countdownParts is not null) { countdownParts[field.Key] = Convert.ToInt32(next); if (countdownLine is not null) countdownLine.Text = CountdownNow(); }
                     }
                     return saved;
                 }
@@ -153,28 +150,17 @@ public sealed partial class SettingsWindow
                     _ => throw new InvalidOperationException("The settings projection contained an unsupported field.")
                 };
                 if (_referenceLayout && id.StartsWith("timers:", StringComparison.Ordinal) && row is Grid { ColumnDefinitions.Count: 3 } sliderRow)
-                    sliderRow.ColumnDefinitions[0].Width = new GridLength(108);
+                {
+                    // Two to a line; the name takes what its words need and the slider the rest.
+                    sliderRow.Tag = HalfTile;
+                    sliderRow.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star); sliderRow.ColumnDefinitions[1].Width = new GridLength(1.2, GridUnitType.Star);
+                }
                 AutomationProperties.SetAutomationId(row, "module-setting-" + entry.Id + ":" + field.Key);
                 AutomationProperties.SetHelpText(row, description); rows.Add(row);
             }
             Group(rows.ToArray());
         }
-        if (_referenceLayout && id.StartsWith("timers:", StringComparison.Ordinal) && _cardBody is { } timerBody && timerBody.Children.Count > 1)
-        {
-            var tiles = timerBody.Children.Cast<UIElement>().ToArray();
-            timerBody.Children.Clear();
-            var grid = new UniformGrid { Columns = 2 };
-            foreach (var tile in tiles) grid.Children.Add(tile);
-            grid.SizeChanged += (_, e) => grid.Columns = e.NewSize.Width < 700 ? 1 : 2;
-            timerBody.Children.Add(grid);
-        }
-        if (countdownParts is not null)
-        {
-            countdownSummary = TextLine("", 13, TextSecondary);
-            countdownSummary.Margin = new Thickness(24, 8, 24, 18);
-            UpdateCountdownSummary();
-            Target.Children.Add(countdownSummary);
-        }
+        if (id == "timers:countdown" && ModuleSettingsId(_page) == id) countdownLine = _cardAbout;
         if (fields.Count == 0) Group(TextLine(Loc.T("暂无可显示的设置，详情见模组管理。", "No settings to display. See module management for details."), 12, TextSecondary));
     }
     private void ModulesSettingsPage()
@@ -188,8 +174,7 @@ public sealed partial class SettingsWindow
             button.Checked += (_, _) => { if (_moduleTab != tab) { _moduleTab = tab; _keptOffset = 0; _scroll.ScrollToTop(); ShowPage(ModulesPage); } }; tabs.Children.Add(button);
         }
         var segments = SegmentBorder(tabs);
-        segments.HorizontalAlignment = HorizontalAlignment.Left;
-        Card(Loc.T("视图", "View"), Loc.T("切换模组管理和性能监控。", "Switch between managing modules and their performance."), null, null, segments);
+        Card(Loc.T("视图", "View"), Loc.T("切换模组管理和性能监控。", "Switch between managing modules and their performance."), null, null, Row(Loc.T("显示", "Show"), segments));
         if (_moduleTab == 0 || !S.Modules.Enabled) ModuleManagementPage(); else ModulePerformancePage();
         UpdateModuleMonitoring();
     }
@@ -237,38 +222,40 @@ public sealed partial class SettingsWindow
         var toggle = ModuleToggle(Loc.T("启用插件系统", "Enable plugins"), S.Modules.Enabled, value => Change(s => s.Modules.Enabled = value));
         toggle.IsEnabled = !_app.ModuleFilesBusy;
         AutomationProperties.SetAutomationId(toggle, "module-system-enabled");
-        Card(Loc.T("插件系统", "Plugin system"), subtitle, null, null, Row(Loc.T("启用插件系统", "Enable plugins"), toggle));
-        var toolbar = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
-        var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
-        actions.Children.Add(ModuleLink(Loc.T("安装插件", "Install plugin"), InstallPluginFolder));
-        actions.Children.Add(ModuleLink(Loc.T("打开插件文件夹", "Open plugin folder"), () =>
+        Card(Loc.T("插件系统", "Plugin system"), subtitle, null, null, Row(Loc.T("启用插件系统", "Turn on the plugin system"), toggle));
+        // Two lines of buttons at most, so that the title keeps its room.
+        var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, MaxWidth = 400 };
+        var install = ActionButton(Loc.T("安装插件", "Install plugin"), InstallPluginFolder, primary: true); install.Margin = new Thickness(8, 0, 0, 0); actions.Children.Add(install);
+        actions.Children.Add(HeaderButton(Loc.T("打开插件文件夹", "Open plugin folder"), () =>
         {
             try { Directory.CreateDirectory(_app.ModuleDirectory); Process.Start(new ProcessStartInfo(_app.ModuleDirectory) { UseShellExecute = true }); _moduleActionMessage = Loc.T("已打开模组目录", "Module folder opened"); ShowPage(ModulesPage); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { SaveStatus(ex.Message, true); }
         }));
-        actions.Children.Add(ModuleLink(Loc.T("刷新", "Refresh"), async () => { await _app.ConfigureModulesAsync(refresh: true); _moduleActionMessage = Loc.T("模组列表已更新", "Module list refreshed"); if (IsLoaded && _page == ModulesPage) ShowPage(ModulesPage); }));
+        actions.Children.Add(HeaderButton(Loc.T("刷新", "Refresh"), async () => { await _app.ConfigureModulesAsync(refresh: true); _moduleActionMessage = Loc.T("模组列表已更新", "Module list refreshed"); if (IsLoaded && _page == ModulesPage) ShowPage(ModulesPage); }));
         if (_app.HasRemovedBundles)
         {
-            var restore = ModuleLink(Loc.T("恢复随附模组", "Restore bundled"), async () =>
+            var restore = HeaderButton(Loc.T("恢复随附模组", "Restore bundled"), async () =>
             {
                 try { await _app.RestoreBundledModulesAsync(); _moduleActionMessage = Loc.T("随附模组已恢复", "Bundled modules restored"); if (IsLoaded) ShowPage(ModulesPage); }
                 catch (Exception error) { SaveStatus(error.Message, true); }
             });
             restore.IsEnabled = !_app.ModuleFilesBusy; actions.Children.Add(restore);
         }
-        toolbar.Children.Add(actions);
         var modules = _app.Modules.Modules;
-        var count = TextLine("", 13, TextSecondary);
-        AddModuleMetricRefresh(_ => { var current = _app.Modules.Modules; SetMetricText(count, Loc.T($"{current.Count} 个模组 · {current.Count(m => m.Status == ModuleStatus.Ready)} 个运行中", $"{current.Count} modules · {current.Count(m => m.Status == ModuleStatus.Ready)} running")); });
-        var installed = CardFrame(Loc.T("已安装的模组", "Installed modules"), "", count, null, true);
-        installed.Children.Add(toolbar);
+        string Count()
+        {
+            var current = _app.Modules.Modules; int running = current.Count(m => m.Status == ModuleStatus.Ready);
+            return Loc.T($"{current.Count} 个模组 · {running} 个运行中", (current.Count == 1 ? "1 module" : $"{current.Count} modules") + $" · {running} running");
+        }
+        var installed = CardFrame(Loc.T("已安装的模组", "Installed modules"), Count(), actions, null, true);
+        var count = _cardAbout!;
+        AddModuleMetricRefresh(_ => SetMetricText(count, Count()));
         if (_moduleActionMessage is not null) { var note = TextLine(_moduleActionMessage, 11.5, TextSecondary); note.Margin = new Thickness(0, 0, 0, 12); installed.Children.Add(note); }
-        var search = new TextBox { Style = (Style)FindResource("SettingsField"), Text = _moduleSearch, Height = 30, Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 0, 12) };
-        AutomationProperties.SetName(search, Loc.T("搜索插件", "Search plugins")); installed.Children.Add(search);
-        var list = new StackPanel(); installed.Children.Add(list);
+        var search = new TextBox { Style = (Style)FindResource("SettingsField"), Text = _moduleSearch, Width = 260, Height = 34, Padding = new Thickness(10, 3, 10, 3) };
+        AutomationProperties.SetName(search, Loc.T("搜索插件", "Search modules"));
+        var list = new StackPanel { Margin = new Thickness(0, 0, 0, TileGap - ListGap) }; installed.Children.Add(list);
         if (!S.Modules.Enabled)
         {
-            search.Visibility = Visibility.Collapsed;
             list.Children.Add(ModuleNotice(Loc.T("插件系统已关闭。刷新与文件维护不执行插件代码。", "Plugin system is off. Refresh and file maintenance do not execute plugin code.")));
             var maintenance = new StackPanel();
             foreach (var module in modules)
@@ -282,6 +269,7 @@ public sealed partial class SettingsWindow
         }
         var cards = modules.Select(module => (module, card: ModuleEntryCard(module, false))).ToArray();
         foreach (var (_, card) in cards) list.Children.Add(card);
+        CardRows(installed, [Row(Loc.T("搜索插件", "Search modules"), search)]);
         void Filter()
         {
             _moduleSearch = search.Text.Trim();
@@ -294,6 +282,10 @@ public sealed partial class SettingsWindow
         search.TextChanged += (_, _) => Filter(); Filter();
         foreach (var failure in _app.ModuleCatalog.Failures)
             _content.Children.Add(ModuleCard(UI.Text(Path.GetFileName(failure.Path) + ": " + failure.Error, 11.5, TextSecondary)));
+    }
+    private Button HeaderButton(string title, Action action)
+    {
+        var button = Outline(ActionButton(title, action)); button.Margin = new Thickness(8, 0, 0, 0); return button;
     }
     private Button ModuleLink(string title, Action open)
     {

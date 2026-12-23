@@ -14,24 +14,22 @@ public sealed partial class SettingsWindow
     // The badge shows the position it holds, so the order follows the order the widgets were added in.
     private void WidgetGallery()
     {
-        SectionTitle(Loc.T("岛上的小组件", "On the island"), description: Loc.T("在展开视图设置中选择要显示的标签页。", "Choose which tabs appear under Expanded view settings."));
-        var count = TextLine("", 12, TextSecondary);
-        count.TextWrapping = TextWrapping.Wrap;
-        count.Margin = new Thickness(0, 14, 0, 10);
-
-        var grid = new UniformGrid { Columns = 2, Margin = new Thickness(-6, 0, -6, 14) };
+        var count = TextLine("", 13, TextSecondary);
+        SectionTitle(Loc.T("岛上的小组件", "On the island"), count, description: Loc.T("点击小组件即可添加或移除，数字表示它在岛上的位置。在“展开视图”中选择要显示的标签页。",
+            "Click a widget to add or remove it; the number is the position it holds. Choose which tabs appear under Expanded view."));
+        var grid = new UniformGrid { Columns = 2, Margin = new Thickness(-6, -6, -6, 6), Tag = NoDivider };
         var cards = new List<(WidgetKind Kind, ToggleButton Card, Border Badge)>();
         void Refresh()
         {
             var slots = S.WidgetSlots;
             int used = slots.Count(slot => slot != WidgetKind.Empty);
-            count.Text = Loc.T($"已放置 {used} / {slots.Length} 个。点击小组件即可添加或移除，数字表示它在岛上的位置。",
-                $"{used} of {slots.Length} on the island. Click a widget to add or remove it; the number is the position it holds.");
+            count.Text = Loc.T($"已放置 {used} / {slots.Length} 个", $"{used} of {slots.Length} on the island");
             foreach (var (kind, card, badge) in cards)
             {
                 int position = Array.IndexOf(slots, kind);
                 card.IsChecked = position >= 0;
                 badge.Child = Badge(badge, position);
+                AutomationProperties.SetItemStatus(card, position >= 0 ? "#" + (position + 1).ToString(Loc.Culture) : "");
                 // A full island greys out the widgets that are not on it; they come back as soon as one is taken off.
                 if (card.Content is UIElement content) content.Opacity = position < 0 && used >= slots.Length ? .35 : 1;
             }
@@ -40,7 +38,7 @@ public sealed partial class SettingsWindow
         {
             var badge = new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(12), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10, 1, 0, 0) };
             var card = new ToggleButton { Style = (Style)FindResource("SettingsWidgetCard"), Margin = new Thickness(6), Content = WidgetCardContent(kind, badge) };
-            AutomationProperties.SetName(card, $"{WidgetLayout.Name(kind)} · {WidgetNote(kind)}");
+            AutomationProperties.SetName(card, WidgetLayout.Name(kind)); AutomationProperties.SetHelpText(card, WidgetNote(kind));
             // The toggle's own state is set by Refresh from the saved slots, never by the click itself.
             card.Click += (_, _) =>
             {
@@ -51,8 +49,8 @@ public sealed partial class SettingsWindow
             cards.Add((kind, card, badge));
             grid.Children.Add(card);
         }
-        Target.Children.Add(count);
-        Target.Children.Add(grid);
+        grid.SizeChanged += (_, e) => grid.Columns = Math.Clamp((int)(e.NewSize.Width / 320), 1, 4);
+        Group(grid);
         Refresh();
     }
 

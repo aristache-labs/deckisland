@@ -24,11 +24,12 @@ public partial class SettingsWindow
 
     private void ShelfLayoutSettings()
     {
-        FrameworkElement? arranging = null, clips = null, files = null;
+        FrameworkElement? arranging = null, clips = null, files = null, widths = null;
         // The arrangement shows with both columns; each column's own cards show while the page shows that column.
         void Show(ShelfShown shown)
         {
-            if (arranging is null || clips is null || files is null) return;
+            if (arranging is null || clips is null || files is null || widths is null) return;
+            widths.Visibility = shown == ShelfShown.Both && S.ShelfArrangement == ShelfArrangement.Split ? Visibility.Visible : Visibility.Collapsed;
             arranging.Visibility = shown == ShelfShown.Both ? Visibility.Visible : Visibility.Collapsed;
             clips.Visibility = shown != ShelfShown.Files ? Visibility.Visible : Visibility.Collapsed;
             files.Visibility = shown != ShelfShown.Clipboard ? Visibility.Visible : Visibility.Collapsed;
@@ -37,11 +38,12 @@ public partial class SettingsWindow
         Group(MusicChoice(Loc.T("显示内容", "Show"), S.ShelfShown,
             [(ShelfShown.Clipboard, Loc.T("剪贴板", "Clipboard")), (ShelfShown.Files, Loc.T("文件中转", "File transfer")), (ShelfShown.Both, Loc.T("都显示", "Both"))],
             value => { Change(s => s.ShelfShown = value); Show(value); }));
-        arranging = Collect(Arrangement);
-        clips = Collect(() => ViewCards(Loc.T("剪贴板的显示方式", "How the clipboard shows entries"), "ShelfClipView",
+        widths = ColumnWidths();
+        arranging = Collect(() => Arrangement(() => Show(S.ShelfShown)));
+        clips = Collect(() => ViewCards(Loc.T("剪贴板的显示方式", "How the clipboard shows entries"), Loc.T("每条剪贴板内容的样子。", "The look of each clipboard entry."), "ShelfClipView",
             [(ClipView.Single, Loc.T("单行", "One line")), (ClipView.Three, Loc.T("三行", "Three lines")), (ClipView.Blocks, Loc.T("方块", "Blocks"))],
             S.ShelfClipView, value => { if (S.ShelfClipView != value) Change(s => s.ShelfClipView = value); }, value => ShelfViewPreview.Create(value, _palette)));
-        files = Collect(() => ViewCards(Loc.T("文件中转的显示方式", "How the file transfer shows files"), "ShelfFileView",
+        files = Collect(() => ViewCards(Loc.T("文件中转的显示方式", "How the file transfer shows files"), Loc.T("每个中转文件的样子。", "The look of each parked file."), "ShelfFileView",
             [(FileView.Single, Loc.T("单行", "One line")), (FileView.Two, Loc.T("双行", "Two lines")), (FileView.Grid, Loc.T("网格", "Grid")),
                 (FileView.Row, Loc.T("横排", "Row")), (FileView.Column, Loc.T("竖排", "Column"))],
             S.ShelfFileView, value =>
@@ -57,10 +59,10 @@ public partial class SettingsWindow
 
     // A row of cards that choose one way of showing a column, each with its diagram and its name under it; the cards share the
     // row's width. Choosing does not open the panel.
-    private void ViewCards<T>(string title, string group, IReadOnlyList<(T Value, string Name)> choices, T current, Action<T> choose, Func<T, FrameworkElement> preview) where T : struct, Enum
+    private void ViewCards<T>(string title, string description, string group, IReadOnlyList<(T Value, string Name)> choices, T current, Action<T> choose, Func<T, FrameworkElement> preview) where T : struct, Enum
     {
-        SectionTitle(title);
-        var cards = new UniformGrid { Columns = choices.Count, Margin = new Thickness(-6, 12, -6, 12) };
+        SectionTitle(title, description: description);
+        var cards = new UniformGrid { Columns = choices.Count, Margin = new Thickness(-6, -3, -6, 10) };
         foreach (var (value, name) in choices)
         {
             var card = new RadioButton
@@ -75,22 +77,21 @@ public partial class SettingsWindow
         Target.Children.Add(cards);
     }
 
-    private void Arrangement()
+    // changed: told after another arrangement is chosen.
+    private void Arrangement(Action changed)
     {
         SectionTitle(Loc.T("排列方式", "Arrangement"), description: Loc.T("两栏并排，或叠在一起切换。", "The two columns side by side, or stacked to switch between."));
         // Two cards over the whole row, as the collapsed style's three are, with the same room for the focus ring. Their diagrams
         // are wider than those, so the cards are no taller (ShelfArrangementPreview).
-        var cards = new UniformGrid { Columns = 2, Margin = new Thickness(-6, 12, -6, 12) };
+        var cards = new UniformGrid { Columns = 2, Margin = new Thickness(-6, -3, -6, 10) };
         var options = new Grid();
-        // The settings of an arrangement: side by side the widths, stacked the ways of switching. Chosen on its card, they take the
-        // place of the other's, as the collapsed style's options do.
+        // The settings of an arrangement: stacked, the ways of switching.
         void Show(ShelfArrangement arrangement, ShelfArrangement? previous)
         {
             var incoming = Collect(() =>
             {
-                if (arrangement == ShelfArrangement.Split)
-                    Group(ColumnWidths());
-                else
+                // Side by side, the widths have a card of their own at the top (ColumnWidths).
+                if (arrangement == ShelfArrangement.Stacked)
                 {
                     Group(MusicChoice(Loc.T("堆叠位置", "Stack position"), S.ShelfSameSideStack,
                         [(false, Loc.T("异侧堆叠", "Opposite sides")), (true, Loc.T("同侧堆叠", "Same side"))],
@@ -119,7 +120,7 @@ public partial class SettingsWindow
             {
                 var previous = S.ShelfArrangement;
                 if (previous != arrangement) Change(s => s.ShelfArrangement = arrangement);
-                Show(arrangement, previous);
+                Show(arrangement, previous); changed();
             };
             cards.Children.Add(card);
         }
@@ -128,9 +129,8 @@ public partial class SettingsWindow
         Show(S.ShelfArrangement, null);
     }
 
-    // "两栏宽度": a slider that stands for the divider, with the clipboard's name and share at its left and the file transfer's at
-    // its right. Moved to the right it widens the clipboard, as the divider does on the panel. The names stand outside the
-    // slider, so neither is ever cut, however narrow its column.
+    // "两栏宽度": a slider that stands for the divider; moved to the right it widens the clipboard, as the divider does on the
+    // panel. Both shares are written under the card's title. Returns the card.
     private Slider? _shareSlider;
     private bool _shareFollowing;
     // The divider was dragged on the panel: the slider follows it.
@@ -148,25 +148,20 @@ public partial class SettingsWindow
         var slider = new Slider
         {
             Style = (Style)FindResource("SettingsSlider"), Minimum = least, Maximum = most, Value = Math.Clamp(100 - ShelfLayout.ClampShare(S.ShelfFileShare, S.ShelfFileView), least, most),
-            SmallChange = 1, LargeChange = 5, IsMoveToPointEnabled = true, Width = 190,
-            Margin = new Thickness(12, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center
+            SmallChange = 1, LargeChange = 5, IsMoveToPointEnabled = true, Width = 180,
+            Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center
         };
-        TextBlock Number(TextAlignment align)
-        {
-            var number = TextLine("", 12, TextPrimary, FontWeights.SemiBold);
-            number.MinWidth = 32; number.TextAlignment = align; number.VerticalAlignment = VerticalAlignment.Center;
-            Typography.SetNumeralAlignment(number, FontNumeralAlignment.Tabular);
-            return number;
-        }
-        TextBlock Name(string text) { var name = TextLine(text, 12, TextSecondary); name.VerticalAlignment = VerticalAlignment.Center; return name; }
-        var clipsNumber = Number(TextAlignment.Right); var filesNumber = Number(TextAlignment.Left);
-        var line = new StackPanel { Orientation = Orientation.Horizontal };
-        foreach (var part in new UIElement[] { Name(Loc.T("剪贴板", "Clipboard")), clipsNumber, slider, filesNumber, Name(Loc.T("文件中转", "File transfer")) }) line.Children.Add(part);
+        var number = TextLine("", 13, TextPrimary, FontWeights.SemiBold); number.HorizontalAlignment = HorizontalAlignment.Center;
+        Typography.SetNumeralAlignment(number, FontNumeralAlignment.Tabular);
+        var pill = new Border { Child = number, Width = 70, Padding = new Thickness(0, 4, 0, 5), CornerRadius = new CornerRadius(7), Background = UI.Brush(_palette.Dark ? "#26262D" : "#E8EAF1"), VerticalAlignment = VerticalAlignment.Center };
+        var line = new StackPanel { Orientation = Orientation.Horizontal, Children = { slider, pill } };
+        TextBlock? shares = null;
+        string Shares() => Loc.T($"剪贴板 {slider.Value:0}% · 文件中转 {100 - slider.Value:0}%", $"Clipboard {slider.Value:0}% · File transfer {100 - slider.Value:0}%");
         void Show()
         {
             double clips = slider.Value;
-            clipsNumber.Text = clips.ToString("0", CultureInfo.InvariantCulture) + "%";
-            filesNumber.Text = (100 - clips).ToString("0", CultureInfo.InvariantCulture) + "%";
+            number.Text = clips.ToString("0", CultureInfo.InvariantCulture) + " %";
+            if (shares is not null) shares.Text = Shares();
             AutomationProperties.SetName(slider, Loc.T($"两栏宽度：剪贴板 {clips:0}%，文件中转 {100 - clips:0}%", $"Column widths: clipboard {clips:0}%, file transfer {100 - clips:0}%"));
         }
         Show();
@@ -199,8 +194,12 @@ public partial class SettingsWindow
             if (dragging) _app.PreviewDeck.PreviewShelfShare(share);
             else if (Math.Abs(share - S.ShelfFileShare) >= .05) Resize(s => s.ShelfFileShare = share, DeckPage.Clipboard);
         };
-        return Row(Loc.T("两栏宽度", "Column widths"), line, help: () => Loc.T(
+        _cardBody = null;
+        Card(Loc.T("两栏宽度", "Column widths"), Shares(), null, () => Loc.T(
             "在面板上拖动分隔线也能调整。双击分隔线，恢复为剪贴板 60%、文件中转 40%。",
-            "Dragging the divider on the panel works as well. A double-click on it gives back 60% for the clipboard and 40% for the file transfer."));
+            "Dragging the divider on the panel works as well. A double-click on it gives back 60% for the clipboard and 40% for the file transfer."),
+            Row(Loc.T("剪贴板占比", "Clipboard share"), line));
+        shares = _cardAbout;
+        return (FrameworkElement)Outer.Children[^1];
     }
 }

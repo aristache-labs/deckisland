@@ -22,15 +22,14 @@ public sealed partial class SettingsWindow
     private const double ConnectCodeSize = 11.5;
     private static readonly FontFamily ConnectMono = new("Cascadia Mono, Consolas, Microsoft YaHei UI");
 
-    private void OtherToolsSection()
+    // At the right of the page's header: how to connect a tool that is not listed.
+    private Button OtherToolsButton()
     {
-        SectionTitle(Loc.T("其他工具", "Other tools"));
         var open = ActionButton(Loc.T("查看连接方法", "How to connect"), () => ConnectToolDialog().ShowDialog());
-        open.Style = (Style)FindResource("SettingsOutlineButton");
-        var about = TextLine(Loc.T("使用 brim 命令行将其 Hooks 接入 DeckIsland，或在脚本中报告会话状态。",
-            "Point its hooks at DeckIsland with the brim command line, or report its sessions from a script."), 11.5, TextSecondary);
-        about.TextWrapping = TextWrapping.Wrap; about.Margin = new Thickness(0, 1, 0, 0);
-        Group(Row(Loc.T("未列出的工具", "A tool that is not listed"), open, about));
+        open.Style = (Style)FindResource("SettingsOutlineButton"); open.MinHeight = 36;
+        open.ToolTip = Loc.T("连接未列出的工具：使用 brim 命令行将其 Hooks 接入 DeckIsland，或在脚本中报告会话状态。",
+            "Connect a tool that is not listed: point its hooks at DeckIsland with the brim command line, or report its sessions from a script.");
+        return open;
     }
 
     // The window, made and not yet shown. script: opens on the second way. typed: the name it starts with.

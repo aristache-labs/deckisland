@@ -32,11 +32,7 @@ public sealed partial class SettingsWindow
     }
 
     // A caution under a row, as Crest's General warnings.
-    private TextBlock DockCaution(string text)
-    {
-        var line = DockCaption("⚠ " + text); line.Foreground = UI.Brush(DockWarning); line.Margin = new Thickness(0, 0, 0, 8);
-        return line;
-    }
+    private Border DockCaution(string text) => StatusBox(BoxTone.Caution, text, "");
 
     private TextBlock DockCaption(string text)
     {
@@ -63,57 +59,15 @@ public sealed partial class SettingsWindow
     // A segmented choice, as the preview's chips: every option visible, the chosen one raised.
     private FrameworkElement DockSegment<T>(string title, T value, Action<T> set, string? description, Func<T, string> name, double width, int columns, bool rebuild = false) where T : struct, Enum
     {
-        var options = Enum.GetValues<T>();
-        bool preview = typeof(T) == typeof(DockBarShape) || typeof(T) == typeof(DockIndicator);
         var grid = new UniformGrid { Columns = columns, Width = width };
-        foreach (var option in options)
+        foreach (var option in Enum.GetValues<T>())
         {
             var choice = new RadioButton { Style = (Style)FindResource("SettingsSegment"), Content = name(option), IsChecked = option.Equals(value), GroupName = "Dock" + title };
-            if (preview)
-            {
-                choice.Style = (Style)FindResource("SettingsTile");
-                choice.Margin = new Thickness(4);
-                choice.Content = DockOptionPreview(option, name(option));
-            }
             AutomationProperties.SetName(choice, name(option));
             choice.Checked += (_, _) => DockEdit(_ => set(option), rebuild);
             grid.Children.Add(choice);
         }
-        if (preview)
-        {
-            grid.Width = double.NaN;
-            grid.HorizontalAlignment = HorizontalAlignment.Left;
-            var panel = new StackPanel { Margin = new Thickness(0, 12, 0, 8), Children = { TextLine(title, 14, TextPrimary, FontWeights.SemiBold), grid } };
-            panel.SizeChanged += (_, e) =>
-            {
-                grid.Columns = e.NewSize.Width < columns * 124 ? 2 : columns;
-                grid.Width = Math.Min(e.NewSize.Width, grid.Columns * 168);
-            };
-            return panel;
-        }
         return Row(title, SegmentBorder(grid), description is null ? null : DockCaption(description));
-    }
-
-    private FrameworkElement DockSlider(string title, int value, int min, int max, Action<int> set, string unit, string? help = null) =>
-        SliderRow(title, value, min, max, 1, unit, v => DockEdit(_ => set((int)v)), help);
-
-    private FrameworkElement DockNote(string title, string description) => Row(title, new TextBlock(), DockCaption(description));
-
-    // Built here, not with Group: a card page's rows are reshaped to put the control beside the label, and Crest's sit at the right edge.
-    private void DockCard(IEnumerable<FrameworkElement> rows)
-    {
-        var body = new StackPanel { Margin = new Thickness(_referenceLayout ? 24 : 20, 2, _referenceLayout ? 24 : 20, 2) };
-        foreach (var row in rows)
-        {
-            if (body.Children.Count > 0) body.Children.Add(Divide());
-            body.Children.Add(row);
-        }
-        Outer.Children.Add(new Border
-        {
-            Background = UI.Brush(_palette.Card), BorderBrush = UI.Brush(_palette.Border), BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(_referenceLayout ? 16 : 12), Margin = new Thickness(0, 0, 0, _referenceLayout ? 24 : 20), Child = body,
-            Tag = _referenceLayout ? ReferenceCardTag : null,
-        });
     }
 
     private void DockPage(DockSection section)
@@ -127,18 +81,26 @@ public sealed partial class SettingsWindow
             case DockSection.Apps: DockApps(d); break;
             case DockSection.Appearance: DockAppearance(d); break;
         }
-        if (_app.DockReplacement.Error is { } error) DockCard([Row(error, new TextBlock())]);
+        if (_app.DockReplacement.Error is { } error) Outer.Children.Add(StatusBox(BoxTone.Problem, error, ""));
     }
 
     private void DockGeneral(DockReplacementSettings d)
     {
         var session = _app.DockReplacement;
         string Style(DockStatusStyle style) => style == DockStatusStyle.Apple ? Loc.T("iPhone 和 Mac", "iPhone and Mac") : style.ToString();
+        var on = Badge(Loc.T("已开启", "On"), BoxTone.Good); on.Visibility = S.DockEnabled ? Visibility.Visible : Visibility.Collapsed;
+        var enable = new CheckBox { Style = (Style)FindResource("SettingsToggle"), IsChecked = S.DockEnabled, Padding = new Thickness(0) };
+        AutomationProperties.SetName(enable, Loc.T("启用 Dock", "Turn on the dock"));
+        void Enable(bool value) { on.Visibility = value ? Visibility.Visible : Visibility.Collapsed; Change(s => s.DockEnabled = value); }
+        enable.Checked += (_, _) => Enable(true); enable.Unchecked += (_, _) => Enable(false);
+        string purpose = Loc.T("隐藏 Windows 任务栏，并在每个显示器上显示 DeckIsland 的。关闭，或 DeckIsland 退出时，Windows 任务栏会恢复。",
+            "Hides the Windows taskbar and shows DeckIsland's on every display. Turned off, or when DeckIsland ends, the Windows one comes back.");
+        AutomationProperties.SetHelpText(enable, purpose);
+        var about = TextLine(purpose, 13, TextSecondary); about.TextWrapping = TextWrapping.Wrap; about.Margin = new Thickness(0, 4, 0, 10);
+        Outer.Children.Add(Banner("M3 14h18v6H3zM7 17h.01M11 17h.01M15 17h.01M12 3v7M9 7l3 3 3-3", "#4C8DFF", Loc.T("启用 Dock", "Turn on the dock"), on, enable, about,
+            KeyLine(Loc.T("随时恢复：{Ctrl} {Alt} {Shift} {Q}", "Restore it any time with {Ctrl} {Alt} {Shift} {Q}"))));
         var rows = new List<FrameworkElement>
         {
-            DockSwitch(Loc.T("启用 Dock", "Turn on the dock"), S.DockEnabled, v => Change(s => s.DockEnabled = v),
-                Loc.T("隐藏 Windows 任务栏，并在每个显示器上显示 DeckIsland 的。关闭，或 DeckIsland 退出时，Windows 任务栏会恢复。按 Ctrl+Alt+Shift+Q 可随时恢复。",
-                    "Hides the Windows taskbar and shows DeckIsland's on every display. Turned off, or when DeckIsland ends, the Windows one comes back. Press Ctrl+Alt+Shift+Q at any time to restore it.")),
             DockSwitch(Loc.T("自动隐藏", "Auto-hide"), d.AutoHide, v => d.AutoHide = v,
                 Loc.T("窗口碰到栏（例如最大化的窗口）时，栏滑走；指针碰到屏幕边缘时，栏回来。",
                     "The bar slides away when a window touches it, for example a maximized one, and comes back when the pointer touches its screen edge."), rebuild: true),
@@ -164,9 +126,12 @@ public sealed partial class SettingsWindow
             Loc.T("从栏上最小化和还原的窗口会缩进图标并从中展开。", "Windows you minimize and restore from the bar shrink into their icon and grow out of it.")));
         rows.Add(DockSwitch(Loc.T("切换面板动画", "Animate switching panels"), d.PanelGlide, v => d.PanelGlide = v,
             Loc.T("打开另一个面板时，已打开的面板淡出，新面板弹出。关闭后立即切换。", "When you open another panel, the open one fades out and the new one springs in. Off, it switches at once.")));
-        rows.Add(DockSwitch(Loc.T("在栏上使用 Windows 快捷键", "Windows keys on the bar"), d.WindowsKeys, v => d.WindowsKeys = v,
-            Loc.T("Win+1 到 Win+9 和 Win+0 打开栏上的应用，Win+T 移动到应用，Win+B 移动到通知区域。开启或关闭会重启 Windows 资源管理器，可能会关闭已打开的文件资源管理器窗口。",
-                "Win+1 to Win+9 and Win+0 open the bar's apps, Win+T moves to its apps and Win+B to the notification area. Turning this on or off restarts Windows Explorer, which may close open File Explorer windows.")));
+        var keys = (Grid)DockSwitch(Loc.T("在栏上使用 Windows 快捷键", "Windows keys on the bar"), d.WindowsKeys, v => d.WindowsKeys = v,
+            Loc.T("Win+1 到 Win+9 和 Win+0 打开栏上的应用，Win+T 移动到应用，Win+B 移动到通知区域。",
+                "Win+1 to Win+9 and Win+0 open the bar's apps, Win+T moves to its apps and Win+B to the notification area."));
+        keys.Children.OfType<StackPanel>().First().Children.Add(DockWarningLine(Loc.T("开启或关闭会重启 Windows 资源管理器，可能会关闭已打开的文件资源管理器窗口。",
+            "Turning this on or off restarts Windows Explorer, which may close open File Explorer windows.")));
+        rows.Add(keys);
         if (d.WindowsKeys && _app.DockKeysFailed)
             rows.Add(DockCaution(Loc.T("DeckIsland 无法接管这些按键，它们仍归 Windows。", "DeckIsland could not take these keys; they stay with Windows.")));
         var displays = new List<FrameworkElement>();
@@ -190,7 +155,7 @@ public sealed partial class SettingsWindow
         rows.Add(DockSwitch(Loc.T("鼠标滚轮调节音量", "Mouse wheel changes the volume"), d.WheelVolume, v => d.WheelVolume = v,
             Loc.T("在应用上调节它自己的音量，其他位置调节 Windows 音量。在状态上始终调节 Windows 音量。",
                 "Over an app its own, elsewhere Windows' volume. Over Status always.")));
-        rows.Add(DockChoice(Loc.T("双击空白区域", "Double click on empty space"), d.EmptySpaceDoubleClick, v => d.EmptySpaceDoubleClick = v, null, a => a switch
+        rows.Add(DockChoice(Loc.T("双击空白区域", "Double click on empty space"), d.EmptySpaceDoubleClick, v => d.EmptySpaceDoubleClick = v, Loc.T("双击栏的空白处时执行的操作。", "What happens when you double-click the bar."), a => a switch
         {
             DockEmptySpaceAction.ShowDesktop => Loc.T("显示桌面", "Show desktop"),
             DockEmptySpaceAction.TaskManager => Loc.T("任务管理器", "Task Manager"),
@@ -202,20 +167,13 @@ public sealed partial class SettingsWindow
         status.Add(DockChoice(Loc.T("Wi-Fi", "Wi-Fi"), d.StatusIcons.Network, v => d.StatusIcons = d.StatusIcons with { Network = v }, Loc.T("状态图标", "Status icons"), Style));
         status.Add(DockChoice(Loc.T("音量", "Volume"), d.StatusIcons.Sound, v => d.StatusIcons = d.StatusIcons with { Sound = v }, Loc.T("状态图标", "Status icons"), Style));
         status.Add(DockChoice(Loc.T("电池", "Battery"), d.StatusIcons.Battery, v => d.StatusIcons = d.StatusIcons with { Battery = v }, Loc.T("状态图标", "Status icons"), Style));
-        status.Add(Row(Loc.T("使用 Win+A 和 Win+N 可打开音量、网络、电池和通知。", "Volume, network, battery and notifications are on Win+A and Win+N."), new TextBlock()));
+        status.Add(FooterRule());
+        var panels = KeyLine(Loc.T("音量、网络、电池和通知可用 {Win + A} 和 {Win + N} 打开", "Volume, network, battery and notifications are on {Win + A} and {Win + N}"));
+        var info = LineIcon(InfoIcon, 14, _palette.Link); info.Margin = new Thickness(0, 0, 8, 0); info.VerticalAlignment = VerticalAlignment.Center;
+        panels.Children.Insert(0, info); panels.Margin = new Thickness(0, 0, 0, 6); panels.Tag = NoDivider;
+        status.Add(panels);
 
-        var enable = new DockPanel { Margin = new Thickness(24, 14, 24, 14) };
-        enable.Children.Add(new Border
-        {
-            Width = 44, Height = 44, CornerRadius = new CornerRadius(12), Margin = new Thickness(0, 0, 16, 0),
-            Background = UI.Brush(_palette.Dark ? "#233659" : "#DDEAFF"),
-            Child = new TextBlock { Text = "\uE7F4", FontFamily = DockSymbols, FontSize = 22,
-                Foreground = UI.Brush(_palette.Dark ? "#80AFFF" : "#2459A8"), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center }
-        });
-        enable.Children.Add(rows[0]);
-        Outer.Children.Add(new Border { Child = enable, CornerRadius = new CornerRadius(16), Margin = new Thickness(0, 0, 0, 24),
-            Background = UI.Brush(_palette.Dark ? "#1C2230" : "#F0F6FF"), BorderBrush = UI.Brush(_palette.Dark ? "#304364" : "#B7CEEF"), BorderThickness = new Thickness(1) });
-        DockGeneralSection(Loc.T("行为", "Behaviour"), Loc.T("栏如何移动、播放动画和响应。", "How the bar moves, animates and reacts."), rows.Skip(1));
+        DockGeneralSection(Loc.T("行为", "Behaviour"), Loc.T("栏如何移动、播放动画和响应。", "How the bar moves, animates and reacts."), rows);
         DockGeneralSection(Loc.T("显示器", "Displays"), Loc.T("哪些显示器显示栏、应用与时钟。", "Which monitors show the bar, its apps and the clock."), displays);
         DockGeneralSection(Loc.T("状态图标", "Status icons"), Loc.T("状态中 Wi-Fi、音量和电池的外观。", "The look of Wi-Fi, volume and battery in Status."), status);
         var restore = ActionButton(Loc.T("恢复默认", "Restore defaults"), () =>
@@ -227,27 +185,31 @@ public sealed partial class SettingsWindow
             ShowPage(DockSettingsPage);
         });
         restore.HorizontalAlignment = HorizontalAlignment.Right;
-        Group(restore);
+        Outer.Children.Add(restore);
     }
 
-    private void DockGeneralSection(string title, string description, IEnumerable<FrameworkElement> rows, bool twoColumns = true)
+    private StackPanel DockGeneralSection(string title, string description, IEnumerable<FrameworkElement> rows, FrameworkElement? action = null)
     {
-        var body = CardFrame(title, description, null, null, body: true);
-        body.Children.Add(DockTiles(rows, twoColumns));
+        var body = CardFrame(title, description, action, null, body: true);
+        CardRows(body, rows);
+        return body;
     }
 
-    private UniformGrid DockTiles(IEnumerable<FrameworkElement> rows, bool twoColumns = true)
+    // How many a card's list holds, at the right of its header.
+    private Border CountPill(string text) => new()
     {
-        var tiles = new UniformGrid { Columns = 1, Margin = new Thickness(-5, 0, -5, 0) };
-        if (twoColumns) tiles.SizeChanged += (_, e) => tiles.Columns = e.NewSize.Width >= 700 ? 2 : 1;
-        foreach (var row in rows)
-            tiles.Children.Add(new Border
-            {
-                Child = row, Padding = new Thickness(12, 0, 12, 0), Margin = new Thickness(5, 0, 5, 10),
-                Background = UI.Brush(_palette.Dark ? "#1C1C21" : "#F6F7FA"),
-                BorderBrush = UI.Brush(_palette.RowDivider), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10)
-            });
-        return tiles;
+        CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 4, 10, 5), Background = UI.Brush(_palette.Dark ? "#222228" : "#E8EAF0"),
+        Child = TextLine(text, 12, TextPrimary, FontWeights.SemiBold)
+    };
+
+    // The card's heading takes a dragged row too: dropped there, it goes first.
+    private void HeadingDrop(StackPanel body, string format, Action<string> drop)
+    {
+        if (body.Parent is not StackPanel frame || frame.Children[0] is not DockPanel heading) return;
+        frame.Children.RemoveAt(0);
+        var target = new Grid { Background = Brushes.Transparent, AllowDrop = true, Children = { heading } };
+        frame.Children.Insert(0, target);
+        AttachDrop(target, format, top: true, (dragged, _) => drop(dragged));
     }
 
     private UniformGrid DockChoices<T>(string group, (string Name, T Value)[] choices, T current, Action<T> chosen)

@@ -18,9 +18,7 @@ public sealed partial class SettingsWindow
     private Action? _stopHotkeyRecording;
     // Rows on screen that update when the app reports a new registration result.
     private readonly HashSet<Action> _hotkeyRows = [];
-    private const double HotkeyBoxWidth = 180;
-    // The arrow boxes hold only modifiers, with Alt and the arrow keys written beside them; they are as wide as their prompt needs.
-    private const double ArrowBoxWidth = 200;
+    private const double HotkeyBoxWidth = 240;
     // The record button draws nothing itself; the box around it does.
     private static readonly ControlTemplate HotkeyBoxTemplate = (ControlTemplate)System.Windows.Markup.XamlReader.Parse(
         "<ControlTemplate TargetType='Button' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" +
@@ -31,13 +29,14 @@ public sealed partial class SettingsWindow
     {
         SectionTitle(Loc.T("展开与显示", "Expand and show"), description: Loc.T("隐藏、展开灵动岛，或切换它的样式。", "Hide or open the island, or change its style."));
         Group([.. new[] { HotkeyKind.Hide, HotkeyKind.Expand, HotkeyKind.CycleStyle, HotkeyKind.LineStyle }.Select(kind => HotkeyRow(kind))]);
-        SectionTitle(Loc.T("位置与大小", "Position and size"), description: Loc.T("用键盘移动灵动岛或调整它的大小。", "Move or resize the island from the keyboard."));
+        SectionTitle(Loc.T("位置与大小", "Position and size"), description: Loc.T("用键盘移动灵动岛或调整它的大小：Alt + 所选按键 + 方向键。", "Move or resize the island from the keyboard. Alt + your key + arrow keys."));
         Group([.. new[] { HotkeyKind.Move, HotkeyKind.Resize }.Select(kind => HotkeyRow(kind))]);
         // Counted in the order of the page switch; a page that is not shown has no place, so its shortcut does nothing.
         SectionTitle(Loc.T("切换页面", "Switch pages"), description: Loc.T("按页面开关中的顺序计数；未显示的页面没有位置。", "Counted in the order of the pages shown; a hidden page has no place."));
         Group([.. Enumerable.Range(0, 10).Select(place => HotkeyRow(HotkeyKind.Page1 + place))]);
         SectionTitle(Loc.T("其他", "Other"), description: Loc.T("其余的快捷操作。", "The remaining actions."));
-        Group([.. new[] { HotkeyKind.ClickThrough, HotkeyKind.OpenSettings, HotkeyKind.Refresh, HotkeyKind.NextProfile }.Select(kind => HotkeyRow(kind))]);        CommandHotkeys();
+        Group([.. new[] { HotkeyKind.ClickThrough, HotkeyKind.OpenSettings, HotkeyKind.Refresh, HotkeyKind.NextProfile }.Select(kind => HotkeyRow(kind))]);
+        CommandHotkeys();
     }
 
     private static string HotkeyTitle(HotkeyKind kind) => kind switch
@@ -75,13 +74,48 @@ public sealed partial class SettingsWindow
     // How a clash message names another shortcut.
     private static string HotkeyName(HotkeyKind kind) => "“" + HotkeyTitle(kind) + "”";
 
+    // A shortcut's control: the box that shows and records it, a Record button that starts the same recording, a button that
+    // clears it, and under them what is wrong with it.
+    private (FrameworkElement Control, Button Box, Border Chrome, TextBlock Text, Button Clear, TextBlock Note) HotkeyControl(string title, string boxName, bool record = true)
+    {
+        var text = TextLine("", 12.5, TextPrimary);
+        text.VerticalAlignment = VerticalAlignment.Center; text.TextTrimming = TextTrimming.CharacterEllipsis; text.Margin = new Thickness(12, 0, 12, 0);
+        var box = new Button
+        {
+            Template = HotkeyBoxTemplate, Content = text, HorizontalContentAlignment = HorizontalAlignment.Stretch, Cursor = Cursors.Hand,
+            FocusVisualStyle = (Style)FindResource("SettingsFocus")
+        };
+        AutomationProperties.SetName(box, boxName);
+        var chrome = new Border
+        {
+            Child = box, Width = HotkeyBoxWidth, Height = 34, CornerRadius = new CornerRadius(8), Background = UI.Brush(_palette.Input),
+            BorderBrush = UI.Brush(_palette.InputBorder), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center
+        };
+        var clear = IconButton(CrossIcon, Loc.T("清除" + title, "Clear " + title), () => { });
+        clear.Margin = new Thickness(8, 0, 0, 0); clear.ToolTip = Loc.T("清除", "Clear");
+        ToolTipService.SetShowOnDisabled(clear, false);
+        var line = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { chrome } };
+        if (record)
+        {
+            var start = Outline(ActionButton(Loc.T("录制", "Record"), () => box.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent))));
+            start.Height = 34; start.Margin = new Thickness(12, 0, 0, 0); AutomationProperties.SetName(start, Loc.T("录制：", "Record: ") + title);
+            line.Children.Add(start);
+        }
+        line.Children.Add(clear);
+        var note = TextLine("", 11.5, _palette.Dark ? "#F0A6AA" : "#B12E3A");
+        note.TextWrapping = TextWrapping.Wrap; note.MaxWidth = 340; note.HorizontalAlignment = HorizontalAlignment.Right; note.TextAlignment = TextAlignment.Right;
+        note.Margin = new Thickness(0, 8, 0, 0); note.Visibility = Visibility.Collapsed;
+        AutomationProperties.SetLiveSetting(note, AutomationLiveSetting.Assertive);
+        return (new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { line, note } }, box, chrome, text, clear, note);
+    }
+
     private FrameworkElement HotkeyRow(HotkeyKind kind, bool inputMethod = false)
     {
         string title = inputMethod ? Loc.T("切换快捷键", "Switching shortcut") : HotkeyTitle(kind);
         Func<string>? help = inputMethod
             ? () => Loc.T("点击录制，然后按下并松开组合键。支持 Win + 空格、Ctrl + 空格、Ctrl + Shift 等；Esc 取消。", "Click to record, then press and release a combination. Win + Space, Ctrl + Space and Ctrl + Shift are supported. Esc cancels.")
             : HotkeyHelp(kind) is { } helpText ? () => helpText : null;
-        // An arrow box records only the modifiers that go with Alt; Alt and the arrow keys are written beside it.
+        // An arrow box records only the modifiers that go with Alt; Alt and the arrow keys are written under its name.
         bool arrows = !inputMethod && HotkeyText.IsArrows(kind);
         string waiting = arrows ? Loc.T("请按 Ctrl、Shift 或 Win…", "Press Ctrl, Shift or Win…") : Loc.T("请按下组合键…", "Press a combination…");
         string Saved() => inputMethod ? S.InputMethods.Shortcut ?? "" : S.Hotkey(kind);
@@ -94,46 +128,12 @@ public sealed partial class SettingsWindow
             .Select(other => (S.Hotkey(other), HotkeyName(other)))
             .Concat(_app.ModuleCommands().Select(entry => (S.ModuleHotkey(entry.Id), CommandHotkeyName(entry))));
 
-        // The box keeps one size and place in every state: the text on the left, trimmed before the clear button, which
-        // always holds its slot on the right and is only dimmed while nothing is set. The record button spans the whole
-        // box (so its focus ring rings the box); the clear button sits above it and takes its own clicks.
-        var text = TextLine("", 12, TextPrimary);
-        text.VerticalAlignment = VerticalAlignment.Center; text.TextTrimming = TextTrimming.CharacterEllipsis; text.Margin = new Thickness(10, 0, 32, 0);
-        var box = new Button
-        {
-            Template = HotkeyBoxTemplate, Content = text, HorizontalContentAlignment = HorizontalAlignment.Stretch, Cursor = Cursors.Hand,
-            FocusVisualStyle = (Style)FindResource("SettingsFocus")
-        };
-        Grid.SetColumnSpan(box, 2);
-        AutomationProperties.SetName(box, arrows ? Loc.T(title + "的其他修饰键", "Other modifiers of " + title) : title);
-        var cross = new Path { Data = System.Windows.Media.Geometry.Parse("M 1,1 L 9,9 M 9,1 L 1,9"), StrokeThickness = 1.3, Width = 10, Height = 10 };
-        cross.SetBinding(Shape.StrokeProperty, new Binding(nameof(Control.Foreground)) { RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor, typeof(Button), 1) });
-        var clear = new Button { Style = (Style)FindResource("SettingsGlyphButton"), Content = cross, Width = 24, Height = 24, Margin = new Thickness(0, 0, 3, 0), VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetColumn(clear, 1);
-        AutomationProperties.SetName(clear, Loc.T("清除" + title, "Clear " + title));
-        clear.ToolTip = Loc.T("清除", "Clear");
-        ToolTipService.SetShowOnDisabled(clear, false);
-        var inner = new Grid();
-        inner.ColumnDefinitions.Add(new ColumnDefinition()); inner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        // The clear button's slot never reaches the record button, even while the clear button is disabled and takes no clicks.
-        var slot = new Border { Background = System.Windows.Media.Brushes.Transparent, Width = 27 }; Grid.SetColumn(slot, 1);
-        inner.Children.Add(box); inner.Children.Add(slot); inner.Children.Add(clear);
-        var chrome = new Border
-        {
-            Child = inner, Width = arrows ? ArrowBoxWidth : HotkeyBoxWidth, Height = 30, CornerRadius = new CornerRadius(6), Background = UI.Brush(_palette.Input),
-            BorderBrush = UI.Brush(_palette.InputBorder), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center
-        };
-        // Messages fill the space between the label and the box (at most 300 DIP wide and two lines), so neither the box nor the row height moves.
-        var note = TextLine("", 11.5, _palette.Dark ? "#F0A6AA" : "#B12E3A");
-        note.TextWrapping = TextWrapping.Wrap; note.TextTrimming = TextTrimming.CharacterEllipsis; note.MaxWidth = 300; note.MaxHeight = 34; note.HorizontalAlignment = HorizontalAlignment.Right;
-        note.TextAlignment = TextAlignment.Right; note.Margin = new Thickness(0, 0, 12, 0);
-        note.VerticalAlignment = VerticalAlignment.Center; note.Visibility = Visibility.Hidden;
-        AutomationProperties.SetLiveSetting(note, AutomationLiveSetting.Assertive);
+        var (control, box, chrome, text, clear, note) = HotkeyControl(title, arrows ? Loc.T(title + "的其他修饰键", "Other modifiers of " + title) : title, record: !arrows);
 
         bool recording = false, swallowKeyUp = false;
         // An arrow box: every modifier other than Alt held since recording started, saved when the last of them is let go.
         var held = HotkeyModifiers.None;
-        void Note(string message) { note.Text = message; note.ToolTip = message.Length > 0 ? message : null; note.Visibility = message.Length > 0 ? Visibility.Visible : Visibility.Hidden; }
+        void Note(string message) { note.Text = message; note.ToolTip = message.Length > 0 ? message : null; note.Visibility = message.Length > 0 ? Visibility.Visible : Visibility.Collapsed; }
         void Show()
         {
             string saved = Saved();
@@ -144,7 +144,7 @@ public sealed partial class SettingsWindow
             // A long combination is trimmed in the box; hovering shows it whole.
             box.ToolTip = !recording && saved.Length > 0 ? HotkeyDisplay(saved) : null;
             chrome.BorderBrush = UI.Brush(recording ? _palette.Accent : _palette.InputBorder);
-            clear.IsEnabled = saved.Length > 0; clear.Opacity = clear.IsEnabled ? 1 : .35;
+            clear.IsEnabled = saved.Length > 0;
             if (!recording) Note(inputMethod ? InputMethodShortcutProblem(saved) : HotkeyProblem(kind, saved, Others()));
             AutomationProperties.SetHelpText(box, (saved.Length == 0 ? Loc.T("未设置。", "Not set. ") : HotkeyDisplay(saved) + Loc.T("。", ". ")) + help?.Invoke());
         }
@@ -290,35 +290,8 @@ public sealed partial class SettingsWindow
         box.LostKeyboardFocus += (_, _) => { swallowKeyUp = false; stop(); };
         clear.Click += (_, _) => { stop(); Change(s => { if (inputMethod) s.InputMethods.Shortcut = ""; else s.SetHotkey(kind, ""); }); Note(""); Show(); if (inputMethod) ShowPage(InputMethodsPage); };
 
-        // An arrow box stands between its fixed parts, written in the secondary text at the box's size.
-        FrameworkElement control = chrome;
-        if (arrows)
-        {
-            var before = TextLine("Alt +", 12, TextSecondary); before.VerticalAlignment = VerticalAlignment.Center; before.Margin = new Thickness(0, 0, 8, 0);
-            var after = TextLine(Loc.T("+ 方向键", "+ arrow keys"), 12, TextSecondary); after.VerticalAlignment = VerticalAlignment.Center; after.Margin = new Thickness(8, 0, 0, 0);
-            var parts = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            parts.Children.Add(before); parts.Children.Add(chrome); parts.Children.Add(after);
-            control = parts;
-        }
-        // Like Row, but the message takes the middle column, so a narrow window shrinks the message instead of pushing into the label.
-        Grid row;
-        if (CardPage)
-        {
-            // In a card (Card): a plain Row, the box starting on the control column and the message after it in what is left.
-            var controls = new Grid { Tag = StretchControl };
-            controls.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); controls.ColumnDefinitions.Add(new ColumnDefinition());
-            note.HorizontalAlignment = HorizontalAlignment.Left; note.TextAlignment = TextAlignment.Left; note.Margin = new Thickness(12, 0, 0, 0);
-            controls.Children.Add(control); Grid.SetColumn(note, 1); controls.Children.Add(note);
-            row = Row(title, controls, help: help);
-        }
-        else
-        {
-            row = new Grid { MinHeight = 44 };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); row.ColumnDefinitions.Add(new ColumnDefinition()); row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var label = SettingLabel(title, help); label.Margin = new Thickness(0, 0, 12, 0); row.Children.Add(label);
-            Grid.SetColumn(note, 1); row.Children.Add(note);
-            Grid.SetColumn(control, 2); row.Children.Add(control);
-        }
+        var row = Row(title, control, help: help);
+        if (arrows) Describe(row, Loc.T("Alt + … + 方向键", "Alt + … + arrow keys"));
         Action refresh = () => { if (!recording) Show(); };
         row.Loaded += (_, _) => { if (_hotkeyRows.Add(refresh) && _hotkeyRows.Count == 1) WatchAppHotkeys(true); Show(); };
         row.Unloaded += (_, _) => { stop(); if (_hotkeyRows.Remove(refresh) && _hotkeyRows.Count == 0) WatchAppHotkeys(false); };

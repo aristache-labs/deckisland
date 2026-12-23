@@ -78,13 +78,15 @@ internal static class WeatherNotices
             if (seen == WarningSeen.Extended || first) continue;
             var key = "weather:" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(identity)));
             var tone = WeatherText.Tone(warning);
+            var facts = WeatherText.WarningFacts(warning, TimeSpan.FromHours(Geo.UtcOffsetHours(city)));
             app.Notices.Post(new NoticeInput
             {
                 Origin = NoticeOrigin.Internal, AppKey = AppKey, AppName = Loc.T("天气", "Weather"), IconRef = "glyph:warning",
                 InstanceKey = key, EventId = key,
-                Title = WeatherText.WarningName(warning), Body = warning.Text, Context = city.Brief,
+                Title = WeatherText.WarningName(warning), Body = facts is { } said ? string.Join("\n", WeatherText.Paragraphs(warning.Text).Append(said.Areas)).TrimEnd() : warning.Text, Context = city.Brief,
                 Category = NoticeCategory.Warning, Level = NoticeLevel.Glow, CreatedAt = now,
-                Glow = Swatch(tone), Ink = Ink(tone)
+                Glow = Swatch(tone), Ink = Ink(tone),
+                Warning = facts is { } told ? new(told.Level, told.Period, warning.Sender, warning.Url) : null
             });
         }
         if (changed) SaveRecord();

@@ -5,6 +5,7 @@ artifacts/
 .artifacts/
 BrimDeck-Example/
 BrimDeck-Modules/
+graphify-out/
 
 # Local environment variables
 .env

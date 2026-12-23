@@ -54,20 +54,19 @@ public sealed partial class SettingsWindow
             sources.TryAdd(rule.Key, rule.Name);
         if (sources.Count == 0) return;
 
-        SectionTitle(Loc.T("插件", "Plugins"));
-        var rows = new List<FrameworkElement> { AppColumns(windows: false) };
+        SectionTitle(Loc.T("插件", "Plugins"), description: Loc.T("由插件发来的提示。", "Notice sources added as plugins."));
+        var rows = new List<FrameworkElement> { AppColumns(Loc.T("插件", "Plugin"), windows: false) };
         foreach (var (key, name) in sources.OrderBy(pair => pair.Value, StringComparer.CurrentCultureIgnoreCase).ThenBy(pair => pair.Key, StringComparer.Ordinal))
             rows.Add(NoticeAppRow(center, key, string.IsNullOrWhiteSpace(name) ? key : name, windows: false));
-        GroupShown([.. rows]);
+        Group([.. rows]);
     }
 
     // Whether Windows lets DeckIsland read notifications: first on the page, as it holds back every Windows application below.
     private void NoticeAccessSection(NoticeCenter center)
     {
         SectionTitle(Loc.T("Windows 通知", "Windows notifications"), description: Loc.T("灵动岛读取的 Windows 应用通知。", "The Windows apps' notifications the island reads."));
-        var receiving = StatusLine(() => _app.NotificationAccess == NotificationAccess.Ready ? (Loc.T("正在接收 Windows 应用通知", "Receiving Windows notifications"), false) : ("", false));
-        var status = new Border { Child = receiving, Padding = new Thickness(0, 12, 0, 12) };
-        void Follow() => status.Visibility = receiving.Visibility;
+        var status = StatusBox(BoxTone.Good, Loc.T("正在接收 Windows 应用通知", "Receiving Windows notifications"), Loc.T("DeckIsland 正在读取 Windows 应用发送的通知。", "DeckIsland is reading the notifications Windows apps send."));
+        void Follow() => status.Visibility = _app.NotificationAccess == NotificationAccess.Ready ? Visibility.Visible : Visibility.Collapsed;
         Follow(); _noticeStatusLines.Add(Follow);
         Group(AccessRow(center), status,
             Row(Loc.T("系统横幅", "System banners"),
@@ -80,70 +79,62 @@ public sealed partial class SettingsWindow
     // banner switches; removing one gives it back the defaults.
     private void OtherAppsSection(NoticeCenter center)
     {
-        var add = AddAppButton(Loc.T("添加应用", "Add app"), AddNoticeAppMenu, Loc.T("添加应用", "Add app"));
+        var add = AddAppButton(Loc.T("添加应用", "Add app"), AddNoticeAppMenu, Loc.T("＋ 添加应用", "＋ Add app"));
+        add.Style = (Style)FindResource("SettingsPrimaryButton");
         SectionTitle(Loc.T("其他应用", "Other apps"), add, () => Loc.T("通知开启时，DeckIsland 接收所有应用发送的 Windows 通知，并按“通知 › 通用”中的设置在岛上提示。不发送 Windows 通知的应用不会在岛上提示。\n添加应用后，可以单独关闭它的岛上提示、接收或系统横幅；移除后恢复默认设置。",
-            "While notices are on, DeckIsland receives the Windows notifications every app sends and shows them on the island as Notices › General sets. An app that sends no Windows notifications does not show on the island.\nOnce added, an app can be kept off the island, stop being received or have its system banner switched; removing it goes back to the default settings."));
+            "While notices are on, DeckIsland receives the Windows notifications every app sends and shows them on the island as Notices › General sets. An app that sends no Windows notifications does not show on the island.\nOnce added, an app can be kept off the island, stop being received or have its system banner switched; removing it goes back to the default settings."),
+            description: Loc.T("单独设置的应用，各有自己的岛上提示和横幅开关。", "Apps set apart, each with its own island and banner switches."));
         var listed = S.NoticeApps.Where(rule => NoticeKeys.OnAppList(rule.Key)).ToList();
         var rows = new List<FrameworkElement>();
         if (listed.Count == 0)
         {
-            var none = TextLine(Loc.T("其他应用发送的 Windows 通知都会接收，并按“通知 › 通用”中的设置显示。要单独关闭或调整某个应用，请点击“添加应用”。",
-                "The Windows notifications other apps send are all received and show as Notices › General sets. To turn one off or set it apart, click Add app."), 12, TextSecondary);
-            none.TextWrapping = TextWrapping.Wrap;
-            rows.Add(new Border { Child = none, Padding = new Thickness(0, 13, 0, 13) });
+            rows.Add(CardNote(Loc.T("其他应用发送的 Windows 通知都会接收，并按“通知 › 通用”中的设置显示。要单独关闭或调整某个应用，请点击“添加应用”。",
+                "The Windows notifications other apps send are all received and show as Notices › General sets. To turn one off or set it apart, click Add app.")));
         }
         else
         {
-            rows.Add(AppColumns(windows: true));
+            rows.Add(AppColumns(Loc.T("应用", "App"), windows: true));
             foreach (var rule in listed) rows.Add(NoticeAppRow(center, rule.Key, AppName(center, rule), windows: true));
         }
         if (_noticeAddNote is { } note)
         {
             _noticeAddNote = null;
             var said = StatusLine(() => (note, true));
-            rows.Add(new Border { Child = said, Padding = new Thickness(0, 10, 0, 10) });
+            rows.Add(new Border { Child = said, Margin = new Thickness(0, 2, 0, 12), Tag = NoDivider });
         }
-        GroupShown([.. rows]);
+        Group([.. rows]);
     }
 
     // The column headings over the rows: the island and receive switches, and for Windows applications the banner switch.
-    private FrameworkElement AppColumns(bool windows)
+    private Grid AppColumns(string first, bool windows)
     {
         var row = AppGrid();
-        row.MinHeight = 28;
-        row.Children.Add(Heading(2, Loc.T("岛上提示", "Island"), () => Loc.T("关闭后，通知只进入通知页，不在岛上提示。", "When off, notices only go to the notices page and do not show on the island.")));
-        row.Children.Add(Heading(3, Loc.T("接收", "Receive"), () => windows
-            ? Loc.T("关闭后，DeckIsland 不再显示这个应用的通知。Windows 自己的通知不受影响。",
-                "When off, DeckIsland no longer shows this app's notices. Windows' own notifications are not affected.")
-            : Loc.T("关闭后，DeckIsland 不再显示这个来源的提示。", "When off, DeckIsland no longer shows this source's notices.")));
+        row.MinHeight = 28; row.Margin = new Thickness(15, 0, 15, 4); row.Tag = NoDivider;
+        var columns = new List<(string, int, string)>
+        {
+            (first, 0, ""),
+            (Loc.T("岛上提示", "Island"), 2, Loc.T("关闭后，通知只进入通知页，不在岛上提示。", "When off, notices only go to the notices page and do not show on the island.")),
+            (Loc.T("接收", "Receive"), 3, windows
+                ? Loc.T("关闭后，DeckIsland 不再显示这个应用的通知。Windows 自己的通知不受影响。",
+                    "When off, DeckIsland no longer shows this app's notices. Windows' own notifications are not affected.")
+                : Loc.T("关闭后，DeckIsland 不再显示这个来源的提示。", "When off, DeckIsland no longer shows this source's notices."))
+        };
         if (windows)
-        {
-            row.Children.Add(Heading(4, Loc.T("系统横幅", "System banner"), () => Loc.T("与 Windows 设置中这个应用的“显示通知横幅”是同一个开关，显示的是它现在的状态，在这里切换会直接修改 Windows 设置，退出 DeckIsland 后仍然保持。关闭后，通知不再从屏幕右下角弹出，仍会进入 Windows 通知中心，Windows 的通知提示音照常播放。",
+            columns.Add((Loc.T("系统横幅", "System banner"), 4, Loc.T("与 Windows 设置中这个应用的“显示通知横幅”是同一个开关，显示的是它现在的状态，在这里切换会直接修改 Windows 设置，退出 DeckIsland 后仍然保持。关闭后，通知不再从屏幕右下角弹出，仍会进入 Windows 通知中心，Windows 的通知提示音照常播放。",
                 "The same switch as this app's \"Show notification banners\" in Windows Settings, shown as it is now; switching it here changes Windows Settings and stays after DeckIsland exits. When off, notices no longer pop up in the corner of the screen; they still go to Windows' notification center, and Windows still plays their sound.")));
-        }
+        AddHeadings(row, columns);
         return row;
-
-        FrameworkElement Heading(int column, string title, Func<string> help)
-        {
-            // The mark's own box leaves room around it; no more is added between it and the heading. The room after the mark is
-            // left out of the heading's width, so that the words and the mark, not their box, are centered over the switch.
-            var info = HelpIcon(title, help, 12);
-            info.Margin = new Thickness(0, 0, -4, 0);
-            var heading = new HelpHeading(TextLine(title, 11, TextTertiary), info) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            Grid.SetColumn(heading, column);
-            return heading;
-        }
     }
 
     // icon · name · island · receive · banner · remove
     private static Grid AppGrid()
     {
-        var row = new Grid { MinHeight = 44, Background = Brushes.Transparent };
+        var row = new Grid { MinHeight = 34, Background = Brushes.Transparent };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition());
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(80) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(72) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(88) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(124) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
         return row;
     }
@@ -161,17 +152,16 @@ public sealed partial class SettingsWindow
         var known = center.Hub.KnownApps.FirstOrDefault(app => app.Key == key);
         bool receives = S.NoticeReceives(key);
         var row = AppGrid();
-        var icon = NoticeAppIcon(name, known?.IconRef ?? NoticeAppIconRef(key), 20, center); icon.Margin = new Thickness(0, 0, 12, 0); icon.VerticalAlignment = VerticalAlignment.Center;
+        var icon = NoticeAppIcon(name, known?.IconRef ?? NoticeAppIconRef(key), 34, center); icon.Margin = new Thickness(0, 0, 12, 0); icon.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(icon);
         bool open = _noticeAppsOpen.Contains(key);
         void Flip() { if (!_noticeAppsOpen.Remove(key)) _noticeAppsOpen.Add(key); ShowPage(_page); }
-        var title = TextLine(name, 13, receives ? TextPrimary : TextSecondary); title.TextTrimming = TextTrimming.CharacterEllipsis; title.VerticalAlignment = VerticalAlignment.Center; title.ToolTip = name;
-        var heading = new DockPanel { LastChildFill = false };
+        var title = TextLine(name, 13, receives ? TextPrimary : TextSecondary, FontWeights.SemiBold); title.TextTrimming = TextTrimming.CharacterEllipsis; title.VerticalAlignment = VerticalAlignment.Center; title.ToolTip = name;
+        var heading = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left };
         var arrow = ChevronButton(Loc.T("提示样式：", "Notice style: ") + name, Flip);
         PointArrow(arrow, open); arrow.Margin = new Thickness(2, 0, 0, 0);
-        title.MaxWidth = 200;
-        heading.Children.Add(title); heading.Children.Add(arrow);
-        var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 7, 12, 7) };
+        DockPanel.SetDock(arrow, Dock.Right); heading.Children.Add(arrow); heading.Children.Add(title);
+        var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
         labels.Children.Add(heading);
         labels.Children.Add(StatusLine(() => AppNote(center, key, rule)));
         Grid.SetColumn(labels, 1); row.Children.Add(labels);
@@ -480,91 +470,52 @@ public sealed partial class SettingsWindow
         Group(Row(Loc.T("通知未开启", "Notices are off"), controls, note));
     }
 
-    // A group whose rows may hide (a status row with nothing to say): the dividers go with the rows they sit above.
-    private void GroupShown(params FrameworkElement[] rows)
-    {
-        var panel = new StackPanel();
-        foreach (var row in rows)
-        {
-            var divider = new Border { Height = 1, Background = UI.Brush(_palette.RowDivider) };
-            if (panel.Children.Count > 0)
-            {
-                panel.Children.Add(divider);
-                void Follow() => divider.Visibility = row.Visibility;
-                Follow();
-                row.IsVisibleChanged += (_, _) => Follow();
-                _noticeStatusLines.Add(Follow);
-            }
-            panel.Children.Add(row);
-        }
-        Target.Children.Add(new Border { Child = panel, Background = Brushes.Transparent, BorderBrush = UI.Brush(Divider), BorderThickness = new Thickness(0, 1, 0, 0), Margin = new Thickness(0, 0, 0, 28) });
-    }
-
     // How the settings learn whether brim is found in a terminal and add DeckIsland's folder to PATH; the rendering of this page
     // for checking puts its own in their place, so that it shows every state without reading or writing the registry.
     internal Func<bool> BrimOnPath = BrimCommand.OnPath;
     internal Func<string?> BrimAddToPath = BrimCommand.AddForUser;
 
-    // Shown while DeckIsland's folder is not in PATH (the installer could not add it, or this is a portable copy), laid out as
-    // AccessRow is: what is wrong and what follows from it, the button that sets it right for the current user, and behind the
-    // info mark how to do the same by hand, with the folder to enter (which the second button copies: a description cannot be
-    // copied from). A change that failed says why and points to doing it by hand. Once the folder is in PATH the row only
-    // says what is left to do (open a new terminal), and is gone the next time the page is built. The registry is read when
-    // the page is built and after the button, not with every refresh.
+    // Shown while DeckIsland's folder is not in PATH (the installer could not add it, or this is a portable copy): what follows
+    // from it, the button that sets it right for the current user, and behind the info mark how to do the same by hand, with the
+    // folder to enter (which the second button copies: a description cannot be copied from). A change that failed says why. Once
+    // the folder is in PATH the box only says what is left to do (open a new terminal), and is gone the next time the page is
+    // built. The registry is read when the page is built and after the button, not with every refresh.
     private FrameworkElement PathRow()
     {
-        bool onPath = BrimOnPath(), added = false;
-        string problem = "", folder = BrimCommand.Folder;
-        var title = TextLine("", 13, _palette.Negative, FontWeights.SemiBold);
-        title.VerticalAlignment = VerticalAlignment.Center;
-        var help = HelpIcon(Loc.T("brim 命令未加入 PATH", "brim is not on PATH"), () => Loc.T(
-            "手动添加：在开始菜单搜索“环境变量”，打开“编辑账户的环境变量”，在“用户变量”中选中 Path，点“编辑”，再点“新建”，填入下面的目录，确定后重新打开终端。\n",
-            "To add it by hand: search the Start menu for \"environment variables\", open \"Edit environment variables for your account\", select Path under \"User variables\", choose Edit, then New, enter the folder below, confirm, and open a new terminal.\n") + folder, 14);
-        var heading = new HelpHeading(title, help) { HorizontalAlignment = HorizontalAlignment.Left };
-        var detail = StatusLine(() => problem.Length > 0 ? (problem, true)
-            : added ? (Loc.T("重新打开终端后生效", "Open a new terminal to use it"), false)
-            : onPath ? ("", false)
-            : (Loc.T("终端、脚本和 AI 工具的钩子找不到 brim，无法通过它向 DeckIsland 发送提示。", "Terminals, scripts and the hooks of AI tools do not find brim, and cannot send notices to DeckIsland through it."), false));
-        var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 10, 12, 10) };
-        labels.Children.Add(heading); labels.Children.Add(detail);
-        var row = new Grid { MinHeight = 44 };
-        row.ColumnDefinitions.Add(new ColumnDefinition()); row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        string copyName = Loc.T("复制目录", "Copy folder");
-        Button? copy = null;
-        copy = ActionButton(copyName, () =>
+        string folder = BrimCommand.Folder, copyName = Loc.T("复制目录", "Copy folder"), missing = Loc.T("brim 命令未加入 PATH", "brim is not on PATH");
+        var host = new Border { Tag = NoDivider };
+        if (BrimOnPath()) { host.Visibility = Visibility.Collapsed; return host; }
+        void Show(string? problem)
         {
-            bool done = NoticeCenter.Copy(folder);
-            copy!.Content = done ? Loc.T("已复制", "Copied") : Loc.T("复制失败", "Copy failed");
-            var back = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-            back.Tick += (_, _) => { back.Stop(); copy.Content = copyName; };
-            back.Start();
-        });
-        copy.ToolTip = folder;
-        var add = ActionButton(Loc.T("加入 PATH", "Add to PATH"), () => { });
-        // Drawn as a button, with its border and fill ("添加应用" on this page is drawn so): it is what sets the row right, and
-        // must not read as one more word beside the title.
-        add.Style = (Style)FindResource("SettingsOutlineButton");
-        var controls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        controls.Children.Add(copy); controls.Children.Add(add);
-        Grid.SetColumn(controls, 1);
-        row.Children.Add(labels); row.Children.Add(controls);
-        void Update()
-        {
-            title.Text = onPath ? added ? Loc.T("brim 命令已加入 PATH", "brim is on PATH now") : "" : Loc.T("brim 命令未加入 PATH", "brim is not on PATH");
-            title.Foreground = UI.Brush(onPath ? TextPrimary : _palette.Negative);
-            // In PATH there is nothing left to do by hand.
-            help.Visibility = controls.Visibility = onPath ? Visibility.Collapsed : Visibility.Visible;
-            row.Visibility = title.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            var help = HelpIcon(missing, () => Loc.T(
+                "手动添加：在开始菜单搜索“环境变量”，打开“编辑账户的环境变量”，在“用户变量”中选中 Path，点“编辑”，再点“新建”，填入下面的目录，确定后重新打开终端。\n",
+                "To add it by hand: search the Start menu for \"environment variables\", open \"Edit environment variables for your account\", select Path under \"User variables\", choose Edit, then New, enter the folder below, confirm, and open a new terminal.\n") + folder, 14);
+            Button copy = null!;
+            copy = Outline(ActionButton(copyName, () =>
+            {
+                copy.Content = NoticeCenter.Copy(folder) ? Loc.T("已复制", "Copied") : Loc.T("复制失败", "Copy failed");
+                var back = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+                back.Tick += (_, _) => { back.Stop(); copy.Content = copyName; };
+                back.Start();
+            }));
+            copy.ToolTip = folder;
+            var add = Outline(ActionButton(Loc.T("加入 PATH", "Add to PATH"), () =>
+            {
+                if (BrimAddToPath() is not { } failed) { Say(BoxTone.Good, Loc.T("brim 命令已加入 PATH", "brim is on PATH now"), Loc.T("重新打开终端后生效", "Open a new terminal to use it")); return; }
+                Show(Loc.T("无法修改 PATH：", "PATH could not be changed: ") + failed.TrimEnd('.', '。', ' ') + Loc.T("。请按说明手动添加。", ". Add it by hand as the description says."));
+            }));
+            Say(BoxTone.Problem, missing, problem ?? Loc.T("终端、脚本和 AI 工具的钩子找不到 brim，无法通过它向 DeckIsland 发送提示。",
+                "Terminals, scripts and the hooks of AI tools do not find brim, and cannot send notices to DeckIsland through it."), help, copy, add);
         }
-        add.Click += (_, _) =>
+        void Say(BoxTone tone, string title, string text, params UIElement[] actions)
         {
-            string? failed = BrimAddToPath();
-            onPath = added = failed is null;
-            problem = failed is null ? "" : Loc.T("无法修改 PATH：", "PATH could not be changed: ") + failed.TrimEnd('.', '。', ' ') + Loc.T("。请按标题旁的说明手动添加。", ". Add it by hand as the description beside the title says.");
-            foreach (var line in _noticeStatusLines.ToList()) line();
-        };
-        Update(); _noticeStatusLines.Add(Update);
-        return row;
+            var about = Description(text);
+            AutomationProperties.SetLiveSetting(about, AutomationLiveSetting.Polite);
+            host.Child = StatusBox(tone, title, about, actions);
+            System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(about)?.RaiseAutomationEvent(System.Windows.Automation.Peers.AutomationEvents.LiveRegionChanged);
+        }
+        Show(null);
+        return host;
     }
 
     // Windows' own banner switch of an application, as Windows has it now (NoticeBanners.Shown), read again when the settings window
@@ -680,7 +631,7 @@ public sealed partial class SettingsWindow
     // the island, both are dimmed and its own looks are not listed. A change of either builds this part again, not the page.
     private FrameworkElement OwnLooks(string key, string name, string? iconRef)
     {
-        var holder = new Border { Margin = new Thickness(32, 0, 0, 8) };
+        var holder = new Border { Margin = new Thickness(46, 10, 0, 0) };
         void Build()
         {
             var rule = S.NoticeRule(key);
@@ -745,14 +696,16 @@ public sealed partial class SettingsWindow
         string manageName = Loc.T("管理来源", "Manage sources");
         var manage = AddAppButton(manageName, ProgramSourceMenu, manageName);
         var actions = new StackPanel { Orientation = Orientation.Horizontal };
+        copy.Margin = new Thickness(0, 0, 8, 0);
         actions.Children.Add(copy); actions.Children.Add(manage);
         SectionTitle(Loc.T("命令行与程序", "Command line and programs"), actions, () => Loc.T(
             "DeckIsland 自带命令行工具 brim。自己写的脚本或程序可以用它把提示发到岛上，用法见使用说明。\n程序第一次用 brim 发来提示后，才能在“管理来源”中选出它，单独关闭岛上提示或接收；取消选出后恢复默认设置。",
-            "DeckIsland comes with a command line tool, brim. Scripts and programs of your own can use it to show notices on the island; see the documentation for how.\nOnce a program has sent its first notice through brim, it can be chosen in Manage sources and kept off the island or not received; taking it off the list goes back to the default settings."));
+            "DeckIsland comes with a command line tool, brim. Scripts and programs of your own can use it to show notices on the island; see the documentation for how.\nOnce a program has sent its first notice through brim, it can be chosen in Manage sources and kept off the island or not received; taking it off the list goes back to the default settings."),
+            description: Loc.T("脚本、终端和 AI 工具的钩子通过 brim 发来的提示。", "Notices sent from scripts, terminals and AI tool hooks through brim."));
         var listed = S.NoticeApps.Where(rule => ProgramSource(rule.Key) && !AgentSource(center, rule.Key)).ToList();
         var rows = new List<FrameworkElement>();
-        var pipe = StatusLine(() => center.PipeError is { } error ? (Loc.T("本地通道不可用：", "The local channel is unavailable: ") + error, true) : ("", false));
-        var pipeRow = new Border { Child = pipe, Padding = new Thickness(0, 10, 0, 10) };
+        var pipe = StatusLine(() => center.PipeError is { } error ? (error, true) : ("", false));
+        var pipeRow = StatusBox(BoxTone.Problem, Loc.T("本地通道不可用", "The local channel is unavailable"), pipe);
         void ShowPipe() => pipeRow.Visibility = pipe.Visibility;
         ShowPipe(); _noticeStatusLines.Add(ShowPipe);
         rows.Add(pipeRow);
@@ -763,27 +716,24 @@ public sealed partial class SettingsWindow
         if (listed.Count == 0)
         {
             // What brim is first, since most never use it; then why a program shows here only once it has sent.
-            var what = TextLine(Loc.T("DeckIsland 自带命令行工具 brim。自己写的脚本或程序可以用它把提示发到岛上，例如编译完成、备份结束时提醒你。通常无需使用，用法见",
-                "DeckIsland comes with a command line tool, brim. Scripts and programs of your own can use it to show notices on the island, such as when a build or a backup finishes. It is not needed otherwise; see "), 12, TextSecondary);
-            what.TextWrapping = TextWrapping.Wrap; what.LineHeight = 18;
+            var what = CardNote(Loc.T("DeckIsland 自带命令行工具 brim。自己写的脚本或程序可以用它把提示发到岛上，例如编译完成、备份结束时提醒你。通常无需使用，用法见",
+                "DeckIsland comes with a command line tool, brim. Scripts and programs of your own can use it to show notices on the island, such as when a build or a backup finishes. It is not needed otherwise; see "));
             what.Inlines.Add(InlineLink(Loc.T("使用说明 ↗", "the documentation ↗"), Updates.GitHubUpdates.RepositoryUrl + Loc.T("/blob/main/docs/zh-CN/notices.md#brim-命令", "/blob/main/docs/en-US/notices.md#the-brim-command")));
             what.Inlines.Add(new System.Windows.Documents.Run(Loc.T("。", ".")));
-            var when = TextLine(Loc.T("程序第一次用 brim 发来提示后，这里才能列出它的名称。这些提示默认都会接收；要单独关闭或调整某个程序，请在“管理来源”中选出它。",
-                "A program can be listed here only once its first notice through brim has given its name. Its notices are received by default; to turn one off or set it apart, choose it in Manage sources."), 12, TextSecondary);
-            when.TextWrapping = TextWrapping.Wrap; when.LineHeight = 18; when.Margin = new Thickness(0, 6, 0, 0);
-            var none = new StackPanel(); none.Children.Add(what); none.Children.Add(when);
-            rows.Add(new Border { Child = none, Padding = new Thickness(0, 13, 0, 13) });
+            rows.Add(what);
+            rows.Add(CardNote(Loc.T("程序第一次用 brim 发来提示后，这里才能列出它的名称。这些提示默认都会接收；要单独关闭或调整某个程序，请在“管理来源”中选出它。",
+                "A program can be listed here only once its first notice through brim has given its name. Its notices are received by default; to turn one off or set it apart, choose it in Manage sources.")));
         }
         else
         {
-            rows.Add(AppColumns(windows: false));
+            rows.Add(AppColumns(Loc.T("程序", "Program"), windows: false));
             foreach (var rule in listed) rows.Add(NoticeAppRow(center, rule.Key, SourceName(rule.Key, AppName(center, rule)), windows: false));
         }
         // What brim notify list and remove may reach (NoticeEntries): without this, the notices the command line sent only.
         rows.Add(Toggle(Loc.T("允许命令行读取和删除所有通知", "Let the command line list and remove all notices"), S.NoticeCommandAccess, value => Change(s => s.NoticeCommandAccess = value),
             help: Loc.T("关闭时，命令行只能读取和删除它自己发来的提示。\n开启后，可以读取和删除 DeckIsland 收到的所有通知，包括微信、QQ 等应用的通知；删除 Windows 应用的通知时，Windows 通知中心里的也会删除。本机的任何程序都可以使用命令行。",
                 "When off, the command line lists and removes only the notices it sent.\nWhen on, it lists and removes every notice DeckIsland receives, WeChat's, QQ's and other apps' included; removing a Windows app's notice also removes it from Windows' notification center. Any program on this PC can use the command line.")));
-        GroupShown([.. rows]);
+        Group([.. rows]);
     }
 
     // A source a coding agent's hook sends under: its tool is set on the "AI 编程工具" page, not among the command line's sources.

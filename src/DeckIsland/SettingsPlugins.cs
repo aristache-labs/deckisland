@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using DeckIsland.Core;
 using DeckIsland.Modules;
 using Microsoft.Win32;
@@ -37,40 +38,74 @@ public sealed partial class SettingsWindow
         catch (Exception error) { SaveStatus(error.Message, true); }
     }
 
+    // Between a module's name and its version, in the title of its card.
+    private const string ModuleVersionMark = " · v";
+
+    // The Timers plugin in one card: what it is and what can be done with it, its figures in a line, and how it runs.
+    private void TimersCard(ModuleInfo module, DiscoveredModule? package, IEnumerable<Button> actions)
+    {
+        var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
+        foreach (var button in ModuleOpenButtons(module, package).Concat(actions)) { button.Margin = new Thickness(8, 4, 0, 4); buttons.Children.Add(Outline(button)); }
+        if (package is not null)
+        {
+            var uninstall = Outline(UninstallButton(module)); uninstall.Margin = new Thickness(8, 4, 0, 4);
+            uninstall.Background = Faded(_palette.Negative, .1); uninstall.BorderBrush = Faded(_palette.Negative, .35);
+            buttons.Children.Add(uninstall);
+        }
+        string about = package is null ? "" : (string.IsNullOrWhiteSpace(package.Manifest.Author) ? "" : Loc.T("作者：", "Author: ") + package.Manifest.Author + " · ") + ModuleAccess(package.Manifest);
+        var body = CardFrame(ModuleName(module) + ModuleVersionMark + module.Version, about, buttons, null, true);
+        if (package is not null && S.Modules.Approvals.TryGetValue(module.Id, out string? digest) && digest != package.Digest)
+            body.Children.Add(StatusBox(BoxTone.Caution, Loc.T("文件已更新", "Files changed"), Loc.T("重新开启此模组后生效。", "Enable the module again to load them.")));
+        AddModuleCompatibilityNote(module, body);
+        var metrics = (UniformGrid)ModuleMetrics(module.Id, false); metrics.Columns = 4; metrics.Margin = new Thickness(0, 0, -8, 0);
+        body.Children.Add(metrics);
+        // The buttons take at most two thirds of the header and wrap within it, so that the name keeps its place.
+        body.SizeChanged += (_, e) => { buttons.MaxWidth = e.NewSize.Width * .66; metrics.Columns = e.NewSize.Width < 600 ? 2 : 4; };
+        var tone = module.Status switch
+        {
+            ModuleStatus.Ready => BoxTone.Good, ModuleStatus.Failed or ModuleStatus.DependencyFailed => BoxTone.Problem, ModuleStatus.HostMismatch => BoxTone.Caution, _ => BoxTone.Neutral
+        };
+        var storage = ModuleStorageDetails(module, package, (tone, ModuleStateLabel(module))); storage.Margin = new Thickness(0, 6, 0, 0);
+        body.Children.Add(storage);
+        AddModuleDiagnostics(module, body);
+    }
+
     private void RenderPluginDetails(string id)
     {
         var module = _app.Modules.Modules.FirstOrDefault(m => m.Id == id);
         if (module is null) { Group(TextLine(Loc.T("插件当前不可用，已保留偏好。", "Plugin unavailable; preferences were kept."), 12, TextSecondary)); return; }
         var package = _app.ExternalModules.FirstOrDefault(m => m.Manifest.Id == id);
-        var body = new StackPanel();
         bool timers = _referenceLayout && id == "timers";
-        string heading = module.Name + " · v" + module.Version;
-        if (!timers)
-        {
-            body.Children.Add(TextLine(heading, 16, TextPrimary, FontWeights.SemiBold));
-            body.Children.Add(TextLine(ModuleStateLabel(module), 12, TextSecondary));
-        }
-        ModuleManagementDetails(module, package, body, includeSettingsLinks: false);
-        var details = timers ? Card(heading, ModuleStateLabel(module), null, null, body) : _content;
-        if (!timers) _content.Children.Add(ModuleCard(body));
-        var actions = new WrapPanel();
-        actions.Children.Add(ModuleLink(Loc.T("重新加载此插件", "Reload this plugin"), async () =>
+        List<Button> actions = [ModuleLink(Loc.T("重新加载此插件", "Reload this plugin"), async () =>
         {
             if (!Confirm(Loc.T("重新加载插件", "Reload plugin"), Loc.T("此插件和依赖方将停止并重新激活。未变化的其他插件保持运行。", "This plugin and its dependents will stop and reactivate. Other unchanged plugins remain running."), Loc.T("重新加载", "Reload"))) return;
             try { await _app.ReloadModuleAsync(id); if (IsLoaded) ShowPage(_page); }
             catch (Exception error) { SaveStatus(error.Message, true); }
-        }));
-        actions.Children.Add(ModuleLink(Loc.T("撤销敏感能力授权", "Revoke sensitive permissions"), () =>
+        }),
+        ModuleLink(Loc.T("撤销敏感能力授权", "Revoke sensitive permissions"), () =>
         {
             _app.RevokeModulePermissions(id); SaveStatus(Loc.T("敏感能力授权已撤销，旧句柄和排队操作立即失效。", "Sensitive permissions revoked; old handles and queued operations are no longer authorized."), false);
-        }));
-        details.Children.Add(actions);
+        })];
+        var notes = new List<string>();
         foreach (var page in _app.Modules.Registry.List<ModulePage>().Where(p => p.ModuleId == id))
         {
             string title = Loc.T(page.Value.Title, page.Value.TitleEn);
             if (page.Value.SupportsLocalTheme)
-                details.Children.Add(ModuleLink(Loc.T("预览：", "Preview: ") + title, () => new ModulePreviewWindow(_app.Modules, page, this) { Owner = this }.Show()));
-            else details.Children.Add(TextLine(title + Loc.T("：此旧页面未声明支持局部主题预览。", ": this legacy page does not declare local theme preview support."), 12, TextSecondary));
+                actions.Add(ModuleLink(Loc.T("预览：", "Preview: ") + title, () => new ModulePreviewWindow(_app.Modules, page, this) { Owner = this }.Show()));
+            else notes.Add(title + Loc.T("：此旧页面未声明支持局部主题预览。", ": this legacy page does not declare local theme preview support."));
+        }
+        if (timers) TimersCard(module, package, actions);
+        else
+        {
+            var body = new StackPanel();
+            body.Children.Add(TextLine(module.Name + ModuleVersionMark + module.Version, 16, TextPrimary, FontWeights.SemiBold));
+            body.Children.Add(TextLine(ModuleStateLabel(module), 12, TextSecondary));
+            ModuleManagementDetails(module, package, body, includeSettingsLinks: false);
+            _content.Children.Add(ModuleCard(body));
+            var links = new WrapPanel();
+            foreach (var action in actions) links.Children.Add(action);
+            _content.Children.Add(links);
+            foreach (string note in notes) _content.Children.Add(TextLine(note, 12, TextSecondary));
         }
         if (package is not null)
         {
@@ -93,7 +128,7 @@ public sealed partial class SettingsWindow
         var widgets = ModuleWidgetEntries(id);
         if (widgets.Count > 0)
         {
-            if (timers) SectionTitle(Loc.T("小应用", "Mini apps"), description: Loc.T("拖动或使用箭头调整顺序。", "Drag or use the arrows to reorder."));
+            if (timers) SectionTitle(Loc.T("小应用", "Mini apps"), description: string.Join(" ", notes.Prepend(Loc.T("拖动或使用箭头调整顺序。", "Drag or use the arrows to reorder."))));
             RenderModuleWidgets(widgets);
         }
         var settingsEntries = ModuleSettingsEntries().Where(e => e.Contribution.ModuleId == id && e.Visible).ToArray();

@@ -51,39 +51,10 @@ public sealed partial class SettingsWindow
     private FrameworkElement CommandBox(string commandId, string title, string? help)
     {
         string waiting = Loc.T("请按下组合键…", "Press a combination…");
-        var text = TextLine("", 12, TextPrimary);
-        text.VerticalAlignment = VerticalAlignment.Center; text.TextTrimming = TextTrimming.CharacterEllipsis; text.Margin = new Thickness(10, 0, 32, 0);
-        var box = new Button
-        {
-            Template = HotkeyBoxTemplate, Content = text, HorizontalContentAlignment = HorizontalAlignment.Stretch, Cursor = Cursors.Hand,
-            FocusVisualStyle = (Style)FindResource("SettingsFocus")
-        };
-        Grid.SetColumnSpan(box, 2);
-        AutomationProperties.SetName(box, title);
-        var cross = new Path { Data = System.Windows.Media.Geometry.Parse("M 1,1 L 9,9 M 9,1 L 1,9"), StrokeThickness = 1.3, Width = 10, Height = 10 };
-        cross.SetBinding(Shape.StrokeProperty, new Binding(nameof(Control.Foreground)) { RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor, typeof(Button), 1) });
-        var clear = new Button { Style = (Style)FindResource("SettingsGlyphButton"), Content = cross, Width = 24, Height = 24, Margin = new Thickness(0, 0, 3, 0), VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetColumn(clear, 1);
-        AutomationProperties.SetName(clear, Loc.T("清除" + title, "Clear " + title));
-        clear.ToolTip = Loc.T("清除", "Clear");
-        ToolTipService.SetShowOnDisabled(clear, false);
-        var inner = new Grid();
-        inner.ColumnDefinitions.Add(new ColumnDefinition()); inner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var slot = new Border { Background = System.Windows.Media.Brushes.Transparent, Width = 27 }; Grid.SetColumn(slot, 1);
-        inner.Children.Add(box); inner.Children.Add(slot); inner.Children.Add(clear);
-        var chrome = new Border
-        {
-            Child = inner, Width = HotkeyBoxWidth, Height = 30, CornerRadius = new CornerRadius(6), Background = UI.Brush(_palette.Input),
-            BorderBrush = UI.Brush(_palette.InputBorder), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center
-        };
-        var note = TextLine("", 11.5, _palette.Dark ? "#F0A6AA" : "#B12E3A");
-        note.TextWrapping = TextWrapping.Wrap; note.TextTrimming = TextTrimming.CharacterEllipsis; note.MaxWidth = 300; note.MaxHeight = 34; note.HorizontalAlignment = HorizontalAlignment.Right;
-        note.TextAlignment = TextAlignment.Right; note.Margin = new Thickness(0, 0, 12, 0);
-        note.VerticalAlignment = VerticalAlignment.Center; note.Visibility = Visibility.Hidden;
-        AutomationProperties.SetLiveSetting(note, AutomationLiveSetting.Assertive);
+        var (control, box, chrome, text, clear, note) = HotkeyControl(title, title);
 
         bool recording = false, swallowKeyUp = false;
-        void Note(string message) { note.Text = message; note.ToolTip = message.Length > 0 ? message : null; note.Visibility = message.Length > 0 ? Visibility.Visible : Visibility.Hidden; }
+        void Note(string message) { note.Text = message; note.ToolTip = message.Length > 0 ? message : null; note.Visibility = message.Length > 0 ? Visibility.Visible : Visibility.Collapsed; }
         void Show()
         {
             string saved = S.ModuleHotkey(commandId);
@@ -91,7 +62,7 @@ public sealed partial class SettingsWindow
             text.Foreground = UI.Brush(recording ? TextSecondary : saved.Length == 0 ? TextTertiary : TextPrimary);
             box.ToolTip = !recording && saved.Length > 0 ? HotkeyDisplay(saved) : null;
             chrome.BorderBrush = UI.Brush(recording ? _palette.Accent : _palette.InputBorder);
-            clear.IsEnabled = saved.Length > 0; clear.Opacity = clear.IsEnabled ? 1 : .35;
+            clear.IsEnabled = saved.Length > 0;
             if (!recording) Note(CommandProblem(commandId, saved));
             AutomationProperties.SetHelpText(box, (saved.Length == 0 ? Loc.T("未设置。", "Not set. ") : HotkeyDisplay(saved) + Loc.T("。", ". ")) + help ?? "");
         }
@@ -169,11 +140,7 @@ public sealed partial class SettingsWindow
         box.LostKeyboardFocus += (_, _) => { swallowKeyUp = false; stop(); };
         clear.Click += (_, _) => { stop(); Change(s => s.SetModuleHotkey(commandId, "")); Note(""); Show(); };
 
-        var row = new Grid { MinHeight = 44 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); row.ColumnDefinitions.Add(new ColumnDefinition()); row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var label = SettingLabel(title, help is null ? null : () => help); label.Margin = new Thickness(0, 0, 12, 0); row.Children.Add(label);
-        Grid.SetColumn(note, 1); row.Children.Add(note);
-        Grid.SetColumn(chrome, 2); row.Children.Add(chrome);
+        var row = Row(title, control, help: help is null ? null : () => help);
         Action refresh = () => { if (!recording) Show(); };
         row.Loaded += (_, _) => { Deactivated += deactivated; if (_hotkeyRows.Add(refresh) && _hotkeyRows.Count == 1) WatchAppHotkeys(true); Show(); };
         row.Unloaded += (_, _) => { Deactivated -= deactivated; stop(); if (_hotkeyRows.Remove(refresh) && _hotkeyRows.Count == 0) WatchAppHotkeys(false); };

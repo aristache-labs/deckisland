@@ -125,7 +125,7 @@ public partial class SettingsWindow
     {
         _openCategory = null;
         foreach (var row in rows.Children.OfType<Border>())
-            if (row.Child is StackPanel { Children.Count: > 1 } body) { body.Children.RemoveRange(1, body.Children.Count - 1); row.Height = CategoryRowHeight; }
+            if (row.Child is Grid line && line.Children.OfType<FrameworkElement>().FirstOrDefault(part => Grid.GetRow(part) == 1) is { } rules) { line.Children.Remove(rules); row.Height = CategoryRowHeight; }
     }
 
     private FrameworkElement CategoryOptions(ShelfSide side, ShelfCategory category)

@@ -101,12 +101,12 @@ public sealed partial class SettingsWindow
             return;
         }
         // The rows are in the order the collapsed row shows the parts, left to right; only the cover keeps its place at the left.
-        var rows = new WrapPanel();
+        var rows = new WrapPanel { Margin = new Thickness(0, 0, -ListGap, TileGap - ListGap) };
         var body = OpenCard()!;
         void ResizeParts()
         {
             double width = body.ActualWidth;
-            if (width > 0) rows.ItemWidth = width >= 800 ? width / 2 : width;
+            if (width > 0) rows.ItemWidth = width >= TwoColumnsMin ? (width + ListGap) / 2 : width + ListGap;
         }
         body.SizeChanged += (_, _) => ResizeParts();
         rows.Loaded += (_, _) => ResizeParts();
@@ -122,26 +122,11 @@ public sealed partial class SettingsWindow
             else if (part is string id)
             {
                 string title = contributions.FirstOrDefault(entry => entry.Id == id)?.Value is { Title: { } name } moduleNamed ? Loc.T(name, moduleNamed.TitleEn ?? name) : id;
-                var grip = new GripHandle { Width = 22, Background = Brushes.Transparent, Cursor = Cursors.SizeAll, HorizontalAlignment = HorizontalAlignment.Left, Child = Grip(TextTertiary) };
                 var toggle = ModuleToggle(title, S.ShowsCompactContribution(style, id), enabled => Change(s => s.ShowCompactContribution(style, id, enabled)));
-                // A grid whose parent is the row border: the drag looks for exactly that shape, as the built-in rows have.
-                var row = new Grid { Background = Brushes.Transparent };
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(PartHandleWidth) }); row.ColumnDefinitions.Add(new ColumnDefinition()); row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                row.Children.Add(grip);
-                var label = SettingLabel(title); Grid.SetColumn(label, 1); row.Children.Add(label);
-                Grid.SetColumn(toggle, 2); row.Children.Add(toggle);
-                AttachPartDrag(grip, title, style, rows);
-                rows.Children.Add(new Border { Child = row, Height = PartRowHeight, BorderBrush = UI.Brush(_palette.RowDivider), Tag = id, RenderTransform = new TranslateTransform() });
+                rows.Children.Add(PartTile(PartColumns(), id, title, SettingLabel(title), toggle, style, rows));
             }
         }
-        foreach (var item in rows.Children.OfType<Border>())
-        {
-            item.Margin = new Thickness(0, 0, 8, 8);
-            if (item.Child is Grid line) line.Background = UI.Brush(_palette.Card);
-            item.Padding = new Thickness(10, 0, 10, 0);
-            item.BorderThickness = new Thickness(1);
-            item.CornerRadius = new CornerRadius(10);
-        }
+        RefreshRowNumbers(rows);
         body.Children.Add(rows);
         MinimalSettings(style);
     }
@@ -194,24 +179,41 @@ public sealed partial class SettingsWindow
                 default: if (notch) s.NotchMonitor = on; else s.CapsuleMonitor = on; break;
             }
         });
-        var row = new Grid { Background = Brushes.Transparent };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(PartHandleWidth) }); row.ColumnDefinitions.Add(new ColumnDefinition()); row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var handle = new GripHandle { Width = 22, Background = Brushes.Transparent, Cursor = Cursors.SizeAll, HorizontalAlignment = HorizontalAlignment.Left, Child = Grip(TextTertiary) };
-        row.Children.Add(handle);
-        var label = SettingLabel(title, help is null ? null : () => help); Grid.SetColumn(label, 1); row.Children.Add(label);
-        var toggle = new CheckBox { Style = (Style)FindResource("SettingsToggle"), IsChecked = shown, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(toggle, title); toggle.Checked += (_, _) => Show(true); toggle.Unchecked += (_, _) => Show(false);
-        Grid.SetColumn(toggle, 2); row.Children.Add(toggle);
-        AttachPartDrag(handle, title, style, rows);
-        return new Border { Child = row, Height = PartRowHeight, BorderBrush = UI.Brush(_palette.RowDivider), BorderThickness = new Thickness(0), Tag = part, RenderTransform = new TranslateTransform() };
+        var toggle = NoticeToggle(title, shown, Show);
+        return PartTile(PartColumns(), part, title, SettingLabel(title, help is null ? null : () => help), toggle, style, rows);
     }
-    // Dropped in a new place, the collapsed row takes the new order at once. The open options close when a drag begins, so every
-    // row is one line high while they move.
-    private void AttachPartDrag(Border handle, string name, CompactStyle style, Panel rows) => AttachDrag(handle, name, () => rows, PartRowHeight, list =>
+
+    private static Grid PartColumns()
     {
+        var row = new Grid { Background = Brushes.Transparent };
+        foreach (var width in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+        return row;
+    }
+    // A part's tile: its number, which is also the drag handle, its name, the arrows and its switch.
+    private Border PartTile(Grid row, object part, string title, FrameworkElement label, CheckBox toggle, CompactStyle style, Panel rows)
+    {
+        Border tile = null!;
+        void Save(Panel list) => SavePartOrder(style, list);
+        var handle = NumberHandle();
+        label.Margin = new Thickness(12, 0, 12, 0); label.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(label, 1);
+        toggle.Margin = new Thickness(14, 0, 0, 0); toggle.VerticalAlignment = VerticalAlignment.Center;
+        var controls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center,
+            Children = { RowArrow(-1, title, () => tile, rows, Save), RowArrow(1, title, () => tile, rows, Save), toggle } };
+        Grid.SetColumn(controls, 2);
+        row.Children.Add(handle); row.Children.Add(label); row.Children.Add(controls);
+        tile = ListTile(row, PartRowHeight, part);
+        tile.Margin = new Thickness(0, 0, ListGap, ListGap);
+        // The open options close when a drag begins, so every row is one line high while they move.
+        AttachDrag(handle, title, () => rows, PartRowHeight, Save, ClosePartOptions);
+        return tile;
+    }
+    // In a new place, the collapsed row takes the new order at once.
+    private void SavePartOrder(CompactStyle style, Panel list)
+    {
+        RefreshRowNumbers(list);
         var order = list.Children.OfType<Border>().Select(b => b.Tag).Where(tag => tag is CompactPart or string).ToArray();
         Change(s => s.ReorderCompactContributions(style, order));
-    }, ClosePartOptions);
+    }
     private void ClosePartOptions()
     {
         _openParts.Clear();
@@ -238,22 +240,16 @@ public sealed partial class SettingsWindow
         arrow.Margin = new Thickness(2, 0, 0, 0);
         var heading = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         heading.Children.Add(SettingLabel(title)); heading.Children.Add(arrow);
-        var toggle = new CheckBox { Style = (Style)FindResource("SettingsToggle"), IsChecked = shown, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(toggle, title);
-        toggle.Checked += (_, _) => { turn(true); Enable(true); }; toggle.Unchecked += (_, _) => { turn(false); Enable(false); };
-        var row = new Grid { Background = Brushes.Transparent };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(PartHandleWidth) }); row.ColumnDefinitions.Add(new ColumnDefinition()); row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.RowDefinitions.Add(new RowDefinition { Height = new GridLength(PartRowHeight) }); row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var handle = new GripHandle { Width = 22, Background = Brushes.Transparent, Cursor = Cursors.SizeAll, HorizontalAlignment = HorizontalAlignment.Left, Child = Grip(TextTertiary) };
-        row.Children.Add(handle);
-        Grid.SetColumn(heading, 1); row.Children.Add(heading);
-        Grid.SetColumn(toggle, 2); row.Children.Add(toggle);
-        Grid.SetRow(options, 1); if (padding is null) Grid.SetColumn(options, 1); Grid.SetColumnSpan(options, padding is null ? 2 : 3); row.Children.Add(options);
-        // The handle, the switch and the arrow take their own clicks; a click anywhere else on the title line opens or closes the
+        var toggle = NoticeToggle(title, shown, on => { turn(on); Enable(on); });
+        var row = PartColumns();
+        // Two pixels less than the tile, for its border.
+        row.RowDefinitions.Add(new RowDefinition { Height = new GridLength(PartRowHeight - 2) }); row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Grid.SetRow(options, 1); if (padding is null) Grid.SetColumn(options, 1); Grid.SetColumnSpan(options, padding is null ? 2 : 3);
+        // The handle, the switch and the arrow take their own clicks, an arrow that is off none; a click anywhere else on the title line opens or closes the
         // options, as the size rows do.
-        row.MouseLeftButtonDown += (_, e) => { if (e.GetPosition(row).Y >= PartRowHeight) return; Show(!_openParts.Contains(part)); e.Handled = true; };
-        AttachPartDrag(handle, title, style, rows);
-        item = new Border { Child = row, BorderBrush = UI.Brush(_palette.RowDivider), BorderThickness = new Thickness(0), Tag = part, RenderTransform = new TranslateTransform() };
+        row.MouseLeftButtonDown += (_, e) => { if (e.GetPosition(row).Y >= PartRowHeight || e.GetPosition((UIElement)toggle.Parent).X >= 0) return; Show(!_openParts.Contains(part)); e.Handled = true; };
+        item = PartTile(row, part, title, heading, toggle, style, rows);
+        row.Children.Add(options);
         _partOptions.Add((item, options, arrow));
         Show(_openParts.Contains(part));
         return item;
@@ -676,21 +672,5 @@ public sealed partial class SettingsWindow
         }
         Change(s => s.NeteaseAutoFullControl = on);
     }
-    private void MusicSizeControls()
-    {
-        var dimensions = new Grid { Margin = new Thickness(0, 8, 0, 0) }; dimensions.ColumnDefinitions.Add(new()); dimensions.ColumnDefinitions.Add(new());
-        var width = Dimension(Loc.T("宽度", "Width"), S.MusicWidth, 440, 1200, value => Resize(s => s.MusicWidth = value, DeckPage.Music), out var refreshWidth); width.Margin = new Thickness(0, 0, 20, 0); dimensions.Children.Add(width);
-        var height = Dimension(Loc.T("高度", "Height"), S.MusicHeight, 140, 400, value => Resize(s => s.MusicHeight = value, DeckPage.Music), out var refreshHeight); height.Margin = new Thickness(20, 0, 0, 0); Grid.SetColumn(height, 1); dimensions.Children.Add(height);
-        Target.Children.Add(dimensions);
-        var sizes = KeepPreview(new UniformGrid { Columns = 3, Width = 292 });
-        foreach (var size in Enum.GetValues<PanelSize>())
-        {
-            var (w, h) = Quick(DeckPage.Music, size);
-            var choice = new RadioButton { Style = (Style)FindResource("SettingsSegment"), Content = PanelSizes.Name(size), GroupName = "MusicSize", IsChecked = (S.MusicWidth, S.MusicHeight) == (w, h) };
-            AutomationProperties.SetName(choice, Loc.T("音乐快捷尺寸 ", "Music quick size ") + PanelSizes.Name(size));
-            choice.Checked += (_, _) => ApplyQuickSize(refreshWidth, refreshHeight, s => { s.MusicWidth = w; s.MusicHeight = h; }, DeckPage.Music);
-            sizes.Children.Add(choice);
-        }
-        QuickSizeRow(sizes);
-    }
+
 }

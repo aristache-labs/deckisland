@@ -27,8 +27,9 @@ public sealed partial class SettingsWindow
     // Set when the folder needs no new read for this rebuild: the theme changed without the page, or the page just read it.
     // Saved files are covered by the watcher, and the Reload button reads it again.
     private bool _themesFresh;
-    // The "当前主题" section, replaced alone when a card is chosen.
-    private StackPanel? _themeDetails;
+    // The "当前主题" card and the colors under it, filled again alone when a theme is chosen.
+    private Border? _themeDetails;
+    private StackPanel? _themeColors;
     // Each card's miniature, kept while its palette stays the same; a file theme gets a new palette each time it is read.
     private readonly Dictionary<(string Card, string Language), (PanelPalette Palette, FrameworkElement Preview)> _themePreviews = [];
 
@@ -46,10 +47,10 @@ public sealed partial class SettingsWindow
         ThemeSection(Loc.T("更多主题", "More themes"), Loc.T("带有自己配色和效果的主题。", "Themes with colors and effects of their own."));
         ThemeCards([.. PanelThemes.BuiltIns.Where(t => t.Kind == PanelThemeKind.Extension).Select(Card)], chosen);
         CustomSection(users, chosen);
-        ThemeSection(Loc.T("图标", "Icons"), Loc.T("页面切换栏的图标。", "The page switch's icons."));
-        Group(Describe(Toggle(Loc.T("彩色图标", "Coloured icons"), S.ColouredIcons, value => { Change(s => s.ColouredIcons = value); Dispatcher.BeginInvoke(() => ShowPage(_page)); }),
-            Loc.T("页面切换栏和设置侧栏的图标使用各自的颜色。", "The page switch's and the settings sidebar's icons each in a colour of its own.")));
-        _themeDetails = Collect(() => ThemeDetails(chosen, users)); _content.Children.Add(_themeDetails);
+        // Its card stands beside Custom; choosing a theme fills it again without rebuilding the page (_themeDetails).
+        _themeDetails = new Border { Tag = ReferenceCardTag }; _themeColors = new StackPanel();
+        FillThemeDetails(chosen, users);
+        _content.Children.Add(_themeDetails); _content.Children.Add(_themeColors);
         // Miniatures of cards no longer on the page (a theme file renamed or removed) are let go.
         var cards = new[] { PanelThemes.SystemId, PanelThemes.GlassAuto }.Concat(PanelThemes.BuiltIns.Select(t => t.Id)).Concat(users.Where(t => t.Usable).Select(t => t.Id)).ToHashSet();
         foreach (var key in _themePreviews.Keys.Where(key => !cards.Contains(key.Card) || key.Language != Loc.Language).ToList()) _themePreviews.Remove(key);
@@ -72,11 +73,11 @@ public sealed partial class SettingsWindow
         note.TextWrapping = TextWrapping.Wrap; note.Margin = margin; _content.Children.Add(note);
     }
 
-    // Three cards to a row, each the collapsed capsule and a corner of the open panel in that theme. A user's own theme can be renamed by clicking its name and
-    // carries a delete button on its preview (OwnThemeCard), and the custom section ends with the new-theme card (tile).
-    private void ThemeCards(IReadOnlyList<(string Id, string Name, PanelThemeInfo Theme)> themes, string chosen, FrameworkElement? tile = null)
+    // Four cards to a row where they fit, each the collapsed capsule and a corner of the open panel in that theme. A user's own theme can be renamed by clicking its name and
+    // carries a delete button on its preview (OwnThemeCard).
+    private void ThemeCards(IReadOnlyList<(string Id, string Name, PanelThemeInfo Theme)> themes, string chosen)
     {
-        var grid = new UniformGrid { Columns = 3, Margin = new Thickness(-6, 12, -6, 10) };
+        var grid = new UniformGrid { Columns = 4, Margin = new Thickness(-6, -3, -6, 4) };
         foreach (var (id, name, theme) in themes)
         {
             bool own = theme.Path is not null;
@@ -93,21 +94,17 @@ public sealed partial class SettingsWindow
                 _preview = true; _app.PreviewDeck.Preview(true);
                 // The cards stay as they are, the radio group moving the check; only the details change. A choice that did not
                 // take (the settings could not be updated) rebuilds the page to show what is saved.
-                if (PanelThemes.NormalizeId(S.PanelTheme) != id || _themeDetails is null || !_content.Children.Contains(_themeDetails)) { _themesFresh = true; ShowPage(ThemePage); return; }
-                int at = _content.Children.IndexOf(_themeDetails);
-                _themeDetails = Collect(() => ThemeDetails(id, PanelTheme.UserThemes));
-                // A panel's slot cannot take a new child while the old one is still in it, so the old one leaves first.
-                _content.Children.RemoveAt(at); _content.Children.Insert(at, _themeDetails);
+                if (PanelThemes.NormalizeId(S.PanelTheme) != id || _themeDetails is not { IsLoaded: true }) { _themesFresh = true; ShowPage(ThemePage); return; }
+                FillThemeDetails(id, PanelTheme.UserThemes);
             };
             grid.Children.Add(own ? OwnThemeCard(card, theme) : card);
         }
-        if (tile is not null) grid.Children.Add(tile);
         // Into the card the section title above opened (Group, Card).
         var body = Target;
         body.Children.Add(grid);
         void ResizeCards()
         {
-            if (body.ActualWidth > 0) grid.Columns = Math.Max(1, (int)(body.ActualWidth / 220));
+            if (body.ActualWidth > 0) grid.Columns = Math.Max(1, (int)(body.ActualWidth / 240));
         }
         body.SizeChanged += (_, _) => ResizeCards();
         grid.Loaded += (_, _) => ResizeCards();
@@ -135,7 +132,18 @@ public sealed partial class SettingsWindow
         return preview;
     }
 
-    private void ThemeDetails(string chosen, IReadOnlyList<PanelThemeInfo> users)
+    private void FillThemeDetails(string chosen, IReadOnlyList<PanelThemeInfo> users)
+    {
+        PanelThemeInfo? edited = null;
+        _themeDetails!.Child = Collect(() => edited = ThemeDetails(chosen, users));
+        // The host carries the gap between cards, as every other card's border does.
+        if (((StackPanel)_themeDetails.Child).Children[0] is FrameworkElement card) card.Margin = new Thickness(0);
+        _themeColors!.Children.Clear();
+        if (edited is not null) _themeColors.Children.Add(Collect(() => ThemeEditor(edited)));
+    }
+
+    // Returns the theme shown when its colors can be edited.
+    private PanelThemeInfo? ThemeDetails(string chosen, IReadOnlyList<PanelThemeInfo> users)
     {
         bool kept = PanelTheme.KeptLastGood;
         bool automaticGlass = chosen == PanelThemes.GlassAuto;
@@ -145,11 +153,11 @@ public sealed partial class SettingsWindow
         var rows = new List<FrameworkElement>();
         string title = chosen == PanelThemes.SystemId ? Loc.T("跟随系统（当前：", "System (now: ") + theme.DisplayName + Loc.T("）", ")") : theme.DisplayName;
         if (automaticGlass) title = Loc.T("液态玻璃", "Liquid Glass");
-        rows.Add(Row(Loc.T("名称", "Name"), TextLine(title, 12, TextSecondary)));
+        rows.Add(Fact(Loc.T("名称", "Name"), Description(title)));
         string description = chosen == PanelThemes.SystemId ? Loc.T("跟随 Windows 的应用主题，在深色与浅色之间切换。", "Follows the Windows app theme, switching between dark and light.") : theme.DisplayDescription;
         if (automaticGlass) description = Loc.T("随背景调整玻璃材质。展开过程中会完成已经开始的换色，展开后保持文字配色稳定。",
             "Adapts the glass to the backdrop. A palette change already in progress completes as the panel opens, then text colors stay stable.");
-        if (description.Length > 0) rows.Add(Row(Loc.T("说明", "About"), Wrapped(description, false)));
+        if (description.Length > 0) rows.Add(Fact(Loc.T("说明", "About"), Description(description)));
         if (theme.BuiltIn && PanelThemes.Resolve(theme).Effects.Glass is not null)
         {
             // Stored as GlassTransparency (0-100, default 50); read as the clarity (GlassClarityPolicy).
@@ -185,9 +193,11 @@ public sealed partial class SettingsWindow
         // The colors moved to stay readable, counted here and listed once opened; with unsaved changes, those of the theme as
         // it would be saved.
         rows.AddRange(ReadabilityRows(PanelTheme.PaletteOf(theme).Adjustments));
+        rows.Add(Describe(Toggle(Loc.T("彩色图标", "Coloured icons"), S.ColouredIcons, value => { Change(s => s.ColouredIcons = value); Dispatcher.BeginInvoke(() => ShowPage(_page)); }),
+            Loc.T("页面切换栏和设置侧栏的图标使用各自的颜色。", "The page switch's and the settings sidebar's icons each in a colour of its own.")));
         Group([.. rows]);
         // A theme shown in place of a missing or broken one is not the one chosen, so it is not offered for editing.
-        if (!missing && !kept) ThemeEditor(theme);
+        return !missing && !kept ? theme : null;
     }
 
     // A theme with a night look: whether it follows Windows' dark and light mode, and otherwise when its day begins and ends, in
@@ -271,46 +281,40 @@ public sealed partial class SettingsWindow
         return block;
     }
 
-    // The custom section: the title with a reload button, and "Open themes folder" and the theme guide at the right; the user's
-    // themes as cards, each renamed by clicking its name and deleted from its preview; and a card with a plus that makes a new
-    // theme from the current one. Files that cannot be used are listed under it with their errors.
+    // The custom section: a button that makes a new theme from the current one, the themes folder and the guide; the user's
+    // themes as cards, each renamed by clicking its name and deleted from its preview. Files that cannot be used are listed under it with their errors.
     private void CustomSection(IReadOnlyList<PanelThemeInfo> users, string chosen)
     {
-        // The guide, the folder and the reload button head the custom card at its right (Card).
-        var head = new StackPanel { Orientation = Orientation.Horizontal };
-        var guide = Link(Loc.T("主题制作指南 ↗", "Theme guide ↗"), Updates.GitHubUpdates.RepositoryUrl + Loc.T("/blob/main/docs/zh-CN/themes.md", "/blob/main/docs/en-US/themes.md"));
-        guide.VerticalAlignment = VerticalAlignment.Center;
         // The folder holds the theme files, so it is opened from the section's title row, beside the guide to writing them.
         var folder = ActionButton(Loc.T("打开主题文件夹", "Open themes folder"), () =>
         {
             try { Directory.CreateDirectory(PanelTheme.Folder); Process.Start(new ProcessStartInfo("explorer.exe", "\"" + PanelTheme.Folder + "\"") { UseShellExecute = true }); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception) { SaveStatus(ex.Message, true); }
         });
-        folder.Style = (Style)FindResource("SettingsLink");
         folder.ToolTip = Loc.T("主题文件放在这里：*.json，或子文件夹中的 theme.json。", "Theme files live here: *.json, or theme.json in a subfolder.");
-        folder.VerticalAlignment = VerticalAlignment.Center; folder.Margin = new Thickness(0, 0, 16, 0);
 
-        var reload = GlyphButton("M 12.5,4.5 A 5.5,5.5 0 1 0 13,9 M 12.5,1.5 V 4.5 H 9.5", 14, 14, Loc.T("重新加载主题文件", "Reload theme files"), () => ShowPage(ThemePage));
-        reload.Width = 22; reload.Height = 22; reload.Margin = new Thickness(4, 0, 0, 0); reload.VerticalAlignment = VerticalAlignment.Center;
-        reload.Margin = new Thickness(0, 0, 12, 0);
-        head.Children.Add(reload); head.Children.Add(folder); head.Children.Add(guide);
-        SectionTitle(Loc.T("自定义", "Custom"), head, description: Loc.T("你自己的主题文件。点击名称可重命名。", "Your own theme files. Click a name to rename it."));
-        // In the order they were added, so a new theme takes the place of the card that made it, at the end.
+        SectionTitle(Loc.T("自定义", "Custom"), description: Loc.T("你自己的主题文件。点击名称可重命名。", "Your own theme files. Click a name to rename it."));
+        var guide = ActionButton(Loc.T("主题制作指南 ↗", "Theme guide ↗"), () => UI.OpenUrl(Updates.GitHubUpdates.RepositoryUrl + Loc.T("/blob/main/docs/zh-CN/themes.md", "/blob/main/docs/en-US/themes.md")));
+        var actions = new WrapPanel { Tag = NoDivider, Margin = new Thickness(0, -6, 0, 8) };
+        foreach (var button in new[] { NewThemeButton(), Outline(folder), Outline(guide), IconButton(ResetIcon, Loc.T("重新加载主题文件", "Reload theme files"), () => ShowPage(ThemePage)) })
+        { button.Margin = new Thickness(0, 0, 8, 8); actions.Children.Add(button); }
+        Group(actions);
+        // In the order they were added, so a new theme comes last.
         var own = PanelThemes.InAddedOrder(users.Where(t => t.Usable)).ToList();
-        ThemeCards([.. own.Select(t => (t.Id, t.DisplayName, t))], chosen, CustomTile());
+        if (own.Count == 0) Group(EmptyBox(Loc.T("还没有自定义主题", "No custom themes yet")));
+        else ThemeCards([.. own.Select(t => (t.Id, t.DisplayName, t))], chosen);
         var broken = users.Where(t => !t.Usable).ToList();
         if (broken.Count > 0)
             Group([.. broken.Select(t => (FrameworkElement)Row(t.Path is { } file ? PanelThemes.DisplayFileName(file) : t.Id, Wrapped(Loc.T("无法使用：", "Cannot be used: ") + t.Error, true)))]);
     }
 
-    // The new-theme card: a theme card's frame with a plus in place of the preview. The new theme starts as a copy of the current
-    // one and is chosen at once. While the current theme has unsaved changes, the card saves the theme as changed as a new theme
-    // instead (SaveCard).
-    private FrameworkElement CustomTile()
+    // The new theme starts as a copy of the current one and is chosen at once. While the current theme has unsaved changes, the
+    // button saves the theme as changed as a new theme instead.
+    private Button NewThemeButton()
     {
         if (!PanelTheme.KeptLastGood && PanelTheme.DraftOf(PanelTheme.ShownTheme.Id) is not null)
         {
-            var save = SaveCard(Loc.T("保存当前主题", "Save current theme"), null, SaveThemeDraftAsNew);
+            var save = ActionButton(Loc.T("保存当前主题", "Save current theme"), SaveThemeDraftAsNew, primary: true);
             save.ToolTip = Loc.T("把当前主题连同尚未保存的修改保存为一个新的自定义主题，并切换到它。",
                 "Saves the current theme with its unsaved changes as a new custom theme and switches to it.");
             AutomationProperties.SetName(save, Loc.T("保存当前主题为新主题", "Save current theme as a new theme"));
@@ -330,10 +334,8 @@ public sealed partial class SettingsWindow
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { SaveStatus(Loc.T("无法创建主题文件：", "Could not create the theme file: ") + ex.Message, true); }
             _themesFresh = true; ShowPage(ThemePage);
-        });
+        }, primary: true);
         create.ToolTip = Loc.T("把当前主题的全部颜色写入一个新的自定义主题，并切换到它。", "Writes every color of the current theme into a new custom theme and switches to it.");
-        create.Style = (Style)FindResource("SettingsAddCard"); create.Content = null;
-        create.Tag = Loc.T("以当前主题新建", "New from current theme"); create.Margin = new Thickness(6, 3, 6, 6);
         AutomationProperties.SetName(create, Loc.T("以当前主题新建主题", "New theme from current theme"));
         return create;
     }
@@ -346,10 +348,9 @@ public sealed partial class SettingsWindow
     {
         var path = theme.Path!;
         var cell = new Grid(); cell.Children.Add(card);
-        // The name row is the card's: 30 high under the preview, the check 14 wide at its right; the name keeps clear of the check
-        // on both sides so it stays centred.
-        var row = new Grid { Height = 30, Margin = new Thickness(6 + 8 + 18, 0, 6 + 8 + 18, 6), VerticalAlignment = VerticalAlignment.Bottom };
-        var name = new Button { Content = theme.DisplayName, Style = (Style)FindResource("SettingsCardName"), HorizontalAlignment = HorizontalAlignment.Center,
+        // The name row is the card's: under the preview at its left, clear of the radio mark at its right.
+        var row = new Grid { Height = 26, Margin = new Thickness(6 + 8, 0, 6 + 8 + 28, 6 + 6), VerticalAlignment = VerticalAlignment.Bottom };
+        var name = new Button { Content = theme.DisplayName, Style = (Style)FindResource("SettingsCardName"), HorizontalAlignment = HorizontalAlignment.Left,
             ToolTip = Loc.T("单击重命名", "Click to rename") };
         // The name looks as the card's own name would: brighter and bolder once chosen or under the pointer.
         name.SetBinding(ForegroundProperty, new System.Windows.Data.Binding(nameof(Foreground)) { Source = card });
@@ -357,7 +358,7 @@ public sealed partial class SettingsWindow
         name.SetBinding(FontSizeProperty, new System.Windows.Data.Binding(nameof(FontSize)) { Source = card });
         AutomationProperties.SetName(name, Loc.T("重命名主题 ", "Rename theme ") + theme.DisplayName);
         var box = new TextBox { Style = (Style)FindResource("SettingsField"), Height = 26, FontSize = 12, Padding = new Thickness(6, 0, 6, 0),
-            TextAlignment = TextAlignment.Center, Visibility = Visibility.Collapsed, MaxLength = 60 };
+            Visibility = Visibility.Collapsed, MaxLength = 60 };
         AutomationProperties.SetName(box, Loc.T("主题名称", "Theme name"));
         bool editing = false;
         void Finish(bool keep)

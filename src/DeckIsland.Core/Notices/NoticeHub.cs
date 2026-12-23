@@ -369,6 +369,7 @@ public sealed class NoticeHub
         notice.Questions = input.Questions; notice.Code = input.Code;
         // An update whose toast could not be read keeps the link it had.
         notice.Launch = input.Launch ?? notice.Launch;
+        notice.Warning = input.Warning;
     }
 
     // The sender of a notice that waited for an answer no longer waits (answered, closed, timed out, gone): the notice stays

@@ -31,33 +31,16 @@ public sealed partial class SettingsWindow
             Closed += (_, _) => { _app.ClipboardSync.Changed -= RefreshSyncStatus; _syncNameTimer?.Stop(); };
         }
         _syncCards.Clear();
-        WrapPanel? methods = null;
-        if (_referenceLayout)
-        {
-            SectionTitle(Loc.T("本机", "This device"), description: Loc.T("这台电脑在其他设备上显示的名称。", "How this PC appears to your other devices."));
-            Group(SyncDeviceName());
-            _cardBody = null;
-            methods = new WrapPanel();
-            Outer.Children.Add(methods);
-            void ResizeMethods()
-            {
-                double width = _content.ActualWidth;
-                if (width > 0) methods.ItemWidth = width >= 700 ? width / 2 : width;
-            }
-            SizeChangedEventHandler changed = (_, _) => ResizeMethods();
-            _content.SizeChanged += changed;
-            methods.Loaded += (_, _) => ResizeMethods();
-            methods.Unloaded += (_, _) => _content.SizeChanged -= changed;
-        }
-        else Target.Children.Add(SyncDeviceName());
-        AddSyncCard(SyncKind.Lan, methods); AddPhoneCard(methods);
+        SectionTitle(Loc.T("本机", "This device"), description: Loc.T("这台电脑在其他设备上显示的名称。", "How this PC appears to your other devices."));
+        Group(SyncDeviceName());
+        AddSyncCard(SyncKind.Lan); AddPhoneCard();
         // WeType and Doubao IME are Chinese services: they show with the Chinese interface, or while one is still connected.
         foreach (var kind in new[] { SyncKind.WeType, SyncKind.Doubao })
-            if (!Loc.IsEnglish || SyncConnected(kind)) AddSyncCard(kind, methods);
+            if (!Loc.IsEnglish || SyncConnected(kind)) AddSyncCard(kind);
         var note = TextLine(Loc.T("只同步开启之后新复制的内容。", "Only what is copied after syncing is turned on is synced.") + " ", 12, TextSecondary);
         note.Inlines.Add(InlineLink(Loc.T("使用说明 ↗", "How it works ↗"),
             Updates.GitHubUpdates.RepositoryUrl + Loc.T("/blob/main/docs/zh-CN/clipboard-sync.md", "/blob/main/docs/en-US/clipboard-sync.md")));
-        note.Margin = new Thickness(0, 4, 0, 20); Outer.Children.Add(note);
+        note.TextWrapping = TextWrapping.Wrap; note.Margin = new Thickness(4, 0, 4, 14); note.Tag = CardNoteTag; _content.Children.Add(note);
         _syncShape = SyncShape();
         RefreshSyncStatus();
         // The names the paired WeType devices show can change on those devices at any time.
@@ -84,11 +67,10 @@ public sealed partial class SettingsWindow
         var row = Row(Loc.T("本机名称", "This device's name"), box, help: () => Loc.T(
             "其他设备上显示的名称。关联微信输入法或登录豆包之后不能修改，需要先解除关联或退出登录。",
             "The name other devices show. It cannot be changed while WeType is linked or Doubao is signed in; unlink or sign out first."));
-        row.Margin = new Thickness(0, 0, 0, 10);
         return row;
     }
 
-    private void AddSyncCard(SyncKind kind, Panel? host = null)
+    private void AddSyncCard(SyncKind kind)
     {
         var service = _app.ClipboardSync;
         bool connected = SyncConnected(kind);
@@ -106,7 +88,7 @@ public sealed partial class SettingsWindow
         };
 
         var action = ActionButton(connected ? disconnect : connect, () => { });
-        action.Style = (Style)FindResource("SettingsOutlineButton"); action.VerticalAlignment = VerticalAlignment.Top;
+        action.Style = (Style)FindResource(connected ? "SettingsOutlineButton" : "SettingsPrimaryButton");
         AutomationProperties.SetName(action, title + " · " + (connected ? disconnect : connect));
         action.Click += async (_, _) =>
         {
@@ -130,42 +112,28 @@ public sealed partial class SettingsWindow
             ShowPage(ClipboardSyncSettingsPage);
         };
 
-        var header = new Grid();
-        header.ColumnDefinitions.Add(new ColumnDefinition());
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var labels = new StackPanel { Margin = new Thickness(0, 0, 16, 0) };
-        labels.Children.Add(TextLine(title, 14, TextPrimary, FontWeights.SemiBold));
-        var dot = new Ellipse { Width = 7, Height = 7, Margin = new Thickness(0, 1, 6, 0), VerticalAlignment = VerticalAlignment.Center };
-        var status = TextLine("", 12, TextSecondary); status.TextTrimming = TextTrimming.CharacterEllipsis;
-        var state = new DockPanel { Margin = new Thickness(0, 5, 0, 0) };
-        state.Children.Add(dot); state.Children.Add(status);
-        labels.Children.Add(state);
-        // Not connected: what this way of syncing is. Connected: what the other side shows, when there is something to say.
-        var detail = TextLine(connected ? "" : description, 12, TextSecondary);
-        detail.TextWrapping = TextWrapping.Wrap; detail.Margin = new Thickness(0, 6, 0, 0);
-        labels.Children.Add(detail);
-        header.Children.Add(labels);
-        Grid.SetColumn(action, 1); header.Children.Add(action);
-
-        var content = new StackPanel();
-        content.Children.Add(header);
+        SectionTitle(title, action, description: description);
+        var dot = new Ellipse { Width = 9, Height = 9, Margin = new Thickness(4, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
+        var status = TextLine("", 13, TextPrimary, FontWeights.SemiBold); status.TextWrapping = TextWrapping.Wrap;
+        // Not connected: how to start. Connected: what the other side shows, when there is something to say.
+        var detail = Description(connected ? "" : kind switch
+        {
+            SyncKind.Lan => Loc.T("与另一台运行 DeckIsland 的电脑配对后开始同步。", "Pair this PC with another one running DeckIsland to start syncing."),
+            SyncKind.WeType => Loc.T("关联一台设备后开始同步。", "Link a device to start syncing."),
+            _ => Loc.T("登录豆包账号后开始同步。", "Sign in to Doubao to start syncing.")
+        });
+        var state = new DockPanel { MinHeight = 24 };
+        state.Children.Add(dot); state.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { status, detail } });
+        Group(state);
         if (connected)
         {
-            var divider = new Border { Height = 1, Margin = new Thickness(0, 12, 0, 2) };
-            divider.SetResourceReference(Border.BackgroundProperty, "SettingsBorder");
-            content.Children.Add(divider);
-            content.Children.Add(Toggle(Loc.T("自动同步", "Sync automatically"), SyncEnabled(kind), value =>
+            Group(Toggle(Loc.T("自动同步", "Sync automatically"), SyncEnabled(kind), value =>
             {
                 Change(s => { if (kind == SyncKind.Lan) s.LanClipboardSync = value; else if (kind == SyncKind.WeType) s.WeTypeClipboardSync = value; else s.DoubaoClipboardSync = value; });
                 RefreshSyncStatus();
             }, help: help));
-            if (kind == SyncKind.Doubao) content.Children.Add(DoubaoAdvanced().Root);
+            if (kind == SyncKind.Doubao) Group(DoubaoAdvanced().Root);
         }
-        var card = new Border { Child = content, CornerRadius = new CornerRadius(8), Padding = new Thickness(16, 14, 16, connected ? 4 : 14),
-            BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 10) };
-        card.SetResourceReference(Border.BackgroundProperty, "SettingsSurface");
-        card.SetResourceReference(Border.BorderBrushProperty, "SettingsBorder");
-        (host ?? Target).Children.Add(card);
         _syncCards[kind] = new(dot, status, detail);
     }
 
@@ -177,9 +145,6 @@ public sealed partial class SettingsWindow
     private DoubaoAdvancedView DoubaoAdvanced()
     {
         var root = new StackPanel();
-        var divider = new Border { Height = 1, Margin = new Thickness(0, 2, 0, 0) };
-        divider.SetResourceReference(Border.BackgroundProperty, "SettingsBorder");
-        root.Children.Add(divider);
         var arrow = Stroke("M 3.5,1.5 L 7,5 L 3.5,8.5", 10, 10, TextSecondary);
         arrow.RenderTransformOrigin = new Point(0.5, 0.5); arrow.Margin = new Thickness(6, 1, 0, 0);
         arrow.SetBinding(Shape.StrokeProperty, new System.Windows.Data.Binding("Foreground") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(Button), 1) });

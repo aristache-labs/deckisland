@@ -17,6 +17,7 @@ public sealed partial class SettingsWindow
         Group(
             Describe(InlineSlider(Loc.T("长文本", "Long text"), S.NotificationScrollSeconds, 5, 30, 1, "s", value => Change(s => s.NotificationScrollSeconds = (int)value)),
                 Loc.T("文本太长时会滚动一次，提示停留到滚动结束，但最多这么久。", "Text too long to fit scrolls once; the readout stays until it has, but no longer than this.")),
+            Describe(Row(Loc.T("游戏模式", "Gaming mode"), GamingChoice()), Loc.T("收起时显示帧率和占用。", "FPS and usage in the collapsed island.")),
             Describe(Toggle(Loc.T("音量", "Volume"), S.HudVolume, value => Change(s => s.HudVolume = value), help: Loc.T("在灵动岛中显示音量变化。", "Show volume changes in the island.")), Loc.T("音量变化时。", "When the volume changes.")),
             Describe(Toggle(Loc.T("亮度", "Brightness"), S.HudBrightness, value => Change(s => s.HudBrightness = value), help: Loc.T("显示屏幕亮度变化（仅限提供背光调节的屏幕）。", "Show screen brightness changes (screens with a backlight control).")), Loc.T("支持背光调节的屏幕。", "Screens with a backlight control.")),
             Describe(Toggle(Loc.T("电池", "Battery"), S.HudBattery, value => Change(s => s.HudBattery = value), help: Loc.T("充电、拔掉电源和低电量。", "Charging, unplugged and low battery.")), Loc.T("充电、拔掉电源和低电量。", "Charging, unplugged and low.")),
@@ -41,8 +42,7 @@ public sealed partial class SettingsWindow
             Describe(Toggle(Loc.T("隐藏 Windows 指示器", "Hide the Windows indicator"), S.HudHideWindows, value => Change(s => s.HudHideWindows = value)),
                 Loc.T("运行时隐藏 Windows 的音量和亮度指示器；需要打开音量和亮度。", "Hides Windows' volume and brightness indicator while DeckIsland runs; needs Volume and Brightness on.")),
             Describe(Toggle(Loc.T("全局显示", "Show everywhere"), S.HudEverywhere, value => Change(s => s.HudEverywhere = value)),
-                Loc.T("音量、亮度、锁定键、麦克风和复制也显示在全屏应用上方和灵动岛隐藏时。", "Volume, brightness, the lock keys, the microphone and Copy also over full-screen apps and while the island is hidden.")),
-            Describe(Row(Loc.T("游戏模式", "Gaming mode"), GamingChoice()), Loc.T("收起时显示帧率和占用。", "FPS and usage in the collapsed island.")));
+                Loc.T("音量、亮度、锁定键、麦克风和复制也显示在全屏应用上方和灵动岛隐藏时。", "Volume, brightness, the lock keys, the microphone and Copy also over full-screen apps and while the island is hidden.")));
 
         SectionTitle(Loc.T("实时活动", "Live activities"), description: Loc.T("进行中的事情，持续时一直显示。", "Things in progress, shown while they last."));
         var ignored = new StackPanel();
@@ -59,7 +59,7 @@ public sealed partial class SettingsWindow
             ignored.Visibility = ignored.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         Fill();
-        var entry = new TextBox { Style = (Style)FindResource("SettingsField"), Width = 160, Height = 30, MaxLength = 80, Padding = new Thickness(10, 0, 10, 0), FontSize = 12.5, Margin = new Thickness(0, 0, 8, 0) };
+        var entry = new TextBox { Style = (Style)FindResource("SettingsField"), Width = 220, Height = 34, MaxLength = 80, Padding = new Thickness(10, 0, 10, 0), FontSize = 12.5, Margin = new Thickness(0, 0, 8, 0) };
         AutomationProperties.SetName(entry, Loc.T("要忽略的应用", "App to ignore"));
         void Add()
         {
@@ -75,20 +75,20 @@ public sealed partial class SettingsWindow
                 help: Loc.T("显示下载文件夹中正在到达的文件，完成时给出提示。支持任何浏览器。", "Show files arriving in your Downloads folder, and a readout when one finishes. Works with any browser.")), Loc.T("下载文件夹中正在到达的文件。", "Files arriving in Downloads.")),
             Describe(Toggle(Loc.T("传感器指示点", "Sensor indicator"), S.SensorIndicator, value => Change(s => s.SensorIndicator = value),
                 help: Loc.T("麦克风、摄像头或屏幕录制开启时，灵动岛上显示一个小点。", "A dot on the island while the microphone, camera or screen capture is live.")), Loc.T("麦克风、摄像头或录屏开启时。", "While the mic, camera or screen capture is live.")),
-            Row(Loc.T("忽略这些应用", "Ignore these apps"), new StackPanel { Orientation = Orientation.Horizontal,
-                Children = { entry, Outline(ActionButton(Loc.T("添加应用", "Add app"), Add)) } },
-                TextLine(Loc.T("在后台一直占用麦克风的应用可以加在这里，这样只有真正使用时才亮点。应用名即进程名，例如 zoom。",
-                    "Apps that keep the microphone open in the background can be added here, so only real use lights the dot. Use the program name, like zoom."), 11, TextSecondary)),
+            new StackPanel { Tag = HalfTile, Children = { SettingLabel(Loc.T("忽略这些应用", "Ignore these apps")),
+                Description(Loc.T("在后台一直占用麦克风的应用可以加在这里，这样只有真正使用时才亮点。应用名即进程名，例如 zoom。",
+                    "Apps that keep the microphone open in the background can be added here, so only real use lights the dot. Use the program name, like zoom.")),
+                new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 0, 0),
+                    Children = { entry, Outline(ActionButton(Loc.T("添加应用", "Add app"), Add)) } } } },
             ignored);
 
     }
 
-    // A quiet outline button, as the General page's Exit.
     // Gaming mode: off, while an app is full screen, or always.
     private FrameworkElement GamingChoice()
     {
         var modes = new[] { (GamingMode.Off, Loc.T("关闭", "Off")), (GamingMode.FullScreen, Loc.T("全屏时", "In full screen")), (GamingMode.Always, Loc.T("始终", "Always")) };
-        var box = new ComboBox { Width = 150, Style = (Style)FindResource("SettingsCombo"), ItemsSource = modes.Select(mode => mode.Item2).ToList(),
+        var box = new ComboBox { Width = GeneralCombo, Style = (Style)FindResource("SettingsCombo"), ItemsSource = modes.Select(mode => mode.Item2).ToList(),
             SelectedIndex = Math.Max(0, Array.FindIndex(modes, mode => mode.Item1 == S.GamingMode)) };
         box.SelectionChanged += (_, _) => { if (box.SelectedIndex >= 0) Change(s => s.GamingMode = modes[box.SelectedIndex].Item1); };
         AutomationProperties.SetName(box, Loc.T("游戏模式", "Gaming mode"));
@@ -97,5 +97,5 @@ public sealed partial class SettingsWindow
 
     private Button Outline(Button button) { button.Style = (Style)FindResource("SettingsOutlineButton"); return button; }
 
-    private void NotificationSizeControls() => PageSizeControls(DeckPage.Notifications, Loc.T("通知", "Notifications"));
+
 }

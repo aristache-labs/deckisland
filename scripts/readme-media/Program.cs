@@ -140,6 +140,7 @@ internal sealed partial class Renderer(App app, string output, string language, 
         Program.SetProperty(app, "Devices", devices);
 
         Program.Call(app, "InitializeModules", []);
+        Program.SetProperty(app, "InputMethods", InventedInputMethods());
         _deck = new MainWindow(app) { Opacity = 0, IsHitTestVisible = false };
         Program.SetProperty(app, "Deck", _deck);
         // The window's own Loaded handler starts media detection, pointer tracking and the first read of real data;
@@ -224,14 +225,6 @@ internal sealed partial class Renderer(App app, string output, string language, 
                 await SettingsPage("expanded-dark", 2, height: 2000);
                 await SettingsPage("expanded-light", 2, height: 2000, theme: SettingsTheme.Light);
                 await SettingsPage("expanded-narrow", 2, height: 2000, width: 840);
-                // Every page row open, with its sizes and quick sizes.
-                _settings.WidgetsPage = _settings.CalendarPage = true;
-                await SettingsPage("expanded-open", 2, height: 5200, prepare: window =>
-                {
-                    // A page opened from another clears the open rows, so the page is opened first.
-                    window.ShowPage(2);
-                    if (Program.Field(window, "_openSizes") is HashSet<DeckPage> open) foreach (var each in Enum.GetValues<DeckPage>()) open.Add(each);
-                });
             }
             // The Widgets settings page in the same cards: dark and light, and the narrowest window; for checking.
             if (scenes.Contains("widgets"))
@@ -329,6 +322,22 @@ internal sealed partial class Renderer(App app, string output, string language, 
                 _settings.ScreenTimeApps = new Dictionary<string, int> { ["Codex"] = 4 * 60 + 10, ["Chrome"] = 95, ["Explorer"] = 40 };
                 await SettingsPage("note-screen-settings", 22, height: 4300);
             }
+            // Any settings page by its number or, for a module's page, its id, at the width the settings design is drawn for ("page-36",
+            // "page-36-light", "page-timers:countdown"); for checking.
+            foreach (var scene in scenes.Where(scene => scene.StartsWith("page-", StringComparison.Ordinal)))
+            {
+                var parts = scene.Split('-');
+                SettingsSources(folder);
+                bool number = int.TryParse(parts[1], out int page);
+                if (!number) await UseBundledModules();
+                await SettingsPage(scene.Replace(':', '_').Replace('/', '_'), number ? page : -1, height: 3200, width: parts.Contains("narrow") ? 840 : 1440,
+                    theme: parts.Contains("light") ? SettingsTheme.Light : SettingsTheme.Dark,
+                    prepare: number ? null : window =>
+                    {
+                        if (parts[1].StartsWith("plugin/", StringComparison.Ordinal)) window.ShowPage((int)Program.Call(window, "ModuleDetailPage", [typeof(string)], parts[1][7..])!);
+                        else Program.Call(window, "ShowModuleSettings", [typeof(string)], parts[1]);
+                    });
+            }
             if (Wants("widgets-hero")) await WidgetsStill();
             // Every page in the look of the running DeckIsland, with invented data; for the staged media review (Review.cs).
             if (scenes.Contains("review")) await Review();
@@ -344,7 +353,11 @@ internal sealed partial class Renderer(App app, string output, string language, 
             if (scenes.Contains("widgets-settings")) await SettingsPage("widgets-settings", 22, height: 3800);
             if (scenes.Contains("transfer-settings")) { await DragHints(); await SettingsPage("transfer-settings", 14, tips: true); }
         }
-        finally { Directory.Delete(folder, true); }
+        finally
+        {
+            // A module that was loaded keeps its files open until the process ends.
+            try { Directory.Delete(folder, true); } catch (UnauthorizedAccessException) when (_modulesReady) { }
+        }
     }
 
     private DeckSettings BuildSettings()
@@ -1704,13 +1717,7 @@ internal sealed partial class Renderer(App app, string output, string language, 
     // is made on this run's empty folder and never applied, and the names it would read from WeType are set here.
     private async Task ClipboardSyncScene(string folder)
     {
-        var service = Activator.CreateInstance(Type.GetType("DeckIsland.ClipboardSyncService, DeckIsland")!, Program.Any, null, [app, folder], null)!;
-        Program.SetProperty(app, "ClipboardSync", service);
-        // A worker listed as running keeps the page from asking WeType for the names.
-        var workers = (System.Collections.IDictionary)Program.Field(service, "_workers")!;
-        workers[false] = new CancellationTokenSource();
-        var accounts = Program.GetProperty(service, "Accounts")!;
-        Program.SetProperty(accounts, "DeviceName", _english ? "DeckIsland STUDIO-PC" : "DeckIsland 书房电脑");
+        var (service, accounts) = InventedClipboardSync(folder);
         // As SettingsPage, without closing the window: closing saves the settings, which this run has none to save.
         async Task Page(string name, double height)
         {
@@ -1897,13 +1904,86 @@ internal sealed partial class Renderer(App app, string output, string language, 
         Console.WriteLine("moons");
     }
 
+    private (object Service, object Accounts) InventedClipboardSync(string folder)
+    {
+        var service = Activator.CreateInstance(Type.GetType("DeckIsland.ClipboardSyncService, DeckIsland")!, Program.Any, null, [app, folder], null)!;
+        Program.SetProperty(app, "ClipboardSync", service);
+        // A worker listed as running keeps the page from asking WeType for the names.
+        var workers = (System.Collections.IDictionary)Program.Field(service, "_workers")!;
+        workers[false] = new CancellationTokenSource();
+        var accounts = Program.GetProperty(service, "Accounts")!;
+        Program.SetProperty(accounts, "DeviceName", _english ? "DeckIsland STUDIO-PC" : "DeckIsland 书房电脑");
+        return (service, accounts);
+    }
+
+    // What the settings pages read that the panels' scenes do not: notices, agents and the clipboard sync, none of them started.
+    private void SettingsSources(string folder)
+    {
+        if (Program.GetProperty(app, "Notices") is not null) return;
+        var notices = Activator.CreateInstance(Type.GetType("DeckIsland.NoticeCenter, DeckIsland")!, [app])!;
+        Program.SetProperty(app, "Notices", notices);
+        Program.SetProperty(app, "Agents", Activator.CreateInstance(Type.GetType("DeckIsland.AgentCenter, DeckIsland")!, [notices]));
+        InventedClipboardSync(folder);
+    }
+
+    // The input methods the settings list, without reading Windows' or watching any keys: the controller is never configured.
+    private static object InventedInputMethods()
+    {
+        var assembly = typeof(App).Assembly;
+        var controller = Activator.CreateInstance(assembly.GetType("DeckIsland.InputMethodController")!, Program.Any, null,
+            [new Action<Action>(_ => { }), null], null)!;
+        var type = assembly.GetType("DeckIsland.Native.InstalledInputMethod")!;
+        var constructor = type.GetConstructors()[0];
+        var methods = new[] { ("ro", "română (România)"), ("en", "English (United States)") };
+        var installed = Array.CreateInstance(type, methods.Length);
+        for (int i = 0; i < methods.Length; i++)
+        {
+            var (id, title) = methods[i];
+            installed.SetValue(constructor.Invoke([.. constructor.GetParameters().Select(parameter => parameter.Name switch
+            {
+                "Id" => id, "Name" => title, "Enabled" => (object)true,
+                _ => parameter.ParameterType.IsValueType ? Activator.CreateInstance(parameter.ParameterType) : null
+            })]), i);
+        }
+        Program.SetField(controller, "_installed", installed);
+        return controller;
+    }
+
+    // Runs the modules built with the app, from a copy in the renderer's own folder.
+    private bool _modulesReady;
+    private async Task UseBundledModules()
+    {
+        if (_modulesReady) return;
+        _modulesReady = true;
+        var target = (string)Program.GetProperty(app, "ModuleDirectory")!;
+        foreach (var file in Directory.EnumerateFiles(BundledModules, "*", SearchOption.AllDirectories))
+        {
+            var copy = Path.Combine(target, Path.GetRelativePath(BundledModules, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!); File.Copy(file, copy, true);
+        }
+        _settings.Modules.Enabled = true;
+        // Modules load only behind the startup guard, which the app creates when it starts.
+        Program.Call(app, "InitializeModuleStartup", []);
+        await (Task)Program.Call(app, "ConfigureModulesAsync", [typeof(bool)], true)!;
+        dynamic catalog = Program.GetProperty(app, "ModuleCatalog")!;
+        foreach (var failure in catalog.Failures) Console.Error.WriteLine("module error " + failure.Path + ": " + failure.Error);
+        foreach (dynamic module in (System.Collections.IEnumerable)Program.GetProperty(app, "ExternalModules")!)
+        {
+            string id = module.Manifest.Id;
+            if (!_settings.Modules.EnabledModules.Contains(id)) _settings.Modules.EnabledModules.Add(id); _settings.Modules.Approvals[id] = module.Digest;
+        }
+        await (Task)Program.Call(app, "ConfigureModulesAsync", [typeof(bool)], true)!;
+    }
+    private static string BundledModules => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/DeckIsland/bin",
+        AppContext.BaseDirectory.Contains("Release") ? "Release" : "Debug", "net10.0-windows10.0.19041.0", "mods"));
+
     private async Task SettingsPage(string name, int page, double height = 640, bool tips = false, SettingsTheme theme = SettingsTheme.Dark, double width = 960, Action<SettingsWindow>? prepare = null)
     {
         const double scale = 1.5;
         _settings.Theme = theme;
         var window = new SettingsWindow(app);
         prepare?.Invoke(window);
-        window.ShowPage(page);
+        if (page >= 0) window.ShowPage(page);
         var root = window.RootVisual;
         var resources = window.Resources;
         window.Content = null;

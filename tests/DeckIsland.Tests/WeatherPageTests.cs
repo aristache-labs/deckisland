@@ -26,6 +26,49 @@ static class WeatherPageTests
 
     private static void RomanianAlerts(Action<string, bool> check)
     {
+        string language = Loc.Language;
+        try { Loc.Use(Loc.Chinese); RomanianFeed(check); Loc.Use(Loc.English); RomanianEnglish(check); }
+        finally { Loc.Use(language); }
+    }
+
+    private static void RomanianEnglish(Action<string, bool> check)
+    {
+        const string feed = """
+            {"type":"FeatureCollection","features":[
+              {"properties":{"id":"gis","status":"active","feed":"nowcasting_gis","level":0,"message_text":"Județul Ialomiţa: Urziceni;","onset":"2026-12-22T23:00:00+02:00","first_seen":"2026-12-22T22:54:00+02:00","expires":"2026-12-23T05:00:00+02:00",
+                "extra":{"raw_fields":{"avertizareNivelDenumire":"Galben","fenomenAvertizat":"Ceață ce determină vizibilitate redusă, local sub 200 m și izolat sub 50 m."}}},
+               "geometry":{"type":"Polygon","coordinates":[[[25,44],[27,44],[27,45],[25,45],[25,44]]]}},
+              {"properties":{"id":"text","status":"active","feed":"nowcasting","level":1,"phenomena":"Ceață ce determină vizibilitate redusă, local sub 200 m și izolat sub 50 m.","area_text":"Mun. București ;<br>Județul Prahova: Mizil;","expires":"2026-12-23T05:00:00+02:00"},"geometry":null}
+            ]}
+            """;
+        var now = new DateTimeOffset(2026, 12, 22, 23, 30, 0, TimeSpan.FromHours(2));
+        var found = RomanianWarnings.Parse(feed, new City("Gruiu · Ilfov", 44.74, 26.18), now);
+        check("An ANM nowcast reads in English, names its level, times and every county",
+            found is [{ } fog]
+            && WeatherText.WarningName(fog) == "Warning: Fog"
+            && fog.Text == "Fog. Visibility locally below 200 m, in isolated spots below 50 m."
+            && WeatherText.WarningFacts(fog, now.Offset) == ("Yellow Warning: Level 1", "From: Dec 22, 10:54 PM - Until: Dec 23, 5:00 AM", "Counties: Ialomița, București, Prahova"));
+        const string bulletin = """
+            {"type":"FeatureCollection","features":[
+              {"properties":{"id":"snow","status":"active","feed":"general","level":3,"phenomena":"ninsori","message_text":"Text","issued":"2026-12-20T10:00:00+02:00","onset":"2026-12-22T20:00:00+02:00","expires":"2026-12-23T05:00:00+02:00"},
+               "geometry":{"type":"Polygon","coordinates":[[[25,44],[27,44],[27,45],[25,45],[25,44]]]}}
+            ]}
+            """;
+        check("An ANM bulletin issued days ahead runs from its start, not its issue",
+            RomanianWarnings.Parse(bulletin, new City("Gruiu · Ilfov", 44.74, 26.18), now) is [{ } snow]
+            && WeatherText.WarningFacts(snow, now.Offset) == ("Red Warning: Level 3", "From: Dec 22, 8:00 PM - Until: Dec 23, 5:00 AM", ""));
+    }
+
+    private static void RomanianFeed(Action<string, bool> check)
+    {
+        static int Count(string area, string name) => RomanianWarnings.Parse(
+            $$"""{"type":"FeatureCollection","features":[{"properties":{"id":"a","status":"active","feed":"nowcasting","level":1,"area_text":"{{area}}","expires":"2026-12-23T05:00:00+02:00"},"geometry":null}]}""",
+            new City(name, 44.74, 26.18), new DateTimeOffset(2026, 12, 22, 23, 0, 0, TimeSpan.FromHours(2)))!.Count;
+        check("A text nowcast reaches a city through its whole county or its listed places, not through another town",
+            Count("Județul Ilfov ;<br>", "Gruiu · Ilfov") == 1
+            && Count("Județul Ilfov: Snagov, Gruiu;", "Gruiu · Ilfov") == 1
+            && Count("Județul Ilfov: Snagov;", "Gruiu · Ilfov") == 0
+            && Count("Județul Olt ;<br>Județul Prahova: Gruiu;", "Gruiu · Ilfov") == 0);
         var bucharest = new City("București · România", 44.43, 26.10) { CountryCode = "RO" };
         var cluj = new City("Cluj-Napoca · România", 46.77, 23.59);
         var now = new DateTimeOffset(2026, 12, 7, 14, 20, 0, TimeSpan.FromHours(2));
@@ -42,11 +85,27 @@ static class WeatherPageTests
             """;
         var warnings = RomanianWarnings.Parse(feed, bucharest, now);
         check("ANM warnings select the right polygons or explicitly named Bucharest nowcasts, exclude expired items and deduplicate IDs",
-            warnings is [{ Id: "ice", Level: "orange" }, { Id: "fog", Text: "Municipiul București" }]
+            warnings is [{ Id: "ice", Level: "orange" }, { Id: "fog", Title: "Ceață", Text: "Ceață" }]
             && RomanianWarnings.Parse(feed, bucharest with { Name = "Sector 1 · București · România" }, now) is { Count: 2 }
             && RomanianWarnings.Parse(feed, cluj, now) is { Count: 0 }
             && RomanianWarnings.Parse("""{"type":"FeatureCollection","features":[]}""", bucharest, now) is { Count: 0 }
             && RomanianWarnings.Parse("{}", bucharest, now) is null);
+        const string nowcasts = """
+            {"type":"FeatureCollection","features":[
+              {"properties":{"id":"gis","status":"active","feed":"nowcasting_gis","level":0,"phenomena":null,"message_text":"Județul Ialomița: Urziceni;","expires":"2026-12-07T17:00:00+02:00",
+                "extra":{"raw_fields":{"avertizareNivelDenumire":"Galben","fenomenAvertizat":"Local, ceață ce determină vizibilitate redusă, izolat sub 50 m."}}},
+               "geometry":{"type":"Polygon","coordinates":[[[25,44],[27,44],[27,45],[25,45],[25,44]]]}},
+              {"properties":{"id":"text","status":"active","feed":"nowcasting","level":1,"phenomena":"Local, ceață ce determină vizibilitate redusă, izolat sub 50 m.","area_text":"Mun. București","expires":"2026-12-07T17:00:00+02:00"},"geometry":null}
+            ]}
+            """;
+        check("An ANM GIS nowcast names its hazard and level instead of a list of places, once across both nowcast feeds",
+            RomanianWarnings.Parse(nowcasts, bucharest, now) is
+                [{ Id: "gis", Title: "Ceață", Level: "yellow", Text: "Local, ceață ce determină vizibilitate redusă, izolat sub 50 m." }]);
+        check("An ANM nowcast's headline keeps wind ranges whole and drops lead-ins and where-clauses",
+            RomanianWarnings.Headline("Vânt cu rafale de 70...80 km/h.") == "Vânt cu rafale de 70...80 km/h"
+            && RomanianWarnings.Headline("Local şi izolat ceață.") == "Ceață"
+            && RomanianWarnings.Headline("Izolat, în zona de munte, lapoviță ce depune polei.") == "Lapoviță"
+            && RomanianWarnings.Headline("În intervalul menționat se vor semnala: averse torențiale, grindină.") == "Averse torențiale");
         check("Warning routing selects ANM for Romania while Open-Meteo remains the forecast provider",
             WeatherSources.Owner(WeatherDomain.Warning, bucharest, new(), WeatherSettings.AutoSource)?.Info.Id == "anm"
             && WeatherSources.Owner(WeatherDomain.Hourly, bucharest, new(), WeatherSettings.AutoSource)?.Info.Id == "openmeteo"

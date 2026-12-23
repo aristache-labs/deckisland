@@ -27,6 +27,10 @@ public sealed class WarningItem
     public DateTimeOffset? IssuedAt { get; set; }
     // 和风 expireTime：到点即失效；来源没给（null）时按仍有效处理。
     public DateTimeOffset? ExpireTime { get; set; }
+    // The source's page for it, the time it runs from and the counties it names (ANM).
+    public string Url { get; set; } = "";
+    public DateTimeOffset? ValidFrom { get; set; }
+    public string Areas { get; set; } = "";
 }
 
 // 生活指数：和风的 type ID、名称、等级、类别与说明
