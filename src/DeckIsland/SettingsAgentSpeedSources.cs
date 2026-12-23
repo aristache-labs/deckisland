@@ -56,6 +56,7 @@ public sealed partial class SettingsWindow
 
         // One card per transcript family, as in agent-speed: a row per source with its switch, the quota switches, the folders, and
         // Add Folder and Reset; a line of help under the card.
+        HistoryCard();
         SourceCard(PortFamily.Codex, [(SpeedSources.Codex, "Codex")], [(SpeedSources.Codex, Loc.T("显示 Codex 配额", "Show Codex quota"), Loc.T("从 Codex 的会话日志读取，每次响应后更新。", "Read from Codex's session logs and updated with every response."))], "");
         SourceCard(PortFamily.Claude, [(SpeedSources.ClaudeCode, "Claude Code"), (SpeedSources.ClaudeDesktop, Loc.T("Claude 桌面版", "Claude Desktop"))],
             [(SpeedSources.ClaudeDesktop, Loc.T("显示 Claude 桌面版配额", "Show Claude Desktop quota"), Loc.T("读取 Claude 桌面版在本机缓存里保存的用量响应：只读，不联网，不读取登录数据。桌面版运行时约每 15 分钟更新一次。与 Claude Code 显示同一套 5 小时 / 7 天计划用量。这不是公开接口，桌面版更新后可能失效。", "Reads the usage response Claude Desktop keeps in its own cache on this computer: read-only, no network, no sign-in data. It updates about every 15 minutes while Desktop runs. With Claude Code it shows the same 5-hour / 7-day plan usage. This is not a public interface, so a Desktop update may stop it.")),
@@ -69,7 +70,6 @@ public sealed partial class SettingsWindow
             Loc.T("读取 Kimi Code CLI 的会话文件夹，包括主智能体和子智能体。", "Reads Kimi Code CLI's sessions folder, including main agents and subagents."));
         SourceCard(PortFamily.GrokBuild, [(SpeedSources.GrokBuild, "Grok Build")], [(SpeedSources.GrokBuild, Loc.T("显示 Grok Build 配额", "Show Grok Build quota"), Loc.T("使用「AI 用量」页已经读取到的 Grok 用量。", "Uses the usage the AI usage page already reads for Grok."))],
             Loc.T("读取 Grok Build 的会话文件夹及其会话更新记录。", "Reads Grok Build's sessions folder and its session update records."));
-        Target.Children.Add(HistoryCard());
     }
 
     // The frame of the page's other cards, holding rows with a line between them.
@@ -235,12 +235,9 @@ public sealed partial class SettingsWindow
         return rows;
     }
 
-    // The history's own card: what is kept, the window that shows it, and Clear History.
-    private FrameworkElement HistoryCard()
+    // The history's own card, first on the page: what is kept, the window that shows it, and Clear History.
+    private void HistoryCard()
     {
-        var title = TextLine(Loc.T("使用历史", "Usage History"), 13, TextPrimary, FontWeights.SemiBold);
-        var note = TextLine(Loc.T("只保存每天的合计和各模型每天的性能数据——绝不保存请求或对话内容。", "Only daily totals and each model's daily performance figures are kept — never requests or conversation content."), 12, TextTertiary);
-        note.TextWrapping = TextWrapping.Wrap; note.Margin = new Thickness(0, 3, 0, 10);
         var open = AgentSpeedButton(Loc.T("使用历史…", "Usage History…"), () => UsageHistoryWindow.Open(_app, null));
         var clear = AgentSpeedButton(Loc.T("清除历史…", "Clear History…"), () =>
         {
@@ -248,13 +245,7 @@ public sealed partial class SettingsWindow
                 _app.ClearSpeedHistory();
         });
         clear.Margin = new Thickness(8, 0, 0, 0);
-        var icon = AgentSpeedSettingsIcon("M 8,1.5 A 6.5,6.5 0 1 1 1.5,8 M 1.5,3 V 8 H 6.5 M 8,4.5 V 8 L 10.5,9.5");
-        icon.Margin = new Thickness(0, 0, 12, 0);
-        var row = new DockPanel();
-        DockPanel.SetDock(icon, Dock.Left); row.Children.Add(icon);
-        row.Children.Add(new StackPanel { Children = { title, note, new StackPanel { Orientation = Orientation.Horizontal, Children = { open, clear } } } });
-        var card = RowsCard([Padded(row)]);
-        card.Margin = new Thickness(0, 8, 0, 20);
-        return card;
+        Card(Loc.T("使用历史", "Usage History"), Loc.T("只保存每天的合计和各模型每天的性能数据——绝不保存请求或对话内容。", "Only daily totals and each model's daily performance figures are kept — never requests or conversation content."), null, null,
+            new StackPanel { Orientation = Orientation.Horizontal, Children = { open, clear } });
     }
 }
