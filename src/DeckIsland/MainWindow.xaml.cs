@@ -915,6 +915,7 @@ public partial class MainWindow : Window
     public void SetExpanded(bool expanded, bool instant = false, bool keyboard = false)
     {
         if (expanded && IsSuppressed || _poweringOff) return;
+        if (!expanded) CloseClearAsk();
         if (ReminderAlertId is not null && IsSuppressed) ClearReminderAlert();
         var inputSelection = expanded ? _inputMethodSelection : null;
         bool reminderAlert = expanded && inputSelection is null && ReminderAlertId is not null;

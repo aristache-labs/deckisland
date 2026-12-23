@@ -331,6 +331,7 @@ public partial class MainWindow
     // Shows this page's content and hides every other page's (BrimDeck's ShowPageContent, MainWindow.Music.cs).
     private void ShowPageContent(DeckPage selected)
     {
+        if (selected != DeckPage.Notifications) CloseClearAsk();
         foreach (var page in DeckPages.Order) if (page != selected) PageContent(page).Visibility = Visibility.Collapsed;
         PageContent(selected).Visibility = Visibility.Visible;
     }
@@ -1926,18 +1927,47 @@ public partial class MainWindow
             () => { center.Pause(center.Paused ? null : TimeSpan.FromHours(1)); RenderNotices(); }));
         if (!sessionsHead && center.Hub.Notices.Count > 0)
         {
-            var clear = IconToggle(ClearNoticesIcon, Loc.T("清空所有通知历史", "Clear all notice history"), () =>
-            {
-                var menu = NewMenu();
-                menu.Items.Add(Item(Loc.T("清空 DeckIsland 中的所有通知", "Clear all DeckIsland notices"),
-                    center.Clear, MenuIcons.Delete, danger: true));
-                menu.Items.Add(Item(Loc.T("取消", "Cancel"), () => { }));
-                OpenMenu(menu, tools);
-            });
+            var clear = IconToggle(ClearNoticesIcon, Loc.T("清空所有通知历史", "Clear all notice history"), () => AskClearNotices(center));
             tools.Children.Add(clear);
         }
         tools.SizeChanged += (_, _) => ClipNoticeCount();
         return _noticeTools = tools;
+    }
+
+    private Border? _clearAsk;
+
+    // Clearing cannot be undone: a question over the page. Cancel, Esc and a press beside the card leave the notices.
+    private void AskClearNotices(NoticeCenter center)
+    {
+        CloseClearAsk();
+        var title = new TextBlock { Text = Loc.T("清空所有通知？", "Clear all notices?"), FontFamily = UI.PanelFont, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = UI.Brush(Look.Primary) };
+        var about = new TextBlock { Text = Loc.T("通知历史会被删除，无法恢复。", "The notice history is deleted. This cannot be undone."), FontFamily = UI.PanelFont, FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = UI.Brush(Look.Secondary), Margin = new Thickness(0, 6, 0, 16) };
+        string no = Loc.T("取消", "Cancel"), yes = Loc.T("清空", "Clear");
+        var cancel = PillButton(no, no, CloseClearAsk, outline: true);
+        var confirm = PillButton(yes, yes, () => { CloseClearAsk(); center.Clear(); }, fill: Look.Hex("danger"));
+        confirm.Margin = new Thickness(8, 0, 0, 0);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, confirm } };
+        var card = new Border
+        {
+            Width = 300, Padding = new Thickness(18, 16, 18, 16), CornerRadius = new CornerRadius(PanelTheme.Corner(12)), Background = UI.Brush(Look.Hex("surface")),
+            BorderBrush = UI.Brush(UI.Hairline), BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            Child = new StackPanel { Children = { title, about, buttons } }
+        };
+        card.MouseLeftButtonDown += (_, e) => e.Handled = true;
+        var ask = new Border { Background = UI.Brush("#99000000"), CornerRadius = new CornerRadius(PanelTheme.Corner(12)), Child = card };
+        ask.MouseLeftButtonDown += (_, e) => { e.Handled = true; CloseClearAsk(); };
+        ask.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; CloseClearAsk(); } };
+        Grid.SetRow(ask, 1); Panel.SetZIndex(ask, 100);
+        ContentCanvas.Children.Add(_clearAsk = ask);
+        // Cancel has the focus, so Enter alone does not delete.
+        Dispatcher.BeginInvoke(() => cancel.Focus(), System.Windows.Threading.DispatcherPriority.Input);
+    }
+
+    private void CloseClearAsk()
+    {
+        if (_clearAsk is null) return;
+        ContentCanvas.Children.Remove(_clearAsk);
+        _clearAsk = null;
     }
 
     // An empty list under the source filter: what the family has none of.
