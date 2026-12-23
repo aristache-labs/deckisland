@@ -37,8 +37,12 @@ internal static class DockReplacementStatusTests
         Is("pill", DockReplacementStatus.Pill(44) == (30, 10) && DockReplacementStatus.GlyphGap(true) == 6 && DockReplacementStatus.GlyphGap(false) == 4);
         Is("chips", DockReplacementStatus.Chips(false, true).Count == 11 && DockReplacementStatus.Chips(true, false).Contains(DockQuickChip.Ethernet)
             && !DockReplacementStatus.Chips(true, false).Contains(DockQuickChip.Mic));
-        Is("quick size", DockReplacementStatus.QuickSize(true, true, 0, 7) == (400, 24 + 56 + 40 + 40 + 136 + 32 + 40)
-            && DockReplacementStatus.QuickSize(false, false, 0, 6).H == 24 + 40 + 88 + 32 + 20);
-        Is("page size", DockReplacementStatus.PageSize(0).H == 24 + 32 + 10 + 40 + 10 + 32 && DockReplacementStatus.PageSize(20).H == 24 + 32 + 10 + 240 + 10 + 32);
+        Is("quick size", DockReplacementStatus.QuickSize(true, true, 0, 11) == (400, 26 + 60 + 145 + 230 + 32 + 36)
+            && DockReplacementStatus.QuickSize(false, false, 2, 4).H == 26 + 181 + 70 + 32 + 24);
+        Is("page size", DockReplacementStatus.PageSize(0).H == 26 + 36 + 10 + 48 + 10 + 32 && DockReplacementStatus.PageSize(20).H == 26 + 36 + 10 + 288 + 10 + 32);
+        const string wifi = "<connectionType>ESS</connectionType><connectionMode>auto</connectionMode><keyMaterial>AB</keyMaterial>", bare = "<connectionType>ESS</connectionType>";
+        Is("wifi profile auto-connect", DockWifiProfile.Auto(wifi) && DockWifiProfile.Auto(bare) && !DockWifiProfile.Auto(DockWifiProfile.WithAuto(bare, false))
+            && DockWifiProfile.WithAuto(wifi, false) == wifi.Replace("auto", "manual") && DockWifiProfile.WithAuto(DockWifiProfile.WithAuto(wifi, false), true) == wifi);
+        Is("list page size", DockReplacementStatus.ListSize(1) == DockReplacementStatus.PageSize(5) && DockReplacementStatus.ListSize(6) == DockReplacementStatus.PageSize(6));
     }
 }

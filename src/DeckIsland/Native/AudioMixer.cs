@@ -9,8 +9,9 @@ namespace DeckIsland.Native;
 // IPolicyConfig, which Windows' own sound settings use.
 internal static class AudioMixer
 {
-    public sealed record AppVolume(string Key, string Name, string? Path, float Level);
-    public sealed record Output(string Id, string Name, bool Default);
+    public sealed record AppVolume(string Key, string Name, string? Path, float Level, bool Muted);
+    public sealed record Output(string Id, string Name, bool Default, OutputKind Kind);
+    public enum OutputKind { Speakers, Headphones, Headset, Display }
 
     private static T? WithDefault<T>(Func<MMDevice, T> read)
     {
@@ -23,7 +24,6 @@ internal static class AudioMixer
         catch (Exception ex) when (ex is COMException or InvalidOperationException or ArgumentException) { return default; }
     }
 
-    public static string? DefaultName() => WithDefault(device => device.FriendlyName);
     public static bool Muted() => WithDefault(device => device.AudioEndpointVolume.Mute);
     public static void SetMuted(bool muted) => WithDefault(device => device.AudioEndpointVolume.Mute = muted);
     public static float Level() => WithDefault(device => device.AudioEndpointVolume.MasterVolumeLevelScalar);
@@ -58,20 +58,23 @@ internal static class AudioMixer
                     }
                     catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { continue; }
                 }
-                if (!apps.ContainsKey(key)) apps[key] = new AppVolume(key, name, path, session.SimpleAudioVolume.Volume);
+                if (!apps.ContainsKey(key)) apps[key] = new AppVolume(key, name, path, session.SimpleAudioVolume.Volume, session.SimpleAudioVolume.Mute);
             }
             return apps.Values.OrderBy(app => app.Key == "system").ThenBy(app => app.Name).ToList();
         }) ?? [];
     }
 
-    public static void SetAppLevel(string key, float level) => WithDefault(device =>
+    public static void SetAppLevel(string key, float level) => ForApp(key, sound => sound.Volume = Math.Clamp(level, 0f, 1f));
+    public static void SetAppMuted(string key, bool muted) => ForApp(key, sound => sound.Mute = muted);
+
+    private static void ForApp(string key, Action<SimpleAudioVolume> set) => WithDefault(device =>
     {
         var sessions = device.AudioSessionManager.Sessions;
         for (int i = 0; i < sessions.Count; i++)
         {
             var session = sessions[i];
             bool match = key == "system" ? session.IsSystemSoundsSession : !session.IsSystemSoundsSession && ProcessName((int)session.GetProcessID) == key;
-            if (match) session.SimpleAudioVolume.Volume = Math.Clamp(level, 0f, 1f);
+            if (match) set(session.SimpleAudioVolume);
         }
         return true;
     });
@@ -105,6 +108,20 @@ internal static class AudioMixer
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { return null; }
     }
 
+    // What Windows takes the device for (its EndpointFormFactor); speakers where it does not say.
+    private static OutputKind Kind(MMDevice device)
+    {
+        try
+        {
+            var key = PropertyKeys.PKEY_AudioEndpoint_FormFactor;
+            return (device.Properties.Contains(key) ? Convert.ToInt32(device.Properties[key].Value) : 1) switch
+            {
+                3 => OutputKind.Headphones, 5 => OutputKind.Headset, 9 => OutputKind.Display, _ => OutputKind.Speakers,
+            };
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException or NotImplementedException) { return OutputKind.Speakers; }
+    }
+
     public static List<Output> Outputs()
     {
         try
@@ -114,7 +131,7 @@ internal static class AudioMixer
             try { using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia); current = device.ID; }
             catch (COMException) { }
             return enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active)
-                .Select(device => { using (device) return new Output(device.ID, device.FriendlyName, device.ID == current); }).ToList();
+                .Select(device => { using (device) return new Output(device.ID, device.FriendlyName, device.ID == current, Kind(device)); }).ToList();
         }
         catch (Exception ex) when (ex is COMException or InvalidOperationException) { return []; }
     }

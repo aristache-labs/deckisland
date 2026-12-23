@@ -16,12 +16,19 @@ namespace DeckIsland.Native;
 // hold on every Windows build, so each falls back to Settings when it does not take.
 internal static class QuickSystem
 {
-    public sealed record WifiNetwork(string Ssid, bool Secured, int Bars, bool Connected);
+    public sealed record WifiNetwork(string Ssid, bool Secured, int Bars, bool Connected, bool Saved = false, bool Auto = true);
     public sealed record BluetoothItem(string Id, string Name, bool Connected, bool Audio, bool Phone, ulong Address = 0);
 
-    public static void OpenSettings(string page)
+    public static void OpenSettings(string page) => Open($"ms-settings:{page}");
+
+    // The links Windows' own tray menus open.
+    public static void SpeedTest() => Open("https://go.microsoft.com/fwlink/?linkid=2324916");
+    public static void DiagnoseNetwork() => Open("ms-contact-support://?ActivationType=NetworkDiagnostics&invoker=SystemTrayIcon");
+    public static void TroubleshootSound() => Open("ms-contact-support://windows-speaker-icon");
+
+    private static void Open(string link)
     {
-        try { Process.Start(new ProcessStartInfo($"ms-settings:{page}") { UseShellExecute = true }); }
+        try { Process.Start(new ProcessStartInfo(link) { UseShellExecute = true }); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
     }
 
@@ -70,13 +77,14 @@ internal static class QuickSystem
             if (scan) await adapter.ScanAsync();
             var profile = await adapter.NetworkAdapter.GetConnectedProfileAsync();
             string? connected = profile?.WlanConnectionProfileDetails?.GetConnectedSsid();
-            return adapter.NetworkReport.AvailableNetworks
+            var networks = adapter.NetworkReport.AvailableNetworks
                 .Where(net => !string.IsNullOrWhiteSpace(net.Ssid))
                 .GroupBy(net => net.Ssid).Select(group => group.OrderByDescending(net => net.SignalBars).First())
                 .Select(net => new WifiNetwork(net.Ssid, net.SecuritySettings.NetworkAuthenticationType is not
                     (Windows.Networking.Connectivity.NetworkAuthenticationType.Open80211 or Windows.Networking.Connectivity.NetworkAuthenticationType.None),
                     net.SignalBars, net.Ssid == connected))
                 .OrderByDescending(net => net.Connected).ThenByDescending(net => net.Bars).ThenBy(net => net.Ssid).Take(20).ToList();
+            return await Task.Run(() => networks.ConvertAll(net => WifiProfiles.Auto(net.Ssid) is { } auto ? net with { Saved = true, Auto = auto } : net));
         }
         catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or InvalidOperationException) { return []; }
     }
@@ -85,16 +93,17 @@ internal static class QuickSystem
     public static async Task<bool> ConnectWifi(string ssid) => await JoinWifi(ssid) == WiFiConnectionStatus.Success;
 
     /// <summary>Joins <paramref name="ssid"/>, with <paramref name="password"/> for a new secured network; InvalidCredential asks for one.</summary>
-    public static async Task<WiFiConnectionStatus> JoinWifi(string ssid, string? password = null)
+    public static async Task<WiFiConnectionStatus> JoinWifi(string ssid, string? password = null, bool auto = true)
     {
         if (await WifiAdapter() is not { } adapter) return WiFiConnectionStatus.AccessRevoked;
+        var again = auto ? WiFiReconnectionKind.Automatic : WiFiReconnectionKind.Manual;
         try
         {
             var network = adapter.NetworkReport.AvailableNetworks.Where(net => net.Ssid == ssid).OrderByDescending(net => net.SignalBars).FirstOrDefault();
             if (network is null) return WiFiConnectionStatus.NetworkNotAvailable;
             var result = password is null
-                ? await adapter.ConnectAsync(network, WiFiReconnectionKind.Automatic)
-                : await adapter.ConnectAsync(network, WiFiReconnectionKind.Automatic, new Windows.Security.Credentials.PasswordCredential { Password = password });
+                ? await adapter.ConnectAsync(network, again)
+                : await adapter.ConnectAsync(network, again, new Windows.Security.Credentials.PasswordCredential { Password = password });
             return result.ConnectionStatus;
         }
         catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or InvalidOperationException) { return WiFiConnectionStatus.UnspecifiedFailure; }

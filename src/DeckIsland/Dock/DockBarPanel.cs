@@ -237,7 +237,8 @@ internal sealed class DockBarPanel
     }
 
     // It grows from the bar's side and fades in; one already open swaps its content with a short fade.
-    private const double OpenVisual = 0.42, OpenBounce = 0.24, CloseVisual = 0.32, CloseBounce = 0.04, MorphVisual = 0.30, MorphBounce = 0.14;
+    internal const double OpenVisual = 0.42;
+    private const double OpenBounce = 0.24, CloseVisual = 0.32, CloseBounce = 0.04, MorphVisual = 0.30, MorphBounce = 0.14;
     // Where the panel goes over an item: its top left on the screen and its size, in DIPs.
     private (double X, double Y, double W, double H) Placement(Window window, DockPanelAnchor anchor, (double W, double H) want)
     {
@@ -254,13 +255,13 @@ internal sealed class DockBarPanel
         return (screenLeft + left, screenTop + top, w, h);
     }
 
-    // Another item's panel asked for while one is open, as Crest's morph: a box with a picture of the open panel slides and takes the
-    // new size, and that picture gives way to the new content on the way. The box moves inside a still window of its own (moving a visible popup
+    // Another item's panel asked for while one is open, as Crest's morph: a box slides and takes the new size, its corners and border kept
+    // as they are, and in it a picture of the open panel gives way to one of the new, each at its own size and still at the bar's side. The box moves inside a still window of its own (moving a visible popup
     // window shook): it takes over from the panel where the panel stands, and hands over to the new panel where it ends, each time
     // the two drawn alike in the same place.
     private readonly Func<bool> _glides;
     private Action? _cancelMorph;
-    private static readonly TimeSpan ContentOut = TimeSpan.FromMilliseconds(110), ContentIn = TimeSpan.FromMilliseconds(125);
+    private static readonly TimeSpan ContentOut = TimeSpan.FromMilliseconds(80), ContentWait = TimeSpan.FromMilliseconds(60), ContentIn = TimeSpan.FromMilliseconds(120);
 
     private void Morph(Window window, string key, FrameworkElement from, DockPanelAnchor anchor, (double W, double H) want, FrameworkElement content, bool focus, FrameworkElement? underlay, Action? opened)
     {
@@ -286,55 +287,80 @@ internal sealed class DockBarPanel
         double m = _surface.Margin.Left;
         double scale = VisualTreeHelper.GetDpi(_surface).DpiScaleX;
         double left = Math.Min(start.X, end.X) - m, top = Math.Min(start.Y, end.Y) - m;
-        var resize = new ScaleTransform();
         var move = new TranslateTransform();
         var box = new Border
         {
-            Width = end.W, Height = end.H, RenderTransform = new TransformGroup { Children = { resize, move } }, CacheMode = new BitmapCache(),
-            Background = _surface.Background, BorderBrush = _surface.BorderBrush, BorderThickness = _surface.BorderThickness,
-            CornerRadius = _surface.CornerRadius,
+            RenderTransform = move, Background = _surface.Background, BorderBrush = _surface.BorderBrush, BorderThickness = _surface.BorderThickness, CornerRadius = _surface.CornerRadius,
         };
         // What the open panel shows, over the box in its place: nothing changes on screen until it moves.
-        var (fill, effect) = (_surface.Background, _surface.Effect);
-        (_surface.Background, _surface.Effect) = (null, null);
+        var (fill, line, effect) = (_surface.Background, _surface.BorderBrush, _surface.Effect);
+        (_surface.Background, _surface.BorderBrush, _surface.Effect) = (null, null, null);
         _surface.UpdateLayout();
-        var picture = new RenderTargetBitmap((int)Math.Ceiling((start.W + 2 * m) * scale), (int)Math.Ceiling((start.H + 2 * m) * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
-        picture.Render(_surface);
-        picture.Freeze();
-        (_surface.Background, _surface.Effect) = (fill, effect);
+        var old = Picture(_surface, start.W + 2 * m, start.H + 2 * m);
+        (_surface.Background, _surface.BorderBrush, _surface.Effect) = (fill, line, effect);
+        Image? fresh = null;
+        Image Picture(Visual of, double w, double h)
+        {
+            var bitmap = new RenderTargetBitmap((int)Math.Ceiling(w * scale), (int)Math.Ceiling(h * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+            bitmap.Render(of);
+            bitmap.Freeze();
+            return new Image { Source = bitmap, Width = bitmap.Width, Height = bitmap.Height };
+        }
         // The panel and the box are two windows, and Windows may show a change to one a frame before the other: a plain swap can leave a
-        // frame with neither. So the background goes over in steps, the two together always as dense as one; the content stays on both.
-        const int Steps = 3;
+        // frame with neither. So a see-through background goes over in steps, the two together always as dense as one; a solid one simply
+        // lies on both for a frame. The content and border cross over with it: drawn twice, they would flash brighter.
+        bool solid = _opacity >= 1;
+        int steps = solid ? 0 : 3;
+        Canvas? pages = null;
         void HandOver(Border to, Border from, int step)
         {
-            double t = (double)step / Steps;
+            double t = (double)step / steps;
             to.Background = Dimmed(t);
-            from.Background = Dimmed(step == Steps ? 0 : (1 - t) / (1 - t * _opacity));
+            from.Background = Dimmed(step == steps ? 0 : (1 - t) / (1 - t * _opacity));
+            Share(to == box ? t : 1 - t);
         }
-        Brush Dimmed(double by) { var brush = fill.CloneCurrentValue(); brush.Opacity = by; brush.Freeze(); return brush; }
-        var shrink = new ScaleTransform();
-        var old = new Canvas
+        Brush Dimmed(double by) => Faded(fill, by);
+        static Brush Faded(Brush of, double by) { var brush = of.CloneCurrentValue(); brush.Opacity = by; brush.Freeze(); return brush; }
+        // How much of the content and border the box shows; the panel shows the rest.
+        void Share(double boxed)
         {
-            Width = start.W, Height = start.H, IsHitTestVisible = false, RenderTransform = new TransformGroup { Children = { shrink, move } },
-            Clip = new RectangleGeometry(new Rect(0, 0, start.W, start.H), DockReplacementPanels.Radius, DockReplacementPanels.Radius),
-            Children = { new Image { Source = picture, Width = picture.Width, Height = picture.Height, Margin = new Thickness(-m, -m, 0, 0) } },
-        };
+            pages!.Opacity = boxed;
+            box.BorderBrush = Faded(line, boxed);
+            _surface.BorderBrush = boxed == 0 ? line : Faded(line, 1 - boxed);
+            if (_surface.Child is { } shown) shown.Opacity = 1 - boxed;
+        }
+        var outline = new RectangleGeometry { RadiusX = DockReplacementPanels.Radius, RadiusY = DockReplacementPanels.Radius };
+        pages = new Canvas { IsHitTestVisible = false, RenderTransform = move, Clip = outline, Children = { old } };
         var stage = new Canvas
         {
             Width = Math.Max(start.X + start.W, end.X + end.W) - left + m, Height = Math.Max(start.Y + start.H, end.Y + end.H) - top + m,
-            Children = { box, old },
+            Children = { box, pages },
         };
-        void Put((double X, double Y, double W, double H) at)
+        // On whole pixels edge by edge, so the side at the bar stands still.
+        double Snap(double v) => Math.Round(v * scale) / scale;
+        void Put(double t)
         {
-            (resize.ScaleX, resize.ScaleY) = (at.W / box.Width, at.H / box.Height);
-            (move.X, move.Y) = (at.X - left, at.Y - top);
+            double Between(double a, double b) => a + (b - a) * t;
+            double l = Snap(Between(start.X, end.X) - left), u = Snap(Between(start.Y, end.Y) - top);
+            double w = Snap(Between(start.X + start.W, end.X + end.W) - left) - l, h = Snap(Between(start.Y + start.H, end.Y + end.H) - top) - u;
+            (move.X, move.Y, box.Width, box.Height) = (l, u, w, h);
+            outline.Rect = new Rect(0, 0, w, h);
+            Lay(old, start.W, start.H, m);
+            if (fresh is not null) Lay(fresh, end.W, end.H, 0);
+            void Lay(Image page, double pageW, double pageH, double margin)
+            {
+                Canvas.SetLeft(page, Snap((w - pageW) / 2) - margin);
+                Canvas.SetTop(page, (_top ? 0 : Snap(h - pageH)) - margin);
+            }
         }
-        Put(start);
+        Put(0);
         var still = new Popup { Child = stage, AllowsTransparency = true, StaysOpen = true, Placement = PlacementMode.Absolute, PopupAnimation = PopupAnimation.None,
             HorizontalOffset = left, VerticalOffset = top, PlacementTarget = _bar };
         stage.Opacity = 0;
         still.IsOpen = true;
         var duration = TimeSpan.FromMilliseconds(200);
+        // Keep the middle of a long glide from moving much faster than its ends.
+        var curve = new KeySpline(0.15, 0.12, 0.85, 0.88);
         TimeSpan began = default;
         TimeSpan? previous = null;
         int setupFrames = 0, landedFrames = 0;
@@ -344,6 +370,7 @@ internal sealed class DockBarPanel
         {
             CompositionTarget.Rendering -= Frame;
             still.IsOpen = false;
+            Share(0);
             _surface.Opacity = 1;
             _surface.Background = fill;
             _cancelMorph = null;
@@ -356,8 +383,9 @@ internal sealed class DockBarPanel
             if (landed)
             {
                 previous = now;
-                if (++landedFrames <= Steps) { HandOver(_surface, box, landedFrames); return; }
+                if (++landedFrames <= steps) { HandOver(_surface, box, landedFrames); return; }
                 _surface.Background = fill;
+                if (!solid) Share(0);
                 CompositionTarget.Rendering -= Frame;
                 still.IsOpen = false;
                 _cancelMorph = null;
@@ -365,31 +393,24 @@ internal sealed class DockBarPanel
                 AfterGlide();
                 return;
             }
-            if (setupFrames < Steps + 4)
+            if (setupFrames < steps + 4)
             {
                 previous = now;
-                switch (++setupFrames)
+                setupFrames++;
+                if (setupFrames == 1)
                 {
-                    case 1:
-                        var stageOrigin = stage.PointToScreen(new Point());
-                        (left, top) = (stageOrigin.X / scale, stageOrigin.Y / scale);
-                        Put(start);
-                        break;
-                    case 2:
-                        box.Background = Dimmed(0);
-                        stage.Opacity = 1;
-                        break;
-                    case <= Steps + 2:
-                        HandOver(box, _surface, setupFrames - 2);
-                        break;
-                    case Steps + 3:
-                        _surface.Opacity = 0;
-                        break;
-                    default:
-                        prepare();
-                        if (!_popup.IsOpen) return;
-                        break;
+                    var stageOrigin = stage.PointToScreen(new Point());
+                    (left, top) = (stageOrigin.X / scale, stageOrigin.Y / scale);
+                    Put(0);
                 }
+                else if (setupFrames == 2)
+                {
+                    if (!solid) { box.Background = Dimmed(0); Share(0); }
+                    stage.Opacity = 1;
+                }
+                else if (setupFrames <= steps + 2) HandOver(box, _surface, setupFrames - 2);
+                else if (setupFrames == steps + 3) _surface.Opacity = 0;
+                else prepare();
                 return;
             }
             previous = now;
@@ -397,43 +418,22 @@ internal sealed class DockBarPanel
             {
                 var destination = _surface.PointToScreen(new Point());
                 end = (destination.X / scale, destination.Y / scale, _surface.ActualWidth, _surface.ActualHeight);
-                box.Width = end.W; box.Height = end.H;
-                Put(start);
                 if (_surface.Child is FrameworkElement { ActualWidth: > 0, ActualHeight: > 0 } child)
                 {
-                    var snapshot = new RenderTargetBitmap((int)Math.Ceiling(child.ActualWidth * scale),
-                        (int)Math.Ceiling(child.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
-                    snapshot.Render(child);
-                    snapshot.Freeze();
-                    box.Padding = _surface.Padding;
-                    var image = new Image { Source = snapshot, Stretch = Stretch.Fill, Opacity = 0 };
-                    RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.LowQuality);
-                    box.Child = image;
-                    image.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, ContentIn)
-                    {
-                        BeginTime = duration - ContentIn - TimeSpan.FromMilliseconds(25),
-                    });
+                    // A picture keeps its element's place in its parent, so it is taken at the whole panel's size.
+                    fresh = Picture(child, end.W, end.H);
+                    fresh.Opacity = 0;
+                    pages.Children.Add(fresh);
                 }
-                // Keep the middle of a long glide from moving much faster than its ends.
-                var curve = new KeySpline(0.15, 0.12, 0.85, 0.88);
-                DoubleAnimationUsingKeyFrames To(double value) => new()
-                {
-                    Duration = duration,
-                    KeyFrames = { new SplineDoubleKeyFrame(value, KeyTime.FromTimeSpan(duration), curve) },
-                };
-                shrink.BeginAnimation(ScaleTransform.ScaleXProperty, To(end.W / start.W));
-                shrink.BeginAnimation(ScaleTransform.ScaleYProperty, To(end.H / start.H));
-                old.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, ContentOut));
-                resize.BeginAnimation(ScaleTransform.ScaleXProperty, To(1));
-                resize.BeginAnimation(ScaleTransform.ScaleYProperty, To(1));
-                move.BeginAnimation(TranslateTransform.XProperty, To(end.X - left));
                 began = now;
-                move.BeginAnimation(TranslateTransform.YProperty, To(end.Y - top));
                 measured = true;
             }
             var elapsed = now - began;
+            Put(elapsed < duration ? curve.GetSplineProgress(elapsed / duration) : 1);
+            old.Opacity = Math.Clamp(1 - elapsed / ContentOut, 0, 1);
+            if (fresh is not null) fresh.Opacity = Math.Clamp((elapsed - ContentWait) / ContentIn, 0, 1);
             if (elapsed < duration) return;
-            _surface.Background = Dimmed(0);
+            if (!solid) { _surface.Background = Dimmed(0); Share(1); }
             _surface.Opacity = 1;
             landed = true;
         }

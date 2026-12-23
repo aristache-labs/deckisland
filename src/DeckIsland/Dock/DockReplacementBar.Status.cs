@@ -3,7 +3,9 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using System.Windows.Input;
 using DeckIsland.Core;
+using DeckIsland.Native;
 
 namespace DeckIsland;
 
@@ -67,11 +69,11 @@ internal sealed partial class DockReplacementBar
             if (s.Privacy.Mic) Add(Glyph("\uE720", size, QuickAccent));
             if (s.Privacy.Camera) Add(Glyph("\uE714", size, QuickAccent));
         }
-        if (s.Network is { } n) Add(NetGlyph(style.Network, DockReplacementStatus.NetGlyph(n), size));
-        if (DockReplacementStatus.SoundGlyph(s.Sound) is { } sound) Add(SoundGlyph(style.Sound, sound, size));
+        if (s.Network is { } n) Add(Part("net", NetGlyph(style.Network, DockReplacementStatus.NetGlyph(n), size)));
+        if (DockReplacementStatus.SoundGlyph(s.Sound) is { } sound) Add(Part("sound", SoundGlyph(style.Sound, sound, size)));
         if (!widget && s.Power is { } p && DockReplacementStatus.BatteryGlyph(p) is { } battery)
         {
-            var group = new StackPanel { Orientation = Orientation.Horizontal };
+            var group = new StackPanel { Orientation = Orientation.Horizontal, Tag = "power" };
             group.Children.Add(BatteryGlyph(style.Battery, p, battery, size));
             if (_settings.BatteryPercentage && p.Percent is { } percent)
                 group.Children.Add(new TextBlock
@@ -85,6 +87,25 @@ internal sealed partial class DockReplacementBar
         var used = DockReplacementStatus.PrivacyWords(s, Loc.T);
         _statusFace.ToolTip = used.Count > 0 ? string.Join("\n", used) : null;
         _statusFace.Visibility = row.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static FrameworkElement Part(string tag, FrameworkElement glyph) { glyph.Tag = tag; return glyph; }
+
+    /// <summary>What Windows' own tray offers for the icon under the pointer; none between or beside them.</summary>
+    public (string Header, Action? Click)[] StatusRows()
+    {
+        if (_statusFace?.Child is not StackPanel row) return [];
+        double reach = DockReplacementStatus.GlyphGap(!_tiles) / 2.0;
+        var under = row.Children.OfType<FrameworkElement>().FirstOrDefault(part => Mouse.GetPosition(part).X is var x && x >= -reach && x < part.ActualWidth + reach);
+        return under?.Tag switch
+        {
+            "net" => [(Loc.T("诊断网络问题", "Diagnose network problems"), QuickSystem.DiagnoseNetwork), (Loc.T("执行速度测试", "Perform speed test"), QuickSystem.SpeedTest),
+                (Loc.T("网络和 Internet 设置", "Network and Internet settings"), () => QuickSystem.OpenSettings("network"))],
+            "sound" => [(Loc.T("排查声音问题", "Troubleshoot sound problems"), QuickSystem.TroubleshootSound), (Loc.T("打开音量合成器", "Open volume mixer"), () => QuickSystem.OpenSettings("apps-volume")),
+                (Loc.T("声音设置", "Sound settings"), () => QuickSystem.OpenSettings("sound"))],
+            "power" => [(Loc.T("电源和睡眠设置", "Power and sleep settings"), () => QuickSystem.OpenSettings("powersleep"))],
+            _ => [],
+        };
     }
 
     // --- Glyphs, on a box 16 units tall ---
@@ -173,11 +194,14 @@ internal sealed partial class DockReplacementBar
             for (int i = 0; i < 3; i++) parts.Add(Bar(8 + i * 2.75, 8 - (i + 2) * 1.25, 1.75, (i + 2) * 2.5, 0.875, _ink, i < waves ? 1 : Dim));
         else
         {
-            double[] radii = [4.5, 7.5, 10.5];
-            for (int i = 0; i < waves; i++) parts.Add(Stroke(Arc(4, 8, radii[i], 55, 125), 1, style == DockStatusStyle.Apple ? 1.6 : 2));
+            double[] radii = [4.2, 6.4, 8.6];
+            for (int i = 0; i < waves; i++) parts.Add(Stroke(Arc(4, 8, radii[i], 55, 125), 1, style == DockStatusStyle.Apple ? 1.3 : 1.45));
             if (g == DockSoundGlyph.Muted) parts.Add(Stroke("M9,5.5 L14,10.5 M14,5.5 L9,10.5"));
         }
-        return Box(size, 16, [.. parts]);
+        // The speaker is drawn 10 units tall; scaled to stand as tall as the Wi-Fi fan beside it.
+        var drawn = new Canvas { RenderTransform = new ScaleTransform(1.3, 1.3, 0, 8) };
+        foreach (var part in parts) drawn.Children.Add(part);
+        return Box(size, 18, drawn);
     }
 
     private FrameworkElement BatteryGlyph(DockStatusStyle style, DockPowerState p, DockBatteryGlyph g, double size)
@@ -187,7 +211,7 @@ internal sealed partial class DockReplacementBar
         double share = Math.Clamp(p.Percent ?? 100, 0, 100);
         if (style == DockStatusStyle.Icons)
         {
-            var icon = Glyph(p.Charging ? "" : ((char)(0xE850 + (int)Math.Round(share / 10))).ToString(), size, tint);
+            var icon = Glyph(p.Charging ? "" : ((char)(0xE850 + (int)Math.Round(share / 10))).ToString(), size * 1.25, tint); // the font's battery is a flat shape in a square
             return icon;
         }
         double width = 16 * DockReplacementStatus.BatteryRatio(style);

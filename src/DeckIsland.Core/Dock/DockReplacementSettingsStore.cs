@@ -26,7 +26,7 @@ public sealed class DockReplacementSettingsStore(string directory)
         Directory.CreateDirectory(directory);
         string temporary = FilePath + ".tmp";
         File.WriteAllText(temporary, JsonSerializer.Serialize(settings, Options));
-        File.Move(temporary, FilePath, overwrite: true);
+        FileSwap.Replace(temporary, FilePath);
     }
 
     private DockReplacementSettings Read()
