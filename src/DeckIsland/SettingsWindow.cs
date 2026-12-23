@@ -970,7 +970,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         {
             switch(_page)
             {
-                case 0:s.LaunchAtStartup=false;s.ShowTrayIcon=defaults.ShowTrayIcon;s.MemoryMode=defaults.MemoryMode;s.Theme=defaults.Theme;s.TimeFormat=defaults.TimeFormat;s.Language=Loc.SystemLanguage();s.OpenDelay=defaults.OpenDelay;s.ClickToExpand=defaults.ClickToExpand;s.CloseDelay=defaults.CloseDelay;s.Animations=defaults.Animations;s.AnimationDuration=defaults.AnimationDuration;s.AlwaysOnTop=defaults.AlwaysOnTop;s.ForceTopmost=defaults.ForceTopmost;s.Maximized=defaults.Maximized;s.Borderless=defaults.Borderless;s.Exclusive=defaults.Exclusive;s.Occupied=defaults.Occupied;s.FullscreenRules=[];s.PanelScale=defaults.PanelScale;s.TabBarScale=defaults.TabBarScale;s.SurfaceTransparency=defaults.SurfaceTransparency;s.UiFont=defaults.UiFont;s.SettingsFollowsFont=defaults.SettingsFollowsFont;
+                case 0:s.LaunchAtStartup=false;s.ShowTrayIcon=defaults.ShowTrayIcon;s.MemoryMode=defaults.MemoryMode;s.Theme=defaults.Theme;s.TimeFormat=defaults.TimeFormat;s.Language=Loc.SystemLanguage();s.OpenDelay=defaults.OpenDelay;s.ClickToExpand=defaults.ClickToExpand;s.FullScreenOpen=defaults.FullScreenOpen;s.FullScreenHold=defaults.FullScreenHold;s.CloseDelay=defaults.CloseDelay;s.Animations=defaults.Animations;s.AnimationDuration=defaults.AnimationDuration;s.AlwaysOnTop=defaults.AlwaysOnTop;s.ForceTopmost=defaults.ForceTopmost;s.Maximized=defaults.Maximized;s.Borderless=defaults.Borderless;s.Exclusive=defaults.Exclusive;s.Occupied=defaults.Occupied;s.FullscreenRules=[];s.PanelScale=defaults.PanelScale;s.TabBarScale=defaults.TabBarScale;s.SurfaceTransparency=defaults.SurfaceTransparency;s.UiFont=defaults.UiFont;s.SettingsFollowsFont=defaults.SettingsFollowsFont;
                     s.ClickThrough=defaults.ClickThrough;s.ClickThroughPanel=defaults.ClickThroughPanel;s.ClickThroughKeyboard=defaults.ClickThroughKeyboard;s.WindowCapture=defaults.WindowCapture;break;
                 case InputMethodsPage:s.InputMethods=new();break;case HotkeysPage:foreach(var kind in Enum.GetValues<HotkeyKind>())s.SetHotkey(kind,defaults.Hotkey(kind));break;
                 case 1:s.Style=defaults.Style;s.NotchSummary=defaults.NotchSummary;s.NotchMusic=defaults.NotchMusic;s.CapsuleSummary=defaults.CapsuleSummary;s.CapsuleMusic=defaults.CapsuleMusic;s.MusicIndicatorProgress=defaults.MusicIndicatorProgress;
@@ -1036,10 +1036,18 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
                 "How long the pointer rests on DeckIsland's collapsed panel or indicator before it starts to expand. 0 ms expands immediately."));
         EnableRow(duration, S.Animations);
         EnableRow(openDelay, !S.ClickToExpand);
+        var hold = InlineSlider(Loc.T("全屏时按住时长", "Full-screen hold"), S.FullScreenHold, DeckSettings.MinFullScreenHold, DeckSettings.MaxFullScreenHold, 100, Loc.T("毫秒", "ms"), value => Change(s => s.FullScreenHold = (int)value),
+            Loc.T("有应用全屏时，鼠标需在灵动岛上停留多久才展开。", "How long the pointer has to rest on the island before it opens over a full-screen app."));
+        Grid fullScreen = null!;
+        fullScreen = FullScreenOpenRow(Applies);
+        Describe(hold, Loc.T("在全屏应用上方停留多久后展开。", "Wait before opening over a full-screen app."));
+        Describe(fullScreen, Loc.T("避免在游戏和视频中误展开；仅在灵动岛设为全屏时显示的情况下有效。", "Avoids opening it by accident in games and videos. Matters only when the island is set to show in full screen."));
+        Applies();
+        void Applies() { EnableRow(fullScreen, !S.ClickToExpand); EnableRow(hold, !S.ClickToExpand && S.FullScreenOpen == FullScreenOpen.Hold); }
         Describe(duration, Loc.T("展开和收起所用的时间。", "How long opening and closing take."));
         Describe(openDelay, Loc.T("悬停多久后展开。", "Wait before opening on hover."));
         GeneralCard(Loc.T("悬停与动画", "Hover and animation"), Loc.T("面板何时展开和收起，以及如何移动。", "When the island opens and closes, and how it moves."),
-            Describe(ExpandWayRow(click => EnableRow(openDelay, !click)), Loc.T("悬停展开，或只在点击时展开。", "Open on hover or only on click.")), openDelay,
+            Describe(ExpandWayRow(click => { EnableRow(openDelay, !click); Applies(); }), Loc.T("悬停展开，或只在点击时展开。", "Open on hover or only on click.")), openDelay, fullScreen, hold,
             Describe(InlineSlider(Loc.T("收起延迟", "Collapse delay"), S.CloseDelay, 0, 2000, 50, Loc.T("毫秒", "ms"), value => Change(s => s.CloseDelay = (int)value),
                 Loc.T("鼠标离开 DeckIsland 的展开面板范围多久后，开始收起。0 毫秒表示立即开始收起。",
                     "How long after the pointer leaves DeckIsland's expanded panel it starts to collapse. 0 ms collapses immediately.")),
@@ -1744,6 +1752,20 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             var option = new RadioButton { Content = label, Style = (Style)FindResource("SettingsSegment"), GroupName = "ExpandWay", IsChecked = S.ClickToExpand == click };
             AutomationProperties.SetName(option, title + " · " + label);
             option.Checked += (_, _) => { Change(s => s.ClickToExpand = click); chosen(click); };
+            options.Children.Add(option);
+        }
+        return Row(title, SegmentBorder(options));
+    }
+
+    private Grid FullScreenOpenRow(Action chosen)
+    {
+        var title = Loc.T("全屏时", "In full screen");
+        var options = new UniformGrid { Columns = 3, Width = 270 };
+        foreach (var (way, label) in new[] { (FullScreenOpen.AsUsual, Loc.T("照常", "As usual")), (FullScreenOpen.Hold, Loc.T("停留", "Hold")), (FullScreenOpen.Click, Loc.T("点击", "Click")) })
+        {
+            var option = new RadioButton { Content = label, Style = (Style)FindResource("SettingsSegment"), GroupName = "FullScreenOpen", IsChecked = S.FullScreenOpen == way };
+            AutomationProperties.SetName(option, title + " · " + label);
+            option.Checked += (_, _) => { Change(s => s.FullScreenOpen = way); chosen(); };
             options.Children.Add(option);
         }
         return Row(title, SegmentBorder(options));

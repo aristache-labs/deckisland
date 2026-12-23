@@ -21,7 +21,7 @@ internal sealed partial class DockReplacementBar
         public bool? Wifi, Bluetooth;
         public bool Airplane, Dnd, Saver, MicMuted, Hotspot, Nearby;
         public bool? Night;
-        public int? Brightness;
+        public List<MonitorBrightness.Screen> Screens = [];
         // Null until read: Windows takes most of a second to name them.
         public List<AudioMixer.Output>? Outputs;
         public bool Read;
@@ -71,6 +71,7 @@ internal sealed partial class DockReplacementBar
         var opened = Task.Delay(DockReplacementMotion.SpringTime(DockBarPanel.OpenVisual));
         ReadQuick(opened);
         ReadOutputs(opened);
+        ReadBrightness(opened);
         // While it shows, the volume follows the keys at once rather than at the bar's two-second reads.
         var follow = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
         follow.Tick += (_, _) => { if (Panel.OpenKey == "status") Host.ReadDockStatusNow(); else follow.Stop(); FindBluetooth(); };
@@ -86,6 +87,29 @@ internal sealed partial class DockReplacementBar
         if (Panel.OpenKey == "status") _quickRefresh?.Invoke();
     }
 
+    // Counts the levels set here, so that a slow read never puts back what a slider has changed since.
+    private int _brightnessSet;
+
+    private async void ReadBrightness(Task opened)
+    {
+        int before = _brightnessSet;
+        List<MonitorBrightness.Screen> found = Showcase.On ? [new("", "", Showcase.Brightness, true)] : await Task.Run(MonitorBrightness.Read);
+        await opened;
+        if (before != _brightnessSet || Quick.Screens.SequenceEqual(found)) return;
+        Quick.Screens = found;
+        if (Panel.OpenKey == "status") _quickRefresh?.Invoke();
+    }
+
+    private void SetBrightness(MonitorBrightness.Screen screen, double value)
+    {
+        int level = (int)Math.Round(value * 100);
+        _brightnessSet++;
+        Quick.Screens = [.. Quick.Screens.Select(s => s.Id == screen.Id ? s with { Level = level } : s)];
+        if (Showcase.On) return;
+        MonitorBrightness.Set(screen.Id, level);
+        if (!screen.BuiltIn) Host.ShowBrightness(level);
+    }
+
     private async void ReadQuick(Task opened)
     {
         Quick.Wifi = await QuickSystem.RadioOn(RadioKind.WiFi);
@@ -94,7 +118,6 @@ internal sealed partial class DockReplacementBar
         var (airplane, dnd, saver, hotspot, night, nearby) = await Task.Run(() => (QuickSystem.AirplaneOn(), QuickSystem.DoNotDisturbOn(),
             QuickSystem.EnergySaverOn(), QuickSystem.HotspotOn(), QuickSwitches.NightLightOn(), QuickSwitches.NearbyOn()));
         (Quick.Airplane, Quick.Dnd, Quick.Saver, Quick.Hotspot, Quick.Night, Quick.Nearby) = (airplane, dnd, saver, hotspot, night, nearby);
-        Quick.Brightness = Showcase.On ? Showcase.Brightness : await Task.Run(MonitorBrightness.Read);
         await opened;
         Quick.Read = true;
         if (Panel.OpenKey == "status") _quickRefresh?.Invoke();
@@ -106,7 +129,7 @@ internal sealed partial class DockReplacementBar
         QuickPage.Bluetooth => DockReplacementStatus.ListSize(Quick.Bluetooth == true ? DockReplacementStatus.PageMaxRows : 0),
         QuickPage.Mixer => DockReplacementStatus.PageSize(DockReplacementStatus.PageMaxRows),
         QuickPage.Project or QuickPage.Access => DockReplacementStatus.PageSize(4),
-        _ => DockReplacementStatus.QuickSize(Quick.Wifi is not null || Quick.Bluetooth is not null, Quick.Brightness is not null,
+        _ => DockReplacementStatus.QuickSize(Quick.Wifi is not null || Quick.Bluetooth is not null, Quick.Screens.Count,
             _quickOutputs ? Math.Min(MaxOutputs, Quick.Outputs?.Count ?? 0) : 0, Chips().Count),
     };
 
@@ -216,8 +239,8 @@ internal sealed partial class DockReplacementBar
         var card = new StackPanel { Margin = new Thickness(0, 6, 0, 6) };
         card.Children.Add(SliderRow(glyph, 22, Loc.T("音量", "Volume"), (sound?.Level ?? 0) / 100.0, v => AudioMixer.SetLevel((float)v),
             () => { AudioMixer.SetMuted(!(sound?.Muted ?? false)); Host.ReadDockStatusNow(); }));
-        if (Quick.Brightness is { } level)
-            card.Children.Add(SliderRow("\uE706", 19, Loc.T("亮度", "Brightness"), level / 100.0, v => Task.Run(() => MonitorBrightness.Set((int)Math.Round(v * 100)))));
+        foreach (var screen in Quick.Screens)
+            card.Children.Add(SliderRow("\uE706", 19, Loc.T("亮度", "Brightness"), screen.Level / 100.0, v => SetBrightness(screen, v), caption: Quick.Screens.Count > 1 ? screen.Name : null));
         card.Children.Add(new Border { Height = 1, Margin = new Thickness(12, 0, 12, 0), Background = MediaFill(0.08) });
         card.Children.Add(OutputRow());
         if (_quickOutputs) card.Children.Add(OutputList());
@@ -420,13 +443,32 @@ internal sealed partial class DockReplacementBar
             : _wifiNetworks is null ? [Line(Loc.T("正在查找网络…", "Looking for networks…"))]
             : _wifiNetworks.Count == 0 ? [Line(Loc.T("未找到网络", "No networks found"))]
             : _wifiNetworks.Select(WifiRow);
-        var refresh = QuickButton(QuickIcon("\uE72C", 15, QuickInk), Loc.T("刷新", "Refresh"), () => LoadWifi(scan: true));
+        var refresh = QuickButton(QuickIcon("\uE72C", 15, QuickInk), Loc.T("刷新", "Refresh"), () => LoadWifi(scan: true, keep: true));
         var speed = QuickButton(QuickIcon("\uEC4A", 16, QuickInk), Loc.T("测试网速", "Test internet speed"), QuickSystem.SpeedTest);
         refresh.Width = speed.Width = 36;
         refresh.ToolTip = Loc.T("刷新", "Refresh");
         speed.ToolTip = Loc.T("测试网速", "Test internet speed");
         refresh.IsEnabled = on;
+        _wifiRefresh = refresh;
+        ShowWifiScan();
         return Page("WLAN", "Wi-Fi", RadioSwitch(on, RadioKind.WiFi, "network-wifi"), rows, "network-wifi", Loc.T("更多 WLAN 设置", "More Wi-Fi settings"), [refresh, speed]);
+    }
+
+    private Button? _wifiRefresh;
+    private int _wifiScans;
+
+    // A scan takes some seconds: the refresh button turns meanwhile, and takes no second press.
+    private void ShowWifiScan()
+    {
+        if (_wifiRefresh is not { Content: FrameworkElement icon } button) return;
+        bool scanning = _wifiScans > 0;
+        button.IsHitTestVisible = !scanning;
+        button.Opacity = scanning ? 0.6 : 1;
+        icon.RenderTransformOrigin = new Point(0.5, 0.5);
+        var turn = new RotateTransform();
+        icon.RenderTransform = turn;
+        if (scanning && Soft.For(Host.Settings))
+            turn.BeginAnimation(RotateTransform.AngleProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 360, TimeSpan.FromSeconds(1)) { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever });
     }
 
     private string? _wifiOpen, _wifiAsk;
@@ -444,6 +486,8 @@ internal sealed partial class DockReplacementBar
         _quickRefresh?.Invoke();
     }
     private bool _rowMenuOpen;
+    // The network being joined, until it is or Cancel is pressed.
+    private (string Ssid, CancellationTokenSource Attempt)? _joining;
 
     // The clicked network has a line under it: Connect automatically, or its password.
     private bool WifiExpanded(QuickSystem.WifiNetwork n) => _wifiAsk == n.Ssid || (_wifiOpen == n.Ssid && !n.Connected && !RowBusy(n.Ssid));
@@ -463,7 +507,8 @@ internal sealed partial class DockReplacementBar
     private FrameworkElement WifiRow(QuickSystem.WifiNetwork n)
     {
         string caption = RowNote(n.Ssid) ?? (n.Connected ? n.Secured ? Loc.T("已连接，安全", "Connected, secured") : Loc.T("已连接", "Connected") : n.Secured ? Loc.T("安全", "Secured") : Loc.T("开放", "Open"));
-        FrameworkElement? act = RowBusy(n.Ssid) ? null : n.Connected ? InUse()
+        FrameworkElement? act = RowBusy(n.Ssid) ? _joining?.Ssid == n.Ssid ? PillButton(Loc.T("取消", "Cancel"), CancelJoin) : null
+            : n.Connected ? InUse()
             : _wifiOpen == n.Ssid && _wifiAsk != n.Ssid ? PillButton(Loc.T("连接", "Connect"), () => JoinWifi(n, null), primary: true) : null;
         var head = PageRow(WifiFan(20, n.Bars, TileInk(n.Connected), n.Secured), n.Ssid, caption, act,
             () => { _wifiOpen = _wifiOpen == n.Ssid ? null : n.Ssid; _wifiAsk = null; Panel.Swap(QuickSize(), QuickView(), quiet: true); }, active: n.Connected);
@@ -526,8 +571,23 @@ internal sealed partial class DockReplacementBar
         _rowNote = (n.Ssid, Loc.T("正在连接…", "Connecting…"), true);
         _wifiAsk = null;
         bool auto = WifiAuto(n);
+        using var attempt = new CancellationTokenSource();
+        _joining = (n.Ssid, attempt);
         Panel.Swap(QuickSize(), QuickView(), quiet: true);
-        var status = await QuickSystem.JoinWifi(n.Ssid, password, auto);
+        Windows.Devices.WiFi.WiFiConnectionStatus status = default;
+        try { status = await QuickSystem.JoinWifi(n.Ssid, password, auto, attempt.Token); }
+        catch (OperationCanceledException) { }
+        // Another network's turn may have begun meanwhile: what this one came to then changes only its own row.
+        bool latest = _joining is null || _joining.Value.Attempt == attempt;
+        if (_joining is { } now && now.Attempt == attempt) _joining = null;
+        if (attempt.IsCancellationRequested)
+        {
+            if (latest) await QuickSystem.DisconnectWifi();
+            EndRowNote(n.Ssid, "");
+            Host.ReadDockStatusNow();
+            LoadWifi(scan: false);
+            return;
+        }
         // Joining a network Windows has saved keeps what its profile says.
         bool saved = status != Windows.Devices.WiFi.WiFiConnectionStatus.Success || await Task.Run(() => WifiProfiles.SetAuto(n.Ssid, auto));
         EndRowNote(n.Ssid, status switch
@@ -540,10 +600,19 @@ internal sealed partial class DockReplacementBar
             _ => Loc.T("没有成功", "That didn't work"),
         });
         // A new secured network (or a wrong password) asks for its key in the row.
-        if (status == Windows.Devices.WiFi.WiFiConnectionStatus.InvalidCredential) { _wifiOpen = _wifiAsk = n.Ssid; }
-        else if (status == Windows.Devices.WiFi.WiFiConnectionStatus.Success) _wifiOpen = null;
+        if (latest && status == Windows.Devices.WiFi.WiFiConnectionStatus.InvalidCredential) { _wifiOpen = _wifiAsk = n.Ssid; }
+        else if (latest && status == Windows.Devices.WiFi.WiFiConnectionStatus.Success) _wifiOpen = null;
         Host.ReadDockStatusNow();
         LoadWifi(scan: false);
+    }
+
+    private void CancelJoin()
+    {
+        if (_joining is not { } join) return;
+        _joining = null;
+        _rowNote = (join.Ssid, Loc.T("正在取消…", "Canceling…"), true);
+        join.Attempt.Cancel();
+        Panel.Swap(QuickSize(), QuickView(), quiet: true);
     }
 
     private async void DisconnectWifi(QuickSystem.WifiNetwork n)
@@ -558,13 +627,18 @@ internal sealed partial class DockReplacementBar
         LoadWifi(scan: false);
     }
 
-    private async void LoadWifi(bool scan)
+    // keep: the list stays, and can be used, until the new one is there.
+    private async void LoadWifi(bool scan, bool keep = false)
     {
-        _wifiNetworks = null;
+        if (!keep) _wifiNetworks = null;
+        if (scan) { _wifiScans++; ShowWifiScan(); }
         var found = await QuickSystem.WifiNetworks(scan);
+        if (scan) { _wifiScans--; ShowWifiScan(); }
         _wifiNetworks = found;
         // Windows has these saved: what it says now counts.
         foreach (var n in found.Where(n => n.Saved)) WifiAutoChoice.Remove(n.Ssid);
+        // A password being typed meanwhile is not wiped.
+        if (keep && _wifiAsk is not null) return;
         if (_quickPage == QuickPage.Wifi && Panel.OpenKey == "status") Panel.Swap(QuickSize(), QuickView(), quiet: true);
     }
 
@@ -703,18 +777,21 @@ internal sealed partial class DockReplacementBar
     private const double SliderIcon = 48, TileRound = 14;
 
     // A slider row: its glyph (a button with `glyphClick`), the track, and its value in percent; drags and arrow keys set the value.
-    private FrameworkElement SliderRow(string glyph, double glyphSize, string name, double value, Action<double> set, Action? glyphClick = null)
+    private FrameworkElement SliderRow(string glyph, double glyphSize, string name, double value, Action<double> set, Action? glyphClick = null, string? caption = null)
     {
-        var row = new DockPanel { Height = 44 };
+        var row = new DockPanel { Height = caption is null ? 44 : DockReplacementStatus.PageRow };
         FrameworkElement icon = QuickIcon(glyph, glyphSize, QuickInk);
         if (glyphClick is not null) { icon = QuickButton(icon, Loc.T("静音", "Mute"), glyphClick); icon.Width = SliderIcon - 12; icon.Margin = new Thickness(6, 4, 6, 4); }
         else icon = new Border { Width = SliderIcon, Child = icon };
         DockPanel.SetDock(icon, Dock.Left);
         row.Children.Add(icon);
-        var (slider, percent) = QuickSlider(name, value, set);
+        var (slider, percent) = QuickSlider(caption is null ? name : $"{name} · {caption}", value, set);
         percent.Margin = new Thickness(0, 0, 14, 0);
         DockPanel.SetDock(percent, Dock.Right);
-        row.Children.Add(percent); row.Children.Add(slider);
+        row.Children.Add(percent);
+        if (caption is null) { row.Children.Add(slider); return row; }
+        slider.Height = 20;
+        row.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { QuickText(caption, 12, trim: true), slider } });
         return row;
     }
 

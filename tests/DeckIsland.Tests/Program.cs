@@ -239,6 +239,7 @@ try
     ExpandStillTests.Run(Check);
     FontTests.Run(root, Check);
     FileSwapTests.Run(root, Check);
+    ScreenAndPictureTests.Run(root, Check);
     SurfaceTransparencyTests.Run(Check);
     GlassMaterialTests.Run(Check);
     GlassClarityTests.Run(Check);

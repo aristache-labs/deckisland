@@ -1,11 +1,7 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using ZXing;
-using ZXing.Common;
 
 namespace DeckIsland;
 
@@ -65,21 +61,7 @@ internal static class VaultClipboard
         finally { CloseClipboard(); }
     }
 
-    internal static string? ReadQr()
-    {
-        var image = Clipboard.GetImage();
-        if (image is null || (long)image.PixelWidth * image.PixelHeight > 24_000_000) return null;
-        var bitmap = new FormatConvertedBitmap(image, PixelFormats.Bgra32, null, 0);
-        int stride = bitmap.PixelWidth * 4;
-        var pixels = new byte[stride * bitmap.PixelHeight];
-        bitmap.CopyPixels(pixels, stride, 0);
-        var reader = new BarcodeReaderGeneric
-        {
-            AutoRotate = true,
-            Options = new DecodingOptions { TryHarder = true, PossibleFormats = [BarcodeFormat.QR_CODE] }
-        };
-        return reader.Decode(pixels, bitmap.PixelWidth, bitmap.PixelHeight, RGBLuminanceSource.BitmapFormat.BGRA32)?.Text;
-    }
+    internal static string? ReadQr() => Clipboard.GetImage() is { } image ? Native.PictureReader.ReadQr(image) : null;
 
     [DllImport("user32", EntryPoint = "RegisterClipboardFormatW", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern uint RegisterClipboardFormat(string format);

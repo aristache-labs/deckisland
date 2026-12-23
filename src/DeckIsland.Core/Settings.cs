@@ -17,6 +17,7 @@ public enum EdgeAnchor { Screen, Taskbar }
 public enum WindowBehavior { Normal, Line, Hide, LineOverTabs }
 // BackgroundFullscreen: a full-screen window on the panel's monitor that is not the foreground window.
 // Occupied: a window that neither is maximized nor fills the screen overlaps the place of the collapsed panel.
+public enum FullScreenOpen { AsUsual, Hold, Click }
 public enum ScreenContext { Desktop, Maximized, Borderless, Exclusive, BackgroundFullscreen, Occupied }
 // The monitors that show the panel. Chosen uses DisplayMonitors and falls back to the primary monitor while none of them is connected.
 public enum DisplayPlacement { Primary, Chosen }
@@ -676,6 +677,11 @@ public sealed class DeckSettings
     public int OpenDelay { get; set; } = 0;
     // The collapsed panel opens on a click instead of on hover; OpenDelay then does not apply.
     public bool ClickToExpand { get; set; }
+    // How the collapsed panel opens over a full-screen app, where it opens on hover elsewhere: as usual, after the pointer has
+    // rested on it for FullScreenHold milliseconds, or on a click (ScreenPolicy.Opening).
+    public FullScreenOpen FullScreenOpen { get; set; }
+    public int FullScreenHold { get; set; } = 1000;
+    public const int MinFullScreenHold = 500, MaxFullScreenHold = 3000;
     public int CloseDelay { get; set; } = 0;
     public int AnimationDuration { get; set; } = 360;
     public bool Animations { get; set; } = true;
@@ -1634,6 +1640,8 @@ public sealed class DeckSettings
         if (DefaultPage == DefaultDeckPage.Reminders) DefaultPage = DefaultDeckPage.Calendar;
         if (!Enum.IsDefined(LastPage)) LastPage = DeckPage.Usage;
         OpenDelay = Math.Clamp(OpenDelay, 0, 2000);
+        FullScreenHold = Math.Clamp(FullScreenHold, MinFullScreenHold, MaxFullScreenHold);
+        if (!Enum.IsDefined(FullScreenOpen)) FullScreenOpen = FullScreenOpen.AsUsual;
         CloseDelay = Math.Clamp(CloseDelay, 0, 2000);
         AnimationDuration = Math.Clamp(AnimationDuration, 100, 1000);
         if (!Enum.IsDefined(Theme)) Theme = SettingsTheme.System;

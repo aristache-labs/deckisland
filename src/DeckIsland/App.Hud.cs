@@ -140,13 +140,19 @@ public partial class App
             watcher.EventArrived += (_, args) =>
             {
                 if (args.NewEvent["Brightness"] is not byte level) return;
-                Dispatcher.BeginInvoke(() => { if (Settings.HudBrightness) ShowHud(new("brightness", HudIcon.Brightness, "", level / 100.0, Lit: true, Label: $"Brightness {level}%")); });
+                Dispatcher.BeginInvoke(() => ShowBrightness(level));
             };
             watcher.Start();
             _hudSources.Add(new Disposer(watcher.Stop));
             _hudKeep.Add(watcher);
         }
         catch (Exception error) when (error is ManagementException or COMException or UnauthorizedAccessException) { }
+    }
+
+    // Also called for a monitor set over its cable, whose change Windows does not report.
+    internal void ShowBrightness(int level)
+    {
+        if (Settings.HudBrightness) ShowHud(new("brightness", HudIcon.Brightness, "", level / 100.0, Lit: true, Label: $"Brightness {level}%"));
     }
 
     // ----- Battery -----

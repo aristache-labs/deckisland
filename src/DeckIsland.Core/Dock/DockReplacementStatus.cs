@@ -3,7 +3,7 @@ namespace DeckIsland.Core;
 public enum DockNetKind { None, Wired, Wireless }
 public enum DockNetGlyph { Wired, Offline, WifiOff, WifiUnlinked, Wifi0, Wifi1, Wifi2, Wifi3 }
 public enum DockSoundGlyph { Muted, Low, Mid, High }
-public enum DockBatteryGlyph { Charging, Full, High, Medium, Low, Warning }
+public enum DockBatteryTone { Normal, Charging, Saver, Low }
 // Crest's eight, then Windows' own quick settings Crest leaves out (asked for beyond Crest).
 public enum DockQuickChip { Saver, Airplane, Ethernet, Mic, Cast, Night, Dnd, Access, Hotspot, Captions, Nearby, Project }
 
@@ -45,13 +45,16 @@ public static class DockReplacementStatus
     public static DockSoundGlyph? SoundGlyph(DockSoundState? s) =>
         s is null ? null : s.Muted || s.Level == 0 ? DockSoundGlyph.Muted : s.Level < 34 ? DockSoundGlyph.Low : s.Level < 67 ? DockSoundGlyph.Mid : DockSoundGlyph.High;
 
-    /// <summary>None without a battery; under 10 % it warns only away from the charger. An unknown level draws as high.</summary>
-    public static DockBatteryGlyph? BatteryGlyph(DockPowerState? p)
+    /// <summary>The battery's colour, null without one: green on mains (a charge limit pauses the charging of a full enough battery), red at
+    /// 20 % and under, where the Battery widget turns red, yellow in Energy saver.</summary>
+    public static DockBatteryTone? BatteryTone(DockPowerState? p) => p is not { Battery: true } ? null
+        : p.Charging || p.Ac ? DockBatteryTone.Charging : p.Percent <= 20 ? DockBatteryTone.Low : p.Saver ? DockBatteryTone.Saver : DockBatteryTone.Normal;
+
+    /// <summary>The icon font's battery for a charge in tenths; the font keeps its last ones apart from the row of the others.</summary>
+    public static char BatteryIcon(int? percent, bool charging)
     {
-        if (p is not { Battery: true }) return null;
-        if (p.Charging) return DockBatteryGlyph.Charging;
-        if (p.Percent is not { } v) return DockBatteryGlyph.High;
-        return v >= 90 ? DockBatteryGlyph.Full : v >= 60 ? DockBatteryGlyph.High : v >= 30 ? DockBatteryGlyph.Medium : v >= 10 || p.Ac ? DockBatteryGlyph.Low : DockBatteryGlyph.Warning;
+        int tenths = (int)Math.Round(Math.Clamp(percent ?? 100, 0, 100) / 10.0);
+        return charging ? tenths switch { 10 => '\uEA93', 9 => '\uE83E', _ => (char)(0xE85A + tenths) } : tenths == 10 ? '\uE83F' : (char)(0xE850 + tenths);
     }
 
     /// <summary>The battery's width over its height in each style.</summary>
@@ -79,7 +82,8 @@ public static class DockReplacementStatus
                 _ => n.Wifi is null ? t("无连接", "No connection") : n.Wifi == true ? t("未连接", "Not connected") : t("WLAN 已关闭", "Wi-Fi off"),
             });
         if (s.Sound is { } snd) parts.Add(SoundGlyph(snd) == DockSoundGlyph.Muted ? t("已静音", "Muted") : t($"音量 {snd.Level}%", $"Volume {snd.Level}%"));
-        if (s.Power is { Battery: true, Percent: { } p } power) parts.Add(power.Charging ? t($"电池 {p}%，正在充电", $"Battery {p}%, charging") : t($"电池 {p}%", $"Battery {p}%"));
+        if (s.Power is { Battery: true, Percent: { } p } power) parts.Add(power.Charging ? t($"电池 {p}%，正在充电", $"Battery {p}%, charging")
+            : power.Ac ? t($"电池 {p}%，已接通电源", $"Battery {p}%, plugged in") : power.Saver ? t($"电池 {p}%，节能模式", $"Battery {p}%, Energy saver") : t($"电池 {p}%", $"Battery {p}%"));
         return parts.Count > 0 ? string.Join(", ", parts) : t("状态", "Status");
     }
 
@@ -102,12 +106,13 @@ public static class DockReplacementStatus
 
     public const int ChipColumns = 4;
 
-    /// <summary>The Quick Settings panel's size: 12 and a 1 px border round, then 12 apart: radios 60, the card of sliders (44 each) over the
+    /// <summary>The Quick Settings panel's size: 12 and a 1 px border round, then 12 apart: radios 60, the card of sliders (44 each, a brightness under its
+    /// screen's name 48) over the
     /// sound output's 44 and its open list, the chips (a 48 tile over its name, 70, 10 apart) four to a row, footer 32.</summary>
-    public static (double W, double H) QuickSize(bool radios, bool brightness, int outputs, int chips)
+    public static (double W, double H) QuickSize(bool radios, int screens, int outputs, int chips)
     {
         int lines = Math.Max(1, (int)Math.Ceiling(chips / (double)ChipColumns));
-        int card = 12 + 44 + (brightness ? 44 : 0) + 1 + 44 + outputs * 40;
+        int card = 12 + 44 + (screens > 1 ? screens * PageRow : screens * 44) + 1 + 44 + outputs * 40;
         var heights = new[] { radios ? 60 : 0, card, lines * 70 + (lines - 1) * 10, 32 }.Where(h => h > 0).ToList();
         return (QuickWidth, 26 + heights.Sum() + 12 * (heights.Count - 1));
     }
