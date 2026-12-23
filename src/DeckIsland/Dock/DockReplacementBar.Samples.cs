@@ -48,6 +48,7 @@ internal sealed partial class DockReplacementBar
     {
         var bar = new DockReplacementBar(variant);
         bar._settings.ClockSeconds = quotaSettings?.ClockSeconds ?? false;
+        bar._settings.ClockCity = quotaSettings?.ClockCity ?? "";
         FrameworkElement? body = id switch
         {
             _ when IsHardware(id) => bar.HardwareFace(id).Body,

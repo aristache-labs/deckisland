@@ -74,6 +74,8 @@ public sealed class DockReplacementSettings
     public DockStatusIcons StatusIcons { get; set; } = new(DockStatusStyle.Apple, DockStatusStyle.Apple, DockStatusStyle.Apple);
     public bool ClockDate { get; set; } = true;
     public bool ClockSeconds { get; set; }
+    /// <summary>The Two time zones clock's second city (a WorldClocks name); empty follows the world clocks.</summary>
+    public string ClockCity { get; set; } = "";
     public bool ClockOnAllBars { get; set; }
     public DockDisplays Displays { get; set; } = DockDisplays.All;
     public DockAppsOn AppsOn { get; set; } = DockAppsOn.OwnMonitor;

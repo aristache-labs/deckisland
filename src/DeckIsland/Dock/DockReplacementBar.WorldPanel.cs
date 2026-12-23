@@ -57,7 +57,7 @@ internal sealed partial class DockReplacementBar
     }
 
     // "Europe" for Europe/Bucharest; the offset where the zone has no IANA name here.
-    private static string Region(TimeZoneInfo zone) =>
+    internal static string Region(TimeZoneInfo zone) =>
         TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id, out var iana) && iana.Contains('/') ? iana[..iana.IndexOf('/')].Replace('_', ' ') : Offset(zone);
 
     private FrameworkElement WorldBody(PanelLook look)
@@ -96,7 +96,7 @@ internal sealed partial class DockReplacementBar
         return root;
     }
 
-    private static string Offset(TimeZoneInfo zone)
+    internal static string Offset(TimeZoneInfo zone)
     {
         var o = zone.GetUtcOffset(DateTime.UtcNow);
         return $"UTC{(o < TimeSpan.Zero ? "-" : "+")}{Math.Abs(o.Hours)}{(o.Minutes != 0 ? ":" + Math.Abs(o.Minutes).ToString("00") : "")}";
@@ -279,7 +279,7 @@ internal sealed partial class DockReplacementBar
             results.Children.Clear();
             string q = box.Text.Trim();
             var taken = DockWorldList;
-            foreach (var (city, zoneId) in WorldClocks.Cities.Where(c => q.Length > 0 && (c.City.Contains(q, StringComparison.CurrentCultureIgnoreCase) || c.Zone.Contains(q.Replace(' ', '_'), StringComparison.OrdinalIgnoreCase))).Take(60))
+            foreach (var (city, zoneId) in WorldClocks.Search(q).Take(60))
             {
                 var zone = WorldClocks.Zone(city);
                 bool have = taken.Contains(city);

@@ -167,6 +167,7 @@ public partial class SettingsWindow
                 var (name, value, set, enabled) = toggles[i];
                 rows.Add(DockSwitch(name, value, set, i == 0 ? ToggleNote(id) : null, rebuild: true, enabled: enabled));
             }
+            if (id == "clock" && G.VariantOf(d.WidgetVariants, "clock") == "zones") rows.Add(DockSecondCity(d));
             if (id == "unread")
                 foreach (var app in UnreadChoices(d))
                     rows.Add(DockSwitch(app.Name, app.On, on => d.UnreadApps = UnreadPick(d.UnreadApps, app.Id, on),
@@ -536,8 +537,8 @@ public partial class SettingsWindow
     // Each widget has its own radio group so selecting a variant keeps the other widgets' selections.
     private FrameworkElement DockVersions(DockReplacementSettings d, string id)
     {
-        var choices = G.Choices(id, zones: (_app.Settings.DockWorldCities ?? _app.Settings.WorldClocks).Count > 0);
-        int chosen = G.Chosen(id, d.WidgetVariants, d.ClockDate, zones: (_app.Settings.DockWorldCities ?? _app.Settings.WorldClocks).Count > 0);
+        var choices = G.Choices(id, zones: true);
+        int chosen = G.Chosen(id, d.WidgetVariants, d.ClockDate, zones: true);
         var group = new WrapPanel();
         AutomationProperties.SetName(group, Loc.T($"{DockItemInfo.Name(id)}版本", $"{DockItemInfo.Name(id)} version"));
         void Pick(int i) => DockEdit(s =>
@@ -580,6 +581,64 @@ public partial class SettingsWindow
         "currency" => DockCurrencyFace.Build(DeckIsland.Core.DockReplacementCurrency.RateText(1.18354m, System.Globalization.CultureInfo.CurrentCulture), "GBP", "EUR", Brushes.White, 1),
         _ => DockReplacementBar.SampleFace(id, variant, date, quotaSettings),
     } is { } face ? face.Also(f => { f.HorizontalAlignment = HorizontalAlignment.Center; f.VerticalAlignment = VerticalAlignment.Center; }) : null;
+
+    private const int CityHits = 6;
+
+    // The Two time zones clock's second city: a search over every city with a time zone, its matches under the field. A click or Enter
+    // picks one, Up and Down move the choice, and Esc or leaving the field puts the shown city back.
+    private FrameworkElement DockSecondCity(DockReplacementSettings d)
+    {
+        string current = DockReplacementBar.SecondCity(d), title = Loc.T("第二个时钟的城市", "Second clock's city");
+        var box = new TextBox { Style = (Style)FindResource("SettingsField"), Text = current, Width = 180, Height = 30, ToolTip = Loc.T("搜索城市或时区，例如 Tokyo", "Search for a city or time zone, e.g. Tokyo") };
+        AutomationProperties.SetName(box, title);
+        var list = new StackPanel();
+        var hits = new List<(string City, Border Face)>();
+        int chosen = 0;
+        void Pick(string city) => DockEdit(s => s.ClockCity = city, rebuild: true);
+        void Choose(int index)
+        {
+            chosen = index;
+            for (int i = 0; i < hits.Count; i++)
+                if (i == chosen) hits[i].Face.SetResourceReference(Border.BackgroundProperty, "SettingsFillHover"); else hits[i].Face.Background = Brushes.Transparent;
+            if (chosen < hits.Count) AutomationProperties.SetHelpText(box, hits[chosen].City);
+        }
+        void Clear() { hits.Clear(); list.Children.Clear(); }
+        void Fill()
+        {
+            Clear();
+            foreach (var (city, _) in WorldClocks.Search(box.Text).Take(CityHits))
+            {
+                if (WorldClocks.Zone(city) is not { } zone) continue;
+                var line = new DockPanel { Height = 30 };
+                var offset = TextLine(DockReplacementBar.Offset(zone), 11.5, TextTertiary); offset.VerticalAlignment = VerticalAlignment.Center;
+                DockPanel.SetDock(offset, Dock.Right); line.Children.Add(offset);
+                var name = TextLine(city, 13, TextPrimary); name.VerticalAlignment = VerticalAlignment.Center; line.Children.Add(name);
+                var region = TextLine(DockReplacementBar.Region(zone), 11.5, TextTertiary); region.VerticalAlignment = VerticalAlignment.Center; region.Margin = new Thickness(8, 0, 8, 0);
+                line.Children.Add(region);
+                var face = new Border { Child = line, Padding = new Thickness(8, 0, 8, 0), CornerRadius = new CornerRadius(6), Cursor = Cursors.Hand };
+                int at = hits.Count;
+                face.MouseEnter += (_, _) => Choose(at);
+                // The page behind would take the focus at the press, and the list would be gone before the click.
+                face.MouseLeftButtonDown += (_, e) => e.Handled = true;
+                face.MouseLeftButtonUp += (_, _) => Pick(city);
+                hits.Add((city, face)); list.Children.Add(face);
+            }
+            if (hits.Count > 0) Choose(0);
+            else if (box.Text.Trim().Length > 0) list.Children.Add(DockCaption(Loc.T("没有找到。请试试同一时区的大城市。", "Not found. Try a larger city in the same time zone.")));
+        }
+        box.TextChanged += (_, _) => { if (box.IsKeyboardFocused) Fill(); };
+        box.GotKeyboardFocus += (_, _) => box.SelectAll();
+        box.LostKeyboardFocus += (_, _) => { box.Text = current; Clear(); };
+        box.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape && box.Text != current) { box.Text = current; box.SelectAll(); Clear(); e.Handled = true; }
+            if (hits.Count == 0) return;
+            if (e.Key == Key.Enter) { Pick(hits[chosen].City); e.Handled = true; }
+            else if (e.Key is Key.Down or Key.Up) { Choose(Math.Clamp(chosen + (e.Key == Key.Down ? 1 : -1), 0, hits.Count - 1)); e.Handled = true; }
+        };
+        var row = Row(title, box, DockCaption(Loc.T("输入以搜索。你的时间在上，这个城市的时间在下。", "Type to search. Your time is on top, this city's below.")));
+        return new StackPanel { Children = { row, list } };
+    }
 
     // A text row saved on Enter or on leaving it, as `clean` makes it; null from `clean` keeps the saved text and says it is not valid.
     private FrameworkElement DockField(string title, string value, string placeholder, Func<string, string?> clean, Action<string> set, string description)

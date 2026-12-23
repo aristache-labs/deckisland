@@ -25,7 +25,9 @@ internal sealed partial class DockReplacementBar
     private static CultureInfo ClockCulture => DockReplacementClock.Culture(CultureInfo.CurrentCulture, (Application.Current as App)?.Settings.TimeFormat ?? ClockTimeFormat.System);
     private static bool H12 => ClockCulture.DateTimeFormat.ShortTimePattern.Contains('h');
     private static string Cap(string s) => s.Length == 0 ? s : char.ToUpper(s[0], CultureInfo.CurrentCulture) + s[1..];
-    private IReadOnlyList<TimeZoneInfo> Zones => Invented ? [.. SampleCities.Select(c => c.Zone)] : [.. DockWorldList.Select(WorldClocks.Zone).OfType<TimeZoneInfo>()];
+    // The Two time zones clock's second city.
+    internal static string SecondCity(DockReplacementSettings s) =>
+        T.SecondCity(s.ClockCity, (Application.Current as App)?.Settings is { } app ? app.DockWorldCities ?? app.WorldClocks : []);
     private IReadOnlyList<(string City, TimeZoneInfo Zone)> Cities => Invented ? SampleCities :
         [.. DockWorldList.Select(c => (City: c, Zone: WorldClocks.Zone(c))).Where(c => c.Zone is not null).Select(c => (c.City, c.Zone!))];
 
@@ -73,7 +75,7 @@ internal sealed partial class DockReplacementBar
         return v switch
         {
             "analog" => TimeItem("clock", () => (Dial(DateTime.Now, T.Analog * K), Words())),
-            "zones" when Zones.Count > 0 => TimeItem("clock", ZonesFace),
+            "zones" => TimeItem("clock", ZonesFace),
             "flip" => TimeItem("clock", () => (FlipFace(), Words())),
             "segment" => TimeItem("clock", () => (SegmentFace(), Words())),
             "weather" => TimeItem("clock", () => (ClockWeatherFace(), Words()), present: WeatherWanted()),
@@ -123,13 +125,15 @@ internal sealed partial class DockReplacementBar
     private static string Diff(TimeZoneInfo zone) => T.FormatDiff(T.ZoneDiff(DateTime.UtcNow, zone, TimeZoneInfo.Local));
     private static string Short(DateTime t) => t.ToString("t", ClockCulture);
 
-    // Two time zones: the time here over the first zone's difference and time.
+    // Two time zones: the time here over the second city, its difference and its time.
     private (FrameworkElement?, string?) ZonesFace()
     {
-        var (city, zone) = Cities[0];
+        string city = Showcase.On ? SampleCities[0].City : SecondCity(_settings);
+        var zone = WorldClocks.Zone(city) ?? TimeZoneInfo.Local;
         var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         column.Children.Add(Line(Short(DateTime.Now), 13));
         var second = Row(4 * K);
+        second.Children.Add(Line(city, 11, 0.7));
         second.Children.Add(Line(Diff(zone), 11, 0.45));
         second.Children.Add(Line(Short(WallTime(zone)), 11));
         column.Children.Add(second);
