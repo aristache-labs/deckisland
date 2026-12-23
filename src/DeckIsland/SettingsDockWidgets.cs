@@ -428,7 +428,7 @@ public partial class SettingsWindow
     {
         switch (id)
         {
-            case "clock" when G.VariantOf(d.WidgetVariants, "clock") == "digital":
+            case "clock" when G.ShowsSeconds(G.VariantOf(d.WidgetVariants, "clock")):
                 return [(Loc.T("秒", "Seconds"), d.ClockSeconds, v => d.ClockSeconds = v, true)];
             case "readings":
                 // The last reading on cannot be turned off.
@@ -548,7 +548,7 @@ public partial class SettingsWindow
         {
             int at = i;
             string label = G.Label(choices[i], Loc.T);
-            var face = VersionSample(id, choices[i].Variant, choices[i].Date != false) ?? new TextBlock
+            var face = VersionSample(id, choices[i].Variant, choices[i].Date != false, d) ?? new TextBlock
             {
                 Text = DockItemInfo.Glyph(id), FontFamily = DockSymbols, FontSize = 18,
                 Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,

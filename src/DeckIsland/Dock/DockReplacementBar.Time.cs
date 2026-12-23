@@ -21,7 +21,9 @@ internal sealed partial class DockReplacementBar
     private readonly Dictionary<string, FrameworkElement> _hostOf = [];
     private static readonly Brush CalendarRed = Frozen(Color.FromRgb(0xFF, 0x45, 0x3A));
     private static bool IsTime(string id) => id is "progress" or "date" or "world" or "timer" or "stopwatch";
-    private static bool H12 => CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('h');
+    // Settings → Basics → Widgets & tabs → Clock's time format.
+    private static CultureInfo ClockCulture => DockReplacementClock.Culture(CultureInfo.CurrentCulture, (Application.Current as App)?.Settings.TimeFormat ?? ClockTimeFormat.System);
+    private static bool H12 => ClockCulture.DateTimeFormat.ShortTimePattern.Contains('h');
     private static string Cap(string s) => s.Length == 0 ? s : char.ToUpper(s[0], CultureInfo.CurrentCulture) + s[1..];
     private IReadOnlyList<TimeZoneInfo> Zones => Invented ? [.. SampleCities.Select(c => c.Zone)] : [.. DockWorldList.Select(WorldClocks.Zone).OfType<TimeZoneInfo>()];
     private IReadOnlyList<(string City, TimeZoneInfo Zone)> Cities => Invented ? SampleCities :
@@ -67,7 +69,7 @@ internal sealed partial class DockReplacementBar
     private FrameworkElement? ClockVersion()
     {
         string v = Variant("clock");
-        string Words() => DateTime.Now.ToString("t", CultureInfo.CurrentCulture);
+        string Words() => DateTime.Now.ToString("t", ClockCulture);
         return v switch
         {
             "analog" => TimeItem("clock", () => (Dial(DateTime.Now, T.Analog * K), Words())),
@@ -75,9 +77,9 @@ internal sealed partial class DockReplacementBar
             "flip" => TimeItem("clock", () => (FlipFace(), Words())),
             "segment" => TimeItem("clock", () => (SegmentFace(), Words())),
             "weather" => TimeItem("clock", () => (ClockWeatherFace(), Words()), present: WeatherWanted()),
-            "cardclock" => TimeItem("clock", () => (CardClockFace(), Words()), seconds: true),
-            "cardtoday" => TimeItem("clock", () => (CardTodayFace(), Words()), present: WeatherWanted()),
-            "cardflip" => TimeItem("clock", () => (CardFlipFace(), Words())),
+            "cardclock" => TimeItem("clock", () => (CardClockFace(), Words()), seconds: _settings.ClockSeconds),
+            "cardtoday" => TimeItem("clock", () => (CardTodayFace(), Words()), seconds: _settings.ClockSeconds, present: WeatherWanted()),
+            "cardflip" => TimeItem("clock", () => (CardFlipFace(), Words()), seconds: _settings.ClockSeconds),
             _ => null,
         };
     }
@@ -119,7 +121,7 @@ internal sealed partial class DockReplacementBar
 
     private static DateTime WallTime(TimeZoneInfo zone) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone);
     private static string Diff(TimeZoneInfo zone) => T.FormatDiff(T.ZoneDiff(DateTime.UtcNow, zone, TimeZoneInfo.Local));
-    private static string Short(DateTime t) => t.ToString("t", CultureInfo.CurrentCulture);
+    private static string Short(DateTime t) => t.ToString("t", ClockCulture);
 
     // Two time zones: the time here over the first zone's difference and time.
     private (FrameworkElement?, string?) ZonesFace()
@@ -134,7 +136,7 @@ internal sealed partial class DockReplacementBar
         return (column, $"{Short(DateTime.Now)}, {city} {Short(WallTime(zone))}");
     }
 
-    private string Period(DateTime t) => H12 ? t.ToString("tt", CultureInfo.CurrentCulture) : "";
+    private string Period(DateTime t) => H12 ? t.ToString("tt", ClockCulture) : "";
 
     private string? _flipWas;
 
@@ -221,7 +223,7 @@ internal sealed partial class DockReplacementBar
         var now = DateTime.Now;
         var row = Row(8 * K);
         var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        column.Children.Add(Line(DockReplacementClock.TimeText(now, false, CultureInfo.CurrentCulture), 13));
+        column.Children.Add(Line(DockReplacementClock.TimeText(now, false, ClockCulture), 13));
         column.Children.Add(Line(DockReplacementClock.DateText(now, CultureInfo.CurrentCulture), 11));
         row.Children.Add(column);
         row.Children.Add(WeatherSlot(clock: true));

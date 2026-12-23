@@ -47,6 +47,7 @@ internal sealed partial class DockReplacementBar
     private static FrameworkElement? Sampled(string id, string? variant, bool date = true, DockReplacementSettings? quotaSettings = null)
     {
         var bar = new DockReplacementBar(variant);
+        bar._settings.ClockSeconds = quotaSettings?.ClockSeconds ?? false;
         FrameworkElement? body = id switch
         {
             _ when IsHardware(id) => bar.HardwareFace(id).Body,
@@ -127,7 +128,7 @@ internal sealed partial class DockReplacementBar
             case "cardflip": return CardFlipFace();
         }
         var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        column.Children.Add(Line(DockReplacementClock.TimeText(now, false, CultureInfo.CurrentCulture), 12));
+        column.Children.Add(Line(DockReplacementClock.TimeText(now, _settings.ClockSeconds, ClockCulture), 12));
         if (date) column.Children.Add(Line(DockReplacementClock.DateText(now, CultureInfo.CurrentCulture), 12));
         return column;
     }

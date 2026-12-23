@@ -27,13 +27,14 @@ internal sealed partial class DockReplacementBar
         return line;
     }
 
-    // The time with its seconds and day period, over the date.
+    // The time, with its seconds when asked, and the day period, over the date.
     private FrameworkElement CardClockFace()
     {
         var now = DateTime.Now;
         var grey = CardTone(CardGrey);
         List<(string, double, Brush, FontWeight)> time =
-            [(T.ClockText(now.Hour, now.Minute, H12), 21, _ink, FontWeights.Bold), ($":{now:ss}", 14, grey, FontWeights.Bold)];
+            [(T.ClockText(now.Hour, now.Minute, H12), 21, _ink, FontWeights.Bold)];
+        if (_settings.ClockSeconds) time.Add(($":{now:ss}", 14, grey, FontWeights.Bold));
         if (H12) time.Add((" " + Period(now), 9, _ink, FontWeights.Bold));
         var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 0, 9, 0) };
         column.Children.Add(CardLine(21, [.. time]));
@@ -52,9 +53,10 @@ internal sealed partial class DockReplacementBar
         day.Children.Add(CardLine(12, (now.ToString("dddd", culture).ToUpper(culture), 9, CardTone(red), FontWeights.Bold)));
         day.Children.Add(CardLine(18, (now.ToString(Loc.T("M月d日", "MMM d"), culture), 15, _ink, FontWeights.Bold)));
 
-        var time = CardLine(17, H12
-            ? [(T.ClockText(now.Hour, now.Minute, true), 14.5, _ink, FontWeights.Bold), (" " + Period(now), 9, _ink, FontWeights.Bold)]
-            : [(T.ClockText(now.Hour, now.Minute, false), 14.5, _ink, FontWeights.Bold)]);
+        List<(string, double, Brush, FontWeight)> figures = [(T.ClockText(now.Hour, now.Minute, H12), 14.5, _ink, FontWeights.Bold)];
+        if (_settings.ClockSeconds) figures.Add(($":{now:ss}", 11, CardTone(CardGrey), FontWeights.Bold));
+        if (H12) figures.Add((" " + Period(now), 9, _ink, FontWeights.Bold));
+        var time = CardLine(17, [.. figures]);
         time.HorizontalAlignment = HorizontalAlignment.Right;
         var right = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { time } };
         if (WeatherReadingNow is { } r)
@@ -74,17 +76,17 @@ internal sealed partial class DockReplacementBar
 
     private string? _flapsWas;
 
-    // Four flaps, the hour's two and the minute's two; the ones that changed turn over.
+    // Two flaps each for the hour, the minute and, when asked, the second; the ones that changed turn over.
     private FrameworkElement CardFlipFace()
     {
         var now = DateTime.Now;
-        string text = T.ClockText(now.Hour, now.Minute, H12).Replace(":", "").PadLeft(4, '0'), was = _flapsWas ?? text;
+        string text = T.ClockText(now.Hour, now.Minute, H12).Replace(":", "").PadLeft(4, '0') + (_settings.ClockSeconds ? now.ToString("ss") : ""), was = _flapsWas ?? text;
         _flapsWas = text;
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 0, H12 ? 7 : 4, 0) };
         for (int i = 0; i < text.Length; i++)
         {
             var flap = Flap(was[i], text[i]);
-            flap.Margin = new Thickness(i == 0 ? 0 : i == 2 ? 6 : 2, 0, 0, 0);
+            flap.Margin = new Thickness(i == 0 ? 0 : i % 2 == 0 ? 6 : 2, 0, 0, 0);
             row.Children.Add(flap);
         }
         if (H12)

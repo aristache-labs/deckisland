@@ -299,6 +299,8 @@ public partial class App : Application
         // A panel whose collapsed style changes morphs its surface into the new form (MainWindow.MorphShape).
         var styles = Decks.ToDictionary(deck => deck, deck => deck.PanelSettings.Style);
         bool themeChanged = !string.Equals(PanelThemes.NormalizeId(settings.PanelTheme), PanelThemes.NormalizeId(Settings.PanelTheme), StringComparison.Ordinal);
+        // What the Dock's clocks and weather are written in.
+        bool barUnitsChanged = (settings.TimeFormat, settings.Weather.Temperature, settings.Weather.Wind) != (Settings.TimeFormat, Settings.Weather.Temperature, Settings.Weather.Wind);
         bool memoryChanged = settings.MemoryMode != Settings.MemoryMode;
         bool profileChanged = settings.CurrentProfile != Settings.CurrentProfile || settings.ReturnProfile != Settings.ReturnProfile || !settings.Profiles.Select(p => (p.Id, p.Name)).SequenceEqual(Settings.Profiles.Select(p => (p.Id, p.Name)));
         Profiles.Keep(settings);
@@ -336,7 +338,7 @@ public partial class App : Application
         if (themeChanged) { ModuleAccents.Clear(); PanelTheme.AccentOverride = ModuleAccents.Current; }
         PanelTheme.Use(settings);
         // The Dock was applied above with the old theme (ApplyDock): its bars draw again now, with the island's change.
-        if (themeChanged) foreach (var dock in _liveDocks.ToList()) dock.Redraw();
+        if (themeChanged || barUnitsChanged) foreach (var dock in _liveDocks.ToList()) dock.Redraw();
         ScheduleDaylight();
         AssignDisplays();
         // What is read for the panels depends on every panel's profile, so it follows the displays.

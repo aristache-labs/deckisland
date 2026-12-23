@@ -37,6 +37,9 @@ public static class DockReplacementWidgetGallery
     /// the date, whose menu opens Weather).</summary>
     public static bool HasMenu(string id) => id is "title" or "stopwatch" or "todo" or "keepawake" or "unread" or "wallpaper" or "clock" or "date";
 
+    /// <summary>The clock's versions that can show seconds.</summary>
+    public static bool ShowsSeconds(string? clock) => clock is "digital" or "cardclock" or "cardtoday" or "cardflip";
+
     public static bool HasVersions(string id) => Variants.ContainsKey(id);
 
     /// <summary>The versions offered: the clock's digital one with and without the date, its faces, and Two time zones once a zone is set.</summary>
