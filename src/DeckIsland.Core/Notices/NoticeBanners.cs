@@ -149,6 +149,21 @@ public static class NoticeBanners
         return appId.Split('\\').All(part => part.Length > 0 && part.Trim().Length > 0 && part is not "." and not "..");
     }
 
+    // Every application Windows keeps notification settings for. read gives a key's value count and subkeys, "" being SettingsKey.
+    // A desktop program without a registered id is nested keys, whose parents hold no value and are no application.
+    public static HashSet<string> Apps(Func<string, (int Values, string[] Children)> read)
+    {
+        var apps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Walk(string path, int depth)
+        {
+            var (values, children) = read(path);
+            if (path.Length > 0 && (values > 0 || children.Length == 0) && Usable(path)) apps.Add(path);
+            if (depth < 8) foreach (var child in children) Walk(path.Length == 0 ? child : path + "\\" + child, depth + 1);
+        }
+        Walk("", 0);
+        return apps;
+    }
+
     // Whether Windows shows this application's banners: null when its notifications are off in Windows altogether (then there
     // is no banner to switch). Throws IOException, UnauthorizedAccessException or SecurityException when the registry cannot be read.
     public static bool? Shown(IBannerRegistry registry, string appId)

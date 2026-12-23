@@ -1954,7 +1954,8 @@ public partial class MainWindow
             Child = new StackPanel { Children = { title, about, buttons } }
         };
         card.MouseLeftButtonDown += (_, e) => e.Handled = true;
-        var ask = new Border { Background = UI.Brush("#99000000"), CornerRadius = new CornerRadius(PanelTheme.Corner(12)), Child = card };
+        var veil = UI.Brush(Look.Hex("surface")).Clone(); veil.Opacity = .75;
+        var ask = new Border { Background = veil, CornerRadius = new CornerRadius(PanelTheme.Corner(12)), Child = card };
         ask.MouseLeftButtonDown += (_, e) => { e.Handled = true; CloseClearAsk(); };
         ask.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; CloseClearAsk(); } };
         Grid.SetRow(ask, 1); Panel.SetZIndex(ask, 100);
