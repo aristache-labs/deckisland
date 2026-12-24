@@ -39,6 +39,17 @@ public partial class MainWindow
             menu.Items.Add(item);
             if (on) chosen = item;
         }
+        // An anchor in the taskbar's panel (DockConverterPage): the island is collapsed there, and its watch below would close the menu at once.
+        if (Window.GetWindow(anchor) != this)
+        {
+            PopupMotion.Attach(menu, () => menu.Template?.FindName("Chrome", menu) as UIElement);
+            menu.PlacementTarget = anchor; menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            menu.Width = Math.Max(150, anchor.ActualWidth); menu.MaxHeight = 300;
+            menu.Opened += (_, _) => chosen?.BringIntoView();
+            anchor.Unloaded += (_, _) => menu.IsOpen = false;
+            menu.IsOpen = true;
+            return;
+        }
         WatchSourceMenu(menu);
         _menuAnchor = anchor; _menuPage = CurrentPage; AnchorMenu = menu;
         menu.PlacementTarget = anchor; menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
