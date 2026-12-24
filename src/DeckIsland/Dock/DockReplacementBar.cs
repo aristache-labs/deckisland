@@ -234,7 +234,7 @@ internal sealed partial class DockReplacementBar : Border
         if (plate) slot.Children.Add(new Border
         {
             Margin = rim, CornerRadius = round, IsHitTestVisible = false, BorderThickness = new Thickness(1),
-            Background = _highContrast ? SystemColors.WindowBrush : Frozen(Lifted(0.1) with { A = 0xD9 }), BorderBrush = _highContrast ? _ink : MediaFill(0.14),
+            Background = _highContrast ? SystemColors.WindowBrush : Frozen(Lifted(_glass == DockBarGlass.Off ? 0.1 : 0.16) with { A = (byte)(_glass == DockBarGlass.Off ? 0xD9 : 0x73) }), BorderBrush = _highContrast ? _ink : MediaFill(0.14),
         });
         slot.Children.Add(content);
         if (progress is not null)
