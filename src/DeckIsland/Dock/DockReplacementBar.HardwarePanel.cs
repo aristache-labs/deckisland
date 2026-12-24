@@ -15,22 +15,22 @@ internal sealed partial class DockReplacementBar
     public void ToggleHardware(FrameworkElement from)
     {
         if (Host.Deck is not { } deck) return;
-        double chrome = 2 * DockReplacementPanels.Pad + 2;
-        Panel.Toggle("hardware", from, (HardwareWidth + chrome, HardwareHeight + HardwareTitle + chrome), () => HardwareView(deck), focus: from.IsKeyboardFocused);
+        Panel.ToggleSized("hardware", from, DockPanelResize.Inside((HardwareWidth, HardwareHeight + HardwareTitle), (460, 200 + HardwareTitle),
+            size => HardwareView(deck, size.W, size.H - HardwareTitle)), focus: from.IsKeyboardFocused);
     }
 
-    private static FrameworkElement HardwareView(MainWindow deck)
+    private static FrameworkElement HardwareView(MainWindow deck, double width, double height)
     {
         var look = PanelTheme.Main;
-        var root = new Grid { Width = HardwareWidth };
+        var root = new Grid { Width = width };
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(HardwareTitle) });
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(HardwareHeight) });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(height) });
         var title = UI.Centered(Loc.T("硬件", "Hardware"), 15, look.Primary, FontWeights.SemiBold);
         title.HorizontalAlignment = HorizontalAlignment.Left; title.Margin = new Thickness(2, 2, 0, 8);
         root.Children.Add(title);
 
-        var page = deck.DockMonitorPage(HardwareWidth, HardwareHeight);
-        var ports = new Border { Visibility = Visibility.Collapsed, Width = HardwareWidth, Height = HardwareHeight };
+        var page = deck.DockMonitorPage(width, height);
+        var ports = new Border { Visibility = Visibility.Collapsed, Width = width, Height = height };
         Grid.SetRow(page, 1); Grid.SetRow(ports, 1);
         root.Children.Add(page); root.Children.Add(ports);
 

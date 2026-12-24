@@ -727,11 +727,29 @@ internal sealed class ProcessProvider : IDisposable
     public Reading<ProcessList> Sample(double now, bool name = true)
     {
         Forget();
-        if (!Read()) return Reading<ProcessList>.Unavailable(Why.NoProcesses);
+        var then = _time;
+        if (Each(now) is not { } samples) return Reading<ProcessList>.Unavailable(Why.NoProcesses);
+        _unreadable.IntersectWith(_previous.Keys);
+        // One entry for each executable ever seen would grow for as long as the app runs: past the limit, the ones not running are let go.
+        NameCache.Trim(_apps, samples.Select(sample => sample.AppKey ?? sample.Name), MaximumApps);
+        if (then is null) return Reading<ProcessList>.Unavailable(Why.Waiting);
+        // Strictly ranked, the heaviest and the lightest: the list sorts them high to low or low to high itself.
+        var top = Ends(ProcessSample.Folded(samples, ProcessSort.Cpu));
+        var byMemory = Ends(ProcessSample.Folded(samples, ProcessSort.Memory));
+        if (name) return new ProcessList(Named(top), Named(byMemory));
+        _unnamedByCpu = top; _unnamedByMemory = byMemory;
+        _plainByCpu = Plain(_unnamedByCpu); _plainByMemory = Plain(_unnamedByMemory);
+        return new ProcessList(_plainByCpu, _plainByMemory);
+    }
+
+    // Every process on its own, under its executable's name; the processor's share is since the last call and 0 on the first. Null if
+    // Windows does not say.
+    internal List<ProcessSample>? Each(double now)
+    {
+        if (!Read()) return null;
         var current = new Dictionary<int, (long, long)>();
         var samples = new List<ProcessSample>(512);
-        var then = _time;
-        double seconds = then is { } start ? now - start : 0;
+        double seconds = _time is { } start ? now - start : 0;
         for (int offset = 0; ;)
         {
             var entry = _buffer + offset;
@@ -751,18 +769,7 @@ internal sealed class ProcessProvider : IDisposable
             offset += next;
         }
         _previous = current; _time = now;
-        _unreadable.IntersectWith(current.Keys);
-        // One entry for each executable ever seen would grow for as long as the app runs: past the limit, the ones not running are let go.
-        NameCache.Trim(_apps, samples.Select(sample => sample.AppKey ?? sample.Name), MaximumApps);
-        if (then is null) return Reading<ProcessList>.Unavailable(Why.Waiting);
-        double elapsed = seconds;
-        // Strictly ranked, the heaviest and the lightest: the list sorts them high to low or low to high itself.
-        var top = Ends(ProcessSample.Folded(samples, ProcessSort.Cpu));
-        var byMemory = Ends(ProcessSample.Folded(samples, ProcessSort.Memory));
-        if (name) return new ProcessList(Named(top), Named(byMemory));
-        _unnamedByCpu = top; _unnamedByMemory = byMemory;
-        _plainByCpu = Plain(_unnamedByCpu); _plainByMemory = Plain(_unnamedByMemory);
-        return new ProcessList(_plainByCpu, _plainByMemory);
+        return samples;
     }
 
     // The list left unnamed by the last Sample, named now (the descriptions and the icons are looked up here); null when there is none, or

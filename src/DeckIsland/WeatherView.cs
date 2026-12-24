@@ -46,6 +46,8 @@ internal sealed partial class WeatherView : Grid
 
     // The right column: the pane, or a warning's text (index) instead of it.
     private int? _warning;
+    // The rain map while it is open: made once and put into each drawing of the page.
+    private RainMapView? _rainMap;
     private double _width, _height, _panelWidth, _panelHeight;
     private string _drawnKey = "";
 
@@ -137,7 +139,7 @@ internal sealed partial class WeatherView : Grid
         CloseMenu();
         if (state.Selected == index) return;
         state.Selected = index; _app.QueueSave();
-        _warning = null; _hourShift = HourDefault; DropMove();
+        _warning = null; _rainMap = null; _hourShift = HourDefault; DropMove();
         foreach (var deck in _app.Decks) deck.WeatherSelectionChanged(this);
         await Refresh();
     }
@@ -147,7 +149,7 @@ internal sealed partial class WeatherView : Grid
     {
         if (key.Length > 0 && state.TrySnapshot(key, out var cached)) { _snapshot = cached; _shownKey = key; }
         else { _snapshot = null; _shownKey = key; }
-        _warning = null; _hourShift = HourDefault; DropMove();
+        _warning = null; _rainMap = null; _hourShift = HourDefault; DropMove();
     }
 
     // ---- Fetching ----

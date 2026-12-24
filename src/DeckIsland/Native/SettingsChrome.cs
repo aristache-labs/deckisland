@@ -11,13 +11,16 @@ internal static class SettingsChrome
     // the existing WPF frame and palette, with square outer corners.
     private static readonly bool SupportsDwmStyling = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
 
+    /// <summary>The height the window is dragged by, at 100 % text size.</summary>
+    public const double CaptionHeight = 52;
+
     public static void Apply(Window window)
     {
         window.WindowStyle = WindowStyle.None;
         window.ResizeMode = ResizeMode.CanResize;
         WindowChrome.SetWindowChrome(window, new WindowChrome
         {
-            CaptionHeight = 52, ResizeBorderThickness = new Thickness(6),
+            CaptionHeight = CaptionHeight, ResizeBorderThickness = new Thickness(6),
             GlassFrameThickness = new Thickness(0), CornerRadius = new CornerRadius(SupportsDwmStyling ? 12 : 0), UseAeroCaptionButtons = false
         });
         window.SourceInitialized += (_, _) =>

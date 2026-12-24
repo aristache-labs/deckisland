@@ -53,7 +53,8 @@ DeckIsland 仅读取应用已有的登录状态与用量记录，不会修改、
 
 ## 联网与安全
 
-- 仅连接以下地址：各工具的官方接口、你在设置中填写的站点、OpenRouter 模型目录及记录中用到的模型的渠道列表（同步模型单价，只发送模型名称）、歌词服务（LRCLIB、网易云音乐、QQ 音乐、酷狗音乐）、播放器提供的封面地址，以及 GitHub Releases（检查更新；启用增强传感器时下载传感器服务与 PawnIO 官方模块），以及你所连接邮箱的服务器。
+- 仅连接以下地址：各工具的官方接口、你在设置中填写的站点、OpenRouter 模型目录及记录中用到的模型的渠道列表（同步模型单价，只发送模型名称）、歌词服务（LRCLIB、网易云音乐、QQ 音乐、酷狗音乐）、播放器提供的封面地址，以及 GitHub Releases（检查更新；启用增强传感器时下载传感器服务与 PawnIO 官方模块），以及你所连接邮箱的服务器和下述天气与地图服务。
+- 开启天气时，Open-Meteo 会收到所查询的城市或位置，罗马尼亚的预警来自 Meteo România。降雨地图只在你打开时联网：Open-Meteo 会收到城市周围一组网格点的坐标，OpenStreetMap 的瓦片服务器会收到屏幕上各地图方块的编号，由此可知大致区域。地图方块在本机至少保留七天。可在 `settings.json` 中指定其他瓦片服务器（`Weather` › `MapTiles`，包含 `{z}`、`{x}`、`{y}` 的 https 地址）。
 - Claude 桌面版的数据目录包括 `%APPDATA%\Claude`、商店版 `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude` 和 `%LOCALAPPDATA%\Packages\AnthropicPBC.Claude_*\LocalCache\Roaming\Claude`，以及 `%LOCALAPPDATA%\Claude-Data\<安装名>`。
 - 读取的登录令牌仅在内存中使用，不写入磁盘；Claude 桌面版与 Grok Bot 桌面版的登录缓存使用当前用户的 Windows 加密功能在内存中解密。
 - 自定义脚本在沙盒中运行，无法访问文件、进程或 .NET 对象，限制详见[支持的工具](ai-tools.md#自定义脚本)。

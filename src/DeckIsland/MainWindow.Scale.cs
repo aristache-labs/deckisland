@@ -8,7 +8,7 @@ namespace DeckIsland;
 // The expanded panel's scale (DeckSettings.PanelScale): the open panel's content, its header included, is laid out at the page
 // sizes and drawn at the scale (UI.Scale), so it looks as it would with Windows' display scaling raised for DeckIsland alone. Page
 // sizes, the resize limits and the settings' sliders stay in unscaled DIPs; the island, the window and the panel's place on the
-// monitor take the sizes times the scale. The collapsed surface takes the scale in CollapsedGeometry.Resolve (ShapeFor).
+// monitor take the sizes times the scale. Windows' text size multiplies it (TextScale). The collapsed surface takes the scale in CollapsedGeometry.Resolve (ShapeFor).
 public partial class MainWindow
 {
     private double _scale = 1;
@@ -23,7 +23,7 @@ public partial class MainWindow
     // Takes the scale from the settings; ApplySettings calls it before it sizes the window.
     private void ApplyScale()
     {
-        double scale = PanelScales.Factor(Settings);
+        double scale = TextScales.Combined(PanelScales.Factor(Settings), TextScale.Factor);
         if (scale == _scale) return;
         _scale = scale; _unscaled.Scale = scale;
         UI.Scale(ExpandedContent, scale);

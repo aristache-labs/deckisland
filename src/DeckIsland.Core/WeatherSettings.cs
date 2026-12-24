@@ -75,6 +75,9 @@ public sealed class WeatherSettings
     // Open-Meteo is the only source; snapshots are kept under this id.
     public string SourceFor(City? city) => AutoSource;
 
+    /// <summary>Another server for the rain map's tiles ("https://…/{z}/{x}/{y}.png"), written in settings.json; empty: OpenStreetMap's own.</summary>
+    public string MapTiles { get; set; } = "";
+
     public WeatherSettings Copy() => (WeatherSettings)MemberwiseClone();
     public void Normalize()
     {

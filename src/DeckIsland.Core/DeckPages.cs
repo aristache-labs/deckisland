@@ -181,3 +181,21 @@ public static class PanelScales
     public static int Fit(int percent) => Choices.Contains(percent) ? percent : Default;
     public static double Factor(DeckSettings settings) => Fit(settings.PanelScale) / 100d;
 }
+
+// Windows' text size (Settings › Accessibility › Text size, 100 to 225 %), which enlarges what DeckIsland draws as a whole: text in
+// boxes of fixed size would be cut.
+public static class TextScales
+{
+    /// <summary>Text size and DeckIsland's own scale together go no further, so that pages still fit the screen.</summary>
+    public const double Most = 2;
+    private const double Largest = 2.25;
+
+    /// <summary>The factor Windows gives, or 1 for one that cannot be.</summary>
+    public static double Fit(double windows) => double.IsFinite(windows) ? Math.Clamp(windows, 1, Largest) : 1;
+
+    /// <summary>What something with a scale of its own is drawn at.</summary>
+    public static double Combined(double own, double windows) => Math.Max(own, Math.Min(own * Fit(windows), Most));
+
+    /// <summary>The scale for something this long, no larger than the room allows and never below its own size.</summary>
+    public static double Within(double windows, double wanted, double room) => wanted > 0 ? Math.Max(1, Math.Min(Combined(1, windows), room / wanted)) : 1;
+}

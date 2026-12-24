@@ -47,11 +47,14 @@ internal static class ScreenShots
 
     public static BitmapSource Grab(Rect pixels) => ScreenColourPicker.Capture((int)pixels.Left, (int)pixels.Top, (int)pixels.Width, (int)pixels.Height);
 
+    // The last picture saved here, set before its file appears.
+    public static string? LastSaved { get; private set; }
     public static string Save(BitmapSource image, bool jpeg)
     {
         string folder = ShotFolder;
         Directory.CreateDirectory(folder);
         string path = NewPath(folder, "Screenshot", jpeg ? ".jpg" : ".png");
+        LastSaved = path;
         BitmapEncoder encoder = jpeg ? new JpegBitmapEncoder { QualityLevel = 92 } : new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(image));
         using (var file = File.Create(path)) encoder.Save(file);

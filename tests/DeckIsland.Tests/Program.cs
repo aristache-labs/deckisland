@@ -123,6 +123,11 @@ try
     AgentApprovalButtonsTests.Run(Check);
     AgentConnectTests.Run(Check);
     CommandPathTests.Run(Check);
+    EnvironmentChangesTests.Run(Check);
+    ScreenshotFilesTests.Run(Check);
+    RainMapTests.Run(Check);
+    IslandRoomTests.Run(Check);
+    TextScaleTests.Run(Check);
     await WorkBuddyUsageTests.Run(root, Check);
     await MiMoUsageTests.Run(root, Check);
     await MiMoApiTests.Run(root, Check);

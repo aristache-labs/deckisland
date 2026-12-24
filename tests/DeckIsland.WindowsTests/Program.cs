@@ -21,6 +21,8 @@ internal static class Program
             if (args is ["--only", "cpu"]) { CpuProviderChecks.Run(Check); return Finish(); }
             if (args is ["--only", "gpu"]) { CheckGpus(); return Finish(); }
             if (args is ["--only", "capture"]) { CaptureChecks.Run(Check); return Finish(); }
+            if (args is ["--only", "environment"]) { EnvironmentChecks.Run(Check); return Finish(); }
+            if (args is ["--only", "room"]) { IslandStripChecks.Run(Check); return Finish(); }
             if (args is ["--only", "frames"]) { FrameRateChecks.Run(Check); return Finish(); }
             if (args is ["--only", "ringletter", ..]) { RingLetterChecks.Run(Check, args.Length > 2 ? args[2] : null); return Finish(); }
             if (args is ["--only", "drawn"]) { DrawnAutomationTests.Run(Check); return Finish(); }
@@ -44,6 +46,8 @@ internal static class Program
             CheckWindowChrome();
             if (hosted) Console.WriteLine("EXCLUDED on a hosted runner: window capture (not yet known to work on a virtual display).");
             else CaptureChecks.Run(Check);
+            EnvironmentChecks.Run(Check);
+            IslandStripChecks.Run(Check);
             CheckSettledClip();
             CheckPageToolTips();
             LayoutRetryTests.Run(Check);

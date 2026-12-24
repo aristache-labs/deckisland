@@ -12,7 +12,7 @@ internal sealed partial class DockReplacementBar
     public void ToggleConverter(FrameworkElement from)
     {
         if (Host.Deck is not { } deck) return;
-        double chrome = 2 * DockReplacementPanels.Pad + 2;
-        Panel.Toggle("converter", from, (ConverterPanelWidth + chrome, ConverterPanelHeight + chrome), () => deck.DockConverterPage(ConverterPanelWidth), focus: from.IsKeyboardFocused);
+        Panel.ToggleSized("converter", from, DockPanelResize.Inside((ConverterPanelWidth, ConverterPanelHeight), (380, ConverterPanelHeight),
+            size => deck.DockConverterPage(size.W), taller: false, stretches: true), focus: from.IsKeyboardFocused);
     }
 }

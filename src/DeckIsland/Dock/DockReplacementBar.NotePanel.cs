@@ -13,18 +13,15 @@ internal sealed partial class DockReplacementBar
 {
     private const double NoteWidth = 440, NoteHeight = 260;
 
-    public void ToggleNote(FrameworkElement from)
-    {
-        double chrome = 2 * DockReplacementPanels.Pad + 2;
-        Panel.Toggle("note", from, (NoteWidth + chrome, NoteHeight + chrome), NoteView, focus: true);
-    }
+    public void ToggleNote(FrameworkElement from) =>
+        Panel.ToggleSized("note", from, DockPanelResize.Inside((NoteWidth, NoteHeight), (260, 150), NoteView, stretches: true), focus: true);
 
-    private FrameworkElement NoteView()
+    private FrameworkElement NoteView((double W, double H) size)
     {
         var look = PanelTheme.Main;
         var today = DateOnly.FromDateTime(DateTime.Today);
         var book = Host.Agenda.Book;
-        var root = new Grid { Width = NoteWidth, Height = NoteHeight };
+        var root = new Grid { Width = size.W, Height = size.H };
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(30) });
         root.RowDefinitions.Add(new RowDefinition());
         var head = new Grid();

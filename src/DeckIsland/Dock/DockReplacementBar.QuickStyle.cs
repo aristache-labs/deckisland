@@ -179,17 +179,22 @@ internal sealed partial class DockReplacementBar
     private ControlTemplate SliderTemplate()
     {
         if (_sliderTemplate is not null) return _sliderTemplate;
-        string rest = _highContrast ? Hex(SystemColors.GrayTextColor) : InkHex(0x2E);
+        return _sliderTemplate = SliderTemplate(Hex(AccentColor), _highContrast ? Hex(SystemColors.GrayTextColor) : InkHex(0x2E));
+    }
+
+    /// <summary>A slider with a thin track, <paramref name="fill"/> up to the white knob and <paramref name="rest"/> past it.</summary>
+    internal static ControlTemplate SliderTemplate(string fill, string rest)
+    {
         string Side(string color, string corners) => $"""
             <RepeatButton Focusable="False" IsTabStop="False"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton">
               <Border Background="Transparent"><Border Height="5" CornerRadius="{corners}" Background="{color}" /></Border>
             </ControlTemplate></RepeatButton.Template></RepeatButton>
             """;
-        return _sliderTemplate = (ControlTemplate)XamlReader.Parse($"""
+        return (ControlTemplate)XamlReader.Parse($"""
             <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="Slider">
               <Grid Background="Transparent" MinHeight="20">
                 <Track x:Name="PART_Track">
-                  <Track.DecreaseRepeatButton>{Side(Hex(AccentColor), "2.5,0,0,2.5")}</Track.DecreaseRepeatButton>
+                  <Track.DecreaseRepeatButton>{Side(fill, "2.5,0,0,2.5")}</Track.DecreaseRepeatButton>
                   <Track.Thumb><Thumb x:Name="Knob" Width="16" Height="16" Focusable="False"><Thumb.Template><ControlTemplate TargetType="Thumb">
                     <Grid><Ellipse Fill="White" Stroke="#30000000" StrokeThickness="1" /></Grid>
                   </ControlTemplate></Thumb.Template></Thumb></Track.Thumb>

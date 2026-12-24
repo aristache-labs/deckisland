@@ -12,7 +12,7 @@ using DeckIsland.Core;
 namespace DeckIsland;
 
 // The readout under the collapsed island (volume, brightness, a lock key...): a pill at the top of the screen that never takes
-// focus, in the panel theme's colors. The same message key updates it in place.
+// focus, in the panel theme's colors. The same message key updates it in place. Clicks go through it, except to a readout that opens a file.
 internal sealed class HudWindow : Window
 {
     private const int GwlExStyle = -20, NoActivate = 0x08000000, ToolWindow = 0x80, Transparent = 0x20;
@@ -71,8 +71,11 @@ internal sealed class HudWindow : Window
     private readonly DockPanel _card = new() { LastChildFill = true, Visibility = Visibility.Collapsed };
     private readonly StackPanel _lines = new() { VerticalAlignment = VerticalAlignment.Center };
 
-    internal HudWindow()
+    private HudMessage? _message;
+
+    internal HudWindow(Action<HudMessage> open)
     {
+        MouseLeftButtonUp += (_, _) => { if (_message is { OpenPath: not null } message && _key == message.Key) open(message); };
         WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ShowInTaskbar = false;
         Topmost = true; ShowActivated = false; ResizeMode = ResizeMode.NoResize; Focusable = false; Width = 300; Height = 38;
         SizeToContent = SizeToContent.Manual; Opacity = 0;
@@ -96,12 +99,16 @@ internal sealed class HudWindow : Window
         Content = _pill;
         // The fill follows the track's width, whatever it is laid out at.
         _bar.SizeChanged += (_, _) => SetFill(_level);
-        SourceInitialized += (_, _) =>
-        {
-            var handle = new WindowInteropHelper(this).Handle;
-            SetWindowLong(handle, GwlExStyle, GetWindowLong(handle, GwlExStyle) | NoActivate | ToolWindow | Transparent);
-        };
+        SourceInitialized += (_, _) => ApplyStyle();
         _hide.Tick += (_, _) => Dismiss();
+    }
+
+    private void ApplyStyle()
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero) return;
+        int style = GetWindowLong(handle, GwlExStyle) | NoActivate | ToolWindow;
+        SetWindowLong(handle, GwlExStyle, _message?.OpenPath is null ? style | Transparent : style & ~Transparent);
     }
 
     private double _level;
@@ -109,6 +116,9 @@ internal sealed class HudWindow : Window
     // limitSeconds: the most a card whose text scrolls stays (DeckSettings.NotificationScrollSeconds).
     internal void Present(HudMessage message, PanelLook look, int limitSeconds = 10)
     {
+        _message = message;
+        Cursor = message.OpenPath is null ? null : System.Windows.Input.Cursors.Hand;
+        ApplyStyle();
         _pill.Background = UI.Brush(look.Hex("surface"));
         var ink = UI.Brush(look.Primary);
         _text.Foreground = ink;
@@ -119,7 +129,10 @@ internal sealed class HudWindow : Window
         bool card = message.Body is { Length: > 0 };
         _row.Visibility = card ? Visibility.Collapsed : Visibility.Visible;
         _card.Visibility = card ? Visibility.Visible : Visibility.Collapsed;
-        Width = card ? 380 : 300; Height = _pill.Height = card ? 62 : 38;
+        double width = card ? 380 : 300, scale = TextScales.Combined(1, TextScale.Factor);
+        _pill.Height = card ? 62 : 38;
+        Width = width * scale; Height = _pill.Height * scale;
+        UI.Scale(_pill, scale);
         _pill.CornerRadius = new CornerRadius(0, 0, card ? 20 : 18, card ? 20 : 18);
         if (card)
         {
@@ -142,7 +155,7 @@ internal sealed class HudWindow : Window
             }
             _picture.Visibility = _picture.Source is null ? Visibility.Collapsed : Visibility.Visible;
             // The room the lines have: the card less its padding and the picture.
-            double room = Width - _pill.Padding.Left - _pill.Padding.Right - (_picture.Visibility == Visibility.Visible ? _picture.Width + _picture.Margin.Right : 0);
+            double room = width - _pill.Padding.Left - _pill.Padding.Right - (_picture.Visibility == Visibility.Visible ? _picture.Width + _picture.Margin.Right : 0);
             double held = message.Hold?.TotalSeconds ?? 0;
             _lines.Children.Clear();
             var (titleView, titleHold) = HudLines.Fit(_title, room, 1, held, limitSeconds, 0);

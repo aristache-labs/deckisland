@@ -13,6 +13,7 @@ public enum DockStatusStyle { Apple, Windows, Icons, Cells }
 public enum DockStartIcon { Windows, DeckIsland, Dots, Rocket, Sparkle, Star }
 public enum DockEmptySpaceAction { None, ShowDesktop, TaskManager }
 
+public sealed record DockPanelSize(double W, double H);
 public sealed record DockZones(List<string> Left, List<string> Center, List<string> Right);
 public sealed record DockStatusIcons(DockStatusStyle Network, DockStatusStyle Sound, DockStatusStyle Battery);
 // A folder on the bar: its apps by pin path, in the folder's order; the apps stay in Pins, which a folder only names (Crest's folderModel).
@@ -107,6 +108,8 @@ public sealed class DockReplacementSettings
     public List<string> TrayShown { get; set; } = [];
     public List<string> TrayHidden { get; set; } = [];
     public Dictionary<string, string> WidgetVariants { get; set; } = [];
+    /// <summary>The panels resized by their edges, by panel (DIPs); one not here has its own size.</summary>
+    public Dictionary<string, DockPanelSize> PanelSizes { get; set; } = [];
     public string Coin { get; set; } = "BTC";
     public string Stock { get; set; } = "AAPL";
     public string MarketRange { get; set; } = "1d";

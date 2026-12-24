@@ -240,7 +240,7 @@ internal sealed partial class DockReplacementBar
         card.Children.Add(SliderRow(glyph, 22, Loc.T("音量", "Volume"), (sound?.Level ?? 0) / 100.0, v => AudioMixer.SetLevel((float)v),
             () => { AudioMixer.SetMuted(!(sound?.Muted ?? false)); Host.ReadDockStatusNow(); }));
         foreach (var screen in Quick.Screens)
-            card.Children.Add(SliderRow("\uE706", 19, Loc.T("亮度", "Brightness"), screen.Level / 100.0, v => SetBrightness(screen, v), caption: Quick.Screens.Count > 1 ? screen.Name : null));
+            card.Children.Add(SliderRow("\uE706", 19, Loc.T("亮度", "Brightness"), screen.Level / 100.0, v => SetBrightness(screen, v), caption: Quick.Screens.Count > 1 ? screen.Name : null, wheel: true));
         card.Children.Add(new Border { Height = 1, Margin = new Thickness(12, 0, 12, 0), Background = MediaFill(0.08) });
         card.Children.Add(OutputRow());
         if (_quickOutputs) card.Children.Add(OutputList());
@@ -777,15 +777,16 @@ internal sealed partial class DockReplacementBar
     private const double SliderIcon = 48, TileRound = 14;
 
     // A slider row: its glyph (a button with `glyphClick`), the track, and its value in percent; drags and arrow keys set the value.
-    private FrameworkElement SliderRow(string glyph, double glyphSize, string name, double value, Action<double> set, Action? glyphClick = null, string? caption = null)
+    private FrameworkElement SliderRow(string glyph, double glyphSize, string name, double value, Action<double> set, Action? glyphClick = null, string? caption = null, bool wheel = false)
     {
-        var row = new DockPanel { Height = caption is null ? 44 : DockReplacementStatus.PageRow };
+        var row = new DockPanel { Height = caption is null ? 44 : DockReplacementStatus.PageRow, Background = Brushes.Transparent };
         FrameworkElement icon = QuickIcon(glyph, glyphSize, QuickInk);
         if (glyphClick is not null) { icon = QuickButton(icon, Loc.T("静音", "Mute"), glyphClick); icon.Width = SliderIcon - 12; icon.Margin = new Thickness(6, 4, 6, 4); }
         else icon = new Border { Width = SliderIcon, Child = icon };
         DockPanel.SetDock(icon, Dock.Left);
         row.Children.Add(icon);
         var (slider, percent) = QuickSlider(caption is null ? name : $"{name} · {caption}", value, set);
+        if (wheel) WheelSets(row, slider);
         percent.Margin = new Thickness(0, 0, 14, 0);
         DockPanel.SetDock(percent, Dock.Right);
         row.Children.Add(percent);
@@ -793,6 +794,21 @@ internal sealed partial class DockReplacementBar
         slider.Height = 20;
         row.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { QuickText(caption, 12, trim: true), slider } });
         return row;
+    }
+
+    // The wheel over `row` moves `slider` 2% a notch, before the panel can scroll. A touchpad sends parts of a notch; they add up to a whole one.
+    private static void WheelSets(UIElement row, Slider slider)
+    {
+        int rest = 0;
+        row.PreviewMouseWheel += (_, e) =>
+        {
+            e.Handled = true;
+            if (Math.Sign(e.Delta) != Math.Sign(rest)) rest = 0;
+            rest += e.Delta;
+            int notches = rest / Mouse.MouseWheelDeltaForOneLine;
+            rest -= notches * Mouse.MouseWheelDeltaForOneLine;
+            if (notches != 0) slider.Value += notches * slider.SmallChange;
+        };
     }
 
     // An app in the mixer: its icon, its name over its track, and its value.

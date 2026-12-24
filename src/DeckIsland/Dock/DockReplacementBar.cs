@@ -50,7 +50,7 @@ internal sealed partial class DockReplacementBar : Border
             : _glass == DockBarGlass.LiquidGlassPlus || settings.Background == DockBarBackground.Island ? Brushes.White
             : new SolidColorBrush(PanelTheme.ColorOf("textPrimary"));
         _icon = DockReplacementLayout.FitIcon(settings.Height, settings.IconSize);
-        _widgetFactor = DockReplacementLayout.WidgetFactor(settings.Height, settings.IconSize, settings.WidgetScale);
+        _widgetFactor = DockReplacementLayout.WidgetFactor(settings.Height, settings.IconSize, (int)Math.Round(settings.WidgetScale * TextScale.Factor));
         _tiles = settings.Shape == DockBarShape.Tiles;
         Height = settings.Height;
         double radius = _glass == DockBarGlass.LiquidGlassPlus && settings.Shape != DockBarShape.Docked

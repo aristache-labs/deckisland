@@ -182,6 +182,12 @@ internal static class DockReplacementSettingsTests
             check("Dock widget spacing defaults to the item gap and loads held to its limits",
                 new DockReplacementSettings().WidgetSpacing == DockReplacementLayout.ItemGap && store.Load().WidgetSpacing == DockReplacementLayout.MaxWidgetSpacing);
             check("Dock widget opacity survives reload, held to its limits", store.Load() is { WidgetOpacity: 0, WidgetOpacityFollowsBar: true });
+            next.PanelSizes = new() { ["note"] = new(520, 300), ["todo"] = new(-1, 300), ["shelf"] = null! };
+            store.Save(next);
+            check("Dock panel sizes survive reload without the unusable ones", store.Load().PanelSizes is { Count: 1 } sizes && sizes["note"] == new DockPanelSize(520, 300));
+            File.WriteAllText(store.FilePath, """{"SchemaVersion":1,"PanelSizes":null}""");
+            check("Dock settings without panel sizes load", store.Load().PanelSizes.Count == 0);
+            store.Save(next);
             // A file saved before Import was removed still loads; its imported layouts are simply not read.
             File.WriteAllText(store.FilePath, File.ReadAllText(store.FilePath).Replace("\"Folders\"", "\"ImportedProfiles\": [], \"Folders\""));
             check("Replacement Dock reads a file that still lists imported layouts", store.Load().Shape == DockBarShape.Capsule);

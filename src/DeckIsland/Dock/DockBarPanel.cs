@@ -17,7 +17,7 @@ namespace DeckIsland;
 // kept Edge inside the screen and lowered to the room there (its content scrolls past that). It grows from the bar's side, fades out,
 // and closes on a click elsewhere, on Esc (the keyboard going back to the app it came from), and when the bar is drawn again. A click on
 // the item it is open over closes it; on another item, that item's content takes its place at once.
-internal sealed class DockBarPanel
+internal sealed partial class DockBarPanel
 {
     private readonly FrameworkElement _bar;
     private readonly bool _top, _highContrast;
@@ -54,6 +54,8 @@ internal sealed class DockBarPanel
 
     private void WatchOutside(object? sender, EventArgs e)
     {
+        // Esc during a drag: the panel seldom has the keyboard then (if it does, its own key handler sees it).
+        if (_stopDrag is not null && !_surface.IsKeyboardFocusWithin && (GetAsyncKeyState(0x1B) & 0x8000) != 0) _stopDrag(false);
         bool down = ButtonDown;
         bool pressed = down && !_wasDown;
         _wasDown = down;
@@ -93,11 +95,13 @@ internal sealed class DockBarPanel
             RenderTransformOrigin = new Point(0.5, top ? 0 : 1),
             RenderTransform = new TransformGroup { Children = { _grow, _nudge } },
         };
+        _stand.Children.Add(_surface); _room.Children.Add(_stand);
         _popup = new Popup
         {
             // Not closed by WPF at a press outside (it would vanish at once): WatchOutside closes it with its spring instead, and a press
             // on another item finds it still open, so the panel switches.
-            Child = _surface, AllowsTransparency = true, StaysOpen = true, Placement = PlacementMode.Absolute, PopupAnimation = PopupAnimation.None,
+            // In a holder: WPF places a popup by its child without the child's margin, and an edge drag moves the panel inside the window.
+            Child = _room, AllowsTransparency = true, StaysOpen = true, Placement = PlacementMode.Absolute, PopupAnimation = PopupAnimation.None,
         };
         _outside.Tick += WatchOutside;
         // Not before the press is over and its click handled (the timer runs after input), nor in the middle of a glide.
@@ -106,6 +110,7 @@ internal sealed class DockBarPanel
         _popup.Closed += (_, _) =>
         {
             _cancelMorph?.Invoke();
+            _stopDrag?.Invoke(false);
             _outside.Stop();
             _deferredClose.Stop();
             _closing = null;
@@ -115,6 +120,7 @@ internal sealed class DockBarPanel
         _surface.PreviewKeyDown += (_, e) =>
         {
             if (e.Key != Key.Escape) return;
+            if (_stopDrag is not null) { _stopDrag(false); e.Handled = true; return; }
             Close();
             _keysBack?.Invoke();
             e.Handled = true;
@@ -173,7 +179,7 @@ internal sealed class DockBarPanel
     /// <param name="quiet">Without the fade: the same view with new values.</param>
     public void Swap((double W, double H) size, FrameworkElement content, bool quiet = false)
     {
-        if (_cancelMorph is not null || _closing is not null || _open is not { } open || _from is null || !_popup.IsOpen) return;
+        if (_stopDrag is not null || _cancelMorph is not null || _closing is not null || _open is not { } open || _from is null || !_popup.IsOpen) return;
         Show(open.Key, _from, open.Anchor, size, content, focus: false, animate: !quiet);
     }
 
@@ -185,6 +191,7 @@ internal sealed class DockBarPanel
     public void Close()
     {
         if (!_popup.IsOpen || _closing is not null) return;
+        _stopDrag?.Invoke(false);
         _cancelMorph?.Invoke();
         if (DockReplacementBar.ReducedMotion) { _popup.IsOpen = false; return; }
         // As Crest's close (springs.close, 0.32 s, almost no bounce): it fades and shrinks back toward the bar.
@@ -206,14 +213,17 @@ internal sealed class DockBarPanel
     {
         if (Window.GetWindow(_bar) is not { } window) return;
         _from = from;
-        var (x, y, w, h) = Placement(window, anchor, want);
-        _surface.Width = w; _surface.Height = h;
+        double text = TextFactor(window, want.W);
+        var (x, y, w, h) = Placement(window, anchor, Outer(want, text));
+        _surface.Width = w; _surface.Height = h; _surface.Padding = new Thickness(DockReplacementPanels.Pad * text);
+        UI.Scale(content, text);
         var scroller = new ScrollViewer
         {
             Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Focusable = false,
         };
-        if (underlay is null) _surface.Child = scroller;
+        if (_resizable.TryGetValue(key, out var resize)) _surface.Child = WithGrips(key, resize, scroller, content);
+        else if (underlay is null) _surface.Child = scroller;
         else
         {
             // Out to the border's inside edge, past the padding, and cut to the surface's rounded corners.
@@ -224,9 +234,19 @@ internal sealed class DockBarPanel
             underlay.Opacity *= _opacity;
             _surface.Child = new Grid { Children = { underlay, scroller } };
         }
-        // Absolute placement is in screen DIPs; less the shadow's margin.
-        _popup.HorizontalOffset = x - _surface.Margin.Left;
-        _popup.VerticalOffset = y - _surface.Margin.Top;
+        // Absolute placement is in screen DIPs.
+        if (resize is null)
+        {
+            _room.Width = _room.Height = double.NaN; _stand.Margin = default;
+            (_popup.HorizontalOffset, _popup.VerticalOffset) = (x - Aside - _surface.Margin.Left, y - Aside - _surface.Margin.Top);
+        }
+        else
+        {
+            var most = MostRoom(window, anchor);
+            (_room.Width, _room.Height) = (most.Width, most.Height);
+            Stand(window, anchor, (w, h), most);
+            (_popup.HorizontalOffset, _popup.VerticalOffset) = (most.X, most.Y);
+        }
         _popup.PlacementTarget = _bar;
         bool moving = _popup.IsOpen;
         _shownAt = DateTime.UtcNow;
@@ -240,6 +260,9 @@ internal sealed class DockBarPanel
     internal const double OpenVisual = 0.42;
     private const double OpenBounce = 0.24, CloseVisual = 0.32, CloseBounce = 0.04, MorphVisual = 0.30, MorphBounce = 0.14;
     // Where the panel goes over an item: its top left on the screen and its size, in DIPs.
+    // Panels stand this much further left and up than Placement says.
+    private const double Aside = 16;
+
     private (double X, double Y, double W, double H) Placement(Window window, DockPanelAnchor anchor, (double W, double H) want)
     {
         var (_, bounds, _, scale) = WindowsHost.WindowScreen(window);
@@ -254,6 +277,14 @@ internal sealed class DockBarPanel
         double top = Math.Round(DockReplacementPanels.Top(_top, band + DockReplacementPanels.Gap, h, screenH));
         return (screenLeft + left, screenTop + top, w, h);
     }
+
+    // Windows' text size (TextScale): the page is drawn larger inside, as far as its width fits the screen. Sizes asked for and kept are
+    // before it; the border stays as thin as it is.
+    private double Rim => _surface.BorderThickness.Left + _surface.BorderThickness.Right;
+    private double TextFactor(Window window, double width) =>
+        TextScale.Factor == 1 ? 1 : TextScales.Within(TextScale.Factor, width - Rim, Placement(window, new(0, 0), (double.MaxValue, double.MaxValue)).W - Rim);
+    private (double W, double H) Outer((double W, double H) size, double text) => ((size.W - Rim) * text + Rim, (size.H - Rim) * text + Rim);
+    private (double W, double H) Inner((double W, double H) size, double text) => ((size.W - Rim) / text + Rim, (size.H - Rim) / text + Rim);
 
     // Another item's panel asked for while one is open, as Crest's morph: a box slides and takes the new size, its corners and border kept
     // as they are, and in it a picture of the open panel gives way to one of the new, each at its own size and still at the bar's side. The box moves inside a still window of its own (moving a visible popup
@@ -273,7 +304,7 @@ internal sealed class DockBarPanel
         double scale = VisualTreeHelper.GetDpi(_surface).DpiScaleX;
         var origin = _surface.PointToScreen(new Point());
         var start = (X: origin.X / scale, Y: origin.Y / scale, W: _surface.ActualWidth, H: _surface.ActualHeight);
-        var end = Placement(window, anchor, want);
+        var end = Placement(window, anchor, Outer(want, TextFactor(window, want.W)));
         Slide(start, end, () =>
         {
             _open = null;

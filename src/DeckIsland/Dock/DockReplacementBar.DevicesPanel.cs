@@ -11,7 +11,6 @@ internal sealed partial class DockReplacementBar
     public void ToggleDevices(FrameworkElement from)
     {
         if (Host.Deck is not { } deck) return;
-        double chrome = 2 * DockReplacementPanels.Pad + 2;
-        Panel.Toggle("devices", from, (DevicesWidth + chrome, DevicesHeight + chrome), () => deck.DockDevicesPage(DevicesWidth, DevicesHeight), focus: from.IsKeyboardFocused);
+        Panel.ToggleSized("devices", from, DockPanelResize.Inside((DevicesWidth, DevicesHeight), (300, 130), size => deck.DockDevicesPage(size.W, size.H)), focus: from.IsKeyboardFocused);
     }
 }
