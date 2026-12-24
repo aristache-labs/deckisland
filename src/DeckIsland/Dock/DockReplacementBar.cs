@@ -229,8 +229,10 @@ internal sealed partial class DockReplacementBar : Border
         content.HorizontalAlignment = HorizontalAlignment.Center;
         plate &= _settings.IconBackground;
         // The tiles shape already gives each item a shape of its own, which the plate fills.
-        var rim = _tiles ? default : new Thickness(2, 4, 2, 4);
-        var round = new CornerRadius(_tiles ? TileRadius() : 10);
+        // Elsewhere it is 5 px wider than the icon on each side, less where the slot is narrower.
+        double beside = double.IsNaN(slot.Width) ? 3 : Math.Clamp((slot.Width - _icon - 10) / 2, 1, 3), over = Math.Max(3, Math.Floor((Height - _icon - 10) / 2));
+        var rim = _tiles ? default : new Thickness(beside, over, beside, over);
+        var round = new CornerRadius(_tiles ? TileRadius() : 9);
         if (plate) slot.Children.Add(new Border
         {
             Margin = rim, CornerRadius = round, IsHitTestVisible = false, BorderThickness = new Thickness(1),
@@ -246,7 +248,9 @@ internal sealed partial class DockReplacementBar : Border
             {
                 Height = markHeight, Width = markWidth, Background = _ink, CornerRadius = new CornerRadius(markHeight / 2.0),
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(0, 0, 0, Math.Max(plate ? rim.Bottom + 2 : 1, Math.Round((Height - _icon - markHeight * 2) / 4))),
+                Margin = new Thickness(0, 0, 0, !plate || _tiles ? Math.Max(1, Math.Round((Height - _icon - markHeight * 2) / 4))
+                    // Under the plate where there is room, else just inside it.
+                    : rim.Bottom >= markHeight + 2 ? Math.Floor((rim.Bottom - markHeight) / 2) : rim.Bottom + 1),
             });
         }
         var button = BarButton(name, slot);

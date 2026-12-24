@@ -270,6 +270,8 @@ internal sealed partial class DockReplacementWindow : Window
         if (was is not null) bar.SlideFrom(was);
     }
 
+    internal static bool KeepsOpen(int message, IntPtr wParam) => message == 0x112 && (wParam.ToInt64() & 0xFFF0) == 0xF060; // WM_SYSCOMMAND, SC_CLOSE
+
     private IntPtr Hook(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (ShellMessage(message, wParam, lParam)) return IntPtr.Zero;
@@ -296,6 +298,8 @@ internal sealed partial class DockReplacementWindow : Window
             _registered = _reserved = false; Place();
         }
         else if (message == WmEndSession && wParam != IntPtr.Zero) DockTaskbar.Restore();
+        // Alt+F4 while the bar has the keyboard (Win+T, Win+B) would leave neither taskbar.
+        else if (KeepsOpen(message, wParam)) handled = true;
         else if (message == WmHotkey && (int)wParam == PanicHotkey) { _app.TurnOffDock(); handled = true; }
         else if (message == WmDisplayChange) Dispatcher.BeginInvoke(_app.SyncLiveDocks, DispatcherPriority.Background);
         else if (message == WmDpiChanged) Dispatcher.BeginInvoke(Place, DispatcherPriority.Background);

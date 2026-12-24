@@ -142,8 +142,10 @@ internal sealed class DockReplacementSearchPanel : Window
             if (DockReplacementSearch.Answer(text, DockSmart.Sum) is { } answer) hits.Add(answer);
             if (DockSearchQuestions.Convert(text, _app.Rates.Convert, _app.Rates.DateFor, T) is { } converted) hits.Add(converted);
             if (DockSearchQuestions.Time(text, DateTimeOffset.Now, T) is { } time) hits.Add(time);
-            var running = DockAppWindows.Collect().Select(w => w.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var open = DockAppWindows.Collect(_app.DockReplacement.Settings.AllVirtualDesktops);
+            var running = open.Select(w => w.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
             hits.AddRange(DockReplacementSearch.AppHits(_apps, text, path => running.Contains(DockAppWindows.PinKey(new DockPin(path, ""))), T));
+            hits.AddRange(DockReplacementSearch.WindowHits(open.Select(w => (w.Handle, w.Title, AppName(w), w.Exe)), text));
             hits.AddRange(DockReplacementSearch.SettingHits(text, T));
             var zones = _app.DockReplacement.Settings.Zones;
             var onBar = zones.Left.Concat(zones.Center).Concat(zones.Right).ToHashSet();
@@ -159,6 +161,11 @@ internal sealed class DockReplacementSearchPanel : Window
         _selected = _picked ? DockReplacementSearch.KeepSelected(key, _hits) : DockReplacementSearch.FirstSelected(_hits);
         Draw(text);
     }
+
+    // Read from the program's file once per program while the search is open.
+    private readonly Dictionary<string, string> _appNames = new(StringComparer.OrdinalIgnoreCase);
+    private string AppName(DockWindowInfo window)
+        => _appNames.TryGetValue(window.Exe, out var name) ? name : _appNames[window.Exe] = DockAppWindows.AppName(window);
 
     // DockItemInfo names in the interface's language; the search reads both.
     private static string WidgetName(string id, bool chinese)
@@ -233,7 +240,7 @@ internal sealed class DockReplacementSearchPanel : Window
 
     private FrameworkElement Row(DockSearchHit hit, int index)
     {
-        ImageSource? image = hit.Kind is DockHitKind.App or DockHitKind.File && hit.Icon is { } path ? ShellIcons.ForItem(path, 32) : null;
+        ImageSource? image = hit.Kind is DockHitKind.App or DockHitKind.Window or DockHitKind.File && hit.Icon is { } path ? ShellIcons.ForItem(path, 32) : null;
         var row = Frame(hit.Title, hit.Subtitle, image is null ? Glyph(hit.Icon) : null, image, index == _selected);
         AutomationProperties.SetName(row, hit.Subtitle is null ? hit.Title : $"{hit.Title}, {hit.Subtitle}");
         row.MouseLeftButtonUp += (_, _) => Execute(index, Keyboard.Modifiers.HasFlag(ModifierKeys.Control));

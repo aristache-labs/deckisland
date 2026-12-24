@@ -318,12 +318,50 @@ public sealed partial class SettingsWindow
         _noticeStatusLines.Add(() => pause.Content = PauseLabel(center));
         var pauseStatus = StatusLine(() => center.Paused && S.NoticesPausedUntil is { } until
             ? (Loc.T($"已暂停至 {until.ToLocalTime():HH:mm}，期间的通知只进入通知页", $"Paused until {until.ToLocalTime():HH:mm}; notices meanwhile only go to the notices page"), false) : ("", false));
-        var focusStatus = StatusLine(() => center.Quiet && !center.Paused ? (Loc.T("Windows 正处于专注、演示或锁定状态，提示暂不显示", "Windows is in focus, presentation or locked state; notices are held back"), false) : ("", false));
+        var focusStatus = StatusLine(() => center.SystemQuiet && !center.Paused ? (Loc.T("Windows 正处于专注、演示或锁定状态，提示暂不显示", "Windows is in focus, presentation or locked state; notices are held back"), false) : ("", false));
         string quiet = Loc.T("专注与演示时不打扰", "Quiet during focus and presentations");
         Group(Row(quiet, NoticeToggle(quiet, S.NoticeRespectFocus, value => Change(s => s.NoticeRespectFocus = value)),
                 focusStatus, () => center.FocusSupported ? Loc.T("Windows 专注会话或演示模式期间不在岛上提示，结束后显示一次数量汇总。", "No notices show during a Windows focus session or presentation mode; afterwards one summary says how many arrived.")
                     : Loc.T("此 Windows 版本不提供专注会话接口，只识别演示模式。", "This version of Windows does not report focus sessions; only presentation mode is recognized.")),
+            QuietRow(center, Loc.T("安静时段", "Quiet hours"), S.NoticeQuietHours, value => Change(s => s.NoticeQuietHours = value), QuietReason.Hours,
+                () => Loc.T("来电、响铃的计时器和你在等的通知仍会提示。", "Calls, ringing timers and notices you are waiting for still show."), QuietHoursBoxes()),
+            QuietRow(center, Loc.T("全屏应用时不打扰", "Quiet over full-screen apps"), S.NoticeQuietFullScreen, value => Change(s => s.NoticeQuietFullScreen = value), QuietReason.FullScreen,
+                () => Loc.T("任一屏幕上有全屏应用时。", "While an app fills any screen.")),
+            QuietRow(center, Loc.T("录屏或共享屏幕时不打扰", "Quiet while the screen is recorded or shared"), S.NoticeQuietCapture, value => Change(s => s.NoticeQuietCapture = value), QuietReason.Capture,
+                () => Loc.T("有些应用共享屏幕的方式 Windows 不会报告。", "Some apps share the screen in ways Windows does not report.")),
             Row(Loc.T("暂停提醒", "Pause notices"), pause, pauseStatus));
+    }
+
+    private FrameworkElement QuietRow(NoticeCenter center, string name, bool on, Action<bool> set, QuietReason reason, Func<string> help, FrameworkElement? extra = null)
+    {
+        var status = StatusLine(() => center.QuietBy == reason ? (Loc.T("现在生效，提示暂不显示", "Active now; notices are held back"), false) : ("", false));
+        var toggle = NoticeToggle(name, on, value => { set(value); center.UpdateQuiet(); });
+        if (extra is null) return Row(name, toggle, status, help);
+        var controls = new StackPanel { Orientation = Orientation.Horizontal };
+        controls.Children.Add(extra); controls.Children.Add(toggle);
+        return Row(name, controls, status, help);
+    }
+
+    private FrameworkElement QuietHoursBoxes()
+    {
+        var boxes = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 12, 0) };
+        boxes.Children.Add(Pick(S.NoticeQuietFrom, Loc.T("安静时段开始", "Quiet from"), value => Change(s => s.NoticeQuietFrom = value)));
+        var dash = TextLine("–", 13, TextSecondary); dash.Margin = new Thickness(6, 0, 6, 0); dash.VerticalAlignment = VerticalAlignment.Center;
+        boxes.Children.Add(dash);
+        boxes.Children.Add(Pick(S.NoticeQuietTo, Loc.T("安静时段结束", "Quiet until"), value => Change(s => s.NoticeQuietTo = value)));
+        return boxes;
+
+        ComboBox Pick(int value, string name, Action<int> set)
+        {
+            var times = Enumerable.Range(0, 48).Select(i => 30 * i).ToList();
+            if (!times.Contains(value)) times = [.. times.Append(value).Order()];
+            var box = new ComboBox { Width = 84, Style = (Style)FindResource("SettingsCombo"), ItemsSource = times.Select(OffPeakPeriod.Format).ToList(),
+                SelectedIndex = times.IndexOf(value), HorizontalContentAlignment = HorizontalAlignment.Center };
+            box.DropDownOpened += (_, _) => box.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => ShowChosen(box));
+            box.SelectionChanged += (_, _) => { if (box.SelectedIndex >= 0) set(times[box.SelectedIndex]); };
+            AutomationProperties.SetName(box, name); PopupMotion.Attach(box);
+            return box;
+        }
     }
 
     private CheckBox NoticeToggle(string name, bool value, Action<bool> changed, bool enabled = true)

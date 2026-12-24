@@ -1,0 +1,135 @@
+{
+  // Colors from Tokyo Night by Enkia (https://github.com/tokyo-night/tokyo-night-vscode-theme, MIT License).
+  "formatVersion": 1,
+  "id": "tokyo-night",
+  "name": "Tokyo Night",
+  "description": "Tokyo Night：深蓝夜色的深色主题。",
+  "descriptionEn": "Tokyo Night: cool colours on a deep blue night.",
+  "author": "Enkia",
+  "license": "MIT",
+  "homepage": "https://github.com/tokyo-night/tokyo-night-vscode-theme",
+  "base": "dark",
+  "colors": {
+    "surface": "#1A1B26",
+    "textPrimary": "#C0CAF5",
+    "textSecondary": "#A9B1D6",
+    "textTertiary": "#8A91B4",
+    "accent": "#7AA2F7",
+    "onAccent": "#1A1B26",
+    "danger": "#F7768E",
+    "success": "#9ECE6A",
+    "caution": "#E0AF68",
+    "working": "#7AA2F7",
+    "reminder": "#7AA2F7",
+    "liked": "#F7768E",
+    "clock": "#C0CAF5",
+    "equalizer": "#7AA2F7",
+    "hairline": "#292E42",
+    "track": "#3B4261",
+    "ringTrack": "#3B4261",
+    "fill": "#202330",
+    "fillSelected": "#292E42",
+    "hover": "#202330",
+    "pressed": "#292E42",
+    "outline": "#292E42",
+    "popup": "#202330",
+    "popupBorder": "#292E42",
+    "input": "#202330",
+    "rangeFill": "#407AA2F7",
+    "coverPlaceholder": "#202330",
+    "coverOutline": "#292E42",
+    "scrollThumb": "#434B6C",
+    "rim": "#292E42",
+    "shadow": "#000000",
+    "indicator": "#8A91B4",
+    "indicatorProgress": "#C5CFF6",
+    "switchFill": "#202330",
+    "seekRail": "#292E42",
+    "rowDivider": "#292E42",
+    "rowHover": "#202330",
+    "menuDetail": "#A9B1D6",
+    "tooltip": "#202330",
+    "tooltipBorder": "#292E42",
+    "bubble": "#202330",
+    "bubbleBorder": "#292E42"
+  },
+  "apps": {
+    "claude": "#FF9E64",
+    "codex": "#9ECE6A",
+    "antigravity": "#7AA2F7",
+    "cursor": "#A9B1D6",
+    "zcode": "#73DACA",
+    "dsh": "#7AA2F7",
+    "grokBot": "#A9B1D6",
+    "kimi": "#73DACA",
+    "opencode": "#7C7E86",
+    "codeagent": "#73DACA",
+    "commandcode": "#BB9AF7",
+    "workbuddy": "#9ECE6A",
+    "mimo": "#FF9E64",
+    "manual": "#BB9AF7",
+    "other": "#A9B1D6",
+    "warning": "#E0AF68",
+    "critical": "#F7768E"
+  },
+  "clock": {
+    "style": "minimal",
+    "color": "default",
+    "palette": {
+      "amber": "#FF9E64",
+      "cyan": "#73DACA",
+      "pink": "#BB9AF7",
+      "lime": "#9ECE6A"
+    },
+    "gradients": [
+      {
+        "name": "日落",
+        "nameEn": "Sunset",
+        "stops": [
+          "#E0AF68",
+          "#FF9E64",
+          "#F7768E"
+        ]
+      },
+      {
+        "name": "海洋",
+        "nameEn": "Ocean",
+        "stops": [
+          "#73DACA",
+          "#7AA2F7",
+          "#BB9AF7"
+        ]
+      },
+      {
+        "name": "极光",
+        "nameEn": "Aurora",
+        "stops": [
+          "#9ECE6A",
+          "#73DACA",
+          "#7AA2F7"
+        ]
+      },
+      {
+        "name": "火焰",
+        "nameEn": "Ember",
+        "stops": [
+          "#E0AF68",
+          "#FF9E64",
+          "#F7768E"
+        ]
+      },
+      {
+        "name": "霓虹",
+        "nameEn": "Neon",
+        "stops": [
+          "#BB9AF7",
+          "#7AA2F7",
+          "#73DACA"
+        ]
+      }
+    ]
+  },
+  "effects": {
+    "shadowOpacity": 0.4
+  }
+}

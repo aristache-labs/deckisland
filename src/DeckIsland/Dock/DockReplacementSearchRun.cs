@@ -14,6 +14,11 @@ internal static class DockReplacementSearchRun
         {
             case DockSearchDo.Copy: Clipboard.SetText(action.Text); break;
             case DockSearchDo.App or DockSearchDo.File or DockSearchDo.Path: DockAppWindows.Launch(action.Text); break;
+            case DockSearchDo.Window:
+                var window = (nint)long.Parse(action.Text, System.Globalization.CultureInfo.InvariantCulture);
+                if (DockAppWindows.Exists(window)) DockAppWindows.Focus(window);
+                else app.DockAlert("search-window", Loc.T("窗口已关闭", "That window has closed"), null);
+                break;
             case DockSearchDo.Reveal: DockAppWindows.OpenFileLocation(action.Text); break;
             case DockSearchDo.Web: DockAppWindows.Launch("https://www.bing.com/search?q=" + Uri.EscapeDataString(action.Text)); break;
             case DockSearchDo.Settings: app.OpenSettingsPage(Page(action.Text)); break;

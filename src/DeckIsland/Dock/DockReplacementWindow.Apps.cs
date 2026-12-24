@@ -96,7 +96,7 @@ internal sealed partial class DockReplacementWindow
         _apps = places.Select(p => Shown(p, s)).ToList();
         _perWindow = s.Combine == DockAppCombining.Always ? null : DockReplacementApps.WindowButtons(places, foreground).Select(p => Shown(p, s)).ToList();
         string signature = string.Join(";", (_perWindow ?? _apps).Select(a =>
-            $"{a.App.Key},{a.App.Name},{a.Title},{a.App.Pinned},{a.App.Windows.Count},{a.App.Active},{a.Flashing},{string.Join("|", a.FolderApps?.Select(f => f.App.Key) ?? [])},{a.Progress},{a.Overlay?.GetHashCode()},{a.OverlayTip}"));
+            $"{a.App.Key},{a.App.Name},{a.Title},{a.App.Pinned},{a.App.Windows.Count},{a.App.Active},{a.App.Hung},{a.Flashing},{string.Join("|", a.FolderApps?.Select(f => f.App.Key) ?? [])},{a.Progress},{a.Overlay?.GetHashCode()},{a.OverlayTip}"));
         if (signature == _appSignature) return;
         _appSignature = signature;
         Redraw();
@@ -307,7 +307,7 @@ internal sealed partial class DockReplacementWindow
         if (app.Pinned) Add(Loc.T("从任务栏取消固定", "Unpin from taskbar"), () => EditPins(DockApps.Unpin(PinKeys(), DockReplacementApps.AppKey(app.Key))));
         else Add(Loc.T("固定到任务栏", "Pin to taskbar"), () => EditPins(DockApps.Pin(DockReplacementPins.Shown(Settings), new DockPin(app.Launch, app.Name))));
         if (app.Open) Add(Loc.T("打开文件位置", "Open file location"), () => DockAppWindows.OpenFileLocation(app.Windows[0].Exe));
-        if (app.Open && Settings.EndTask) Add(Loc.T("结束任务", "End task"), () => DockAppWindows.EndTask(app));
+        if (app.Open && (Settings.EndTask || app.Hung)) Add(Loc.T("结束任务", "End task"), () => DockAppWindows.EndTask(app));
         if (app.Open) Add(app.Windows.Count > 1 ? Loc.T("关闭所有窗口", "Close all windows") : Loc.T("关闭窗口", "Close window"),
             () => { foreach (var w in app.Windows) DockAppWindows.Close((nint)w.Handle); });
         Show(menu, anchor);

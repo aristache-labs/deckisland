@@ -51,6 +51,15 @@ internal sealed partial class DockReplacementBar
         face.Children.Add(shown.FolderApps is { } inside ? FolderFace(inside, size)
             : shown.Icon is { } icon ? new Image { Source = icon, Width = size, Height = size }
             : Glyph("\uE737", size * 0.8));
+        if (app.Hung)
+        {
+            // Frozen: the icon fades and carries a warning mark until the app answers again.
+            face.Children[^1].Opacity = 0.45;
+            var mark = Glyph("\uE7BA", size * 0.55, Attention);
+            mark.HorizontalAlignment = HorizontalAlignment.Left;
+            mark.VerticalAlignment = VerticalAlignment.Bottom;
+            face.Children.Add(mark);
+        }
         if (_settings.WindowCount && DockReplacementApps.Badge(app.Windows.Count) is { } count) face.Children.Add(Badge(count, size));
         // The overlay icon the app set on its button (a status, an unread count), on the icon's corner as Windows draws it.
         else if (shown.Overlay is { } overlay)
@@ -77,6 +86,7 @@ internal sealed partial class DockReplacementBar
         }
         string name = shown.Title ?? app.Name;
         if (_settings.WindowCount && app.Windows.Count > 1) name = Loc.T($"{name}，{app.Windows.Count} 个窗口", $"{name}, {app.Windows.Count} windows");
+        if (app.Hung) name = Loc.T($"{name}，无响应", $"{name}, not responding");
         if (shown.OverlayTip is { Length: > 0 } tip) name += ", " + tip;
         if (shown.Progress is { } p) name += ", " + ProgressText(p);
         var element = Slot(name, content, width: slotWidth, open: app.Open, active: app.Active,

@@ -133,7 +133,7 @@ public partial class MainWindow : Window
             if (IsSuppressed || !_pointerInside) return;
             // While recording, only the island's ends (outside the badge) open it; the pointer is checked again until it leaves.
             // The event notice's ✕ does not open the island either, so it can be pressed; nor does a readout that opens a file.
-            if (OverRecordingBadge() || OverCalendarNoticeClose() || _hudMessage?.OpenPath is not null) { _hover.Interval = TimeSpan.FromMilliseconds(100); _hover.Start(); return; }
+            if (OverRecordingBadge() || OverCalendarNoticeClose() || _hudMessage?.Clickable == true) { _hover.Interval = TimeSpan.FromMilliseconds(100); _hover.Start(); return; }
             OpenAtPointer();
         });
         _leave = new(Dispatcher, () => CheckPointerExit(WindowsHost.Cursor()));
@@ -1216,7 +1216,7 @@ public partial class MainWindow : Window
     {
         bool pressed = _islandPressed; _islandPressed = false;
         if (!pressed || _expanded || _preview || _moveArmed || IsSuppressed) return;
-        if (_hudMessage is { OpenPath: not null } hud) { e.Handled = true; _app.OpenHudFile(hud); return; }
+        if (_hudMessage is { Clickable: true } hud) { e.Handled = true; _app.OpenHudFile(hud); return; }
         if (!Opening.ClickOnly) return;
         e.Handled = true;
         _hover.Stop(); _leave.Stop();

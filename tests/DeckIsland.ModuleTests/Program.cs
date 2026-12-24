@@ -77,7 +77,7 @@ internal static partial class Program
             ("continuations", () => ModuleContinuationAuditChecks(_artifacts.Notes)), ("orphans", ModuleOrphanChecks),
             ("ui", () => UiChecks(repository)), ("async-views", AsyncViewChecks), ("visibility", ViewVisibilityChecks),
             ("settings-navigation", SettingsNavigationChecks), ("page-theme", PageThemeChecks), ("settings-schema", SettingsSchemaChecks), ("deprecations", ModuleDeprecationChecks),
-            ("startup", StartupGuardChecks), ("inspector", () => PackageInspectorChecks(_artifacts.Notes)), ("host-range", () => ModuleHostRangeChecks(_artifacts.Notes)),
+            ("startup", StartupGuardChecks), ("dock-window", DockWindowChecks), ("inspector", () => PackageInspectorChecks(_artifacts.Notes)), ("host-range", () => ModuleHostRangeChecks(_artifacts.Notes)),
             ("signatures", ModuleSignatureChecks), ("platform", () => PlatformChecks().GetAwaiter().GetResult()),
             ("commands", () => CommandChecks().GetAwaiter().GetResult()), ("host-control", HostControlChecks), ("dock-theme", DockThemeChecks),
             ("timers", () => TimerPluginChecks(_artifacts.Notes)), ("sample-packages", SamplePackageChecks), ("sdk-boundary", () => BoundaryChecks(repository)), ("sdk-package", () => SdkPackageChecks().GetAwaiter().GetResult())

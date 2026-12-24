@@ -76,7 +76,7 @@ internal sealed class HudWindow : Window
 
     internal HudWindow(Action<HudMessage> open)
     {
-        MouseLeftButtonUp += (_, _) => { if (_message is { OpenPath: not null } message && _key == message.Key) open(message); };
+        MouseLeftButtonUp += (_, _) => { if (_message is { Clickable: true } message && _key == message.Key) open(message); };
         WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ShowInTaskbar = false;
         Topmost = true; ShowActivated = false; ResizeMode = ResizeMode.NoResize; Focusable = false; Width = 300; Height = 38;
         SizeToContent = SizeToContent.Manual; Opacity = 0;
@@ -109,7 +109,7 @@ internal sealed class HudWindow : Window
         var handle = new WindowInteropHelper(this).Handle;
         if (handle == IntPtr.Zero) return;
         int style = GetWindowLong(handle, GwlExStyle) | NoActivate | ToolWindow;
-        SetWindowLong(handle, GwlExStyle, _message?.OpenPath is null ? style | Transparent : style & ~Transparent);
+        SetWindowLong(handle, GwlExStyle, _message?.Clickable != true ? style | Transparent : style & ~Transparent);
     }
 
     private double _level;
@@ -118,7 +118,7 @@ internal sealed class HudWindow : Window
     internal void Present(HudMessage message, PanelLook look, int limitSeconds = 10)
     {
         _message = message;
-        Cursor = message.OpenPath is null ? null : System.Windows.Input.Cursors.Hand;
+        Cursor = !message.Clickable ? null : System.Windows.Input.Cursors.Hand;
         ApplyStyle();
         _pill.Background = UI.Brush(look.Hex("surface"));
         var ink = UI.Brush(look.Primary);

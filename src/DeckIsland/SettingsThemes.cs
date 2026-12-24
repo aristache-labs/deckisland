@@ -169,6 +169,9 @@ public sealed partial class SettingsWindow
             rows.Add(glass);
         }
         if (theme.File.Night is not null) rows.AddRange(DaylightRows(theme.File));
+        rows.Add(Describe(Toggle(Loc.T("强调色跟随壁纸", "Accent from wallpaper"), S.AccentFromWallpaper, value => Change(s => s.AccentFromWallpaper = value)),
+            Loc.T("岛和任务栏的强调色取自桌面图片，并调整到看得清。纯色桌面或灰色图片保留主题自己的颜色。",
+                "The island and taskbar take their accent from the desktop picture, adjusted to stay readable. A plain-colour desktop or a grey picture keeps the theme's own.")));
         // A file that carries the chosen id (or is named after it) but cannot be used is there, with its error listed below.
         bool broken = missing && users.Any(t => !t.Usable && (PanelThemes.NormalizeId(t.File.Id) == chosen || t.Path is { } file && PanelThemes.NormalizeId(PanelThemes.FileName(file)) == chosen));
         if (missing)

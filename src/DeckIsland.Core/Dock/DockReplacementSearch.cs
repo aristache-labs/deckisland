@@ -5,8 +5,8 @@ using System.Text.RegularExpressions;
 
 namespace DeckIsland.Core;
 
-public enum DockHitKind { Answer, App, Tool, Setting, Widget, File, Command, Settings, Ai, Web }
-public enum DockSearchDo { Copy, App, Set, Nudge, Toggle, Settings, Widget, File, Reveal, Web, Path, Command, Ai, AiYes, AiNo }
+public enum DockHitKind { Answer, App, Window, Tool, Setting, Widget, File, Command, Settings, Ai, Web }
+public enum DockSearchDo { Copy, App, Window, Set, Nudge, Toggle, Settings, Widget, File, Reveal, Web, Path, Command, Ai, AiYes, AiNo }
 public enum DockSettingId { Height, IconSize, WidgetSize, Transparency, Glass, AutoHide, BatteryPercent, ClockSeconds, Volume }
 
 /// <summary>What a row does, as data; the panel carries it out.</summary>
@@ -30,13 +30,13 @@ public sealed record DockSearchRecent(string Text);
 // settings changed by name, widgets by name, files, recent searches, a sum worked out, and a typed path or the web as the last row.
 public static partial class DockReplacementSearch
 {
-    private static readonly DockHitKind[] Order = [DockHitKind.Answer, DockHitKind.App, DockHitKind.Tool, DockHitKind.Setting, DockHitKind.Widget, DockHitKind.File, DockHitKind.Command, DockHitKind.Settings, DockHitKind.Ai, DockHitKind.Web];
+    private static readonly DockHitKind[] Order = [DockHitKind.Answer, DockHitKind.App, DockHitKind.Window, DockHitKind.Tool, DockHitKind.Setting, DockHitKind.Widget, DockHitKind.File, DockHitKind.Command, DockHitKind.Settings, DockHitKind.Ai, DockHitKind.Web];
     public static readonly IReadOnlyDictionary<DockHitKind, int> GroupLimit = new Dictionary<DockHitKind, int>
     {
-        [DockHitKind.Answer] = 1, [DockHitKind.App] = 5, [DockHitKind.Tool] = 3, [DockHitKind.Setting] = 4, [DockHitKind.Widget] = 3,
+        [DockHitKind.Answer] = 1, [DockHitKind.App] = 5, [DockHitKind.Window] = 4, [DockHitKind.Tool] = 3, [DockHitKind.Setting] = 4, [DockHitKind.Widget] = 3,
         [DockHitKind.File] = 6, [DockHitKind.Command] = 1, [DockHitKind.Settings] = 1, [DockHitKind.Ai] = 1, [DockHitKind.Web] = 1,
     };
-    private static readonly HashSet<DockHitKind> Local = [DockHitKind.Answer, DockHitKind.App, DockHitKind.Tool, DockHitKind.Setting, DockHitKind.Widget, DockHitKind.File];
+    private static readonly HashSet<DockHitKind> Local = [DockHitKind.Answer, DockHitKind.App, DockHitKind.Window, DockHitKind.Tool, DockHitKind.Setting, DockHitKind.Widget, DockHitKind.File];
     public const int RecentMax = 5;
 
     /// <summary>The rows in group order, each group cut to its limit, in the order its source gave them.</summary>
@@ -149,6 +149,19 @@ public static partial class DockReplacementSearch
         return apps.Select(a => (a, rank: Rank(a.Name))).Where(x => x.rank >= 0).OrderBy(x => x.rank).ThenBy(x => x.a.Name.Length).Take(GroupLimit[DockHitKind.App])
             .Select(x => new DockSearchHit($"app:{x.a.Path}", DockHitKind.App, x.a.Name, new(DockSearchDo.App, x.a.Path),
                 running(x.a.Path) ? t("切换到", "Switch to") : t("打开", "Open"), x.a.Path)).ToList();
+    }
+
+    /// <summary>The open windows whose title or app holds every word typed, titles starting with the first word first. The
+    /// titles stay on this PC: they are shown and switched to, never sent or kept.</summary>
+    public static List<DockSearchHit> WindowHits(IEnumerable<(long Handle, string Title, string App, string Exe)> windows, string query)
+    {
+        var words = Words(query);
+        if (words.Length == 0) return [];
+        return windows.Select(w => (w, Title: Fold(w.Title), All: Fold(w.Title + " " + w.App)))
+            .Where(x => x.w.Title.Length > 0 && words.All(word => x.All.Contains(word, StringComparison.Ordinal)))
+            .OrderBy(x => x.Title.StartsWith(words[0], StringComparison.Ordinal) ? 0 : 1).Take(GroupLimit[DockHitKind.Window])
+            .Select(x => new DockSearchHit($"window:{x.w.Handle}", DockHitKind.Window, x.w.Title,
+                new(DockSearchDo.Window, x.w.Handle.ToString(System.Globalization.CultureInfo.InvariantCulture)), x.w.App, x.w.Exe)).ToList();
     }
 
     /// <summary>Entries whose name, in either language, holds every word; names starting with the first word first.</summary>

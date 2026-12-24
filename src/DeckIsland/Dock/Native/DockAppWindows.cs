@@ -40,7 +40,11 @@ internal static partial class DockAppWindows
     [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(nint window, int attribute, out int value, int size);
 
-    public static long Foreground => GetForegroundWindow();
+    // A frozen window in front is replaced by a "Ghost" window of the desktop's: the app behind it is the one in front.
+    public static long Foreground => Real(GetForegroundWindow());
+    private static nint Real(nint window) => HungWindowFromGhostWindow(window) is var frozen && frozen != 0 ? frozen : window;
+    [DllImport("user32.dll")] private static extern nint HungWindowFromGhostWindow(nint window);
+    [DllImport("user32.dll")] private static extern bool IsHungAppWindow(nint window);
 
     // Every window the Windows taskbar would show a button for, top first.
     // With allDesktops, also the windows of the other virtual desktops, which Windows cloaks.
@@ -53,7 +57,8 @@ internal static partial class DockAppWindows
         for (int z = 0; z < all.Count; z++)
         {
             var window = all[z];
-            if (!IsTaskbarWindow(window, allDesktops)) continue;
+            // The stand-in for a frozen window is not a window of its own on the bar; the frozen one stays listed.
+            if (!IsTaskbarWindow(window, allDesktops) || Real(window) != window) continue;
             GetWindowThreadProcessId(window, out var pid);
             // The island, dock bars and notices stay off the bar. Only the Settings window belongs there.
             if (pid == own && !IsSettingsWindow(window)) continue;
@@ -64,7 +69,7 @@ internal static partial class DockAppWindows
             if (pid == own) appId = null;
             string key = (appId is null ? exe : AppsFolder + appId).ToLowerInvariant();
             // A showcase names a window by its program, so no document or page title shows.
-            found.Add(new DockWindowInfo(window, key, exe, Core.Showcase.On ? Core.Showcase.WindowTitle(exe) : Title(window), IsIconic(window), z, appId));
+            found.Add(new DockWindowInfo(window, key, exe, Core.Showcase.On ? Core.Showcase.WindowTitle(exe) : Title(window), IsIconic(window), z, appId, IsHungAppWindow(window)));
         }
         return found;
     }
@@ -206,6 +211,9 @@ internal static partial class DockAppWindows
         try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose(); return true; }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or FileNotFoundException or InvalidOperationException) { return false; }
     }
+
+    [DllImport("user32.dll")] private static extern bool IsWindow(nint window);
+    public static bool Exists(nint window) => IsWindow(window);
 
     public static void Focus(nint window)
     {
