@@ -198,6 +198,8 @@ internal sealed class DockReplacementSurface(
                     normalY = horizontalEdge >= verticalEdge ? Math.Sign(dy) : 0;
                     normal = 1;
                 }
+                // On the rounded corners the edge is the curve, not the rectangle around it.
+                if (refractive && settings.Shape != DockBarShape.Docked && normal > .01) edge = corner - normal;
                 double nx = normal > .01 ? normalX / normal : 0, ny = normal > .01 ? normalY / normal : 0;
                 int at = y * width + x;
                 double travel;
