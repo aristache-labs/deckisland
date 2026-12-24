@@ -63,8 +63,9 @@
     <Setter Property="CaretBrush" Value="Transparent"/><Setter Property="SelectionBrush" Value="{DynamicResource PanelAccent}"/>
     <Setter Property="IsInactiveSelectionHighlightEnabled" Value="True"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     <Setter Property="Cursor" Value="IBeam"/>
+    <Setter Property="VerticalScrollBarVisibility" Value="Hidden"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
-      <ScrollViewer x:Name="PART_ContentHost" Style="{x:Null}" Focusable="False" Background="Transparent" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
+      <ScrollViewer x:Name="PART_ContentHost" Style="{x:Null}" Focusable="False" Background="Transparent" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="{TemplateBinding VerticalScrollBarVisibility}"/>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
   <!-- A text box on the panel: 7 % white with a 1 DIP outline inside, blue while it has the keyboard, as the design sets for input. -->

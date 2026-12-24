@@ -819,8 +819,11 @@ internal sealed partial class PlannerPage
             box.AcceptsReturn = true; box.TextWrapping = TextWrapping.Wrap; box.VerticalContentAlignment = VerticalAlignment.Top;
             box.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
             TextBlock.SetLineHeight(box, 21); TextBlock.SetLineStackingStrategy(box, LineStackingStrategy.BlockLineHeight);
-            box.Margin = new Thickness(-2, 0, -2, 0);
+            box.Margin = new Thickness(-2, 0, 26, 0);
             AutomationProperties.SetName(box, Loc.T("便签", "Note"));
+            NoteEditor.Attach(box);
+            var list = AgendaDraw.IconButton(Look, NoteEditor.Icon, NoteEditor.ChecklistName, () => { _deck.AgendaBeginTyping(box); NoteEditor.Toggle(box); });
+            list.HorizontalAlignment = HorizontalAlignment.Right; list.VerticalAlignment = VerticalAlignment.Top;
             var hint = AgendaDraw.Words(Loc.T("写点什么", "Write something"), 13, 21, Look.Tertiary);
             hint.IsHitTestVisible = false; hint.VerticalAlignment = VerticalAlignment.Top;
             box.TextChanged += (_, _) =>
@@ -831,7 +834,7 @@ internal sealed partial class PlannerPage
                 _noteSave.Stop(); _noteSave.Start();
             };
             box.LostKeyboardFocus += (_, _) => { if (!_rebuilding) SaveNote(); };
-            _noteHost = new Grid { Margin = new Thickness(0, 2, 0, 0), Children = { box, hint }, Background = Brushes.Transparent, Cursor = Cursors.IBeam };
+            _noteHost = new Grid { Margin = new Thickness(0, 2, 0, 0), Children = { box, hint, list }, Background = Brushes.Transparent, Cursor = Cursors.IBeam };
             _noteBox = box;
         }
         var note = _noteBox!;

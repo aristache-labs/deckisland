@@ -14,6 +14,7 @@ jobs:
   # Runs before the approval, so a tag with a wrong name or on the wrong branch fails without asking for it.
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       version: ${{ steps.tag.outputs.version }}
       prerelease: ${{ steps.tag.outputs.prerelease }}
@@ -39,6 +40,7 @@ jobs:
   release:
     needs: check
     runs-on: windows-latest
+    timeout-minutes: 30
     # The release environment requires the maintainer's approval, so a mistakenly pushed tag runs nothing
     # (no tests, packaging or publishing) until someone approves it under Actions > Review deployments.
     environment: release
@@ -52,13 +54,48 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          # The job's token can write to the repository; only the publish steps get it, through GH_TOKEN.
+          persist-credentials: false
       - uses: actions/setup-dotnet@v6.0.0
         with:
           dotnet-version: '10.0.x'
-      - name: Test
+      # The same build and tests as ci.yml: a tagged commit may never have been in a pull request.
+      - name: Build
         run: |
-          dotnet run --project tests/DeckIsland.Tests -c Release
-          if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
+          dotnet build DeckIsland.sln -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+      - name: Core tests
+        run: |
+          dotnet run --project tests/DeckIsland.Tests -c Release --no-build
+          if ($LASTEXITCODE -ne 0) { throw 'Core tests failed.' }
+      - name: Agent Speed tests
+        run: |
+          dotnet test tests/AgentSpeed.Port.Tests -c Release --no-build
+          if ($LASTEXITCODE -ne 0) { throw 'Agent Speed tests failed.' }
+      - name: Traffic helper tests
+        run: |
+          dotnet test tests/DeckIsland.TrafficHelper.Tests -c Release --no-build
+          if ($LASTEXITCODE -ne 0) { throw 'Traffic helper tests failed.' }
+      - name: Statusline helper tests
+        run: |
+          dotnet test tests/DeckIsland.StatuslineHelper.Tests -c Release --no-build
+          if ($LASTEXITCODE -ne 0) { throw 'Statusline helper tests failed.' }
+      - name: Module tests
+        run: |
+          dotnet run --project tests/DeckIsland.ModuleTests -c Release --no-build
+          if ($LASTEXITCODE -ne 0) { throw 'Module tests failed.' }
+      - name: Media tests
+        run: |
+          dotnet run --project tests/DeckIsland.MediaTests -c Release --no-build
+          if ($LASTEXITCODE -ne 0) { throw 'Media tests failed.' }
+      # The Windows-native checks that hold on a hosted runner: WPF layout and drawing, dispatcher behaviour and the sensor guard.
+      # "--hosted" leaves out what reads the machine itself (graphics adapters, the display, temperatures, power and battery),
+      # which a virtual machine without a GPU or battery cannot answer for the code; a developer runs all of it without the flag.
+      - name: Windows tests (hosted subset)
+        run: |
+          dotnet run --project tests/DeckIsland.WindowsTests -c Release --no-build -- --hosted
+          if ($LASTEXITCODE -ne 0) { throw 'Windows tests failed.' }
       - name: Package installer, portable zip and update feed
         run: ./scripts/Publish-Release.ps1 -Version $env:RELEASE_VERSION
       - name: Verify install, in-app update and uninstall
@@ -70,6 +107,8 @@ jobs:
         with:
           name: windows-release-validation
           path: artifacts/releases/
+          # The same files stay attached to the release; this copy only serves to look into a failed run.
+          retention-days: 14
       # The app reads update.json from /releases/latest, which skips drafts and prereleases. A release is published
       # (not left as a draft) only after every file is attached; a prerelease is published as such and never marked latest.
       - name: Publish complete release

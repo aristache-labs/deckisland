@@ -297,6 +297,10 @@ public static class Shelf
     // "清除" in the file transfer: in "全部" every record goes (returned); in a category, the files only in it go and the others leave it.
     public static List<TransferFile> ClearFiles(ShelfData data, Guid? category) => Clear(ClearableFiles(data, category), category, file => file.Categories);
 
+    // The entry that already holds the picture just copied, if any: the same size, then the same content.
+    public static ClipEntry? SamePicture(ShelfData data, ClipEntry copied, Func<Guid, bool> holds)
+        => data.Clips.FirstOrDefault(clip => clip.Kind == ClipKind.Image && clip.PixelWidth == copied.PixelWidth && clip.PixelHeight == copied.PixelHeight && holds(clip.Id));
+
     // An entry copied again from the page: it goes to the top as a new copy would, with the time of this copy; it keeps its categories.
     public static void Recopied(ShelfData data, ClipEntry entry, DateTimeOffset now)
     {

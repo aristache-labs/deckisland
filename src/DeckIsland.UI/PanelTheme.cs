@@ -171,17 +171,20 @@ internal sealed class PanelLook
     // Whether Windows' high contrast is shown: the system's colors on the whole panel, whatever theme is chosen
     // (PanelThemes.HighContrast).
     public bool HighContrast { get; private set; }
+    // Where the sun is looked up for "sun" (the weather's place); set by the app.
+    internal static Func<WeatherPoint?>? SunPlace { get; set; }
+    private static string DaylightOf(DeckSettings settings) => PanelThemes.ResolveSun(settings.ThemeDaylight, DateTime.Now, SunPlace?.Invoke(), TimeZoneInfo.Local);
     // When the theme on screen changes look by the clock next, or null for a theme without a night look or one that follows
     // Windows' dark and light mode.
-    public DateTime? NextDaylightChange(DeckSettings settings) => PanelThemes.NextDaylightChange(ShownTheme.File, DateTime.Now, settings.ThemeDaylight);
+    public DateTime? NextDaylightChange(DeckSettings settings) => PanelThemes.NextDaylightChange(ShownTheme.File, DateTime.Now, DaylightOf(settings));
     // Whether the theme on screen changes look when Windows switches between dark and light mode.
     public bool FollowsWindowsMode(DeckSettings settings)
-        => ShownTheme.File.Night is not null && PanelThemes.DaylightModeOf(ShownTheme.File, settings.ThemeDaylight) == DaylightMode.System;
+        => ShownTheme.File.Night is not null && PanelThemes.DaylightModeOf(ShownTheme.File, DaylightOf(settings)) == DaylightMode.System;
     // The look due now. Windows' app mode is read only when the theme follows it.
     private static DaylightLook LookOf(PanelThemeFile file, DeckSettings settings)
     {
-        bool appsLight = file.Night is null || PanelThemes.DaylightModeOf(file, settings.ThemeDaylight) != DaylightMode.System || !SettingsPalette.IsDark(SettingsTheme.System);
-        return PanelThemes.LookAt(file, DateTime.Now, appsLight, settings.ThemeDaylight);
+        bool appsLight = file.Night is null || PanelThemes.DaylightModeOf(file, DaylightOf(settings)) != DaylightMode.System || !SettingsPalette.IsDark(SettingsTheme.System);
+        return PanelThemes.LookAt(file, DateTime.Now, appsLight, DaylightOf(settings));
     }
     public int Generation { get; private set; }
     // Whether the panel's surface lets what lies behind show through (DeckSettings.SurfaceTransparency).

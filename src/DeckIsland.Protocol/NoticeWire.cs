@@ -387,6 +387,24 @@ public static class NoticeProtocol
         return null;
     }
 
+    // Whether ClipTexts would shorten the words the user decides by. Such a notice may tell, but not wait for an answer.
+    public static bool WouldCut(NoticeMessage message)
+        => message.Title?.Length > MaxTitle || message.Body?.Length > MaxBody || message.Code?.Length > MaxCode || Hides(message.Code);
+
+    // Whether a text holds something its reader would not see: a character that shows as nothing or is dropped (Clean), or a control
+    // character other than a tab and a line break. What such a text would run is not what it looks like.
+    public static bool Hides(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return false;
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (char.GetUnicodeCategory(text, i) == UnicodeCategory.Format) return true;
+            if (char.IsControl(text[i]) && text[i] is not ('\n' or '\t') && !(text[i] == '\r' && i + 1 < text.Length && text[i + 1] == '\n')) return true;
+            if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1])) i++;
+        }
+        return Clean(text) != text;
+    }
+
     // Cuts a message's texts to the limits, as DeckIsland does with each message it receives. brim-notify cuts them before it
     // sends, so that a long body still fits in a frame and shows as DeckIsland would show it anyway (W7).
     public static void ClipTexts(NoticeMessage message)

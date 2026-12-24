@@ -58,6 +58,9 @@ internal sealed partial class DockBarPanel
         Toggle(key, from, size, () => Build(resize, size), focus);
     }
 
+    /// <summary><see cref="Refresh()"/> after the page's own size changed.</summary>
+    public void Refresh(string key, DockPanelResize resize) { if (OpenKey == key) { _resizable[key] = resize; Refresh(); } }
+
     /// <summary>Builds the open resizable panel's page again at its size.</summary>
     public void Refresh()
     {

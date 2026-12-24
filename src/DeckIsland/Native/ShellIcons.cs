@@ -43,6 +43,9 @@ internal static class ShellIcons
 
     public static BitmapSource? ForItem(string path, int size) => ForItem(path, size, 4); // SIIGBF_ICONONLY
 
+    /// <summary>The picture Windows makes of a file's contents; null when it has none.</summary>
+    public static BitmapSource? Thumbnail(string path, int size) => ForItem(path, size, 8); // SIIGBF_THUMBNAILONLY
+
     private static BitmapSource? ForItem(string path, int size, int flags)
     {
         IntPtr handle = IntPtr.Zero;

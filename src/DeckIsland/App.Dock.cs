@@ -34,6 +34,7 @@ public partial class App
     // left by a run that never restored included.
     private void ApplyDock()
     {
+        DockReplacementMotion.Bounces = Settings.Bounce;
         if (!Settings.DockEnabled) { StopDock(); return; }
         if (DockOnTop) foreach (var deck in Decks) deck.GiveBackRoom();
         DockWallpapers.Configure();

@@ -20,6 +20,7 @@ public partial class App
         StartOutputDevice();
         StartMonitors();
         StartDoNotDisturb();
+        StartBreakReminders();
         StartCopy();
         StartWindowsIndicator();
         StartQuotaResets();
@@ -153,6 +154,28 @@ public partial class App
         });
     }
 
+    // ----- Break reminders: on their own tick, as counting screen time stops without its widget -----
+    private void StartBreakReminders()
+    {
+        var breaks = new BreakReminders();
+        var last = DateTime.UtcNow;
+        Every(15, () =>
+        {
+            var now = DateTime.UtcNow;
+            var passed = now - last;
+            last = now;
+            if (!Settings.BreakReminders) { breaks.Reset(); return; }
+            var due = breaks.Tick(passed, IdleFor(), Settings.BreakEyesMinutes, Settings.BreakRestMinutes, BreakWaits);
+            if (due is not { } kind) return;
+            ShowHud(new("break", HudIcon.Break, kind == BreakKind.Rest ? Loc.T("起来活动几分钟", "Stand up for a few minutes") : Loc.T("看看远处 20 秒", "Look into the distance for 20 s"),
+                Hold: TimeSpan.FromSeconds(kind == BreakKind.Rest ? 12 : 8), Lit: true));
+        });
+    }
+
+    // Not over a full-screen app, in a call or a recording (the microphone or the screen in use), or while Do not disturb is on.
+    private bool BreakWaits() => Recording is not null || DoNotDisturbOn() || Decks.Any(deck => deck.OverFullScreen)
+        || ReadSensorApps("microphone").Length > 0 || ReadSensorApps("graphicsCaptureProgrammatic").Any(name => !Native.CallAudio.IsDeckIsland(name));
+
     // ----- A quota that had been used reaching its reset -----
     // Each quota's last reset time and use, by app and quota; a reset that passes with some of it used is announced once.
     private readonly Dictionary<string, (DateTimeOffset Reset, double Used)> _quotaResets = [];
@@ -237,14 +260,15 @@ public partial class App
         }
         Every(2, () =>
         {
-            bool wanted = Settings.HudHideWindows && Settings.HudVolume && Settings.HudBrightness;
+            // Where the island shows none, Windows' own comes back.
+            bool wanted = Settings.HudHideWindows && Settings.HudVolume && Settings.HudBrightness && ShowsQuickReadouts;
             if (wanted == hidden && !wanted) return;
             var window = Indicator();
             if (window == IntPtr.Zero) return;
-            ShowWindow(window, wanted ? 6 : 9); // SW_MINIMIZE, SW_RESTORE
+            ShowWindow(window, wanted ? 7 : 4); // SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE: a full-screen app keeps the focus
             hidden = wanted;
         });
-        _hudSources.Add(new Disposer(() => { if (hidden && Indicator() is var window && window != IntPtr.Zero) ShowWindow(window, 9); }));
+        _hudSources.Add(new Disposer(() => { if (hidden && Indicator() is var window && window != IntPtr.Zero) ShowWindow(window, 4); }));
     }
 
     // The readouts "Show everywhere" governs: the ones a key or a quick change raises, which are left out over full-screen apps and

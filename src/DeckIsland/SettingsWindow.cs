@@ -650,7 +650,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         // Quitting is an action, not a setting: a quiet outline button, near the top so it needs no scrolling.
         var exit = ActionButton(Loc.T("退出", "Exit"), _app.ExitApplication); exit.Style = (Style)FindResource("SettingsOutlineButton"); exit.MinWidth = 84;
         var quit = Describe(Row(Loc.T("退出 DeckIsland", "Exit DeckIsland"), exit), Loc.T("关闭 DeckIsland 和它的托盘图标。", "Close DeckIsland and its tray icon."));
-        GeneralCard(Loc.T("启动与资源占用", "Startup and resources"), Loc.T("DeckIsland 如何启动，以及保留多少内存。", "How DeckIsland starts and how much memory it keeps."), startup, tray, memory, quit);
+        GeneralCard(Loc.T("启动与资源占用", "Startup and resources"), Loc.T("DeckIsland 如何启动，以及保留多少内存。", "How DeckIsland starts and how much memory it keeps."), startup, tray, memory, BackupRow(), quit);
 
 
         // Each language is named in itself. Choosing one rebuilds the window in it, as a theme change does.
@@ -987,7 +987,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         {
             switch(_page)
             {
-                case 0:s.LaunchAtStartup=false;s.ShowTrayIcon=defaults.ShowTrayIcon;s.MemoryMode=defaults.MemoryMode;s.Theme=defaults.Theme;s.TimeFormat=defaults.TimeFormat;s.Language=Loc.SystemLanguage();s.OpenDelay=defaults.OpenDelay;s.ClickToExpand=defaults.ClickToExpand;s.FullScreenOpen=defaults.FullScreenOpen;s.FullScreenHold=defaults.FullScreenHold;s.CloseDelay=defaults.CloseDelay;s.Animations=defaults.Animations;s.AnimationDuration=defaults.AnimationDuration;s.AlwaysOnTop=defaults.AlwaysOnTop;s.ForceTopmost=defaults.ForceTopmost;s.Maximized=defaults.Maximized;s.KeepIslandRoom=defaults.KeepIslandRoom;s.Borderless=defaults.Borderless;s.Exclusive=defaults.Exclusive;s.Occupied=defaults.Occupied;s.FullscreenRules=[];s.PanelScale=defaults.PanelScale;s.TabBarScale=defaults.TabBarScale;s.SurfaceTransparency=defaults.SurfaceTransparency;s.UiFont=defaults.UiFont;s.SettingsFollowsFont=defaults.SettingsFollowsFont;
+                case 0:s.LaunchAtStartup=false;s.ShowTrayIcon=defaults.ShowTrayIcon;s.MemoryMode=defaults.MemoryMode;s.Theme=defaults.Theme;s.TimeFormat=defaults.TimeFormat;s.Language=Loc.SystemLanguage();s.OpenDelay=defaults.OpenDelay;s.ClickToExpand=defaults.ClickToExpand;s.FullScreenOpen=defaults.FullScreenOpen;s.FullScreenHold=defaults.FullScreenHold;s.CloseDelay=defaults.CloseDelay;s.Animations=defaults.Animations;s.Bounce=defaults.Bounce;s.AnimationDuration=defaults.AnimationDuration;s.AlwaysOnTop=defaults.AlwaysOnTop;s.ForceTopmost=defaults.ForceTopmost;s.Maximized=defaults.Maximized;s.KeepIslandRoom=defaults.KeepIslandRoom;s.SameRuleOnAll=defaults.SameRuleOnAll;s.Borderless=defaults.Borderless;s.Exclusive=defaults.Exclusive;s.Occupied=defaults.Occupied;s.FullscreenRules=[];s.PanelScale=defaults.PanelScale;s.TabBarScale=defaults.TabBarScale;s.SurfaceTransparency=defaults.SurfaceTransparency;s.UiFont=defaults.UiFont;s.SettingsFollowsFont=defaults.SettingsFollowsFont;
                     s.ClickThrough=defaults.ClickThrough;s.ClickThroughPanel=defaults.ClickThroughPanel;s.ClickThroughKeyboard=defaults.ClickThroughKeyboard;s.WindowCapture=defaults.WindowCapture;break;
                 case InputMethodsPage:s.InputMethods=new();break;case HotkeysPage:foreach(var kind in Enum.GetValues<HotkeyKind>())s.SetHotkey(kind,defaults.Hotkey(kind));break;
                 case 1:s.Style=defaults.Style;s.NotchSummary=defaults.NotchSummary;s.NotchMusic=defaults.NotchMusic;s.CapsuleSummary=defaults.CapsuleSummary;s.CapsuleMusic=defaults.CapsuleMusic;s.MusicIndicatorProgress=defaults.MusicIndicatorProgress;
@@ -1022,7 +1022,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
                 // The current theme's application colors go back to its own; the other themes keep what was saved for them.
                 case 3:{var previous=s.Apps;s.QuotaAlerts=defaults.QuotaAlerts;s.IncludeWsl=defaults.IncludeWsl;s.QuotaRingStyle=defaults.QuotaRingStyle;s.QuotaRingRemaining=defaults.QuotaRingRemaining;s.QuotaForecast=defaults.QuotaForecast;s.QuotaResetNotify=defaults.QuotaResetNotify;s.QuotaRingLetters=defaults.QuotaRingLetters;s.Apps=defaults.Apps;PanelThemes.CarryAppChoices(s,previous);break;}
                 case 5:s.EqualizerAlways=defaults.EqualizerAlways;s.EqualizerBars=defaults.EqualizerBars;s.EqualizerMode=defaults.EqualizerMode;s.EqualizerColor=defaults.EqualizerColor;s.EqualizerCustomColor=defaults.EqualizerCustomColor;
-                    s.MusicText=defaults.MusicText;s.MusicEqualizerBars=defaults.MusicEqualizerBars;s.MusicTrackNotice=defaults.MusicTrackNotice;s.MusicTrackNoticeInPart=defaults.MusicTrackNoticeInPart;s.MusicPausedHide=defaults.MusicPausedHide;s.MusicInstrumentalTitle=defaults.MusicInstrumentalTitle;s.MusicLyricAutoWidth=defaults.MusicLyricAutoWidth;s.MusicTitleAutoWidth=defaults.MusicTitleAutoWidth;s.MusicCompactCover=defaults.MusicCompactCover;s.MusicPageCover=defaults.MusicPageCover;s.LyricsEnabled=defaults.LyricsEnabled;s.MusicLyricsLayout=defaults.MusicLyricsLayout;s.MusicLyricsAlign=defaults.MusicLyricsAlign;
+                    s.MusicText=defaults.MusicText;s.MusicEqualizerBars=defaults.MusicEqualizerBars;s.MusicTrackNotice=defaults.MusicTrackNotice;s.MusicTrackNoticeInPart=defaults.MusicTrackNoticeInPart;s.MusicPausedHide=defaults.MusicPausedHide;s.MusicInstrumentalTitle=defaults.MusicInstrumentalTitle;s.MusicLyricAutoWidth=defaults.MusicLyricAutoWidth;s.MusicTitleAutoWidth=defaults.MusicTitleAutoWidth;s.MusicCompactCover=defaults.MusicCompactCover;s.MusicPageCover=defaults.MusicPageCover;s.LyricsEnabled=defaults.LyricsEnabled;s.LyricTranslation=defaults.LyricTranslation;s.MusicLyricsLayout=defaults.MusicLyricsLayout;s.MusicLyricsAlign=defaults.MusicLyricsAlign;
                     s.MusicLyricColor=defaults.MusicLyricColor;s.MusicLyricCustomColor=defaults.MusicLyricCustomColor;break;
                 case MusicGesturesPage:s.MusicDragLeft=defaults.MusicDragLeft;s.MusicDragRight=defaults.MusicDragRight;s.MusicDragUp=defaults.MusicDragUp;s.MusicDragDown=defaults.MusicDragDown;
                     s.MusicSwipeLeft=defaults.MusicSwipeLeft;s.MusicSwipeRight=defaults.MusicSwipeRight;break;
@@ -1052,6 +1052,9 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             Loc.T("鼠标悬停在 DeckIsland 的收起面板或指示条上多久后，开始展开。0 毫秒表示立即开始展开。",
                 "How long the pointer rests on DeckIsland's collapsed panel or indicator before it starts to expand. 0 ms expands immediately."));
         EnableRow(duration, S.Animations);
+        var bounce = (Grid)Toggle(Loc.T("回弹", "Bounce"), S.Bounce, value => Change(s => s.Bounce = value), help: Loc.T("面板展开和 Dock 的动画在结尾略微回弹。图标放大的手感在 Dock 设置中单独选择。",
+            "The island opening and the Dock's movements pass their end slightly and settle back. The icon magnifier keeps its own choice in the Dock's settings."));
+        EnableRow(bounce, S.Animations);
         EnableRow(openDelay, !S.ClickToExpand);
         var hold = InlineSlider(Loc.T("全屏时按住时长", "Full-screen hold"), S.FullScreenHold, DeckSettings.MinFullScreenHold, DeckSettings.MaxFullScreenHold, 100, Loc.T("毫秒", "ms"), value => Change(s => s.FullScreenHold = (int)value),
             Loc.T("有应用全屏时，鼠标需在灵动岛上停留多久才展开。", "How long the pointer has to rest on the island before it opens over a full-screen app."));
@@ -1069,10 +1072,10 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
                 Loc.T("鼠标离开 DeckIsland 的展开面板范围多久后，开始收起。0 毫秒表示立即开始收起。",
                     "How long after the pointer leaves DeckIsland's expanded panel it starts to collapse. 0 ms collapses immediately.")),
                 Loc.T("鼠标离开后多久收起。", "Wait before closing once the pointer leaves.")),
-            Describe(Toggle(Loc.T("启用动画", "Animations"), S.Animations, value => { Change(s => s.Animations = value); EnableRow(duration, value); }, help:
+            Describe(Toggle(Loc.T("启用动画", "Animations"), S.Animations, value => { Change(s => s.Animations = value); EnableRow(duration, value); EnableRow(bounce, value); }, help:
                 Loc.T("控制面板展开收起、页面切换、悬停与按压反馈等全部动画。关闭，或 Windows 关闭了动画效果、使用高对比度时，界面不再有动画。",
                     "Switches all animation on or off: the panel expanding and collapsing, page changes, hover and press feedback. With it off, or when Windows has animation effects off or uses high contrast, nothing animates.")),
-                Loc.T("DeckIsland 中的全部动画。", "All motion in DeckIsland.")), duration);
+                Loc.T("DeckIsland 中的全部动画。", "All motion in DeckIsland.")), duration, bounce);
     }
 
     private void WindowRules()
@@ -1092,6 +1095,11 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         var rules = new FrameworkElement[]
         {
             room,
+            Describe(PickRow(Loc.T("多显示器", "Several monitors"), [Loc.T("各自独立", "Independent"), Loc.T("全部相同", "Same on all")], S.SameRuleOnAll ? 1 : 0,
+                index => Change(s => s.SameRuleOnAll = index == 1),
+                Loc.T("全部相同：任一显示器上的全屏或最大化窗口对所有显示器上的 DeckIsland 生效。仅检测显示 DeckIsland 的显示器。",
+                    "Same on all: a full-screen or maximized window on one monitor applies to DeckIsland on every monitor. Only monitors that show DeckIsland are checked.")),
+                Loc.T("规则按各自的显示器生效，或对所有显示器生效。", "Follow the windows on each monitor, or on any of them.")),
             Describe(Toggle(Loc.T("同时检测后方窗口", "Also check windows behind"), S.BackgroundWindows, value => Change(s => s.BackgroundWindows = value),
                 help: Loc.T("开启后，正在使用的窗口后方有窗口最大化、无边框全屏或与收起的 DeckIsland 重叠时，也按上面对应的规则处理。关闭后只检测正在使用的窗口。",
                     "When on, a window behind the window you are using that is maximized, in borderless full screen or overlapping the collapsed DeckIsland also follows the matching rule above. When off, only the window you are using is checked.")),
@@ -1717,6 +1725,19 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             AutomationProperties.SetName(choice, name); choice.Checked += (_, _) => Change(s => s.MemoryMode = mode); modes.Children.Add(choice);
         }
         return modes;
+    }
+
+    // One choice of a few, side by side.
+    private Grid PickRow(string title, string[] names, int chosen, Action<int> changed, string? help = null)
+    {
+        var choices = new UniformGrid { Columns = names.Length, Width = 120 * names.Length };
+        for (int i = 0; i < names.Length; i++)
+        {
+            int index = i;
+            var choice = new RadioButton { Style = (Style)FindResource("SettingsSegment"), Content = names[i], IsChecked = i == chosen, GroupName = title };
+            AutomationProperties.SetName(choice, $"{title}: {names[i]}"); choice.Checked += (_, _) => changed(index); choices.Children.Add(choice);
+        }
+        return Row(title, choices, help: help is null ? null : () => help);
     }
 
     private Grid Row(string title, FrameworkElement control, TextBlock? subtitle = null, Func<string>? help = null)

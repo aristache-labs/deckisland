@@ -74,6 +74,8 @@ public enum MouseWheelAction { None, Pages, Volume }
 // What a double click on an end of the collapsed notch or capsule does: turn its auto width on or off, or start moving it
 // (MainWindow.Move.cs); moving is the default. Off shows no handle at its ends at all. Saved as numbers, so new members go at the end.
 public enum GripDoubleClick { AutoWidth, Move, Off }
+// Where a lyric's translation shows: nowhere, below the line on the music page, or also in the line's place on the collapsed island.
+public enum LyricTranslation { Off, Page, Everywhere }
 public enum CompactMusicText { None, Title, Lyrics }
 // What the collapsed music hides while the song is paused: the title or lyric, the cover, or both. Saved as numbers, so new
 // members go at the end.
@@ -387,7 +389,7 @@ public sealed class DeckSettings
     // ordinary settings, and they are saved here when another theme is chosen.
     public Dictionary<string, ThemeChoices> ThemeChoices { get; set; } = [];
     // When a theme with a night look shows its day look: "HH:mm-HH:mm" local time, "system" to follow Windows' dark and light
-    // mode, or empty for the theme's own choice (PanelThemes.DaylightModeOf).
+    // mode, "sun" for sunrise to sunset at the weather's place, or empty for the theme's own choice (PanelThemes.DaylightModeOf).
     public string ThemeDaylight { get; set; } = "";
     // A first start replaces the default with the Windows display language (SettingsStore.Load); files saved before
     // English existed are Chinese (SettingsMigrations).
@@ -468,6 +470,8 @@ public sealed class DeckSettings
     public string CycleStyleHotkey { get; set; } = "";
     public string LineStyleHotkey { get; set; } = "";
     public string NextProfileHotkey { get; set; } = "";
+    public string MicMuteHotkey { get; set; } = "";
+    public string SearchHotkey { get; set; } = "";
     public string Hotkey(HotkeyKind kind) => (kind switch
     {
         HotkeyKind.Hide => HideHotkey, HotkeyKind.Expand => ExpandHotkey, HotkeyKind.Resize => ResizeHotkey, HotkeyKind.Move => MoveHotkey,
@@ -475,7 +479,8 @@ public sealed class DeckSettings
         HotkeyKind.Page2 => Page2Hotkey, HotkeyKind.Page3 => Page3Hotkey, HotkeyKind.Page4 => Page4Hotkey,
         HotkeyKind.Page5 => Page5Hotkey, HotkeyKind.Page6 => Page6Hotkey, HotkeyKind.Page7 => Page7Hotkey, HotkeyKind.Page8 => Page8Hotkey,
         HotkeyKind.Page9 => Page9Hotkey, HotkeyKind.Page10 => Page10Hotkey, HotkeyKind.Refresh => RefreshHotkey,
-        HotkeyKind.CycleStyle => CycleStyleHotkey, HotkeyKind.LineStyle => LineStyleHotkey, HotkeyKind.NextProfile => NextProfileHotkey, _ => ""
+        HotkeyKind.CycleStyle => CycleStyleHotkey, HotkeyKind.LineStyle => LineStyleHotkey, HotkeyKind.NextProfile => NextProfileHotkey,
+        HotkeyKind.MicMute => MicMuteHotkey, HotkeyKind.Search => SearchHotkey, _ => ""
     }) ?? "";
     public void SetHotkey(HotkeyKind kind, string value)
     {
@@ -501,6 +506,8 @@ public sealed class DeckSettings
             case HotkeyKind.CycleStyle: CycleStyleHotkey = value; break;
             case HotkeyKind.LineStyle: LineStyleHotkey = value; break;
             case HotkeyKind.NextProfile: NextProfileHotkey = value; break;
+            case HotkeyKind.MicMute: MicMuteHotkey = value; break;
+            case HotkeyKind.Search: SearchHotkey = value; break;
         }
     }
     // Mouse pass-through: hovering does not open the panel and every click goes to the window beneath; only the shortcuts open
@@ -560,7 +567,7 @@ public sealed class DeckSettings
     public string CountdownTitle { get; set; } = "";
     public string CountdownDate { get; set; } = "";
     public List<TodoItem> TodoItems { get; set; } = [];
-    public const int MaxNoteLength = 2000;
+    public const int MaxNoteLength = 10_000;
     public string NoteText { get; set; } = "";
     // Today's time in each app (ScreenTime), counted only while the Screen time widget is on the island or the Screen Time page is
     // shown; ScreenTimeDate is its day and ScreenTimeHours its seconds in each hour. The days before are in ScreenTimeHistory (30 of
@@ -613,6 +620,7 @@ public sealed class DeckSettings
     // Where the lyrics sit on the page, chosen apart from the cover: under the artist in the titles' column, or in a column of
     // their own right of the titles (the cover then stands above the titles). Without the cover the titles' column may sit at the
     // page's left edge or be centred.
+    public LyricTranslation LyricTranslation { get; set; }
     public MusicLyricsLayout MusicLyricsLayout { get; set; } = MusicLyricsLayout.Columns;
     public MusicLyricsAlign MusicLyricsAlign { get; set; } = MusicLyricsAlign.Left;
     // What dragging with the left button over the expanded music page does in each direction, and a two-finger touchpad swipe
@@ -685,6 +693,8 @@ public sealed class DeckSettings
     public int CloseDelay { get; set; } = 0;
     public int AnimationDuration { get; set; } = 360;
     public bool Animations { get; set; } = true;
+    // Whether motion may pass its end and settle back: the island opening and the Dock's springs. The icon magnifier has its own choice.
+    public bool Bounce { get; set; } = true;
     // The panel stays above other windows. Off, it is an ordinary window that others cover: it comes to the front when it
     // opens, and over the desktop while the desktop is shown; ForceTopmost then does not apply. The window rules still do:
     // Normal leaves it covered, Line puts the indicator above the window that fills the screen, Hide hides it.
@@ -703,6 +713,8 @@ public sealed class DeckSettings
     // full-screen windows follow the rules above; the app rules do not choose for this one.
     public WindowBehavior Occupied { get; set; } = WindowBehavior.Normal;
     // Maximized windows start below an island on the top edge, which then keeps its style over them (IslandRoom).
+    // The window rules by the strongest window on any monitor with a panel instead of each by its own (ScreenPolicy.Strongest).
+    public bool SameRuleOnAll { get; set; }
     public bool KeepIslandRoom { get; set; }
     // Whether a window behind the foreground one counts too: maximized or borderless across the panel's monitor, it calls for
     // the same rule as if it were in front. Off, only the foreground window is read, as before the background was looked at.
@@ -902,6 +914,9 @@ public sealed class DeckSettings
     public string ConverterBaseCurrency { get; set; } = "EUR";
     public string ConverterCurrencyFrom { get; set; } = "";
     public string ConverterCurrencyTo { get; set; } = "";
+    // More currencies the converter shows at once, under the two sides.
+    public const int MaxMoreCurrencies = 6;
+    public List<string> ConverterMoreCurrencies { get; set; } = [];
     public UnitCategory ConverterUnitCategory { get; set; } = UnitCategory.Length;
     public string ConverterUnitFrom { get; set; } = "";
     public string ConverterUnitTo { get; set; } = "";
@@ -1011,6 +1026,10 @@ public sealed class DeckSettings
     public bool HudInsert { get; set; }
     public bool HudDoNotDisturb { get; set; } = true;
     public bool HudCopy { get; set; }
+    // Break reminders (BreakReminders): off until asked for; minutes in use before each.
+    public bool BreakReminders { get; set; }
+    public int BreakEyesMinutes { get; set; } = Core.BreakReminders.DefaultEyes;
+    public int BreakRestMinutes { get; set; } = Core.BreakReminders.DefaultRest;
     public bool HudHideWindows { get; set; }
     public bool HudEverywhere { get; set; }
     public GamingMode GamingMode { get; set; }
@@ -1501,6 +1520,7 @@ public sealed class DeckSettings
         ConverterBaseCurrency = ExchangeRates.NormalizeCode(ConverterBaseCurrency) ?? "EUR";
         ConverterCurrencyFrom = ExchangeRates.NormalizeCode(ConverterCurrencyFrom) ?? "";
         ConverterCurrencyTo = ExchangeRates.NormalizeCode(ConverterCurrencyTo) ?? "";
+        ConverterMoreCurrencies = [.. (ConverterMoreCurrencies ?? []).Select(ExchangeRates.NormalizeCode).OfType<string>().Distinct().Take(MaxMoreCurrencies)];
         ConverterUnitFrom ??= ""; ConverterUnitTo ??= "";
         ConverterAmount = (ConverterAmount ?? "").Length <= 40 ? ConverterAmount ?? "" : "100";
         ColourWidth = double.IsFinite(ColourWidth) ? Math.Clamp(ColourWidth, DeckPages.MinWidth, DeckPages.MaxWidth) : DefaultColourWidth;
@@ -1523,6 +1543,8 @@ public sealed class DeckSettings
         NotificationsWidth = double.IsFinite(NotificationsWidth) ? Math.Clamp(NotificationsWidth, DeckPages.MinWidth, DeckPages.MaxWidth) : 490;
         NotificationsHeight = double.IsFinite(NotificationsHeight) ? Math.Clamp(NotificationsHeight, DeckPages.MinHeight, DeckPages.MaxHeight) : 280;
         NotificationSeconds = Math.Clamp(NotificationSeconds, 2, 15);
+        BreakEyesMinutes = Math.Clamp(BreakEyesMinutes, Core.BreakReminders.MinEyes, Core.BreakReminders.MaxEyes);
+        BreakRestMinutes = Math.Clamp(BreakRestMinutes, Core.BreakReminders.MinRest, Core.BreakReminders.MaxRest);
         NotificationScrollSeconds = Math.Clamp(NotificationScrollSeconds, 5, 30);
         SensorIgnoredApps = [.. (SensorIgnoredApps ?? []).Where(name => !string.IsNullOrWhiteSpace(name)).Select(name => name.Trim()).Distinct(StringComparer.OrdinalIgnoreCase)];
         Reminders = Reminder.Normalize(Reminders);
@@ -1598,6 +1620,7 @@ public sealed class DeckSettings
         CompactMonitorItems = Core.CompactMonitor.Shown(CompactReadings);
         if (!Enum.IsDefined(MusicText)) MusicText = CompactMusicText.None;
         if (!Enum.IsDefined(MusicLyricsLayout)) MusicLyricsLayout = MusicLyricsLayout.Columns;
+        if (!Enum.IsDefined(LyricTranslation)) LyricTranslation = LyricTranslation.Off;
         if (!Enum.IsDefined(MusicLyricsAlign)) MusicLyricsAlign = MusicLyricsAlign.Left;
         if (!Enum.IsDefined(TimeFormat)) TimeFormat = ClockTimeFormat.System;
         if (TimeFormat == ClockTimeFormat.System && Clock24Hour is { } legacyClock)

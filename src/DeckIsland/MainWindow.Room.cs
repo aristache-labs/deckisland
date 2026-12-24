@@ -12,7 +12,17 @@ public partial class MainWindow
     private bool _keepsRoom;
 
     /// <summary>What the window in front calls for, as the rules and the room kept for the island have it.</summary>
-    private WindowBehavior CurrentRule => RuleFor(_context, _host.App.Name, _host.App.Path, _host.BackgroundKind);
+    private WindowBehavior CurrentRule => RuleSource is var seen ? RuleFor(seen.Context, seen.App, seen.Path, seen.Kind) : default;
+
+    // What this island's own monitor shows, and what the rules go by: the same, or the strongest of all (SameRuleOnAll). Everything
+    // else, the strip kept above maximized windows among it, goes by the island's own monitor.
+    internal ScreenPolicy.Seen OwnSeen => new(_context, _host.App.Name, _host.App.Path, _host.BackgroundKind);
+    private ScreenPolicy.Seen RuleSource => _app.Settings.SameRuleOnAll && !_preview
+        ? ScreenPolicy.Strongest(OwnSeen, _app.Decks.Where(deck => deck != this).Select(deck => deck.OwnSeen)) : OwnSeen;
+
+    // The rule last laid out: another monitor's window lays this island out again only when it changes the answer.
+    private WindowBehavior _laidRule;
+    internal void FollowSharedRule() { if (IsLoaded && CurrentRule != _laidRule) ApplySettings(!_expanded); }
     private WindowBehavior RuleFor(ScreenContext context, string? name, string? path, ScreenContext? kind) =>
         Settings.Behavior(context, name, path, kind, _host.TabsUnder, _keepsRoom);
 

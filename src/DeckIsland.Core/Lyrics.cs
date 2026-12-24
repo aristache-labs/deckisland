@@ -5,10 +5,14 @@ using System.Text.RegularExpressions;
 
 namespace DeckIsland.Core;
 
-public sealed record LyricLine(double Seconds, string Text);
+// Translation: the line in another language, or written in Latin letters, where the source gives one.
+public sealed record LyricLine(double Seconds, string Text, string Translation = "");
 // The lines shown around the one being sung: Before ends with the line just sung, After starts with the next one.
 public sealed record LyricWindow(IReadOnlyList<string> Before, string Current, IReadOnlyList<string> After)
 {
+    public string Translation { get; init; } = "";
+    // The current line's translation takes the place right below it, before the line sung next.
+    public LyricWindow Translated() => Translation.Length == 0 ? this : this with { After = [Translation, .. After] };
     public static LyricWindow Empty { get; } = new([], "", []);
     public static LyricWindow Only(string current) => new([], current, []);
 }
@@ -62,7 +66,22 @@ public sealed record Lyrics(IReadOnlyList<LyricLine> Lines, bool Synced, string 
         // Only an explicit blank line marks a gap before the next timestamp (Parse keeps only those of Gap or longer).
         string text = string.IsNullOrWhiteSpace(Lines[index].Text) ? "♪" : Lines[index].Text;
         int first = Math.Max(0, index - before);
-        return new(Texts(first, index - first), text, Texts(index + 1, after));
+        return new(Texts(first, index - first), text, Texts(index + 1, after)) { Translation = Lines[index].Translation };
+    }
+    // The same lines with the translation another LRC has at the same time. QQ Music writes "//" for a line without one.
+    internal Lyrics WithTranslation(string? lrc)
+    {
+        if (!Synced || Lines.Count == 0 || string.IsNullOrWhiteSpace(lrc)) return this;
+        var other = Parse(lrc, null, 0, Source).Lines;
+        var lines = new List<LyricLine>(Lines.Count);
+        int at = 0;
+        foreach (var line in Lines)
+        {
+            while (at < other.Count && other[at].Seconds < line.Seconds - 0.05) at++;
+            string text = at < other.Count && other[at].Seconds <= line.Seconds + 0.05 ? other[at].Text : "";
+            lines.Add(line.Translation.Length > 0 || text is "" or "//" || text == line.Text ? line : line with { Translation = text });
+        }
+        return this with { Lines = lines };
     }
     public static Lyrics Parse(string? lrc, string? plain, double duration, string source, bool instrumental = false)
     {
@@ -274,17 +293,25 @@ public sealed partial class LyricsService : IDisposable
     private static string MatchText(MediaTrack track, string value) => Normalize(track.IsAppleMusic ? SimplifyAppleText(value) : value);
     private static bool Matches(MediaTrack track, string title, string artist, double seconds)
         => MatchText(track, track.Title) == MatchText(track, title) && Regex.Split(track.Artist, @"\s*[/、,，&;；]\s*").Where(a => a.Length > 0).All(a => MatchText(track, artist).Contains(MatchText(track, a), StringComparison.Ordinal))
-            && (track.Duration.TotalSeconds <= 0 || Math.Abs(seconds - track.Duration.TotalSeconds) <= 2);
+            && FitsLength(track, seconds);
+    // Spotify's Crossfade reports a song shorter by up to 12 seconds, so its recording may be that much longer than reported.
+    private const double Crossfade = 12;
+    private static bool FitsLength(MediaTrack track, double seconds) => track.Duration.TotalSeconds <= 0
+        || seconds - track.Duration.TotalSeconds is var longer && longer >= -2 && longer <= (track.Source == "Spotify" ? Crossfade : 2);
+    // Which of several fitting recordings comes first: the closest in length, so a wider match never goes before a true one.
+    private static double LengthOff(MediaTrack track, double seconds) => track.Duration.TotalSeconds <= 0 ? 0 : Math.Abs(seconds - track.Duration.TotalSeconds);
     private async Task<Lyrics> FindNeteaseId(string id, double duration, CancellationToken token)
     {
         if (!Regex.IsMatch(id, @"\A[0-9]{1,16}\z")) return Lyrics.Empty;
         // lv, kv and tv name the lyric versions the caller already holds; the reply leaves out a version that is
         // not newer. lv=1 therefore received an empty lyric for every song still at its first version (measured).
-        var data = await Get($"https://music.163.com/api/song/lyric?id={id}&lv=-1&kv=-1&tv=-1", token);
+        var data = await Get($"https://music.163.com/api/song/lyric?id={id}&lv=-1&kv=-1&tv=-1&rv=-1", token);
         if (data is not { ValueKind: JsonValueKind.Object } value) return Lyrics.Empty;
         // NetEase marks a song without words; its lyric then holds only credits and a notice.
         if (value.TryGetProperty("pureMusic", out var pure) && pure.ValueKind == JsonValueKind.True) return new([], true, "网易云音乐", true);
-        return value.TryGetProperty("lrc", out var lrc) ? Lyrics.Parse(Str(lrc, "lyric"), null, duration, "网易云音乐") : Lyrics.Empty;
+        string Version(string name) => value.TryGetProperty(name, out var version) && version.ValueKind == JsonValueKind.Object ? Str(version, "lyric") : "";
+        // tlyric is the translation and romalrc the lines in Latin letters, which fill in where there is no translation.
+        return Lyrics.Parse(Version("lrc"), null, duration, "网易云音乐").WithTranslation(Version("tlyric")).WithTranslation(Version("romalrc"));
     }
     private async Task<Lyrics> FindLrclib(MediaTrack track, CancellationToken token)
     {
@@ -297,7 +324,8 @@ public sealed partial class LyricsService : IDisposable
         { var lyrics = Parse(row); if (lyrics.Lines.Count > 0 || lyrics.Instrumental) return lyrics; }
         var search = await Get("https://lrclib.net/api/search?" + query, token);
         if (search is { ValueKind: JsonValueKind.Array } list)
-            foreach (var item in list.EnumerateArray().Where(v => Matches(track, Str(v, "trackName"), Str(v, "artistName"), Num(v, "duration"))).OrderByDescending(v => Str(v, "syncedLyrics").Length > 0))
+            foreach (var item in list.EnumerateArray().Where(v => Matches(track, Str(v, "trackName"), Str(v, "artistName"), Num(v, "duration"))).OrderBy(v => LengthOff(track, Num(v, "duration")) > 2)
+                .ThenByDescending(v => Str(v, "syncedLyrics").Length > 0).ThenBy(v => LengthOff(track, Num(v, "duration"))))
             { var lyrics = Parse(item); if (lyrics.Lines.Count > 0 || lyrics.Instrumental) return lyrics; }
         return Lyrics.Empty;
     }
@@ -305,7 +333,7 @@ public sealed partial class LyricsService : IDisposable
     {
         var search = await Get("https://music.163.com/api/search/get/web?type=1&limit=8&s=" + Uri.EscapeDataString(track.Title + " " + track.Artist), token);
         if (search is not { ValueKind: JsonValueKind.Object } root || !root.TryGetProperty("result", out var result) || !result.TryGetProperty("songs", out var songs) || songs.ValueKind != JsonValueKind.Array) return Lyrics.Empty;
-        foreach (var song in songs.EnumerateArray())
+        foreach (var song in songs.EnumerateArray().OrderBy(s => LengthOff(track, Num(s, "duration") / 1000)))
         {
             string artist = song.TryGetProperty("artists", out var artists) && artists.ValueKind == JsonValueKind.Array ? string.Join(" / ", artists.EnumerateArray().Select(a => Str(a, "name"))) : "";
             if (!Matches(track, Str(song, "name"), artist, Num(song, "duration") / 1000) || !song.TryGetProperty("id", out var id)) continue;

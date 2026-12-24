@@ -245,15 +245,21 @@ public sealed partial class SettingsWindow
         dash.Margin = new Thickness(8, 0, 8, 0); dash.VerticalAlignment = VerticalAlignment.Center;
         var pair = new StackPanel { Orientation = Orientation.Horizontal, IsEnabled = PanelThemes.DaylightModeOf(file, S.ThemeDaylight) == DaylightMode.Clock };
         pair.Children.Add(from); pair.Children.Add(dash); pair.Children.Add(to);
-        // Turning it off goes back to the hours shown.
-        yield return Toggle(Loc.T("跟随系统深浅", "Follow Windows"), !pair.IsEnabled, follow =>
+        // Going back to the hours takes the ones shown.
+        var modes = new[] { DaylightMode.Clock, DaylightMode.System, DaylightMode.Sun };
+        yield return PickRow(Loc.T("昼夜切换", "Day and night"), [Loc.T("固定时段", "Set hours"), Loc.T("跟随 Windows", "Follow Windows"), Loc.T("日出日落", "Sunrise and sunset")],
+            Array.IndexOf(modes, PanelThemes.DaylightModeOf(file, S.ThemeDaylight)), index =>
         {
-            pair.IsEnabled = !follow;
+            pair.IsEnabled = modes[index] == DaylightMode.Clock;
             var (d, n) = (fromTimes[Math.Max(0, from.SelectedIndex)], toTimes[Math.Max(0, to.SelectedIndex)]);
-            Change(s => s.ThemeDaylight = follow ? (ownSystem ? "" : PanelThemes.SystemDaylight)
-                : !ownSystem && (d, n) == PanelThemes.DaylightHours(file) ? "" : PanelThemes.FormatDaylight(d, n));
-        }, help: Loc.T("Windows 使用深色模式时显示夜间外观，浅色模式时显示白天外观；切换时自动渐变。",
-            "The night look is shown while Windows uses dark mode and the day look in light mode; it changes over with a slow fade."));
+            Change(s => s.ThemeDaylight = modes[index] switch
+            {
+                DaylightMode.System => ownSystem ? "" : PanelThemes.SystemDaylight,
+                DaylightMode.Sun => PanelThemes.SunDaylight,
+                _ => !ownSystem && (d, n) == PanelThemes.DaylightHours(file) ? "" : PanelThemes.FormatDaylight(d, n)
+            });
+        }, Loc.T("跟随 Windows：深色模式显示夜间外观，浅色模式显示白天外观。日出日落：按天气页所选城市的时间；没有城市或极昼极夜时使用主题自己的时段。",
+            "Follow Windows: the night look in dark mode, the day look in light mode. Sunrise and sunset: by the city on the weather page; without one, or where the sun does not rise or set, the theme's own hours."));
         yield return Row(Loc.T("白天时段", "Daytime"), pair, help: () => Loc.T("在这段时间内使用白天外观，其余时间使用夜间外观；到点时自动渐变切换。",
             "The day look is shown between these times and the night look the rest of the day; it changes over by itself, with a slow fade."));
     }

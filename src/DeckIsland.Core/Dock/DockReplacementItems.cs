@@ -29,7 +29,7 @@ public static class DockReplacementItems
     public static readonly IReadOnlyList<string> WindowsButtons =
     [
         "search", "taskview", "widgets", "desktop", "input", "privacy", "recycle", "theme", "keyboard", "notifications", "dnd", "recent",
-        "searchbox", "deskicons", "eject", "hotspot",
+        "searchbox", "deskicons", "eject", "hotspot", "power",
     ];
 
     // Start and the apps are on every bar; the tray, Status and the DeckIsland menu come back through Add widget.

@@ -81,8 +81,8 @@ internal static partial class AgentHookTests
             && Updated(AgentHook.AlwaysAllow + ":2").GetProperty("updatedPermissions")[0].GetProperty("mode").GetString() == "acceptEdits"
             && !Updated(AgentHook.Allow).TryGetProperty("updatedPermissions", out _) && plan.Reply(Chosen(AgentHook.AlwaysAllow + ":3")) is null);
         string longRule = suggested.Replace("echo OK *", new string('x', 60));
-        check("Offers: a long rule is cut, and its scope still shows",
-            Tool("qoder", longRule).Ask!.Actions![2].Label is { } cut && cut.EndsWith("…（本项目）", StringComparison.Ordinal) && cut.Length <= 4 + 40 + 5);
+        check("Offers: a rule too long for its button is not offered; the other buttons stay",
+            Tool("qoder", longRule).Ask!.Actions!.Select(a => a.Label).ToList() is var left && !left.Any(l => l.Contains("xx", StringComparison.Ordinal)) && left.Count == 4);
         // Claude Code's "Yes, and switch to auto mode" comes with no suggestion (5.25, 5.26).
         string Moded(string mode) => suggested.Replace("\"session_id\":\"s\",", "\"session_id\":\"s\",\"permission_mode\":\"" + mode + "\",");
         var claude = Claude(Moded("default"));

@@ -68,6 +68,13 @@ static class CalendarFeedTests
             && CalendarFeed.Due(events, soon.Start.AddMinutes(-11), 10, new HashSet<string>()) is null
             && CalendarFeed.Due(events, soon.Start, 10, new HashSet<string>()) is null
             && CalendarFeed.Due(events, soon.Start.AddMinutes(-9), 10, new HashSet<string> { soon.Id }) is null);
+        // From outside: an endless repeat and a huge title must not hold DeckIsland up.
+        string hostile = Sample.Replace("RRULE:FREQ=DAILY;COUNT=5", "RRULE:FREQ=SECONDLY").Replace("SUMMARY:Standup", "SUMMARY:" + new string('s', 5000));
+        hostile = hostile.Replace("END:VCALENDAR", "BEGIN:VTODO\nUID:todo\nSUMMARY:x\nDTSTART:20200101T000000Z\nRRULE:FREQ=SECONDLY\nEND:VTODO\nEND:VCALENDAR");
+        var held = System.Diagnostics.Stopwatch.StartNew();
+        var survived = Task.Run(() => CalendarFeed.Parse(hostile, Guid.Empty, new DateTime(2026, 11, 20), new DateTime(2026, 12, 1)));
+        check("Calendar: a repeat every second is not counted through, and a long title is capped",
+            survived.Wait(TimeSpan.FromSeconds(20)) && survived.Result.Single(e => e.Title.StartsWith('s')).Title.Length == CalendarFeed.MaxText);
         check("Calendar: saved sources are repaired", sources.Count == 1 && sources[0].Name == "Work" && sources[0].Color == CalendarFeed.Palette[0]);
         var selectedDay = new DateOnly(2026, 11, 28);
         var english = System.Globalization.CultureInfo.GetCultureInfo("en-US");

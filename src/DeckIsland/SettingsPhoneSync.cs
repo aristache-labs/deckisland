@@ -67,7 +67,7 @@ public sealed partial class SettingsWindow
     }
 
     // Black on white, with its quiet border, so a phone's camera reads it on any panel colour.
-    private static BitmapImage Qr(string text)
+    internal static BitmapImage Qr(string text)
     {
         using var generator = new QRCodeGenerator();
         using var data = generator.CreateQrCode(text, QRCodeGenerator.ECCLevel.M);

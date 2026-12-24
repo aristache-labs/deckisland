@@ -366,7 +366,9 @@ public sealed partial class SettingsWindow
         var rows = new List<FrameworkElement>
         {
             Toggle(Loc.T("显示封面", "Show cover"), S.MusicPageCover, v => { Change(s => s.MusicPageCover = v); ShowPage(_page); }, S.MusicPage),
-            Toggle(Loc.T("显示歌词", "Show lyrics"), S.LyricsEnabled, v => { Change(s => s.LyricsEnabled = v); ShowPage(_page); }, S.MusicPage), lyricColor
+            Toggle(Loc.T("显示歌词", "Show lyrics"), S.LyricsEnabled, v => { Change(s => s.LyricsEnabled = v); ShowPage(_page); }, S.MusicPage), lyricColor,
+            Describe(MusicChoice(Loc.T("歌词翻译", "Lyrics translation"), S.LyricTranslation, new[] { (LyricTranslation.Off, Loc.T("关闭", "Off")), (LyricTranslation.Page, Loc.T("歌词下方", "Under the line")), (LyricTranslation.Everywhere, Loc.T("收起时也显示", "Also when collapsed")) },
+                v => Change(s => s.LyricTranslation = v)), Loc.T("仅当歌词来源提供翻译或罗马音时显示；收起时以翻译代替原文。", "Shown when the lyrics source has a translation or a romanised line; collapsed, it takes the line's place."))
         };
         if (PageLayoutCards() is { } layout) rows.Add(layout);
         Group([.. rows]);

@@ -44,6 +44,7 @@ internal static class DockReplacementSearchRun
             return;
         }
         int Number(double now) => a.Do == DockSearchDo.Nudge ? DockReplacementSearch.Nudged(spec, now, (int)a.Number) : DockReplacementSearch.Clamp(spec, a.Number);
+        bool Flip(bool now) => a.Do == DockSearchDo.Set ? a.Number > 0 : !now;
         app.DockReplacement.Edit(s =>
         {
             switch (a.Setting)
@@ -53,9 +54,9 @@ internal static class DockReplacementSearchRun
                 case DockSettingId.WidgetSize: s.WidgetScale = Number(s.WidgetScale); break;
                 case DockSettingId.Transparency: s.Transparency = Number(s.Transparency); break;
                 case DockSettingId.Glass: s.Glass = a.Choice switch { "glass" => DockBarGlass.Glass, "plus" => DockBarGlass.LiquidGlassPlus, _ => DockBarGlass.Off }; break;
-                case DockSettingId.AutoHide: s.AutoHide = !s.AutoHide; break;
-                case DockSettingId.BatteryPercent: s.BatteryPercentage = !s.BatteryPercentage; break;
-                case DockSettingId.ClockSeconds: s.ClockSeconds = !s.ClockSeconds; break;
+                case DockSettingId.AutoHide: s.AutoHide = Flip(s.AutoHide); break;
+                case DockSettingId.BatteryPercent: s.BatteryPercentage = Flip(s.BatteryPercentage); break;
+                case DockSettingId.ClockSeconds: s.ClockSeconds = Flip(s.ClockSeconds); break;
             }
         });
     }
@@ -65,6 +66,8 @@ internal static class DockReplacementSearchRun
         var height = DockReplacementSearch.Settings.First(s => s.Id == DockSettingId.Height);
         switch (c.Kind)
         {
+            case DockCommandKind.Mute: DockAiRun.Mute(c.On); break;
+            case DockCommandKind.Brightness: DockAiRun.Brightness(app, c.Number); break;
             case DockCommandKind.Edge: app.DockReplacement.Edit(s => s.Edge = c.Edge); break;
             case DockCommandKind.Bigger: app.DockReplacement.Edit(s => s.Height = DockReplacementSearch.Nudged(height, s.Height, 3)); break;
             case DockCommandKind.Smaller: app.DockReplacement.Edit(s => s.Height = DockReplacementSearch.Nudged(height, s.Height, -3)); break;

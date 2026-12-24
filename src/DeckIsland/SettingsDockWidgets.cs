@@ -147,8 +147,11 @@ public partial class SettingsWindow
                 if (id == "rings") rows.AddRange(DockQuotaOptions(d));
             }
             if (id == DockSearchWidget)
+            {
                 rows.Add(DockSwitch(Loc.T("搜索框彩色像素", "Coloured pixels in the search box"), d.SearchGlow, v => d.SearchGlow = v,
                     Loc.T("搜索框等待输入时的柔和闪光。", "A soft animated shimmer while the box waits for input.")));
+                AddSearchAi(rows, d);
+            }
             if (id == "wallpaper")
             {
                 rows.Add(DockField(Loc.T("Pixabay API 密钥", "Pixabay API key"), DockWallpapers.Key, "key", v => v.Length <= 120 && v.All(c => c is not (' ' or '"' or '&')) ? v : null,

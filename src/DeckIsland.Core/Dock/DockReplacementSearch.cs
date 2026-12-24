@@ -5,8 +5,8 @@ using System.Text.RegularExpressions;
 
 namespace DeckIsland.Core;
 
-public enum DockHitKind { Answer, App, Tool, Setting, Widget, File, Command, Settings, Web }
-public enum DockSearchDo { Copy, App, Set, Nudge, Toggle, Settings, Widget, File, Reveal, Web, Path, Command }
+public enum DockHitKind { Answer, App, Tool, Setting, Widget, File, Command, Settings, Ai, Web }
+public enum DockSearchDo { Copy, App, Set, Nudge, Toggle, Settings, Widget, File, Reveal, Web, Path, Command, Ai, AiYes, AiNo }
 public enum DockSettingId { Height, IconSize, WidgetSize, Transparency, Glass, AutoHide, BatteryPercent, ClockSeconds, Volume }
 
 /// <summary>What a row does, as data; the panel carries it out.</summary>
@@ -30,11 +30,11 @@ public sealed record DockSearchRecent(string Text);
 // settings changed by name, widgets by name, files, recent searches, a sum worked out, and a typed path or the web as the last row.
 public static partial class DockReplacementSearch
 {
-    private static readonly DockHitKind[] Order = [DockHitKind.Answer, DockHitKind.App, DockHitKind.Tool, DockHitKind.Setting, DockHitKind.Widget, DockHitKind.File, DockHitKind.Command, DockHitKind.Settings, DockHitKind.Web];
+    private static readonly DockHitKind[] Order = [DockHitKind.Answer, DockHitKind.App, DockHitKind.Tool, DockHitKind.Setting, DockHitKind.Widget, DockHitKind.File, DockHitKind.Command, DockHitKind.Settings, DockHitKind.Ai, DockHitKind.Web];
     public static readonly IReadOnlyDictionary<DockHitKind, int> GroupLimit = new Dictionary<DockHitKind, int>
     {
         [DockHitKind.Answer] = 1, [DockHitKind.App] = 5, [DockHitKind.Tool] = 3, [DockHitKind.Setting] = 4, [DockHitKind.Widget] = 3,
-        [DockHitKind.File] = 6, [DockHitKind.Command] = 1, [DockHitKind.Settings] = 1, [DockHitKind.Web] = 1,
+        [DockHitKind.File] = 6, [DockHitKind.Command] = 1, [DockHitKind.Settings] = 1, [DockHitKind.Ai] = 1, [DockHitKind.Web] = 1,
     };
     private static readonly HashSet<DockHitKind> Local = [DockHitKind.Answer, DockHitKind.App, DockHitKind.Tool, DockHitKind.Setting, DockHitKind.Widget, DockHitKind.File];
     public const int RecentMax = 5;
@@ -104,6 +104,10 @@ public static partial class DockReplacementSearch
     [GeneratedRegex(@"^[a-z]:$", RegexOptions.IgnoreCase)] private static partial Regex DriveOnly();
     [GeneratedRegex(@"^[a-z]:[\\/]", RegexOptions.IgnoreCase)] private static partial Regex DrivePath();
     [GeneratedRegex(@"^\\\\[^\\]+")] private static partial Regex Share();
+
+    /// <summary>The row that asks the AI service: only on a click or when picked, never what Enter runs unasked. Null for a line too long to send.</summary>
+    public static DockSearchHit? AskAi(string query, Func<string, string, string> t) => query.Trim() is { Length: > 1 and <= DockAiCommands.MaxSentence } text
+        ? new("ai", DockHitKind.Ai, t($"问 AI：“{text}”", $"Ask AI: “{text}”"), new(DockSearchDo.Ai, text), t("将这句话发送到你设置的服务", "Sends this sentence to the service you set"), "sparkle", Weak: true) : null;
 
     /// <summary>The answer row for a sum, or null; Enter copies it.</summary>
     public static DockSearchHit? Answer(string query, Func<string, double?> sum)

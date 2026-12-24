@@ -81,6 +81,7 @@ try
     AuditWin2Tests.Run(Check);
     NoticeEventLogTests.Run(Check);
     ToastActivationTests.Run(Check);
+    SecondBatchTests.Run(Check);
     NoticeLoopFollowupTests.Run(Check);
     NoticeRobustTests.Run(Check);
     NoticeBannerTests.Run(root, Check);

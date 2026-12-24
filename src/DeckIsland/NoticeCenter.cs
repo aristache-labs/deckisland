@@ -769,6 +769,7 @@ internal sealed partial class NoticeCenter : IDisposable
             // none or it is not supported, the application alone is opened (LaunchAsync).
             uint? id = ToastActivation.NotificationId(notice.InstanceKey, notice.AppId);
             WindowsNoticeSource.Replay? replay = id is not null || notice.Launch is not null ? new WindowsNoticeSource.Replay(id, notice.Launch) : null;
+            if (WindowsSecurityPages.For(notice.AppId, notice.Launch?.Launch, notice.Title + "\n" + notice.Body) is { } page && WindowsNoticeSource.OpenLink(page)) return true;
             return await _windows.LaunchAsync(notice.AppId, replay);
         }
         if (notice.Actions.Any(action => action.Key == "default")) return Invoke(notice, "default");

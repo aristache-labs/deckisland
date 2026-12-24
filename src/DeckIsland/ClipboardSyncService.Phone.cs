@@ -82,61 +82,30 @@ internal sealed partial class ClipboardSyncService
         }
     }
 
-    private static bool PhoneAllowed(IPAddress remote)
-    {
-        if (remote.IsIPv4MappedToIPv6) remote = remote.MapToIPv4();
-        if (IPAddress.IsLoopback(remote)) return true;
-        if (remote.AddressFamily != AddressFamily.InterNetwork) return false;
-        var b = remote.GetAddressBytes();
-        return b[0] == 10 || b[0] == 192 && b[1] == 168 || b[0] == 172 && b[1] is >= 16 and <= 31;
-    }
-
     private async Task HandlePhoneAsync(TcpClient client, CancellationToken ct)
     {
         using var _ = client;
         try
         {
-            if ((client.Client.RemoteEndPoint as IPEndPoint)?.Address is not { } remote || !PhoneAllowed(remote)) return;
+            if ((client.Client.RemoteEndPoint as IPEndPoint)?.Address is not { } remote || !PhoneHttp.Serves(remote)) return;
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(30));
             var stream = client.GetStream();
-            var buffer = new byte[16384];
-            int filled = 0, headerEnd = -1;
-            while (headerEnd < 0)
-            {
-                if (filled == buffer.Length) { await PhoneReplyAsync(stream, 431, "text/plain", "Header too large", timeout.Token); return; }
-                int read = await stream.ReadAsync(buffer.AsMemory(filled), timeout.Token);
-                if (read == 0) return;
-                filled += read;
-                headerEnd = buffer.AsSpan(0, filled).IndexOf("\r\n\r\n"u8);
-            }
-            var lines = Encoding.ASCII.GetString(buffer, 0, headerEnd).Split("\r\n");
-            var request = lines[0].Split(' ');
-            if (request.Length < 2) return;
-            long length = 0; string contentType = "";
-            foreach (var line in lines.Skip(1))
-            {
-                int colon = line.IndexOf(':');
-                if (colon <= 0) continue;
-                string name = line[..colon].Trim(), value = line[(colon + 1)..].Trim();
-                if (name.Equals("Content-Length", StringComparison.OrdinalIgnoreCase)) long.TryParse(value, out length);
-                else if (name.Equals("Content-Type", StringComparison.OrdinalIgnoreCase)) contentType = value.ToLowerInvariant();
-            }
-            string target = request[1], path = target, query = "";
-            int mark = target.IndexOf('?');
-            if (mark >= 0) { path = target[..mark]; query = target[(mark + 1)..]; }
-            string key = query.Split('&').Select(part => part.Split('=', 2)).Where(part => part.Length == 2 && part[0] == "k").Select(part => Uri.UnescapeDataString(part[1])).FirstOrDefault() ?? "";
+            if (await PhoneHttp.ReadAsync(stream, timeout.Token) is not { } request) return;
+            string path = request.Path, contentType = request.ContentType;
+            long length = request.Length;
+            string key = request.Query.Split('&').Select(part => part.Split('=', 2)).Where(part => part.Length == 2 && part[0] == "k").Select(part => Uri.UnescapeDataString(part[1])).FirstOrDefault() ?? "";
             if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(key), Encoding.UTF8.GetBytes(_app.Settings.PhoneSyncToken)))
             {
                 await Task.Delay(500, timeout.Token);
-                await PhoneReplyAsync(stream, 403, "text/plain", "Forbidden", timeout.Token);
+                await PhoneHttp.ReplyAsync(stream, 403, "text/plain", "Forbidden", timeout.Token);
                 return;
             }
             // The key is checked above, so only the link's holder can make this PC take in a large body.
-            if (length is < 0 or > PhoneMaxBody) { await PhoneReplyAsync(stream, 413, "text/plain", "Too large", timeout.Token); return; }
+            if (length is < 0 or > PhoneMaxBody) { await PhoneHttp.ReplyAsync(stream, 413, "text/plain", "Too large", timeout.Token); return; }
             var body = new byte[length];
-            int have = Math.Min((int)length, filled - headerEnd - 4);
-            Array.Copy(buffer, headerEnd + 4, body, 0, have);
+            int have = Math.Min((int)length, request.Rest.Length);
+            Array.Copy(request.Rest, body, have);
             while (have < length)
             {
                 int read = await stream.ReadAsync(body.AsMemory(have), timeout.Token);
@@ -144,25 +113,14 @@ internal sealed partial class ClipboardSyncService
                 have += read;
             }
 
-            string method = request[0].ToUpperInvariant();
-            if (method == "GET" && path == "/") await PhoneReplyAsync(stream, 200, "text/html; charset=utf-8", PhonePage(), timeout.Token);
-            else if (method == "GET" && path == "/clip") await PhoneReplyAsync(stream, 200, "text/plain; charset=utf-8", _phoneLatest, timeout.Token);
-            else if (method == "POST" && path == "/clip") await PhoneReplyAsync(stream, PhoneText(body, contentType) ? 200 : 400, "text/plain", "", timeout.Token);
-            else if (method == "POST" && path == "/image") await PhoneReplyAsync(stream, await PhoneImageAsync(body) ? 200 : 400, "text/plain", "", timeout.Token);
-            else await PhoneReplyAsync(stream, 404, "text/plain", "Not found", timeout.Token);
+            string method = request.Method;
+            if (method == "GET" && path == "/") await PhoneHttp.ReplyAsync(stream, 200, "text/html; charset=utf-8", PhonePage(), timeout.Token);
+            else if (method == "GET" && path == "/clip") await PhoneHttp.ReplyAsync(stream, 200, "text/plain; charset=utf-8", _phoneLatest, timeout.Token);
+            else if (method == "POST" && path == "/clip") await PhoneHttp.ReplyAsync(stream, PhoneText(body, contentType) ? 200 : 400, "text/plain", "", timeout.Token);
+            else if (method == "POST" && path == "/image") await PhoneHttp.ReplyAsync(stream, await PhoneImageAsync(body) ? 200 : 400, "text/plain", "", timeout.Token);
+            else await PhoneHttp.ReplyAsync(stream, 404, "text/plain", "Not found", timeout.Token);
         }
         catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or ObjectDisposedException or InvalidOperationException) { }
-    }
-
-    private static async Task PhoneReplyAsync(Stream stream, int status, string type, string text, CancellationToken ct)
-    {
-        var body = Encoding.UTF8.GetBytes(text);
-        string reason = status switch { 200 => "OK", 400 => "Bad Request", 403 => "Forbidden", 404 => "Not Found", 413 => "Payload Too Large", _ => "Error" };
-        string head = $"HTTP/1.1 {status} {reason}\r\nContent-Type: {type}\r\nContent-Length: {body.Length}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n"
-            + "Referrer-Policy: no-referrer\r\nConnection: close\r\n\r\n";
-        await stream.WriteAsync(Encoding.ASCII.GetBytes(head), ct);
-        await stream.WriteAsync(body, ct);
-        await stream.FlushAsync(ct);
     }
 
     // The text may come as the raw body, as {"text": "..."} or as a form field "text", whichever the sender can make.

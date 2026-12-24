@@ -13,6 +13,10 @@ public sealed partial class SettingsWindow
     // The HUDs and live activities. The notices' own settings are on the Notices pages (SettingsNotices.cs).
     private void HudSettings()
     {
+        var eyes = InlineSlider(Loc.T("护眼休息", "Eye break"), S.BreakEyesMinutes, BreakReminders.MinEyes, BreakReminders.MaxEyes, 5, Loc.T("分钟", "min"), value => Change(s => s.BreakEyesMinutes = (int)value));
+        var rest = InlineSlider(Loc.T("长休息", "Longer break"), S.BreakRestMinutes, BreakReminders.MinRest, BreakReminders.MaxRest, 5, Loc.T("分钟", "min"), value => Change(s => s.BreakRestMinutes = (int)value));
+        var breaks = Toggle(Loc.T("休息提醒", "Break reminders"), S.BreakReminders, value => { Change(s => s.BreakReminders = value); EnableRow(eyes, value); EnableRow(rest, value); });
+        EnableRow(eyes, S.BreakReminders); EnableRow(rest, S.BreakReminders);
         SectionTitle(Loc.T("状态提示", "HUDs"), description: Loc.T("电脑上有变化时，灵动岛给出的简短提示。", "Short readouts when something on your PC changes."));
         Group(
             Describe(InlineSlider(Loc.T("长文本", "Long text"), S.NotificationScrollSeconds, 5, 30, 1, "s", value => Change(s => s.NotificationScrollSeconds = (int)value)),
@@ -39,6 +43,7 @@ public sealed partial class SettingsWindow
                 Loc.T("勿扰开关时。", "When Do not disturb turns on or off.")),
             Describe(Toggle(Loc.T("复制", "Copy"), S.HudCopy, value => Change(s => s.HudCopy = value)),
                 Loc.T("复制文本、链接、图片或文件时。", "When you copy text, a link, an image or files.")),
+            Describe(breaks, Loc.T("使用一段时间后提醒休息；全屏、通话、录制和勿扰时会等待。", "After a while in use; waits during full-screen apps, calls, recordings and Do not disturb.")), eyes, rest,
             Describe(Toggle(Loc.T("截图", "Screenshots"), S.HudScreenshots, value => Change(s => s.HudScreenshots = value)),
                 Loc.T("Windows 保存截图时，单击即可打开。Win+Shift+S 需要在“截图工具”中打开自动保存。", "When Windows saves one; click it to open. Win+Shift+S needs automatic saving on in Snipping Tool.")),
             Describe(Toggle(Loc.T("隐藏 Windows 指示器", "Hide the Windows indicator"), S.HudHideWindows, value => Change(s => s.HudHideWindows = value)),

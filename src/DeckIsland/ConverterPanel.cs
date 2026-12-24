@@ -64,7 +64,7 @@ public partial class MainWindow
         ConverterContent.Margin = new Thickness(header.Side, 0, header.Side, Math.Max(12, header.Side - 4));
         if (Shared.ConverterMode == ConverterMode.Currency) RefreshRates();
         var (from, to) = ConverterPair();
-        var appearance = (Look.Generation, Loc.Language, Shared.ConverterMode, $"{Shared.ConverterUnitCategory}|{from}|{to}", _ratesVersion, (int)ContentCanvas.Width);
+        var appearance = (Look.Generation, Loc.Language, Shared.ConverterMode, $"{Shared.ConverterUnitCategory}|{from}|{to}|{string.Join(',', MoreCurrencies())}", _ratesVersion, (int)ContentCanvas.Width);
         if (_converterAppearance == appearance && ConverterContent.Children.Count > 0) return;
         _converterAppearance = appearance;
         ConverterContent.Children.Clear();
@@ -92,6 +92,80 @@ public partial class MainWindow
         string from = s.ConverterCurrencyFrom.Length > 0 ? s.ConverterCurrencyFrom : s.ConverterBaseCurrency;
         string to = s.ConverterCurrencyTo.Length > 0 ? s.ConverterCurrencyTo : s.ConverterBaseCurrency == "USD" ? "EUR" : "USD";
         return (from, to);
+    }
+
+    // The further currencies on show: those of the two sides are already there.
+    private List<string> MoreCurrencies()
+    {
+        var (from, to) = ConverterPair();
+        return Shared.ConverterMode == ConverterMode.Currency ? [.. Shared.ConverterMoreCurrencies.Where(code => code != from && code != to)] : [];
+    }
+
+    private const double MoreCurrencyHeight = 28, MoreCurrencyGap = 8;
+    // The page without those lines: what is left of the island's height is theirs, and more of them scroll.
+    private const double ConverterPairHeight = 168;
+    /// <summary>What the further currencies add to the taskbar's panel.</summary>
+    internal double MoreCurrenciesHeight => MoreCurrencies().Count is var count && count > 0 ? count * MoreCurrencyHeight + MoreCurrencyGap : 0;
+    private readonly List<(string Code, TextBlock Amount)> _converterMore = [];
+
+    private FrameworkElement MoreCurrencyLines(bool dock)
+    {
+        var lines = new StackPanel();
+        foreach (string code in MoreCurrencies())
+        {
+            var name = PickerRowText(CurrencyLabel(code), Look.Secondary); name.FontSize = 12;
+            var amount = WeatherText("", 13); amount.FontWeight = FontWeights.SemiBold; amount.VerticalAlignment = VerticalAlignment.Center; amount.Margin = new Thickness(8, 0, 4, 0);
+            var row = new DockPanel { LastChildFill = true };
+            DockPanel.SetDock(amount, System.Windows.Controls.Dock.Right);
+            row.Children.Add(amount); row.Children.Add(name);
+            string label = Loc.T($"换算为 {CurrencyLabel(code)}", $"Convert to {CurrencyLabel(code)}");
+            var pick = new Button { Style = (Style)FindResource("WidgetSurfaceButton"), Template = StretchPill(), Background = Brushes.Transparent, Height = 26, Padding = new Thickness(12, 0, 4, 0), Content = row, ToolTip = label };
+            AutomationProperties.SetName(pick, label);
+            pick.Click += (_, _) => TargetCurrency(code);
+            var remove = AgendaDraw.IconButton(Look, "M7 7l10 10M17 7L7 17", Loc.T($"移除 {code}", $"Remove {code}"),
+                () => { _app.ChangeShared(settings => settings.ConverterMoreCurrencies = [.. settings.ConverterMoreCurrencies.Where(other => other != code)]); ShowConverter(); });
+            remove.VerticalAlignment = VerticalAlignment.Center;
+            var line = new DockPanel { Height = MoreCurrencyHeight, LastChildFill = true };
+            DockPanel.SetDock(remove, System.Windows.Controls.Dock.Right);
+            line.Children.Add(remove); line.Children.Add(pick);
+            lines.Children.Add(line);
+            _converterMore.Add((code, amount));
+        }
+        return new ScrollViewer
+        {
+            Content = lines, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Margin = new Thickness(0, MoreCurrencyGap, 0, 0),
+            MaxHeight = dock ? double.PositiveInfinity : Math.Max(MoreCurrencyHeight, ContentCanvas.Height - 32 - ConverterPairHeight - MoreCurrencyGap)
+        };
+    }
+
+    // The line becomes the right side, and the currency that was there takes its place among the lines.
+    private void TargetCurrency(string code)
+    {
+        var (_, to) = ConverterPair();
+        _app.ChangeShared(settings =>
+        {
+            settings.ConverterCurrencyTo = code;
+            settings.ConverterMoreCurrencies = [.. settings.ConverterMoreCurrencies.Where(other => other != to).Select(other => other == code ? to : other)];
+        });
+        ShowConverter();
+    }
+
+    private void AddCurrency(FrameworkElement anchor)
+    {
+        var (from, to) = ConverterPair();
+        var codes = _app.Rates.Codes.Where(code => code != from && code != to && !Shared.ConverterMoreCurrencies.Contains(code)).ToList();
+        if (codes.Count == 0) return;
+        ShowAnchoredMenu(anchor, [.. codes.Select(code => (CurrencyLabel(code), false))], index =>
+        {
+            // One hidden because it is a side now gives way when the list is full.
+            _app.ChangeShared(settings =>
+            {
+                List<string> all = [.. settings.ConverterMoreCurrencies, codes[index]];
+                if (all.Count > DeckSettings.MaxMoreCurrencies) all.RemoveAt(Math.Max(0, all.FindIndex(code => code == from || code == to)));
+                settings.ConverterMoreCurrencies = all;
+            });
+            ShowConverter();
+        });
     }
 
     private void BuildConverter()
@@ -151,6 +225,12 @@ public partial class MainWindow
             controls.Children.Add(category);
         }
         controls.Children.Add(ModeSwitch(currency));
+        if (currency && _app.Rates.Codes.Count > 0 && MoreCurrencies().Count < DeckSettings.MaxMoreCurrencies)
+        {
+            var add = CategoryChip(Loc.T("添加货币", "Add currency"), AddCurrency);
+            add.Margin = new Thickness(8, 0, 0, 0);
+            controls.Children.Add(add);
+        }
         _converterNote = WeatherText("", 11.5);
         _converterNote.Foreground = UI.Brush(Look.Secondary);
         _converterNote.TextAlignment = TextAlignment.Center;
@@ -160,7 +240,14 @@ public partial class MainWindow
         var body = new Grid { Margin = new Thickness(0, 18, 0, 0) };
         body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(footer, 1);
+        _converterMore.Clear();
+        if (MoreCurrencies().Count > 0)
+        {
+            body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var more = MoreCurrencyLines(dock);
+            Grid.SetRow(more, 1); body.Children.Add(more);
+        }
+        Grid.SetRow(footer, body.RowDefinitions.Count - 1);
         body.Children.Add(cards); body.Children.Add(footer);
         _converterBody = body;
         return body;
@@ -259,6 +346,7 @@ public partial class MainWindow
         var rates = _app.Rates;
         var value = parsed ? rates.Convert(amount, from, to) : null;
         _converterResult.Text = value is { } v ? FormatMoney(v, to) : "–";
+        foreach (var (code, text) in _converterMore) text.Text = parsed && rates.Convert(amount, from, code) is { } more ? FormatMoney(more, code) : "–";
         _converterNote.Text = rates.DateFor(from, to) is { } date
             ? Loc.T($"央行参考汇率，{date:M月d日}", $"Central bank reference rates, {date.ToString("d MMM", CultureInfo.InvariantCulture)}")
             : rates.Codes.Count == 0 ? (rates.LastError is null ? Loc.T("正在获取汇率…", "Fetching rates…") : Loc.T("汇率不可用", "Rates unavailable"))

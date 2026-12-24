@@ -13,7 +13,7 @@ public partial class App
     private static readonly TimeSpan CalendarPollEvery = TimeSpan.FromMinutes(12);
     private const int CalendarMaxBytes = 8 * 1024 * 1024;
     private static readonly HttpClient CalendarHttp = new(new SocketsHttpHandler { AllowAutoRedirect = true, MaxAutomaticRedirections = 5 })
-    { Timeout = TimeSpan.FromSeconds(20), DefaultRequestHeaders = { { "User-Agent", "DeckIsland calendar" } } };
+    { Timeout = TimeSpan.FromSeconds(20), MaxResponseContentBufferSize = CalendarMaxBytes, DefaultRequestHeaders = { { "User-Agent", "DeckIsland calendar" } } };
     private readonly DispatcherTimer _calendarPoll = new() { Interval = CalendarPollEvery };
     private readonly DispatcherTimer _calendarMinute = new() { Interval = TimeSpan.FromMinutes(1) };
     private int _calendarCall;
@@ -62,11 +62,9 @@ public partial class App
             try
             {
                 var uri = CalendarFeed.LinkUri(Secrets.Read(source.Id)) ?? throw new InvalidOperationException(Loc.T("链接无效", "The link is not valid"));
-                using var response = await CalendarHttp.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead);
+                using var response = await CalendarHttp.GetAsync(uri);
                 if (!response.IsSuccessStatusCode) throw new InvalidOperationException($"HTTP {(int)response.StatusCode}");
-                if (response.Content.Headers.ContentLength > CalendarMaxBytes) throw new InvalidOperationException(Loc.T("日历太大", "The calendar is too large"));
                 string text = await response.Content.ReadAsStringAsync();
-                if (text.Length > CalendarMaxBytes) throw new InvalidOperationException(Loc.T("日历太大", "The calendar is too large"));
                 if (!CalendarFeed.IsCalendar(text))
                     throw new InvalidOperationException(Loc.T("这个链接打开的是网页，不是 ICS 日历。在 Google 日历中请使用“iCal 格式的私密地址”。",
                         "This link opens a web page, not an ICS calendar. In Google Calendar, use the \"Secret address in iCal format\"."));
@@ -82,7 +80,7 @@ public partial class App
                 or System.Security.Cryptography.CryptographicException or IOException)
             {
                 // The message never carries the link: it is a secret.
-                string reason = ex is TaskCanceledException ? Loc.T("超时", "Timed out") : ex is HttpRequestException http && http.StatusCode is { } code ? $"HTTP {(int)code}"
+                string reason = ex is HttpRequestException { HttpRequestError: HttpRequestError.ConfigurationLimitExceeded } ? Loc.T("日历太大", "The calendar is too large") : ex is TaskCanceledException ? Loc.T("超时", "Timed out") : ex is HttpRequestException http && http.StatusCode is { } code ? $"HTTP {(int)code}"
                     : ex is HttpRequestException ? Loc.T("无法连接", "Could not connect") : ex is InvalidOperationException ? ex.Message : Loc.T("无法读取日历", "Could not read the calendar");
                 return (source.Id, Events: new List<CalendarEvent>(), Error: (string?)reason);
             }

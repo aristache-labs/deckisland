@@ -86,11 +86,15 @@ public static class DockReplacementMotion
         return (left, right, from + (to - from) * slide);
     }
 
+    /// <summary>DeckSettings.Bounce of the profile in use, set by the app. Off, every spring but the magnifier's (SpringStep) ends without passing its end.</summary>
+    public static bool Bounces { get; set; } = true;
+
     /// <summary>A spring's way from 0 to 1 after <paramref name="seconds"/>, set as Crest's springs are, by a visual duration and a
     /// bounce (SwiftUI's spring(duration:bounce:)): with a bounce it passes 1 by about that much and comes back.</summary>
     public static double Spring(double seconds, double visual, double bounce)
     {
         if (seconds <= 0) return 0;
+        if (!Bounces) bounce = 0;
         double w = 2 * Math.PI / visual, z = 1 - bounce, t = seconds;
         if (z >= 1) return 1 - Math.Exp(-w * t) * (1 + w * t);
         double wd = w * Math.Sqrt(1 - z * z);

@@ -61,7 +61,7 @@ public partial class MainWindow
         var text = new TextBox
         {
             Style = (Style)FindResource("PanelSelectableText"), Text = code, FontFamily = new FontFamily("Cascadia Mono, Consolas, Courier New"), FontSize = 12,
-            Foreground = UI.Brush(UI.Primary), TextWrapping = TextWrapping.Wrap, FlowDirection = FlowDirection.LeftToRight
+            Foreground = UI.Brush(UI.Primary), TextWrapping = TextWrapping.Wrap, FlowDirection = FlowDirection.LeftToRight, VerticalScrollBarVisibility = ScrollBarVisibility.Auto
         };
         text.PreviewMouseLeftButtonDown += (_, _) => TakeKeyboardForWords();
         WatchWords(text);

@@ -4,8 +4,8 @@ namespace DeckIsland.Core;
 
 // Which look of a theme shows (PanelThemeFile.Night, PanelThemeFile.Dusk).
 public enum DaylightLook { Day, Dusk, Night }
-// What chooses it: the local clock (the default), or Windows' app mode.
-public enum DaylightMode { Clock, System }
+// What chooses it: the local clock (the default), Windows' app mode, or sunrise and sunset (the settings only).
+public enum DaylightMode { Clock, System, Sun }
 
 // Themes with a night look: which look is due, and when the next change comes. By the clock the day runs from Daylight.Day to
 // Daylight.Night, and a dusk look, when the theme has one, takes the last DuskMinutes of the day. Following Windows the night
@@ -16,7 +16,7 @@ public static partial class PanelThemes
     public static readonly TimeSpan DefaultDay = new(6, 30, 0), DefaultNight = new(18, 30, 0);
     public const int DefaultDuskMinutes = 60, MinDuskMinutes = 15, MaxDuskMinutes = 180;
     // The daylight mode names, in a theme file's "daylight.mode" and, for "system", in DeckSettings.ThemeDaylight.
-    public const string ClockDaylight = "clock", SystemDaylight = "system";
+    public const string ClockDaylight = "clock", SystemDaylight = "system", SunDaylight = "sun";
 
     // "HH:mm" (or "H:mm") within a day, or null.
     public static TimeSpan? ParseTimeOfDay(string? text)
@@ -36,15 +36,27 @@ public static partial class PanelThemes
     {
         var text = (setting ?? "").Trim();
         if (string.Equals(text, SystemDaylight, StringComparison.OrdinalIgnoreCase)) return SystemDaylight;
+        if (string.Equals(text, SunDaylight, StringComparison.OrdinalIgnoreCase)) return SunDaylight;
         return SettingHours(text) is { } hours ? FormatDaylight(hours.Day, hours.Night) : "";
     }
     private static (TimeSpan Day, TimeSpan Night)? SettingHours(string? setting)
         => (setting ?? "").Split('-', 2) is [var day, var night] && ParseTimeOfDay(day) is { } d && ParseTimeOfDay(night) is { } n && d != n ? (d, n) : null;
 
+    // "sun" as that day's hours at a place, in this PC's time; "" (the theme's own choice) without a place, or on a day the sun
+    // does not rise or set there. Any other setting is returned as it is.
+    public static string ResolveSun(string? setting, DateTime now, WeatherPoint? place, TimeZoneInfo zone)
+    {
+        if (!string.Equals((setting ?? "").Trim(), SunDaylight, StringComparison.OrdinalIgnoreCase)) return setting ?? "";
+        if (place is null || SunMoon.Sun(DateOnly.FromDateTime(now), place.Latitude, place.Longitude) is not { } sun) return "";
+        TimeSpan Minute(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(utc, zone).TimeOfDay is var time ? new TimeSpan(time.Hours, time.Minutes, 0) : default;
+        return NormalizeDaylightSetting(FormatDaylight(Minute(sun.Rise), Minute(sun.Set)));
+    }
+
     // The mode in use: the settings' "system" or hours when set, else the theme's.
     public static DaylightMode DaylightModeOf(PanelThemeFile file, string? setting = null)
     {
         if (string.Equals((setting ?? "").Trim(), SystemDaylight, StringComparison.OrdinalIgnoreCase)) return DaylightMode.System;
+        if (string.Equals((setting ?? "").Trim(), SunDaylight, StringComparison.OrdinalIgnoreCase)) return DaylightMode.Sun;
         if (SettingHours(setting) is not null) return DaylightMode.Clock;
         return ParseDaylightMode(file.Daylight?.Mode) ?? DaylightMode.Clock;
     }

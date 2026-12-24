@@ -32,6 +32,8 @@ public static partial class DockReplacementSearch
     // Latin words of one or two letters ("a", "to") are glue; CJK names can be short and stay.
     [GeneratedRegex(@"^[a-z]{1,2}$")] private static partial Regex Glue();
 
+    private static readonly HashSet<string> OnWords = ["on", "开", "开启", "打开"], OffWords = ["off", "关", "关闭"];
+
     private static (List<string> Words, double? Value) Parse(string query)
     {
         double? value = null;
@@ -54,6 +56,9 @@ public static partial class DockReplacementSearch
         var (words, value) = Parse(query);
         var hits = new List<DockSearchHit>();
         if (words.Count == 0) return hits;
+        // "on" is short enough to be dropped as glue, so the line itself is asked.
+        var typed = Words(query);
+        bool? wanted = typed.Any(OnWords.Contains) == typed.Any(OffWords.Contains) ? null : typed.Any(OnWords.Contains);
         foreach (var spec in Settings)
         {
             var own = NameWords(spec.Name);
@@ -70,6 +75,12 @@ public static partial class DockReplacementSearch
                 foreach (var o in options)
                     if (rest.All(w => Fold(o.Zh + " " + o.En).Contains(w, StringComparison.Ordinal)))
                         hits.Add(Row(o.Value, $"{name}: {t(o.Zh, o.En)}", new(DockSearchDo.Set, Setting: spec.Id, Choice: o.Value), whole && rest.Count > 0));
+                continue;
+            }
+            if (spec.Toggle && wanted is { } on)
+            {
+                if (rest.All(w => OnWords.Contains(w) || OffWords.Contains(w) || w == "turn"))
+                    hits.Add(Row(on ? "on" : "off", on ? t($"开启{name}", $"Turn on {name}") : t($"关闭{name}", $"Turn off {name}"), new(DockSearchDo.Set, Setting: spec.Id, Number: on ? 1 : 0), whole));
                 continue;
             }
             if (rest.Count > 0) continue;

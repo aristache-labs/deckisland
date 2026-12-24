@@ -8,9 +8,25 @@ internal static class ToastActivationTests
 {
     private const string App = "TelegramMessengerLLP.TelegramDesktop";
 
+    private static void SecurityPages(Action<string, bool> check)
+    {
+        const string defender = "Windows.Defender.SecurityCenter", maintenance = "Windows.SystemToast.SecurityAndMaintenance";
+        check("Windows Security: each notice opens its page",
+            WindowsSecurityPages.For(defender, null, "Microsoft Defender Antivirus\nWindows Firewall is off") == "windowsdefender://network"
+            && WindowsSecurityPages.For("Windows.Defender", null, "Threats found") == "windowsdefender://threat"
+            && WindowsSecurityPages.For(defender, "page=coreisolation", "Threats found") == "windowsdefender://devicesecurity"
+            && WindowsSecurityPages.For(defender, "windowsdefender://history", "Threats found") == "windowsdefender://history");
+        check("Windows Security: unknown words open its home page, except from Security and Maintenance",
+            WindowsSecurityPages.For(defender, "", "Hello") == "windowsdefender://" && WindowsSecurityPages.For(maintenance, "", "Backup") is null
+            && WindowsSecurityPages.For(maintenance, "", "Turn on virus protection") == "windowsdefender://threat");
+        check("Windows Security: another sender is left alone",
+            WindowsSecurityPages.For("Windows.SystemToast.BthQuickPair", "windowsdefender://threat", "virus") is null && WindowsSecurityPages.For("", null, "firewall") is null);
+    }
+
     internal static void Run(Action<string, bool> check)
     {
         Schemes(check);
+        SecurityPages(check);
         Plans(check);
         Parsing(check);
         Ids(check);

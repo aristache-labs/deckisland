@@ -19,7 +19,7 @@ internal sealed class DockReplacementSearchPanel : Window
     private const double PanelWidth = 560, RowHeight = 40;
     private static readonly string RecentPath = Path.Combine(Core.Showcase.DataFolder, "dock-search-recent.json");
     private readonly App _app;
-    private readonly bool _top;
+    private readonly bool _top, _aiReady;
     private readonly TextBox _box = new() { FontSize = 15, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Foreground = UI.Brush("#F2F2F4"), CaretBrush = UI.Brush("#F2F2F4"), Padding = new Thickness(4, 8, 4, 8) };
     private readonly StackPanel _rows = new();
     private readonly TextBlock _status = new() { FontSize = 11.5, Foreground = UI.Brush("#99F2F2F4"), Margin = new Thickness(6, 2, 6, 0), TextTrimming = TextTrimming.CharacterEllipsis };
@@ -28,12 +28,21 @@ internal sealed class DockReplacementSearchPanel : Window
     private List<(string Name, string Path)> _apps = [];
     private List<DockSearchRecent> _recent;
     private CancellationTokenSource? _fileSearch;
+    // "Ask AI" under way, and the command it named that waits for a yes.
+    private static readonly DockAiCommands Ai = new();
+    private CancellationTokenSource? _asking;
+    private DockAiCommand? _asked;
+    private readonly Image _preview = new() { Width = 176, MaxHeight = 240, Stretch = Stretch.Uniform };
+    private Border _previewFrame = null!;
+    private CancellationTokenSource? _previewLoad;
+    private string? _previewed;
+    private Rect? _work;
     private int _selected = -1;
     private bool _picked;
 
     public DockReplacementSearchPanel(App app, Rect anchor, bool top, bool glow)
     {
-        _app = app; _top = top;
+        _app = app; _top = top; _aiReady = app.DockReplacement.Settings.SearchAi && DockAiRun.Setup(app) is not null;
         WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ShowInTaskbar = false; Topmost = true;
         ResizeMode = ResizeMode.NoResize; Width = PanelWidth; SizeToContent = SizeToContent.Height; FontFamily = UI.PanelFont;
         Title = Loc.T("搜索或打开", "Search or open");
@@ -46,10 +55,16 @@ internal sealed class DockReplacementSearchPanel : Window
         field.Children.Add(lens); field.Children.Add(_box);
         var fieldFrame = new Border { CornerRadius = new CornerRadius(10), Background = UI.Brush("#14FFFFFF"), Child = field };
         var list = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 440, Content = _rows, Margin = new Thickness(0, 4, 0, 4) };
+        // The picture of the photo or video selected, beside the rows.
+        _previewFrame = new Border { Child = _preview, CornerRadius = new CornerRadius(8), Padding = new Thickness(6), Margin = new Thickness(6, 4, 0, 4), Background = UI.Brush("#14FFFFFF"), VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed };
+        var results = new DockPanel();
+        DockPanel.SetDock(_previewFrame, System.Windows.Controls.Dock.Right);
+        results.Children.Add(_previewFrame); results.Children.Add(list);
+        AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
         var stack = new StackPanel();
         // The field at the bar's side, as Crest's: under the rows on a bottom bar, over them on a top one.
-        if (top) { stack.Children.Add(fieldFrame); stack.Children.Add(list); stack.Children.Add(_status); }
-        else { stack.Children.Add(list); stack.Children.Add(_status); stack.Children.Add(fieldFrame); }
+        if (top) { stack.Children.Add(fieldFrame); stack.Children.Add(results); stack.Children.Add(_status); }
+        else { stack.Children.Add(results); stack.Children.Add(_status); stack.Children.Add(fieldFrame); }
         var card = new Border
         {
             CornerRadius = new CornerRadius(14), Padding = new Thickness(8), Background = UI.Brush("#F21C1C1E"), BorderThickness = new Thickness(1),
@@ -58,21 +73,32 @@ internal sealed class DockReplacementSearchPanel : Window
             Child = stack, Margin = new Thickness(12),
         };
         Content = card;
-        _box.TextChanged += (_, _) => { _picked = false; Fill(); FindFiles(); };
+        _box.TextChanged += (_, _) => { StopAsking(); _picked = false; Fill(); FindFiles(); NeedRates(_box.Text); };
         PreviewKeyDown += Keys;
         Deactivated += (_, _) => { if (IsVisible) Close(); };
-        Closed += (_, _) => _fileSearch?.Cancel();
+        Closed += (_, _) => { _fileSearch?.Cancel(); _previewLoad?.Cancel(); StopAsking(); };
         Loaded += (_, _) => { Place(anchor); _box.Focus(); Activate(); };
         SizeChanged += (_, _) => Place(anchor);
         Fill();
         _ = LoadApps();
     }
 
+    // Rates are kept a day; asked for once here when a line needs them and they are older, or there are none.
+    private bool _ratesAsked;
+    private async void NeedRates(string text)
+    {
+        string home = _app.Settings.ConverterBaseCurrency;
+        if (_ratesAsked || !_app.Rates.IsStale(home) || !DockSearchQuestions.AsksRates(text)) return;
+        _ratesAsked = true;
+        if (await _app.Rates.RefreshAsync(home) && IsVisible) Fill();
+    }
+
     private void Place(Rect anchor)
     {
         // The anchor is in screen pixels; this window's DIPs follow its own screen's scale.
         double scale = PresentationSource.FromVisual(this)?.CompositionTarget.TransformToDevice.M11 ?? 1;
-        var (_, work, _) = WindowsHost.CursorScreen();
+        // The screen it opened on: the pointer may have left it since.
+        var work = _work ??= WindowsHost.CursorScreen().Work;
         double left = (anchor.Left + anchor.Width / 2) / scale - ActualWidth / 2;
         Left = Math.Clamp(left, work.Left / scale, Math.Max(work.Left / scale, work.Right / scale - ActualWidth));
         Top = _top ? anchor.Bottom / scale - 4 : anchor.Top / scale - ActualHeight + 4;
@@ -106,12 +132,16 @@ internal sealed class DockReplacementSearchPanel : Window
 
     private void Fill()
     {
+        // A question to the AI, or its answer, is on show: files or apps that arrive late do not replace it.
+        if (_asking is not null) return;
         string text = _box.Text.Trim();
         string? key = _picked && _selected >= 0 && _selected < _hits.Count ? _hits[_selected].Key : null;
         var hits = new List<DockSearchHit>();
         if (text.Length > 0)
         {
             if (DockReplacementSearch.Answer(text, DockSmart.Sum) is { } answer) hits.Add(answer);
+            if (DockSearchQuestions.Convert(text, _app.Rates.Convert, _app.Rates.DateFor, T) is { } converted) hits.Add(converted);
+            if (DockSearchQuestions.Time(text, DateTimeOffset.Now, T) is { } time) hits.Add(time);
             var running = DockAppWindows.Collect().Select(w => w.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
             hits.AddRange(DockReplacementSearch.AppHits(_apps, text, path => running.Contains(DockAppWindows.PinKey(new DockPin(path, ""))), T));
             hits.AddRange(DockReplacementSearch.SettingHits(text, T));
@@ -119,8 +149,10 @@ internal sealed class DockReplacementSearchPanel : Window
             var onBar = zones.Left.Concat(zones.Center).Concat(zones.Right).ToHashSet();
             hits.AddRange(DockReplacementSearch.WidgetHits(text, DockReplacementItems.Widgets.Concat(DockReplacementItems.Tools.Select(tool => DockReplacementItems.ToolPrefix + tool).Where(id => DockReplacementTools.Shown(id, _app.Settings))).Select(id => (id, WidgetName(id, true), WidgetName(id, false))), onBar, T));
             hits.AddRange(DockReplacementSearch.FileHits(_files, text));
-            if (CommandHit(text) is { } command) hits.Add(command);
+            // A switch said with on or off has its own row above.
+            if (!hits.Any(h => h.Action is { Do: DockSearchDo.Set, Setting: DockSettingId.AutoHide }) && CommandHit(text) is { } command) hits.Add(command);
             hits.Add(DockReplacementSearch.SettingsSearch(text, T));
+            if (_aiReady && DockReplacementSearch.AskAi(text, T) is { } ai) hits.Add(ai);
             if (DockReplacementSearch.WebOrPath(text, T) is { } web) hits.Add(web);
         }
         _hits = DockReplacementSearch.Arrange(hits);
@@ -149,6 +181,8 @@ internal sealed class DockReplacementSearchPanel : Window
             DockCommandKind.OpenSettings => T("打开 Dock 设置", "Open the Dock settings"),
             DockCommandKind.OpenWidgets => T("添加小组件", "Add a widget"),
             DockCommandKind.TaskManager => T("打开任务管理器", "Open Task Manager"),
+            DockCommandKind.Mute => c.On ? T("静音", "Mute the sound") : T("取消静音", "Unmute the sound"),
+            DockCommandKind.Brightness => T($"亮度设为 {c.Number}%", $"Set the brightness to {c.Number}%"),
             DockCommandKind.Volume => T($"音量设为 {c.Number}%", $"Set the volume to {c.Number}%"),
             _ => null,
         };
@@ -158,6 +192,7 @@ internal sealed class DockReplacementSearchPanel : Window
     private void Draw(string text)
     {
         _rows.Children.Clear();
+        ShowPreview(text.Length > 0 && _selected >= 0 && _selected < _hits.Count && _hits[_selected] is { Kind: DockHitKind.File } file ? file.Action.Text : null);
         if (text.Length == 0) { DrawEmpty(); return; }
         DockHitKind? group = null;
         for (int i = 0; i < _hits.Count; i++)
@@ -167,7 +202,8 @@ internal sealed class DockReplacementSearchPanel : Window
             group = hit.Kind;
             _rows.Children.Add(Row(hit, i));
         }
-        _status.Text = _selected >= 0 && _hits[_selected].Alt is not null ? T("Ctrl+Enter 打开所在文件夹", "Ctrl+Enter opens its folder") : "";
+        // The question about the AI's command stays until it is answered.
+        if (_asked is null) _status.Text = _selected >= 0 && _hits[_selected].Alt is not null ? T("Ctrl+Enter 打开所在文件夹", "Ctrl+Enter opens its folder") : "";
     }
 
     private void DrawEmpty()
@@ -185,6 +221,7 @@ internal sealed class DockReplacementSearchPanel : Window
             Heading(T("最近搜索", "Recent searches"));
             foreach (var r in _recent) Suggestion(r.Text, "");
         }
+        if (!_app.DockReplacement.Settings.SearchAi && _app.DockReplacement.Settings.SearchAiOffer) _rows.Children.Add(AiOffer());
         Heading(T("试试", "Try"));
         foreach (var q in new[] { "12*8.5", T("天气", "weather"), T("音量 30", "volume 30"), T("高度 44", "height 44"), T("把 Dock 移到顶部", "dock to the top") }) Suggestion(q, "");
     }
@@ -243,10 +280,93 @@ internal sealed class DockReplacementSearchPanel : Window
         if (index < 0 || index >= _hits.Count) return;
         var hit = _hits[index];
         var action = alt && hit.Alt is not null ? hit.Alt : hit.Action;
+        switch (action.Do)
+        {
+            case DockSearchDo.Ai: Ask(action.Text); return;
+            case DockSearchDo.AiYes: Do(_asked!); return;
+            case DockSearchDo.AiNo: StopAsking(); Fill(); return;
+        }
         _recent = DockReplacementSearch.Remember(_recent, _box.Text);
         SaveRecent(_recent);
         Close();
         DockReplacementSearchRun.Run(_app, action);
+    }
+
+    private void StopAsking() { _asking?.Cancel(); _asking = null; _asked = null; }
+
+    // Shows a line in place of the rows, or the question with its two answers. Typing or closing ends it.
+    private void Tell(string line, params DockSearchHit[] answers)
+    {
+        _hits = [.. answers]; _selected = answers.Length > 0 ? 0 : -1; _picked = false;
+        if (answers.Length > 0) Draw(_box.Text.Trim()); else { _rows.Children.Clear(); ShowPreview(null); }
+        _status.Text = line;
+    }
+
+    // Only the sentence and the fixed list of commands are sent (DockAiCommands).
+    private async void Ask(string sentence)
+    {
+        if (DockAiRun.Setup(_app) is not { } setup) return;
+        StopAsking();
+        var mine = _asking = new CancellationTokenSource();
+        Tell(T("正在询问 AI…", "Asking the AI…"));
+        DockAiAnswer answer;
+        try { answer = await Ai.AskAsync(setup.Address, setup.Model, setup.Key, sentence, mine.Token); }
+        catch (OperationCanceledException) { return; }
+        if (mine != _asking) return;
+        if (answer.Command is not { } command) { Tell(DockAiRun.Problem(answer.Problem)); return; }
+        if (command.Kind == DockAiKind.OpenApp)
+        {
+            if (DockAiCommands.App(command.Text, _apps) is not { } found) { Tell(T($"没有找到应用“{command.Text}”。", $"No app called “{command.Text}” was found.")); return; }
+            command = command with { Text = found.Name };
+        }
+        if (!DockAiCommands.Asks(command)) { Do(command); return; }
+        _asked = command;
+        Tell(command.Kind == DockAiKind.OpenApp ? T("AI 建议执行此操作。", "The AI suggests this.") : T("这可能会断开连接。", "This can cut your connection."),
+            new DockSearchHit("ai:yes", DockHitKind.Command, DockAiRun.Say(command), new(DockSearchDo.AiYes), T("回车确认", "Enter confirms"), "sparkle"),
+            new DockSearchHit("ai:no", DockHitKind.Command, T("取消", "Cancel"), new(DockSearchDo.AiNo)));
+    }
+
+    private async void Do(DockAiCommand command)
+    {
+        var mine = _asking;
+        _asked = null;
+        if (command.Kind == DockAiKind.Weather) { Tell(DockAiRun.WeatherLine(_app)); return; }
+        // These bring another window up, which closes this one.
+        if (command.Kind is DockAiKind.OpenApp or DockAiKind.OpenSettings) { var apps = _apps; Close(); await DockAiRun.Run(_app, command, apps); return; }
+        Tell(DockAiRun.Say(command) + "…");
+        bool done = await DockAiRun.Run(_app, command, _apps);
+        if (mine is not null && mine == _asking) Tell(done ? T("已完成：", "Done: ") + DockAiRun.Say(command) : T("未能完成：", "That did not work: ") + DockAiRun.Say(command));
+    }
+
+    private FrameworkElement AiOffer()
+    {
+        var row = Frame(T("开启 AI", "Turn on AI"), T("用任何语言说出要做的事，使用你自己的服务", "Say what to do in any language, with a service of your own"), Glyph("sparkle"), null, false);
+        var no = new Button { Content = T("不再显示", "Don’t show"), FontSize = 11.5, Foreground = UI.Brush("#99F2F2F4"), Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(8, 4, 8, 4), Cursor = Cursors.Hand };
+        no.Click += (_, e) => { e.Handled = true; _app.DockReplacement.Edit(s => s.SearchAiOffer = false); Fill(); };
+        var content = (DockPanel)row.Child;
+        DockPanel.SetDock(no, System.Windows.Controls.Dock.Right);
+        content.Children.Insert(0, no);
+        row.MouseLeftButtonUp += (_, e) => { if (e.Handled) return; Close(); _app.OpenSettingsPage(SettingsWindow.DockWidgetsPage); };
+        return row;
+    }
+
+    // After a short rest on the row, off this thread; a selection that moves on cancels it.
+    private async void ShowPreview(string? path)
+    {
+        if (path == _previewed) return;
+        _previewed = path;
+        _previewLoad?.Cancel();
+        _previewFrame.Visibility = Visibility.Collapsed; _preview.Source = null;
+        if (path is null) return;
+        var cancel = (_previewLoad = new CancellationTokenSource()).Token;
+        try
+        {
+            await Task.Delay(180, cancel);
+            var picture = await Task.Run(() => DockAiRun.Preview(path), cancel);
+            if (cancel.IsCancellationRequested || picture is null) return;
+            _preview.Source = picture; _previewFrame.Visibility = Visibility.Visible;
+        }
+        catch (OperationCanceledException) { }
     }
 
     private static List<DockSearchRecent> ReadRecent()

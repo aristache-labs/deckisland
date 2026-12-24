@@ -353,6 +353,10 @@ public static class AgentHook
     private static (string Title, string Code) Wanted(string tool, JsonElement args, Func<string, string, string> T)
     {
         string? command = Text(args, "command"), file = Text(args, "file_path") ?? Text(args, "path") ?? Text(args, "notebook_path"), url = Text(args, "url");
+        // A tool that takes more than the one value shown is shown with all of them: its "command" may be a mere "create".
+        if (args.ValueKind == JsonValueKind.Object && args.EnumerateObject().Count() > 1
+            && (tool.StartsWith("mcp__", StringComparison.Ordinal) || command is not null && (file ?? url) is not null))
+            return (T($"请求使用 {tool}", $"Wants to use {tool}"), args.GetRawText());
         // Codex gives a patch as the "command" of apply_patch.
         string title = tool == "apply_patch" ? T("请求修改文件", "Wants to change a file")
             : command is not null ? T("请求运行命令", "Wants to run a command")
@@ -367,6 +371,8 @@ public static class AgentHook
         var T = scope.T;
         string format = scope.Format;
         var (title, code) = Wanted(tool, args, T);
+        // What a notice cannot hold whole is never allowed from here: its end would not be seen. The tool's own prompt asks.
+        if (code.Length > NoticeProtocol.MaxCode || NoticeProtocol.Hides(code)) return scope.Told(AgentSessionStates.Approval, title, Text(args, "description"), code, Stamp(tool, args));
         var actions = new List<NoticeActionInfo>
         {
             new() { Key = Allow, Label = T("允许", "Allow"), Style = NoticeActionTypes.Primary },
@@ -384,16 +390,17 @@ public static class AgentHook
         if (format == AgentHookFormats.OpenCode)
         {
             var patterns = suggestions.Where(s => s.ValueKind == JsonValueKind.String).Select(s => s.GetString()!).ToList();
-            if (suggestions.Count > 0)
-                actions.Add(new() { Key = AlwaysAllow, Label = patterns.Count > 0 ? Cut(T($"总是允许 {string.Join(" ", patterns)}", $"Always allow {string.Join(" ", patterns)}"), OfferLimit) : T("总是允许", "Always allow") });
+            string label = patterns.Count > 0 ? T($"总是允许 {string.Join(" ", patterns)}", $"Always allow {string.Join(" ", patterns)}") : T("总是允许", "Always allow");
+            // Patterns that do not fit their button are left to OpenCode's own prompt.
+            if (suggestions.Count > 0 && label.Length <= OfferLimit && !NoticeProtocol.Hides(label)) actions.Add(new() { Key = AlwaysAllow, Label = label });
         }
         else
         {
             void Add(JsonElement suggestion, string scopeWords = "")
             {
-                if (Offer(suggestion, T) is not { } offer) return;
+                if (Offer(suggestion, code, T) is not { } offer) return;
                 string label = offer + scopeWords;
-                if (actions.Any(a => a.Label == label)) return;
+                if (NoticeProtocol.Hides(label) || actions.Any(a => a.Label == label)) return;
                 string key = offered.Count == 0 ? AlwaysAllow : AlwaysAllow + ":" + offered.Count.ToString(CultureInfo.InvariantCulture);
                 offered[key] = suggestion;
                 actions.Add(new() { Key = key, Label = label });
@@ -418,7 +425,7 @@ public static class AgentHook
         {
             Report = scope.State(AgentSessionStates.Approval, title, call: call), Ask = ask, Answered = scope.State(AgentSessionStates.Working, call: call),
             Reply = result => result is { Result: NoticeWaits.Action, ActionKey: { } key }
-                && (key is Allow or Deny || offered.ContainsKey(key) || format == AgentHookFormats.OpenCode && key == AlwaysAllow && suggestions.Count > 0)
+                && (key is Allow or Deny || offered.ContainsKey(key) || format == AgentHookFormats.OpenCode && key == AlwaysAllow && actions.Any(a => a.Key == AlwaysAllow))
                 ? format == AgentHookFormats.OpenCode ? OpenCodeReply(key) : scope.Ide ? IdeDecision(key, T) : Decision(key, offered.TryGetValue(key, out var picked) ? picked : null, T)
                 : null,
             Watch = scope.Transcript is { } file && call is not null ? new(file, tool, call, scope.State(AgentSessionStates.Working, call: call), scope.State(AgentSessionStates.Idle)) : null
@@ -431,8 +438,8 @@ public static class AgentHook
 
     // The words of a suggestion's button: what it allows (a rule, the folder it touches, a mode) and where the tool keeps it.
     // Null for what the island does not offer (rules that deny or ask, removing rules); a second button of the same words is not
-    // offered.
-    private static string? Offer(JsonElement suggestion, Func<string, string, string> T)
+    // offered. Nor is a rule too long for its button, unless it is the very command the notice shows (code).
+    private static string? Offer(JsonElement suggestion, string code, Func<string, string, string> T)
     {
         if (suggestion.ValueKind != JsonValueKind.Object) return null;
         string scope = Text(suggestion, "destination") switch
@@ -443,9 +450,12 @@ public static class AgentHook
         string? what = Text(suggestion, "type") switch
         {
             "addRules" when Text(suggestion, "behavior") is null or "allow" && suggestion.TryGetProperty("rules", out var rules) && rules.ValueKind == JsonValueKind.Array && rules.GetArrayLength() > 0
-                => T("总是允许 ", "Always allow ") + Cut(string.Join(", ", rules.EnumerateArray().Select(r => Text(r, "ruleContent") ?? Text(r, "toolName")).OfType<string>()), RuleLimit),
+                => string.Join(", ", rules.EnumerateArray().Select(r => Text(r, "ruleContent") ?? Text(r, "toolName")).OfType<string>()) is var rule && (rule.Length <= RuleLimit || rule == code)
+                    ? T("总是允许 ", "Always allow ") + Cut(rule, RuleLimit) : null,
             "addDirectories" when suggestion.TryGetProperty("directories", out var folders) && folders.ValueKind == JsonValueKind.Array && folders.GetArrayLength() > 0
-                => T("允许访问 ", "Allow access to ") + Tail(string.Join(", ", folders.EnumerateArray().Where(f => f.ValueKind == JsonValueKind.String).Select(f => f.GetString())), FolderLimit),
+                => string.Join(", ", folders.EnumerateArray().Where(f => f.ValueKind == JsonValueKind.String).Select(f => f.GetString())) is var access
+                    // The end of one long folder still names it; of several, the first would be granted unseen.
+                    && (access.Length <= FolderLimit || folders.GetArrayLength() == 1) ? T("允许访问 ", "Allow access to ") + Tail(access, FolderLimit) : null,
             "setMode" when Text(suggestion, "mode") is { } mode => T("允许并切换到" + ModeName(mode, T) + "模式", "Allow and switch to " + ModeName(mode, T) + " mode"),
             _ => null
         };
