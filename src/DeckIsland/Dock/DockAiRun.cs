@@ -43,6 +43,7 @@ internal static class DockAiRun
         DockAiProblem.Refused => Loc.T("服务未能回答。", "The service could not answer."),
         DockAiProblem.Offline => Loc.T("无法连接到服务。", "The service could not be reached."),
         DockAiProblem.Slow => Loc.T("服务没有及时回答。", "The service took too long."),
+        DockAiProblem.Unreadable => Loc.T("模型的回答不是命令。请换一个模型。", "The model did not answer with a command. Try another model."),
         _ => Loc.T("没有对应的命令。请换一种说法。", "No command matches that. Try other words.")
     };
 
@@ -60,9 +61,15 @@ internal static class DockAiRun
             DockAiKind.DarkMode => c.On ? Loc.T("使用深色模式", "Use dark mode") : Loc.T("使用浅色模式", "Use light mode"),
             DockAiKind.Media => c.Text switch { "next" => Loc.T("下一首", "Next track"), "previous" => Loc.T("上一首", "Previous track"), "pause" => Loc.T("暂停", "Pause"), _ => Loc.T("播放", "Play") },
             DockAiKind.OpenApp => Loc.T($"打开 {c.Text}", $"Open {c.Text}"),
+            DockAiKind.Weather => Loc.T("查看天气", "Tell the weather"),
             _ => Loc.T("打开设置", "Open Settings")
         };
     }
+
+    /// <summary>The weather as one line, from the reading already kept: it needs no weather widget on the bar.</summary>
+    public static string WeatherLine(App app) => app.CurrentWeather is { } r && app.Settings.WeatherEnabled
+        ? $"{r.Place.Name}: {DockReplacementWeather.Temp(r.Temperature, app.Settings.Weather.Temperature)}, {MainWindow.WeatherCondition(r.Code, r.Daylight).Condition}"
+        : Loc.T("暂无天气。请在“天气”设置中开启并选择城市。", "No weather to show. Turn it on and choose a city in the Weather settings.");
 
     /// <summary>Does it; false when Windows or the player did not take it. apps: the PC's own list, the only place an app is opened from.</summary>
     public static async Task<bool> Run(App app, DockAiCommand c, IReadOnlyList<(string Name, string Path)> apps)

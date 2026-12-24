@@ -330,6 +330,7 @@ internal sealed class DockReplacementSearchPanel : Window
     {
         var mine = _asking;
         _asked = null;
+        if (command.Kind == DockAiKind.Weather) { Tell(DockAiRun.WeatherLine(_app)); return; }
         // These bring another window up, which closes this one.
         if (command.Kind is DockAiKind.OpenApp or DockAiKind.OpenSettings) { var apps = _apps; Close(); await DockAiRun.Run(_app, command, apps); return; }
         Tell(DockAiRun.Say(command) + "…");

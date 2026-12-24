@@ -302,6 +302,9 @@ internal static class SecondBatchTests
         check("AI: a command of the list with a value inside its limits is taken",
             DockAiCommands.Read("{\"command\":\"volume\",\"value\":30}") == new DockAiCommand(DockAiKind.Volume, 30) && DockAiCommands.Read("```json\n{\"command\":\"wifi\",\"value\":false}\n```") == new DockAiCommand(DockAiKind.Wifi)
             && DockAiCommands.Read("<think>hm {x}</think> {\"command\":\"media\",\"value\":\"next\"}") == new DockAiCommand(DockAiKind.Media, Text: "next") && DockAiCommands.Read("{\"value\":\"Paint\",\"command\":\"open_app\"}")?.Text == "Paint");
+        check("AI: words around the object are dropped, and the weather can be asked for",
+            DockAiCommands.Read("Here it is: {\"command\":\"weather\",\"value\":true} Hope that helps.") == new DockAiCommand(DockAiKind.Weather)
+            && DockAiCommands.Read("{\"command\":\"weather\",\"value\":null}") is null);
         check("AI: everything else is refused", new[]
         {
             "", "Sure!", "null", "[]", "{}", "```", "{\"command\":\"volume\",\"value\":101}", "{\"command\":\"volume\",\"value\":-1}", "{\"command\":\"volume\",\"value\":\"30\"}", "{\"command\":\"volume\",\"value\":30.5}", "{\"command\":\"volume\",\"value\":1e99}",
@@ -335,8 +338,8 @@ internal static class SecondBatchTests
         await Ask(HttpStatusCode.OK, Wrap("x"), new string('a', 500));
         using (var json = System.Text.Json.JsonDocument.Parse(sent)) check("AI: no more than 300 characters leave the PC", json.RootElement.GetProperty("messages")[1].GetProperty("content").GetString()!.Length == 300);
         check("AI: a refusal, a redirect and replies that are not one are told apart", (await Ask(HttpStatusCode.Unauthorized, "")).Problem == DockAiProblem.Key && (await Ask(HttpStatusCode.Found, "")).Problem == DockAiProblem.Address
-            && (await Ask(HttpStatusCode.TooManyRequests, "")).Problem == DockAiProblem.Busy && (await Ask(HttpStatusCode.InternalServerError, "")).Problem == DockAiProblem.Refused && (await Ask(HttpStatusCode.OK, "<html>")).Problem == DockAiProblem.NotUnderstood
-            && (await Ask(HttpStatusCode.OK, "{\"choices\":[]}")).Problem == DockAiProblem.NotUnderstood && (await Ask(HttpStatusCode.OK, "{\"choices\":[1]}")).Problem == DockAiProblem.NotUnderstood && (await Ask(HttpStatusCode.OK, new string('x', 70_000))).Command is null);
+            && (await Ask(HttpStatusCode.TooManyRequests, "")).Problem == DockAiProblem.Busy && (await Ask(HttpStatusCode.InternalServerError, "")).Problem == DockAiProblem.Refused && (await Ask(HttpStatusCode.OK, "<html>")).Problem == DockAiProblem.Unreadable
+            && (await Ask(HttpStatusCode.OK, "{\"choices\":[]}")).Problem == DockAiProblem.Unreadable && (await Ask(HttpStatusCode.OK, "{\"choices\":[1]}")).Problem == DockAiProblem.Unreadable && (await Ask(HttpStatusCode.OK, new string('x', 70_000))).Command is null);
     }
 
     private sealed class Web(Func<Uri, string?> reply) : HttpMessageHandler

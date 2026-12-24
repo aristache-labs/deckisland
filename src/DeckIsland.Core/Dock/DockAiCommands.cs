@@ -5,10 +5,10 @@ using System.Text.Json;
 
 namespace DeckIsland.Core;
 
-public enum DockAiKind { Volume, Mute, Brightness, Wifi, Bluetooth, Airplane, NightLight, DoNotDisturb, EnergySaver, DarkMode, Media, OpenApp, OpenSettings }
+public enum DockAiKind { Volume, Mute, Brightness, Wifi, Bluetooth, Airplane, NightLight, DoNotDisturb, EnergySaver, DarkMode, Media, OpenApp, OpenSettings, Weather }
 /// <summary>One command: Number for a level, On for a switch, Text for an app's name, a page or what the player does.</summary>
 public sealed record DockAiCommand(DockAiKind Kind, int Number = 0, bool On = false, string Text = "");
-public enum DockAiProblem { None, Address, Key, Model, Busy, Refused, Offline, Slow, NotUnderstood }
+public enum DockAiProblem { None, Address, Key, Model, Busy, Refused, Offline, Slow, NotUnderstood, Unreadable }
 public sealed record DockAiAnswer(DockAiCommand? Command, DockAiProblem Problem = DockAiProblem.None);
 
 // "Ask AI": a sentence in any language, sent with a fixed list of commands to a service the user chose, which names one of them. The reply
@@ -32,6 +32,7 @@ public sealed class DockAiCommands : IDisposable
         media: one of "{{string.Join("\", \"", MediaActions)}}".
         open_app: the app's name as a string.
         open_settings: one of "{{string.Join("\", \"", Pages)}}".
+        weather: true, to tell the weather.
         none: null, when the sentence asks for anything else or for more than one thing.
         """;
     private readonly HttpClient _http;
@@ -76,7 +77,9 @@ public sealed class DockAiCommands : IDisposable
                     >= HttpStatusCode.MultipleChoices and < HttpStatusCode.BadRequest => DockAiProblem.Address,
                     _ => DockAiProblem.Refused
                 });
-            return Read(Content(await reply.Content.ReadAsStringAsync(token))) is { } command ? new(command) : new(null, DockAiProblem.NotUnderstood);
+            string said = Content(await reply.Content.ReadAsStringAsync(token));
+            // "none" is the service's own answer; anything else that is no command is a model that did not keep to the form.
+            return Read(said) is { } command ? new(command) : new(null, Object(said).Contains("\"none\"", StringComparison.Ordinal) ? DockAiProblem.NotUnderstood : DockAiProblem.Unreadable);
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested) { return new(null, DockAiProblem.Slow); }
         catch (HttpRequestException) { return new(null, DockAiProblem.Offline); }
@@ -100,10 +103,7 @@ public sealed class DockAiCommands : IDisposable
     /// <summary>The command a reply names; null for anything but exactly one of the list, with a value inside its limits.</summary>
     public static DockAiCommand? Read(string text)
     {
-        text = text.Trim();
-        // Some models think aloud first, or fence the object.
-        if (text.StartsWith("<think>", StringComparison.Ordinal) && text.IndexOf("</think>", StringComparison.Ordinal) is > 0 and var thought) text = text[(thought + 8)..].Trim();
-        if (text.StartsWith("```", StringComparison.Ordinal) && text.EndsWith("```", StringComparison.Ordinal) && text.IndexOf('\n') is > 0 and var line && line < text.Length - 3) text = text[line..^3].Trim();
+        text = Object(text);
         try
         {
             using var json = JsonDocument.Parse(text);
@@ -114,6 +114,7 @@ public sealed class DockAiCommands : IDisposable
             return command switch
             {
                 "volume" or "brightness" when value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int level) && level is >= 0 and <= 100 => new(command == "volume" ? DockAiKind.Volume : DockAiKind.Brightness, level),
+                "weather" when value.ValueKind == JsonValueKind.True => new(DockAiKind.Weather),
                 "media" when MediaActions.Contains(said) => new(DockAiKind.Media, Text: said),
                 "open_settings" when Pages.Contains(said) => new(DockAiKind.OpenSettings, Text: said),
                 "open_app" when said.Trim().Length is > 0 and <= MaxName && !said.Any(char.IsControl) => new(DockAiKind.OpenApp, Text: said.Trim()),
@@ -122,6 +123,14 @@ public sealed class DockAiCommands : IDisposable
         }
         catch (JsonException) { return null; }
         catch (InvalidOperationException) { return null; }
+    }
+
+    // The object in a reply, without the thoughts, fence or words a small model puts around it. Two objects stay two, and are refused.
+    private static string Object(string text)
+    {
+        if (text.IndexOf("</think>", StringComparison.Ordinal) is >= 0 and var thought) text = text[(thought + 8)..];
+        int start = text.IndexOf('{'), end = text.LastIndexOf('}');
+        return start >= 0 && end > start ? text[start..(end + 1)] : "";
     }
 
     /// <summary>Whether it is asked about first: it opens an app, or can cut the connection.</summary>

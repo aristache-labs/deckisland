@@ -129,7 +129,7 @@ internal sealed partial class DockReplacementBar
         QuickPage.Bluetooth => DockReplacementStatus.ListSize(Quick.Bluetooth == true ? DockReplacementStatus.PageMaxRows : 0),
         QuickPage.Mixer => DockReplacementStatus.PageSize(DockReplacementStatus.PageMaxRows),
         QuickPage.Project or QuickPage.Access => DockReplacementStatus.PageSize(4),
-        QuickPage.Power => DockReplacementStatus.PageSize(PowerRowCount),
+        QuickPage.Power => PowerPageSize(),
         _ => DockReplacementStatus.QuickSize(Quick.Wifi is not null || Quick.Bluetooth is not null, Quick.Screens.Count,
             _quickOutputs ? Math.Min(MaxOutputs, Quick.Outputs?.Count ?? 0) : 0, Chips().Count),
     };

@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using DeckIsland.Core;
 using DeckIsland.Native;
@@ -22,7 +23,10 @@ internal sealed partial class DockReplacementBar
         _ => ("\uE7E8", Loc.T("关机", "Shut down")),
     };
 
-    private static int PowerRowCount => PowerActions.Offered().Count;
+    // Two rows of tiles, whatever this PC offers: what keeps the session above, what ends it below.
+    private const double PowerTile = 76, PowerGap = 10;
+
+    private static (double W, double H) PowerPageSize() => DockReplacementStatus.PageSize(1) is var size ? (size.W, size.H - DockReplacementStatus.PageRow + PowerTile * 2 + PowerGap) : default;
 
     public void TogglePower(FrameworkElement from)
     {
@@ -31,7 +35,7 @@ internal sealed partial class DockReplacementBar
     }
 
     // The Quick Settings page without its footer.
-    private static (double W, double H) PowerSize() => DockReplacementStatus.PageSize(PowerRowCount) is var size ? (size.W, size.H - 32) : default;
+    private static (double W, double H) PowerSize() => PowerPageSize() is var size ? (size.W, size.H - 32) : default;
 
     private FrameworkElement PowerView()
     {
@@ -73,17 +77,43 @@ internal sealed partial class DockReplacementBar
             return new StackPanel { Margin = new Thickness(12, 12, 12, 0), Children = { question, line, new StackPanel { Orientation = Orientation.Horizontal, Children = { go, cancel } } } };
         }
 
-        var rows = new StackPanel();
-        foreach (var action in PowerActions.Offered())
+        var offered = PowerActions.Offered();
+        UniformGrid Line(bool asks)
         {
-            var (glyph, name) = PowerFace(action);
-            rows.Children.Add(PageRow(QuickIcon(glyph, 17, TileInk(false)), name, null, null, () =>
-            {
-                if (!PowerActions.Asks(action)) { Do(action); return; }
-                _powerAsk = action;
-                redraw();
-            }));
+            var line = new UniformGrid { Rows = 1, Height = PowerTile, Margin = new Thickness(-PowerGap / 2, 0, -PowerGap / 2, 0) };
+            foreach (var action in offered.Where(action => PowerActions.Asks(action) == asks)) line.Children.Add(PowerButton(action, Do, redraw));
+            return line;
         }
-        return rows;
+        var session = Line(asks: false);
+        session.Margin = new Thickness(-PowerGap / 2, 0, -PowerGap / 2, PowerGap);
+        return new StackPanel { Children = { session, Line(asks: true) } };
+    }
+
+    // A tile as Quick Settings draws its own: the glyph in a disc over the name; Shut down's is red.
+    private Button PowerButton(PowerAction action, Action<PowerAction> run, Action redraw)
+    {
+        var (glyph, name) = PowerFace(action);
+        bool off = action == PowerAction.ShutDown;
+        var disc = new Border
+        {
+            Width = 36, Height = 36, CornerRadius = new CornerRadius(18), HorizontalAlignment = HorizontalAlignment.Center,
+            Background = off ? new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0x45, 0x3A)) : MediaFill(0.08),
+            Child = QuickIcon(glyph, 16, off ? new SolidColorBrush(Color.FromRgb(0xFF, 0x6B, 0x61)) : QuickInk)
+        };
+        var label = QuickText(name, 12, FontWeights.SemiBold, trim: true);
+        label.HorizontalAlignment = HorizontalAlignment.Center;
+        label.Margin = new Thickness(4, 8, 4, 0);
+        var face = new Border { Background = QuickTile, CornerRadius = new CornerRadius(TileRound), Child = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { disc, label } } };
+        var button = QuickButton(face, name, () =>
+        {
+            if (!PowerActions.Asks(action)) { run(action); return; }
+            _powerAsk = action;
+            redraw();
+        });
+        button.SetValue(StateRadiusProperty, new CornerRadius(TileRound));
+        button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        button.VerticalContentAlignment = VerticalAlignment.Stretch;
+        button.Margin = new Thickness(PowerGap / 2, 0, PowerGap / 2, 0);
+        return button;
     }
 }
