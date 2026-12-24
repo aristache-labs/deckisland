@@ -184,13 +184,15 @@ public sealed partial class LyricsService
         return null;
     }
 
-    // A bilingual LRC follows each line with its translation at the same time; the panel shows the line as written.
+    // A bilingual LRC follows each line with its translation at the same time; the panel shows the line as written,
+    // and the other one as its translation where that is chosen (LyricTranslation).
     private static Lyrics WithoutTranslations(Lyrics lyrics)
     {
         if (!lyrics.Synced || lyrics.Lines.Count < 2) return lyrics;
         var lines = new List<LyricLine>(lyrics.Lines.Count);
         foreach (var line in lyrics.Lines)
             if (lines.Count == 0 || lines[^1].Seconds != line.Seconds) lines.Add(line);
+            else if (lines[^1].Translation.Length == 0) lines[^1] = lines[^1] with { Translation = line.Text };
         return lines.Count == lyrics.Lines.Count ? lyrics : lyrics with { Lines = lines };
     }
 

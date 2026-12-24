@@ -12,14 +12,19 @@ internal sealed partial class DockReplacementBar
 {
     private const double HardwareWidth = 700, HardwareHeight = 300, HardwareTitle = 30;
 
-    public void ToggleHardware(FrameworkElement from)
+    // Whether the largest folders are on show, which a panel built again at another size keeps.
+    private bool _foldersShown;
+
+    // disk: from the disk widget, whose panel also has the largest folders (FolderSizesView).
+    public void ToggleHardware(FrameworkElement from, bool disk = false)
     {
+        _foldersShown = false;
         if (Host.Deck is not { } deck) return;
         Panel.ToggleSized("hardware", from, DockPanelResize.Inside((HardwareWidth, HardwareHeight + HardwareTitle), (460, 200 + HardwareTitle),
-            size => HardwareView(deck, size.W, size.H - HardwareTitle)), focus: from.IsKeyboardFocused);
+            size => HardwareView(deck, size.W, size.H - HardwareTitle, disk)), focus: from.IsKeyboardFocused);
     }
 
-    private static FrameworkElement HardwareView(MainWindow deck, double width, double height)
+    private FrameworkElement HardwareView(MainWindow deck, double width, double height, bool disk)
     {
         var look = PanelTheme.Main;
         var root = new Grid { Width = width };
@@ -57,8 +62,24 @@ internal sealed partial class DockReplacementBar
             ink = UI.Brush(on ? look.Primary : look.Secondary);
             ((Path)canvas.Children[0]).Stroke = ink;
         }
-        button.Click += (_, _) => Show(ports.Visibility != Visibility.Visible);
         root.Children.Add(button);
+        Action<bool> showFolders = _ => { };
+        button.Click += (_, _) => { showFolders(false); Show(ports.Visibility != Visibility.Visible); };
+        if (!disk) return root;
+
+        var folders = new Border { Visibility = Visibility.Collapsed, Width = width, Height = height };
+        Grid.SetRow(folders, 1); root.Children.Add(folders);
+        var largest = AgendaDraw.Pill(look, Loc.T("最大的文件夹", "Largest folders"), () => { Show(false); showFolders(!_foldersShown); });
+        largest.HorizontalAlignment = HorizontalAlignment.Right; largest.VerticalAlignment = VerticalAlignment.Top; largest.Margin = new Thickness(0, 0, 34, 0);
+        root.Children.Add(largest);
+        showFolders = on =>
+        {
+            _foldersShown = on;
+            if (on) folders.Child ??= new FolderSizesView(() => Panel.OpenKey == "hardware");
+            folders.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            page.Opacity = on ? 0 : 1; page.IsHitTestVisible = !on;
+        };
+        if (_foldersShown) showFolders(true);
         return root;
     }
 }

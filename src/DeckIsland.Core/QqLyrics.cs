@@ -65,7 +65,7 @@ public sealed partial class LyricsService
             if (mid is null) return Lyrics.Empty;
         }
 
-        var parameter = new Dictionary<string, object>();
+        var parameter = new Dictionary<string, object> { ["trans"] = 1 };
         if (mid is not null) parameter["songMID"] = mid;
         else parameter["songID"] = id!.Value;
         var detailParameter = new Dictionary<string, object> { ["song_type"] = 0 };
@@ -87,7 +87,7 @@ public sealed partial class LyricsService
             {
                 string text = Encoding.UTF8.GetString(Convert.FromBase64String(Str(content, "lyric")));
                 var parsed = ParseQq(text, track);
-                if (parsed.Lines.Count > 0 || parsed.Instrumental) return parsed with { QqPreview = preview };
+                if (parsed.Lines.Count > 0 || parsed.Instrumental) return parsed.WithTranslation(QqTranslation(content)) with { QqPreview = preview };
             }
             catch (FormatException) { }
         }
@@ -95,6 +95,13 @@ public sealed partial class LyricsService
         if (mid is null) return Lyrics.Empty;
         var legacy = await Get($"https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid={mid}&format=json&nobase64=1", token);
         return legacy is { } old && QqSucceeded(old) ? ParseQq(Str(old, "lyric"), track) with { QqPreview = preview } : Lyrics.Empty;
+    }
+
+    // Optional: a reply without a readable one still has its lyric.
+    private static string QqTranslation(JsonElement content)
+    {
+        try { return WebUtility.HtmlDecode(Encoding.UTF8.GetString(Convert.FromBase64String(Str(content, "trans")))); }
+        catch (FormatException) { return ""; }
     }
 
     private static bool IsQqPreview(JsonElement? response, MediaTrack track, string? mid, long? id)

@@ -84,6 +84,7 @@ public partial class App : Application
     {
         base.OnStartup(e);
         SoftPanels.Install(this);
+        PanelLook.SunPlace = () => CurrentWeather?.Place ?? (Settings.WeatherCity is { Valid: true } city ? new(city.Name, city.Latitude, city.Longitude) : null);
         // Menus and tooltips take the text rendering of what they open from as they open (PanelTheme.Text). A tooltip opened by
         // the service has no placement target, so its owner is noted as the service raises ToolTipOpening on it.
         EventManager.RegisterClassHandler(typeof(FrameworkElement), FrameworkElement.ToolTipOpeningEvent,
@@ -96,6 +97,7 @@ public partial class App : Application
         EventManager.RegisterClassHandler(typeof(System.Windows.Controls.ContextMenu), System.Windows.Controls.ContextMenu.OpenedEvent,
             new RoutedEventHandler((sender, _) => PanelTheme.Text((System.Windows.Controls.ContextMenu)sender, ((System.Windows.Controls.ContextMenu)sender).PlacementTarget)));
         Resources[SystemParameters.VerticalScrollBarWidthKey] = 7.0;
+        WaitForPrevious(e.Args);
         var suffix = Showcase.InstanceTag + Environment.UserName;
         var eventName = "Local\\DeckIsland.Settings." + suffix;
         _mutex = new Mutex(true, "Local\\DeckIsland.Instance." + suffix, out var first);
@@ -109,6 +111,7 @@ public partial class App : Application
         RecordCrashes();
         Native.EnvironmentRefresh.Start();
         var folder = Core.Showcase.DataFolder;
+        ApplyRestore(folder);
         Store = new SettingsStore(folder); Settings = Store.Load();
         if (Showcase.On) SeedShowcase();
         ReturnFromRule(); Profiles.Keep(Settings);
@@ -349,6 +352,7 @@ public partial class App : Application
         // A panel whose collapsed row changes asks again as it is built (PresentMonitor).
         UpdateMonitorExtras();
         ApplyToDecks(styles);
+        ApplyBluetoothWatch();
         Notices.ApplySettings();
         Mail.ApplySettings();
         Agenda.ApplySettings();

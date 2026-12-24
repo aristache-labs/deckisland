@@ -1229,7 +1229,13 @@ public partial class MainWindow
         var line = CurrentLyrics(track);
         if (page && _lyricCurrent is not null) _lyricCurrent.Text = line.Current;
         if (page && _lyricPrevious is not null) _lyricPrevious.Text = line.Previous;
-        if (page && _lyricNext is not null) _lyricNext.Text = line.Next;
+        bool translated = page && Settings.LyricTranslation != LyricTranslation.Off && (_lyricNext is not null || _lyricsBelow.Length > 0)
+            && CurrentLyricWindow(track, 0, 0).Translation.Length > 0;
+        if (page && _lyricNext is not null)
+        {
+            _lyricNext.Text = translated ? CurrentLyricWindow(track, 0, 0).Translation : line.Next;
+            _lyricNext.Foreground = UI.Brush(translated ? Look.Secondary : Look.Tertiary);
+        }
         if (page && _lyricsAbove.Length + _lyricsBelow.Length > 0)
         {
             // The lines above are filled from the bottom, so the line just sung stays next to the current one.
@@ -1239,11 +1245,13 @@ public partial class MainWindow
                 int from = window.Before.Count - _lyricsAbove.Length + i;
                 _lyricsAbove[i].Text = from >= 0 ? window.Before[from] : "";
             }
+            if (translated) window = window.Translated();
+            if (_lyricsBelow.Length > 0) _lyricsBelow[0].Foreground = UI.Brush(translated ? Look.Secondary : Look.Tertiary);
             for (int i = 0; i < _lyricsBelow.Length; i++) _lyricsBelow[i].Text = i < window.After.Count ? window.After[i] : "";
         }
-        if (CompactLyrics && !PausedHides(PausedMusicHide.Text) && _compactLyric != line.Current)
+        if (CompactLyrics && !PausedHides(PausedMusicHide.Text) && SungLine(track, line.Current) is var compactLine && _compactLyric != compactLine)
         {
-            _compactLyric = line.Current;
+            _compactLyric = compactLine;
             if (_trackNoticeUntil <= DateTimeOffset.UtcNow)
             {
                 // A new line scrolls again, also a line that comes back later in the song.
@@ -1251,7 +1259,7 @@ public partial class MainWindow
                 // A lyric that follows its line builds the row again, which asks for the line's width (RenderCompactMusic).
                 // The surface takes the new width at once, in the same pass: queued after the row was built, it left a frame of the
                 // new line in the old width before the move began (FitCompactToContent; the row then slides, SlideCompactRow).
-                if (_compactMarquee is not null && !TextFollowsLength) _compactMarquee.Text = CompactLyricText(track, line.Current);
+                if (_compactMarquee is not null && !TextFollowsLength) _compactMarquee.Text = CompactLyricText(track, compactLine);
                 else { RenderCompact(); if (TextFollowsLength) FitCompactToContent(); }
             }
         }
@@ -1263,6 +1271,9 @@ public partial class MainWindow
         double progress = track.HasTimeline && track.Duration > TimeSpan.Zero ? Math.Clamp(position.TotalSeconds / track.Duration.TotalSeconds, 0, 1) : 0;
         if (_frame.Across) MusicIndicator.Height = length * progress; else MusicIndicator.Width = length * progress;
     }
+    // The collapsed island's line: its translation where that is chosen and there is one.
+    private string SungLine(MediaTrack track, string line) => Settings.LyricTranslation == LyricTranslation.Everywhere
+        && CurrentLyricWindow(track, 0, 0).Translation is { Length: > 0 } translation ? translation : line;
     private (string Previous, string Current, string Next) CurrentLyrics(MediaTrack track)
     {
         if (!NeedsLyrics || track.State == MediaState.Stopped) return ("", "", "");
@@ -1339,7 +1350,7 @@ public partial class MainWindow
             if (notice || Settings.MusicText == CompactMusicText.Title) text = _mediaTrack!.Caption;
             else if (Settings.MusicText == CompactMusicText.Lyrics)
             {
-                _compactLyric = CurrentLyrics(_mediaTrack!).Current;
+                _compactLyric = SungLine(_mediaTrack!, CurrentLyrics(_mediaTrack!).Current);
                 text = CompactLyricText(_mediaTrack!, _compactLyric);
             }
         }

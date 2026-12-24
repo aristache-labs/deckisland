@@ -27,7 +27,7 @@ internal sealed partial class DockReplacementBar
         public bool Read;
     }
 
-    private enum QuickPage { Main, Wifi, Bluetooth, Mixer, Project, Access }
+    private enum QuickPage { Main, Wifi, Bluetooth, Mixer, Project, Access, Power }
 
     // Kept between opens, so the panel opens at the size the last one found while it reads again.
     private static readonly QuickRead Quick = new() { Wifi = false, Bluetooth = false };
@@ -129,6 +129,7 @@ internal sealed partial class DockReplacementBar
         QuickPage.Bluetooth => DockReplacementStatus.ListSize(Quick.Bluetooth == true ? DockReplacementStatus.PageMaxRows : 0),
         QuickPage.Mixer => DockReplacementStatus.PageSize(DockReplacementStatus.PageMaxRows),
         QuickPage.Project or QuickPage.Access => DockReplacementStatus.PageSize(4),
+        QuickPage.Power => DockReplacementStatus.PageSize(PowerRowCount),
         _ => DockReplacementStatus.QuickSize(Quick.Wifi is not null || Quick.Bluetooth is not null, Quick.Screens.Count,
             _quickOutputs ? Math.Min(MaxOutputs, Quick.Outputs?.Count ?? 0) : 0, Chips().Count),
     };
@@ -152,12 +153,14 @@ internal sealed partial class DockReplacementBar
         QuickPage.Mixer => MixerPage(),
         QuickPage.Project => ProjectPage(),
         QuickPage.Access => AccessPage(),
+        QuickPage.Power => PowerPage(),
         _ => QuickMain(),
     };
 
     private void Go(QuickPage page)
     {
         _quickPage = page;
+        _powerAsk = null;
         _pageScroll = 0;
         Panel.Swap(QuickSize(), QuickView());
         if (page == QuickPage.Wifi) LoadWifi(scan: true);
@@ -202,7 +205,9 @@ internal sealed partial class DockReplacementBar
         }
         Row(SliderCard());
         Row(ChipGrid());
-        Row(QuickFooter(Loc.T("更多设置", "More settings"), () => QuickSystem.OpenSettings("")));
+        var power = QuickButton(QuickIcon("\uE7E8", 14, QuickInk), Loc.T("电源", "Power"), () => Go(QuickPage.Power));
+        power.Width = 36; power.ToolTip = Loc.T("电源", "Power");
+        Row(QuickFooter(Loc.T("更多设置", "More settings"), () => QuickSystem.OpenSettings(""), tools: [power]));
         return stack;
     }
 

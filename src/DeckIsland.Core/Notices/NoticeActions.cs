@@ -1,3 +1,6 @@
+using DeckIsland.Core.Agents;
+using DeckIsland.Protocol;
+
 namespace DeckIsland.Core.Notices;
 
 // Which of a notice's buttons show on the collapsed island. DeckIsland decides this by how the panel opens, not by the notice's
@@ -30,6 +33,19 @@ public static class NoticeActions
 
     // Short: a shorter label for where the whole one does not fit (a narrow island); null when there is none.
     public sealed record Button(ButtonKind Kind, string Label, NoticeAction? Action = null, bool Primary = false, string? Short = null);
+
+    // A command the island can show in place of its words: one line, short enough to be read as it scrolls.
+    public const int CommandRoom = 80;
+    public static bool ShowsCommand(Notice notice) => IsApproval(notice) && notice.Code.Length is > 0 and <= CommandRoom && !notice.Code.Contains('\n');
+    private static bool IsApproval(Notice notice) => notice.Questions.Count == 0 && AgentKeys.Ask(notice.ReplaceKey) is not null;
+
+    // What waits for "allow" and is not whole on the island is allowed on the notices page only, where it is. scrolls: whether words
+    // too long for the island scroll; where they are cut instead, no command counts as shown. An agent that only follows
+    // instructions (AgentConnect.AskCommand) writes its command in the body, of which the island shows the first line.
+    public static IReadOnlyList<NoticeAction> OnIsland(Notice notice, IReadOnlyList<NoticeAction> actions, bool scrolls)
+        => (notice.Code.Length > 0 ? scrolls && ShowsCommand(notice)
+            : notice.Body.Length == 0 || scrolls && notice.Body.Length <= CommandRoom && !notice.Body.Trim().Contains('\n')) ? actions
+            : [.. actions.Where(action => action.Key != AgentHook.Allow && !action.Key.StartsWith(AgentHook.AlwaysAllow, StringComparison.Ordinal))];
 
     // Opening links or apps belongs on the Notices page. The island keeps answers and copy actions.
     public static IReadOnlyList<Button> Pick(IReadOnlyList<NoticeAction> sender, bool hasCode, int limit = IslandLimit)

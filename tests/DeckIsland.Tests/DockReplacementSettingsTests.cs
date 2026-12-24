@@ -150,7 +150,7 @@ internal static class DockReplacementSettingsTests
             !DockReplacementItems.AddableWidgets(zones).Contains("weather") && DockReplacementItems.AddableWidgets(zones).Contains("timer") &&
             DockReplacementItems.AddableWidgets(DockReplacementItems.Remove(zones, "tray")).Contains("tray") &&
             !DockReplacementItems.AddableTools(DockReplacementItems.Add(zones, "tool:vault", DockZone.Left)).Contains("tool:vault") &&
-            DockReplacementItems.AddableWindowsButtons(zones).Count == 16);
+            DockReplacementItems.AddableWindowsButtons(zones).Count == 17);
     }
 
     private static void CheckFiles(Action<string, bool> check)

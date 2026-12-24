@@ -86,8 +86,12 @@ internal sealed class ShelfService : IDisposable
         if (copy.Png is { } png)
         {
             entry = new ClipEntry { Kind = ClipKind.Image, PixelWidth = copy.PixelWidth, PixelHeight = copy.PixelHeight, Copied = now, Source = copy.Source };
-            if (!WritePicture(entry.Id, png)) return;
-            Data.Clips.Insert(0, entry);
+            if (Shelf.SamePicture(Data, entry, id => HoldsPicture(id, png)) is { } same) Shelf.Recopied(Data, entry = same, now);
+            else
+            {
+                if (!WritePicture(entry.Id, png)) return;
+                Data.Clips.Insert(0, entry);
+            }
         }
         else
         {
@@ -233,6 +237,12 @@ internal sealed class ShelfService : IDisposable
             File.WriteAllBytes(PicturePath(id), png);
             return true;
         }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+    }
+    // Whether the saved picture is these very bytes; the file is read only when its length is the same.
+    private bool HoldsPicture(Guid id, byte[] png)
+    {
+        try { return new FileInfo(PicturePath(id)) is { Exists: true } file && file.Length == png.Length && File.ReadAllBytes(file.FullName).AsSpan().SequenceEqual(png); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
     }
     private void DeletePicture(Guid id)

@@ -36,7 +36,7 @@ public partial class App
         }
         _hudShownKey = message.Key;
         // The quick readouts stay off full-screen apps and a hidden island unless "Show everywhere" is on.
-        if (!Settings.HudEverywhere && EverywhereKind(message.Key) && !Decks.Any(deck => deck.IsVisible && !deck.IsSuppressed && !deck.OverFullScreen)) return;
+        if (EverywhereKind(message.Key) && !ShowsQuickReadouts) return;
         if (message.Key != "call" && message.Hold is { } hold && hold > TimeSpan.Zero) _hudTransientUntil = DateTime.UtcNow + hold;
         bool inline = false;
         foreach (var deck in Decks.ToList()) inline |= deck.ShowHudInline(message);
@@ -46,6 +46,8 @@ public partial class App
         _hud ??= new HudWindow(OpenHudFile);
         _hud.Present(message, PanelTheme.Main, Settings.NotificationScrollSeconds);
     }
+
+    private bool ShowsQuickReadouts => Settings.HudEverywhere || Decks.Any(deck => deck.IsVisible && !deck.IsSuppressed && !deck.OverFullScreen);
 
     private void ClearHud(string key)
     {
@@ -193,41 +195,52 @@ public partial class App
     }
 
     // ----- Bluetooth devices connecting and disconnecting -----
+    // One entry per paired device, classic or Low Energy, from the list Windows keeps (a device container and its documented
+    // System.Devices.Connected). Watching the paired endpoints instead, as before, kept Bluetooth itself busy, which can break up audio.
+    private const string BluetoothContainers = "System.Devices.DiscoveryMethod:~~\"Bluetooth\"", ContainerConnected = "System.Devices.Connected";
+    private DeviceWatcher? _bluetoothWatcher;
     private void StartBluetooth()
     {
+        ApplyBluetoothWatch();
+        _hudSources.Add(new Disposer(StopBluetoothWatch));
+        StartBluetoothRadio();
+    }
+
+    // Watches only while the alerts are on; also called when the settings change.
+    private void ApplyBluetoothWatch()
+    {
+        if (!Settings.HudBluetooth) { StopBluetoothWatch(); return; }
+        if (_bluetoothWatcher is not null) return;
         try
         {
-            var watcher = DeviceInformation.CreateWatcher(BluetoothDevice.GetDeviceSelectorFromPairingState(true));
-            bool listed = false;
-            watcher.EnumerationCompleted += (_, _) => listed = true;
-            watcher.Added += async (_, info) =>
+            var watcher = DeviceInformation.CreateWatcher(BluetoothContainers, [ContainerConnected], DeviceInformationKind.DeviceContainer);
+            var known = new System.Collections.Concurrent.ConcurrentDictionary<string, (string Name, bool Connected)>();
+            watcher.Added += (_, info) => known[info.Id] = (info.Name, info.Properties.TryGetValue(ContainerConnected, out var value) && value is true);
+            watcher.Removed += (sender, update) => known.TryRemove(update.Id, out _);
+            watcher.Updated += (_, update) =>
             {
-                try
+                if (!update.Properties.TryGetValue(ContainerConnected, out var value) || value is not bool connected) return;
+                if (!known.TryGetValue(update.Id, out var device) || device.Connected == connected) return;
+                known[update.Id] = device with { Connected = connected };
+                Dispatcher.BeginInvoke(() =>
                 {
-                    var device = await BluetoothDevice.FromIdAsync(info.Id);
-                    if (device is null) return;
-                    _hudKeep.Add(device);
-                    device.ConnectionStatusChanged += (sender, _) => Dispatcher.BeginInvoke(() =>
-                    {
-                        if (!listed || !Settings.HudBluetooth) return;
-                        bool connected = sender.ConnectionStatus == BluetoothConnectionStatus.Connected;
-                        int? percent = Devices?.All.FirstOrDefault(item => string.Equals(item.Name, sender.Name, StringComparison.OrdinalIgnoreCase))?.Percent;
-                        var major = sender.ClassOfDevice.MajorClass;
-                        BluetoothHud(sender.DeviceId, sender.Name, connected, percent, HudDevices.ForBluetooth(sender.Name,
-                            major == global::Windows.Devices.Bluetooth.BluetoothMajorClass.Phone, major == global::Windows.Devices.Bluetooth.BluetoothMajorClass.AudioVideo));
-                    });
-                }
-                catch (Exception error) when (error is COMException or InvalidOperationException) { }
+                    if (!Settings.HudBluetooth) return;
+                    var reading = Devices?.All.FirstOrDefault(item => string.Equals(item.Name, device.Name, StringComparison.OrdinalIgnoreCase));
+                    BluetoothHud(update.Id, device.Name, connected, reading?.Percent, HudDevices.ForBluetooth(device.Name, false, false));
+                });
             };
             watcher.Start();
-            _hudSources.Add(new Disposer(() =>
-            {
-                if (watcher.Status is DeviceWatcherStatus.Started or DeviceWatcherStatus.EnumerationCompleted) watcher.Stop();
-            }));
+            _bluetoothWatcher = watcher;
         }
-        catch (Exception error) when (error is COMException or InvalidOperationException or UnauthorizedAccessException) { }
-        StartBluetoothLowEnergy();
-        StartBluetoothRadio();
+        catch (Exception error) when (error is COMException or InvalidOperationException or ArgumentException or UnauthorizedAccessException) { }
+    }
+
+    private void StopBluetoothWatch()
+    {
+        if (_bluetoothWatcher is not { } watcher) return;
+        _bluetoothWatcher = null;
+        try { if (watcher.Status is DeviceWatcherStatus.Started or DeviceWatcherStatus.EnumerationCompleted) watcher.Stop(); }
+        catch (Exception error) when (error is COMException or InvalidOperationException) { }
     }
 
     // The Bluetooth radio itself: "Bluetooth on" or "off". Turning it on or off makes Windows report every paired device's status as it
@@ -261,44 +274,8 @@ public partial class App
         catch (Exception error) when (error is COMException or InvalidOperationException or UnauthorizedAccessException) { }
     }
 
-    // Phones and many newer devices connect over Bluetooth Low Energy, which the classic watcher above does not see.
-    private void StartBluetoothLowEnergy()
-    {
-        try
-        {
-            var watcher = DeviceInformation.CreateWatcher(global::Windows.Devices.Bluetooth.BluetoothLEDevice.GetDeviceSelectorFromPairingState(true));
-            bool listed = false;
-            watcher.EnumerationCompleted += (_, _) => listed = true;
-            watcher.Added += async (_, info) =>
-            {
-                try
-                {
-                    var device = await global::Windows.Devices.Bluetooth.BluetoothLEDevice.FromIdAsync(info.Id);
-                    if (device is null) return;
-                    _hudKeep.Add(device);
-                    device.ConnectionStatusChanged += (sender, _) => Dispatcher.BeginInvoke(() =>
-                    {
-                        if (!listed || !Settings.HudBluetooth) return;
-                        bool connected = sender.ConnectionStatus == BluetoothConnectionStatus.Connected;
-                        int? percent = Devices?.All.FirstOrDefault(item => string.Equals(item.Name, sender.Name, StringComparison.OrdinalIgnoreCase))?.Percent;
-                        var category = sender.Appearance?.Category ?? 0;
-                        BluetoothHud(sender.DeviceId, sender.Name, connected, percent, HudDevices.ForBluetooth(sender.Name,
-                            category == global::Windows.Devices.Bluetooth.BluetoothLEAppearanceCategories.Phone, false));
-                    });
-                }
-                catch (Exception error) when (error is COMException or InvalidOperationException) { }
-            };
-            watcher.Start();
-            _hudSources.Add(new Disposer(() =>
-            {
-                if (watcher.Status is DeviceWatcherStatus.Started or DeviceWatcherStatus.EnumerationCompleted) watcher.Stop();
-            }));
-        }
-        catch (Exception error) when (error is COMException or InvalidOperationException or UnauthorizedAccessException) { }
-    }
-
     // "AirPods · Connected" at the left next to the icon, so a long name has the room; the battery at the right when it is known. A device
-    // seen by both watchers (classic and Low Energy) shows once: the same name within two seconds is the same change.
+    // Windows lists twice shows once: the same name within two seconds is the same change.
     private (string Name, bool Connected, DateTime At) _bluetoothShown;
     private void BluetoothHud(string id, string name, bool connected, int? percent, HudIcon icon)
     {

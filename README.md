@@ -244,6 +244,7 @@ For how to use it and its settings, see [Clipboard and file transfer](docs/en-US
 
 - **Replaces the Windows taskbar**: turn on Settings › Dock and DeckIsland draws its own taskbar on every screen (or only the main one), and gives Windows' taskbar back as it was when you turn it off or quit. With two or more screens, Explorer restarts once the first time so the other screens' Windows taskbars give up their space.
 - **Looks**: Docked, Floating, Capsule or Tiles; the Island or theme background, transparency, Glass or Liquid Glass +; dot, large dot or line marks; height and icon size; a Windows, DeckIsland or other Start icon.
+- **Search or open**: apps, files, settings and sums, currencies, units and the time in a city, and commands in plain words ("set the volume to 30"). Optionally "Ask AI" understands any language through a compatible service of your own; [what it sends](docs/en-US/privacy.md#network-and-security).
 - **Apps**: pinned apps and folders, one button per app or per window, window previews, jump lists, progress and badges, drag to reorder, middle-click for a new window, apps from every virtual desktop or only the current one.
 - **Behaviour**: auto-hide (it also steps aside for Windows Search), magnification, launch and minimize animations, and the arrow keys, Win+number, Win+T and Win+B.
 - **Panels**: the tray, Quick Settings (Wi-Fi, Bluetooth, volume, brightness and toggles), and the clock with its calendar and notices.

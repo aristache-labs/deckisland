@@ -176,6 +176,9 @@ Windows' Search button opens Windows' own search (Win+S). The Search or open box
 - files and folders from Windows' search index (Ctrl+Enter opens the folder);
 - a plain-words command ("dock to the top");
 - a row that opens the Dock settings;
+- currency and unit answers ("20 eur to ron", "72 f to c") and the time in a city ("time in tokyo");
+- volume, mute and brightness in plain words ("set the volume to 30");
+- "Ask AI", off by default, through the user's own OpenAI-compatible service; one command from a fixed list, and web search stays the default on Enter;
 - a typed path, or a web search.
 
 Enter runs the best sure row, never a guess. The arrows move and wrap, and Esc or a click elsewhere closes. With nothing typed, the panel lists the last five searches and a few to try. The search glow switch draws a coloured edge and glow. DeckIsland has no AI provider, so Crest's Ask is replaced by those commands. Money and unit conversions and city times are left out until DeckIsland has their engines, and tools join the search in Step 32.

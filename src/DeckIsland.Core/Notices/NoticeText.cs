@@ -37,7 +37,7 @@ public static class NoticeText
             title = codes == CodeMask.Spoken ? words.SpokenTitle : words.Title;
             body = codes == CodeMask.Spoken ? words.SpokenBody : words.Body;
         }
-        return (title.Length > 0 ? title : notice.AppName, Summary(body));
+        return (title.Length > 0 ? title : notice.AppName, NoticeActions.ShowsCommand(notice) ? notice.Code : Summary(body));
     }
 
     // The first line of the body, with runs of white space collapsed.

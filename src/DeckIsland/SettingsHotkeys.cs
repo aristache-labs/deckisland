@@ -35,7 +35,7 @@ public sealed partial class SettingsWindow
         SectionTitle(Loc.T("切换页面", "Switch pages"), description: Loc.T("按页面开关中的顺序计数；未显示的页面没有位置。", "Counted in the order of the pages shown; a hidden page has no place."));
         Group([.. Enumerable.Range(0, 10).Select(place => HotkeyRow(HotkeyKind.Page1 + place))]);
         SectionTitle(Loc.T("其他", "Other"), description: Loc.T("其余的快捷操作。", "The remaining actions."));
-        Group([.. new[] { HotkeyKind.ClickThrough, HotkeyKind.OpenSettings, HotkeyKind.Refresh, HotkeyKind.NextProfile }.Select(kind => HotkeyRow(kind))]);
+        Group([.. new[] { HotkeyKind.ClickThrough, HotkeyKind.OpenSettings, HotkeyKind.Refresh, HotkeyKind.NextProfile, HotkeyKind.MicMute, HotkeyKind.Search }.Select(kind => HotkeyRow(kind))]);
         CommandHotkeys();
     }
 
@@ -51,6 +51,8 @@ public sealed partial class SettingsWindow
         HotkeyKind.CycleStyle => Loc.T("切换刘海、胶囊或指示条", "Switch notch, capsule or bar"),
         HotkeyKind.LineStyle => Loc.T("切换指示条与刘海或胶囊", "Switch between bar and notch or capsule"),
         HotkeyKind.NextProfile => Loc.T("切换到下一个配置", "Switch to the next profile"),
+        HotkeyKind.MicMute => Loc.T("麦克风静音/取消静音", "Mute/unmute the microphone"),
+        HotkeyKind.Search => Loc.T("搜索或打开", "Search or open"),
         _ => Loc.T($"展开/收起第 {PagePlace(kind) + 1} 个页面", $"Expand/collapse page {PagePlace(kind) + 1}")
     };
 
@@ -62,6 +64,9 @@ public sealed partial class SettingsWindow
         HotkeyKind.Move => Loc.T("刘海和指示条沿屏幕边缘移动，胶囊可以上下左右移动。", "The notch and the bar move along their screen edge, the capsule in any direction."),
         HotkeyKind.ClickThrough => Loc.T("开启或关闭鼠标穿透模式。", "Turns mouse pass-through on or off."),
         HotkeyKind.OpenSettings => Loc.T("打开设置窗口，再按一次关闭。", "Opens the settings window; press again to close it."),
+        HotkeyKind.MicMute => Loc.T("在 Windows 中静音默认麦克风，对所有应用有效。", "Mutes the default microphone in Windows, for every app."),
+        HotkeyKind.Search => Loc.T("在鼠标所在的屏幕上打开 Dock 的搜索面板，任务栏上没有搜索框时也可以。",
+            "Opens the Dock's search panel on the pointer's screen, also without the search box on the bar."),
         HotkeyKind.Refresh => Loc.T("立即读取一次 AI 用量与模型消耗。", "Reads AI usage and model consumption once, now."),
         HotkeyKind.CycleStyle => Loc.T("按刘海、胶囊、指示条的顺序循环切换收起样式。", "Cycles the collapsed style: notch, capsule, bar."),
         HotkeyKind.LineStyle => Loc.T("刘海或胶囊切换为指示条，再按一次切换回原来的样式。", "Turns the notch or capsule into the bar; press again to turn it back."),

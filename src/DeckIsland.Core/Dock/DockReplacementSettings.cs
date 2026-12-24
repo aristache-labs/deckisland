@@ -84,6 +84,12 @@ public sealed class DockReplacementSettings
     public bool WindowsKeys { get; set; }
     public DockEmptySpaceAction EmptySpaceDoubleClick { get; set; } = DockEmptySpaceAction.None;
     public bool SearchGlow { get; set; } = true;
+    /// <summary>"Ask AI" in the search (DockAiCommands). Its key is in App.Secrets, never here.</summary>
+    public bool SearchAi { get; set; }
+    public string SearchAiAddress { get; set; } = "";
+    public string SearchAiModel { get; set; } = "";
+    /// <summary>The empty search offers to turn it on, until that is dismissed.</summary>
+    public bool SearchAiOffer { get; set; } = true;
     public bool UsageWidgetRemaining { get; set; }
     public ProviderId? UsageWidgetProvider { get; set; }
     public bool UsageWidgetSession { get; set; } = true;

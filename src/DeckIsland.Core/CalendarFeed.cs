@@ -1,7 +1,9 @@
 using System.Text.RegularExpressions;
 using System.Globalization;
+using Ical.Net;
 using Ical.Net.CalendarComponents;
 using Ical.Net.DataTypes;
+using Ical.Net.Evaluation;
 
 namespace DeckIsland.Core;
 
@@ -45,7 +47,9 @@ public sealed record LocalCalendarEvent(Guid Id, DateOnly Day, TimeOnly Time, st
 
 public static partial class CalendarFeed
 {
-    public const int MaxSources = 20, MaxEvents = 2000;
+    public const int MaxSources = 20, MaxEvents = 2000, MaxText = 500;
+    // Steps a repeat may take without a date that fits its rule (every day of ten years).
+    private const int MaxUnmatched = 100_000;
     // The minutes ahead the collapsed "Next event" shows an event from.
     public static readonly IReadOnlyList<int> Horizons = [30, 60, 120, 240, 480];
     public const int DefaultHorizon = 60;
@@ -90,10 +94,15 @@ public static partial class CalendarFeed
     {
         var calendar = Ical.Net.Calendar.Load(ics);
         if (calendar is null) return [];
+        // A calendar is from outside, and one repeating every second or minute since years ago would be counted through for hours.
+#pragma warning disable CS0618 // The library still evaluates every rule of an event, and only this list has them all.
+        foreach (var item in calendar.Events)
+            foreach (var rule in item.RecurrenceRules.Where(rule => TooOften(rule)).ToList()) item.RecurrenceRules.Remove(rule);
+#pragma warning restore CS0618
         var events = new List<CalendarEvent>();
         // Occurrences come in start order from the start given; an all-day event or one that began before `from` still touches it.
         // CalDateTime takes no local DateTime (DateTime.Today is one): the start is passed as a plain date and time.
-        foreach (var occurrence in calendar.GetOccurrences(new CalDateTime(DateTime.SpecifyKind(from.AddDays(-14), DateTimeKind.Unspecified)), null))
+        foreach (var occurrence in calendar.GetOccurrences<Ical.Net.CalendarComponents.CalendarEvent>(new CalDateTime(DateTime.SpecifyKind(from.AddDays(-14), DateTimeKind.Unspecified)), new EvaluationOptions { MaxUnmatchedIncrementsLimit = MaxUnmatched }))
         {
             if (occurrence.Source is not Ical.Net.CalendarComponents.CalendarEvent item) continue;
             var period = occurrence.Period;
@@ -102,13 +111,20 @@ public static partial class CalendarFeed
             if (start >= to) break;
             DateTime end = period.EffectiveEndTime is { } last ? Local(last) : allDay ? start.AddDays(1) : start;
             if (end <= from && !(end == start && start >= from)) continue;
-            string title = (item.Summary ?? "").Trim();
-            events.Add(new CalendarEvent($"{item.Uid}@{start:O}", source, title, start, end, allDay, (item.Location ?? "").Trim(),
+            string title = Capped(item.Summary);
+            events.Add(new CalendarEvent($"{item.Uid}@{start:O}", source, title, start, end, allDay, Capped(item.Location),
                 MeetingLink(item.Url?.ToString(), item.Location, item.Description)));
             if (events.Count >= MaxEvents) break;
         }
         return events;
     }
+
+    // More often than every quarter of an hour, by its step or by the times it lists: no calendar's event, and too many to count through.
+    private static bool TooOften(RecurrenceRule rule) => rule.BySecond.Count > 1 || rule.ByMinute.Count > 4
+        || rule.Frequency switch { FrequencyType.Secondly => rule.Interval < 900, FrequencyType.Minutely => rule.Interval < 15, _ => false };
+
+    // Text from outside, no longer than a page could show.
+    private static string Capped(string? text) => (text ?? "").Trim() is { Length: > MaxText } long_ ? long_[..MaxText] : (text ?? "").Trim();
 
     // A date without a time is that day; a time with a zone (or UTC) is moved to this PC's zone; a floating time is taken as local.
     private static DateTime Local(CalDateTime time) =>

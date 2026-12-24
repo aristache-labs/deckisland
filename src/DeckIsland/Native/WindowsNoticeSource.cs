@@ -552,19 +552,7 @@ internal sealed class WindowsNoticeSource : IDisposable
             switch (plan.Kind)
             {
                 case ToastActivationKind.Protocol when plan.Uri is { } uri:
-                    int colon = uri.IndexOf(':');
-                    var scheme = uri[..colon];
-                    // A scheme nobody handles would only raise Windows' "choose an app" dialog.
-                    if (!scheme.Equals("http", StringComparison.OrdinalIgnoreCase) && !scheme.Equals("https", StringComparison.OrdinalIgnoreCase))
-                    {
-                        using var handler = Registry.ClassesRoot.OpenSubKey(scheme);
-                        if (handler?.GetValue("URL Protocol") is null) return false;
-                    }
-                    // With the rights a click in Windows' notification center gives it: a DeckIsland run as administrator has the
-                    // desktop's shell open the link (ShellLaunch), so that what the link starts does not run as administrator too.
-                    if (HelperRights.Elevated) return ShellLaunch.Start(uri, "", "");
-                    using (System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri) { UseShellExecute = true })) { }
-                    return true;
+                    return OpenLink(uri);
                 case ToastActivationKind.PackageLaunch when plan.Arguments is { } arguments:
                     // Windows' own activation call, with the arguments as one string, on a thread of its own: it can wait on the application.
                     var started = await Task.Run(() =>
@@ -579,6 +567,28 @@ internal sealed class WindowsNoticeSource : IDisposable
         }
         catch (Exception ex) when (ex is COMException or InvalidCastException or DllNotFoundException or EntryPointNotFoundException or System.IO.IOException
             or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or TimeoutException or System.Security.SecurityException) { return false; }
+    }
+
+    // Opens a link with whatever handles its scheme. False when nothing does, or Windows refused.
+    internal static bool OpenLink(string uri)
+    {
+        try
+        {
+            var scheme = uri[..uri.IndexOf(':')];
+            // A scheme nobody handles would only raise Windows' "choose an app" dialog.
+            if (!scheme.Equals("http", StringComparison.OrdinalIgnoreCase) && !scheme.Equals("https", StringComparison.OrdinalIgnoreCase))
+            {
+                using var handler = Registry.ClassesRoot.OpenSubKey(scheme);
+                if (handler?.GetValue("URL Protocol") is null) return false;
+            }
+            // With the rights a click in Windows' notification center gives it: a DeckIsland run as administrator has the
+            // desktop's shell open the link (ShellLaunch), so that what the link starts does not run as administrator too.
+            if (HelperRights.Elevated) return ShellLaunch.Start(uri, "", "");
+            using (System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri) { UseShellExecute = true })) { }
+            return true;
+        }
+        catch (Exception ex) when (ex is COMException or System.IO.IOException or InvalidOperationException or UnauthorizedAccessException
+            or System.ComponentModel.Win32Exception or System.Security.SecurityException) { return false; }
     }
 
     // Starts or brings forward the application a notice came from. True when Windows accepted the request. In order: the toast's

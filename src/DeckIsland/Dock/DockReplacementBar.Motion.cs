@@ -43,6 +43,8 @@ internal sealed partial class DockReplacementBar
         fold.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(320)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
     }
 
+    private static IEasingFunction Settled => new CubicEase { EasingMode = EasingMode.EaseOut };
+
     // The play key's glyph springs in when it swaps between play and pause.
     private static void Spring(FrameworkElement glyph)
     {
@@ -50,7 +52,7 @@ internal sealed partial class DockReplacementBar
         var grow = new ScaleTransform(0.6, 0.6);
         glyph.RenderTransformOrigin = new Point(0.5, 0.5);
         glyph.RenderTransform = grow;
-        var spring = new DoubleAnimation(0.6, 1, TimeSpan.FromMilliseconds(380)) { EasingFunction = new ElasticEase { Oscillations = 1, Springiness = 6, EasingMode = EasingMode.EaseOut } };
+        var spring = new DoubleAnimation(0.6, 1, TimeSpan.FromMilliseconds(380)) { EasingFunction = DockReplacementMotion.Bounces ? new ElasticEase { Oscillations = 1, Springiness = 6, EasingMode = EasingMode.EaseOut } : Settled };
         grow.BeginAnimation(ScaleTransform.ScaleXProperty, spring);
         grow.BeginAnimation(ScaleTransform.ScaleYProperty, spring);
     }
@@ -173,7 +175,7 @@ internal sealed partial class DockReplacementBar
         }
 
         static void Ease(Animatable target, DependencyProperty property, double to, int ms) =>
-            target.BeginAnimation(property, new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms)) { EasingFunction = new BackEase { Amplitude = 0.3, EasingMode = EasingMode.EaseOut } });
+            target.BeginAnimation(property, new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms)) { EasingFunction = DockReplacementMotion.Bounces ? new BackEase { Amplitude = 0.3, EasingMode = EasingMode.EaseOut } : Settled });
     }
 
     // While a pinned app is dragged: the place under its middle half, and after FolderRest there the drop makes a folder.

@@ -196,6 +196,7 @@ public partial class MainWindow : Window
                 PanelClosed();
             }
             ApplySettings(true);
+            _app.ShareWindowRule(this);
         };
         // The app under the same context changed. Only the app rules' answer can differ, so only a changed answer is
         // re-applied: collapsed, the shape crosses to it with the same animation a context change uses; expanded, it is
@@ -205,6 +206,7 @@ public partial class MainWindow : Window
         {
             var context = _host.Current;
             if (context == ScreenContext.Desktop) return;
+            if (_app.Settings.SameRuleOnAll) { _context = context; FollowSharedRule(); _app.ShareWindowRule(this); return; }
             var before = Settings.Behavior(context, previous.Name, previous.Path, previous.Kind, roomKept: _keepsRoom);
             var after = RuleFor(context, _host.App.Name, _host.App.Path, _host.BackgroundKind);
             if (before == after) return;
@@ -286,7 +288,7 @@ public partial class MainWindow : Window
     private Rect? _ownArea;
     private Rect? OccupiedArea() => Settings.Occupied == WindowBehavior.Normal ? null : OwnArea();
     // The same place for LineOverTabs: a tab of the window under it turns the panel into the indicator. Null while no rule asks.
-    private Rect? TabArea() => !_preview && Settings.RawBehavior(_context, _host.App.Name, _host.App.Path, _host.BackgroundKind, _keepsRoom)
+    private Rect? TabArea() => !_preview && RuleSource is var seen && Settings.RawBehavior(seen.Context, seen.App, seen.Path, seen.Kind, _keepsRoom)
         == WindowBehavior.LineOverTabs ? OwnArea() : null;
     private Rect? OwnArea()
     {
@@ -406,6 +408,7 @@ public partial class MainWindow : Window
         // An exception added or removed in settings changes the context before the next poll; read it again so that the
         // panel hides or returns in this pass.
         _context = _host.DetectNow();
+        _laidRule = CurrentRule;
         // A new edge waits for the island to be cleared before the window moves (MainWindow.Edge.cs).
         if (ClearBeforeMoving(animatePage)) return;
         bool wasVisible = IsVisible;
@@ -1108,7 +1111,7 @@ public partial class MainWindow : Window
         // Booting does not use that give: Bounce on Margin and Height would bob the whole capsule or line after the round
         // dot has already finished its jumps (the notch sits at the top edge, so the same overshoot is barely seen).
         // A move the keyboard asked for lands without the give (motion-review C4).
-        bool bounce = !booting && expanded && !reshaping && !keyboard && duration > 0 && HasRoomToBounce(width, height, left, gap);
+        bool bounce = Settings.Bounce && !booting && expanded && !reshaping && !keyboard && duration > 0 && HasRoomToBounce(width, height, left, gap);
         IEasingFunction easeOut = Soft.Out, easeInOut = Soft.InOut, corners = morphing ? Soft.Follow : reshaping ? Soft.InOut : expanded || booting ? Soft.Out
             : resizing ? resizeUnderWay ? Soft.Out : Soft.InOut : Soft.Drawer;
         IEasingFunction settle = bounce ? Soft.Bounce : corners;

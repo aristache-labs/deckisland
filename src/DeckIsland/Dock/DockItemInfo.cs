@@ -54,7 +54,7 @@ internal static class DockItemInfo
         "recycle" => Loc.T("回收站", "Recycle Bin"), "theme" => Loc.T("深色主题", "Dark theme"), "keyboard" => Loc.T("屏幕键盘", "On-screen keyboard"),
         "notifications" => Loc.T("通知中心", "Notification centre"), "dnd" => Loc.T("勿扰", "Do not disturb"), "recent" => Loc.T("最近打开", "Recently opened"),
         "searchbox" => Loc.T("搜索或打开", "Search or open"), "deskicons" => Loc.T("桌面图标", "Desktop icons"), "eject" => Loc.T("弹出 USB 驱动器", "Eject USB drive"),
-        "hotspot" => Loc.T("移动热点", "Mobile hotspot"),
+        "hotspot" => Loc.T("移动热点", "Mobile hotspot"), "power" => Loc.T("电源", "Power"),
         _ => button,
     };
 
@@ -65,6 +65,7 @@ internal static class DockItemInfo
         "weather" => "", "clock" or "stopwatch" or "world" => "", "timer" => "", "battery" => "", "mic" => "",
         "title" or "equalizer" => "", "readings" or "temps" or "cpuram" => "", "disk" => "", "calendar" or "date" => "",
         "downloads" => "", "todo" => "", "note" => "", "keepawake" => "", "bluetooth" => "", "unread" => "", "wallpaper" => "",
+        "sys:power" => "\uE7E8",
         "sys:search" => "", "sys:taskview" => "", "sys:desktop" => "", "sys:recycle" => "", "sys:keyboard" => "",
         "sys:notifications" => "", "sys:theme" => "", "sys:eject" => "", "sys:hotspot" => "", "sys:searchbox" => "",
         "sys:widgets" => "", "sys:input" => "", "sys:privacy" => "", "sys:dnd" => "", "sys:recent" => "", "sys:deskicons" => "",

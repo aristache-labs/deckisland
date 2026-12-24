@@ -529,6 +529,7 @@ public partial class MainWindow
     private static class MenuIcons
     {
         public const string Paste = "M 4.5,2.5 H 11.5 A 1.5,1.5 0 0 1 13,4 V 13 A 1.5,1.5 0 0 1 11.5,14.5 H 4.5 A 1.5,1.5 0 0 1 3,13 V 4 A 1.5,1.5 0 0 1 4.5,2.5 Z M 6,2.5 H 10 V 4.5 H 6 Z";
+        public const string Phone = "M 5.5,1.5 H 10.5 A 1,1 0 0 1 11.5,2.5 V 13.5 A 1,1 0 0 1 10.5,14.5 H 5.5 A 1,1 0 0 1 4.5,13.5 V 2.5 A 1,1 0 0 1 5.5,1.5 Z M 7.3,12.5 H 8.7";
         public const string PlainText = "M 3,3.5 H 13 M 8,3.5 V 13.5 M 6,13.5 H 10";
         public const string Copy = "M 6.5,5 H 12 A 1.5,1.5 0 0 1 13.5,6.5 V 12 A 1.5,1.5 0 0 1 12,13.5 H 6.5 A 1.5,1.5 0 0 1 5,12 V 6.5 A 1.5,1.5 0 0 1 6.5,5 Z M 11,5 V 3.5 A 1,1 0 0 0 10,2.5 H 3.5 A 1,1 0 0 0 2.5,3.5 V 10 A 1,1 0 0 0 3.5,11 H 5";
         public const string Details = "M 4.5,2.5 H 11.5 A 2,2 0 0 1 13.5,4.5 V 11.5 A 2,2 0 0 1 11.5,13.5 H 4.5 A 2,2 0 0 1 2.5,11.5 V 4.5 A 2,2 0 0 1 4.5,2.5 Z M 5.5,6 H 10.5 M 5.5,8.5 H 10.5 M 5.5,11 H 8.5";
@@ -681,6 +682,9 @@ public partial class MainWindow
             menu.Items.Add(Separator());
             menu.Items.Add(Item(Loc.T("查看详情", "Details"), () => OpenDetail(ShelfSide.Files, file.Id), MenuIcons.Details));
         }
+        // Folders cannot be sent: a phone's browser downloads one file at a time.
+        var sendable = files.Select(f => f.Path).Where(System.IO.File.Exists).ToList();
+        if (sendable.Count > 0) menu.Items.Add(Item(Loc.T("发送到手机", "Send to phone"), () => SendToPhoneDialog.Show(_app.Settings.Theme, sendable), MenuIcons.Phone));
         if (FilingMenu(ShelfSide.Files, files.Select(f => f.Id).ToList()) is { } filing) { if (many) menu.Items.Add(Separator()); menu.Items.Add(filing); }
         menu.Items.Add(Separator());
         AddRemoval(menu, files);

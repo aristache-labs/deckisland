@@ -41,6 +41,14 @@ internal static class ShelfTests
             data.Clips[0] == other && other.Copied == now.AddMinutes(1) && data.Clips.Count == 2 && first.Categories.SequenceEqual([category.Id]));
         Shelf.Recopied(data, first, now);
 
+        var shot = new ClipEntry { Kind = ClipKind.Image, PixelWidth = 10, PixelHeight = 20 };
+        var album = new ShelfData();
+        album.Clips.AddRange([new ClipEntry { Text = "x" }, shot]);
+        ClipEntry Sized(int width) => new() { Kind = ClipKind.Image, PixelWidth = width, PixelHeight = 20 };
+        check("Shelf history: a picture copied twice is found by size and content, and nothing else is",
+            Shelf.SamePicture(album, Sized(10), id => id == shot.Id) == shot && Shelf.SamePicture(album, Sized(10), _ => false) is null
+            && Shelf.SamePicture(album, Sized(11), _ => true) is null);
+
         // The history goes when DeckIsland exits; phrases, 常用 and categories set to keep stay; a category not kept goes with the history.
         var history = new ShelfData();
         var kept = new ShelfCategory { Name = "保留" };

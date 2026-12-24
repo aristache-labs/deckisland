@@ -1,7 +1,7 @@
 namespace DeckIsland.Core;
 
 public enum HudIcon { Volume, Muted, Brightness, Battery, Charging, Bluetooth, Lock, Download, Done, Notice, NumLock, ScrollLock, Cancel, Mic, MicOff,
-    PowerMode, Network, NetworkOff, Airplane, Speaker, Display, Insert, DoNotDisturb, Copy, Phone, Headphones, Camera, CameraOff }
+    PowerMode, Network, NetworkOff, Airplane, Speaker, Display, Insert, DoNotDisturb, Copy, Phone, Headphones, Camera, CameraOff, Break }
 
 // What kind of thing a Bluetooth device or a sound output is, for its readout's icon: from what the device says of itself (its class,
 // its form factor) and, failing that, from its name.

@@ -10,7 +10,7 @@ public partial class App
     // The note is kept as it is typed; the widget draws it again on its next tick.
     internal void SetNote(string text)
     {
-        Agenda.Book.SetNote(DateOnly.FromDateTime(DateTime.Today), text.Length <= DeckSettings.MaxNoteLength ? text : text[..DeckSettings.MaxNoteLength]);
+        Agenda.Book.SetNote(DateOnly.FromDateTime(DateTime.Today), text);
     }
 
     // The Scratchpad's drafts and language are kept as they change, like the note.

@@ -227,6 +227,25 @@ public partial class App
         return status;
     }
 
+    // One island's monitor shows another window: with one rule for all, the others may follow it.
+    internal void ShareWindowRule(MainWindow from)
+    {
+        if (!Settings.SameRuleOnAll) return;
+        foreach (var deck in Decks.Where(deck => deck != from).ToList()) deck.FollowSharedRule();
+    }
+
+    // The Dock's "Search or open" from any app, also with no search box or no Dock: over the middle of the pointer's screen.
+    private DockReplacementSearchPanel? _search;
+    private void ToggleSearch()
+    {
+        if (_search is not null) { _search.Close(); return; }
+        var work = WindowsHost.CursorScreen().Work;
+        var under = new System.Windows.Rect(work.Left + work.Width / 2, work.Top + work.Height / 5, 0, 0);
+        _search = new DockReplacementSearchPanel(this, under, top: true, DockReplacement.Settings.SearchGlow);
+        _search.Closed += (_, _) => _search = null;
+        _search.Show();
+    }
+
     private void HotkeyPressed(HotkeyKind kind, int slot)
     {
         if (Exiting) return;
@@ -243,6 +262,8 @@ public partial class App
             case HotkeyKind.CycleStyle: CycleCompactStyle(); break;
             case HotkeyKind.LineStyle: ToggleLineStyle(); break;
             case HotkeyKind.NextProfile: NextProfile(); break;
+            case HotkeyKind.MicMute: ToggleMicMute(); break;
+            case HotkeyKind.Search: ToggleSearch(); break;
         }
     }
 }

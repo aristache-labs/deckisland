@@ -26,7 +26,7 @@ internal sealed partial class DockReplacementBar
         root.RowDefinitions.Add(new RowDefinition());
         var head = new Grid();
         var title = UI.Centered(Loc.T("便签", "Note"), 15, look.Primary, FontWeights.SemiBold); title.HorizontalAlignment = HorizontalAlignment.Left; title.Margin = new Thickness(2, 0, 0, 0);
-        var date = UI.Centered(AgendaText.DayTitle(today, today), 12, look.Secondary); date.HorizontalAlignment = HorizontalAlignment.Right; date.Margin = new Thickness(0, 0, 4, 0);
+        var date = UI.Centered(AgendaText.DayTitle(today, today), 12, look.Secondary); date.HorizontalAlignment = HorizontalAlignment.Right; date.Margin = new Thickness(0, 0, 34, 0);
         head.Children.Add(title); head.Children.Add(date);
         root.Children.Add(head);
 
@@ -38,6 +38,10 @@ internal sealed partial class DockReplacementBar
         };
         TextBlock.SetLineHeight(box, 21); TextBlock.SetLineStackingStrategy(box, LineStackingStrategy.BlockLineHeight);
         System.Windows.Automation.AutomationProperties.SetName(box, Loc.T("便签", "Note"));
+        NoteEditor.Attach(box);
+        var list = AgendaDraw.IconButton(look, NoteEditor.Icon, NoteEditor.ChecklistName, () => { box.Focus(); NoteEditor.Toggle(box); }, 26, 24, 15);
+        list.HorizontalAlignment = HorizontalAlignment.Right; list.VerticalAlignment = VerticalAlignment.Center;
+        head.Children.Add(list);
         var hint = UI.Centered(Loc.T("写点什么", "Write something"), 14, look.Tertiary);
         hint.HorizontalAlignment = HorizontalAlignment.Left; hint.VerticalAlignment = VerticalAlignment.Top; hint.Margin = new Thickness(4, 6, 0, 0); hint.IsHitTestVisible = false;
         hint.Visibility = box.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;

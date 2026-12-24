@@ -22,6 +22,24 @@ public static class ScreenPolicy
     public static ScreenContext Filled(ScreenContext context, ScreenContext backgroundKind)
         => context == ScreenContext.BackgroundFullscreen && IsFullScreen(backgroundKind) ? backgroundKind : context;
 
+    /// <summary>What one island sees on its monitor: the context, the app behind it, and the kind of a background window.</summary>
+    public readonly record struct Seen(ScreenContext Context, string App, string Path, ScreenContext Kind);
+
+    /// <summary>With the window rules the same on all monitors (DeckSettings.SameRuleOnAll), what the rules go by on each: the
+    /// strongest of what its own monitor and the others show, its own on a tie. A window over one island concerns that island only.</summary>
+    public static Seen Strongest(Seen own, IEnumerable<Seen> others)
+    {
+        static int Rank(ScreenContext context, ScreenContext kind) => context switch
+        {
+            ScreenContext.Exclusive => 3, ScreenContext.Borderless => 2, ScreenContext.Maximized => 1,
+            ScreenContext.BackgroundFullscreen when kind != ScreenContext.BackgroundFullscreen => Rank(kind, kind),
+            _ => 0
+        };
+        var strongest = own;
+        foreach (var other in others) if (Rank(other.Context, other.Kind) > Rank(strongest.Context, strongest.Kind)) strongest = other;
+        return strongest;
+    }
+
     public static bool IsFullScreen(ScreenContext context) => context is ScreenContext.Borderless or ScreenContext.Exclusive;
 
     /// <summary>How the collapsed panel opens in this context: only on a click, or after the pointer has rested on it for DelayMs;

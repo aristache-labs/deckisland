@@ -133,7 +133,9 @@ public partial class App
         catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException) { }
         if (token.IsCancellationRequested) return;
         var result = new WeatherUpdate(CurrentWeather, WeatherStale).Complete(point, reading, token);
+        bool moved = CurrentWeather?.Place != result.Reading?.Place;
         CurrentWeather = result.Reading;
+        if (moved && Decks.Select(deck => deck?.PanelSettings).Append(Settings).Any(settings => settings?.ThemeDaylight == PanelThemes.SunDaylight)) ApplyPanelTheme(systemChanged: true);
         WeatherStale = result.Stale;
         WeatherNeedsLocation = point is null;
         WeatherLoading = false;

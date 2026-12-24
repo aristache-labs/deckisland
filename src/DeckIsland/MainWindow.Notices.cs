@@ -1103,6 +1103,8 @@ public partial class MainWindow
             words.Children.Add(SelectableWords(told, 15, 23, UI.Primary, line: false, FontWeights.SemiBold));
             bodyText = string.Concat(places);
         }
+        // What waits for an answer shows its command first: a long description could push it out of sight, above the buttons.
+        if (notice.Code.Length > 0 && notice.Awaited) words.Children.Add(NoticeCodeBlock(notice.Code));
         if (bodyText.Length > 0)
         {
             var body = SelectableWords(bodyText, group.Count > 1 ? 14 : 13, group.Count > 1 ? 22 : 21, mailNotice ? UI.Secondary : UI.Primary, line: false);
@@ -1126,7 +1128,7 @@ public partial class MainWindow
             link.Margin = new Thickness(0, 10, 0, 0);
             words.Children.Add(link);
         }
-        if (notice.Code.Length > 0) words.Children.Add(NoticeCodeBlock(notice.Code));
+        if (notice.Code.Length > 0 && !notice.Awaited) words.Children.Add(NoticeCodeBlock(notice.Code));
         if (notice.Progress is { } progress) words.Children.Add(ProgressTrack(progress, accent));
         if (group.Count > 1)
         {

@@ -1323,7 +1323,7 @@ internal sealed partial class IslandNotice : Window
         // "View event" and "Remind in 5 min" stay on the notices page, as on the collapsed strip.
         if (AgendaReminders.Owns(notice)) return 0;
         bool hasCode = NoticeCodes.Code(notice, Settings.NoticeCodeCopy) is not null;
-        var picked = NoticeActions.Pick(Center.Buttons(notice), hasCode);
+        var picked = NoticeActions.Pick(NoticeActions.OnIsland(notice, Center.Buttons(notice), Soft.Enabled), hasCode);
         if (picked.Count == 0) return 0;
         double height = Math.Round(Math.Min(22 * scale, Math.Max(12, _island.Height - 8 * scale))), gap = Math.Round(6 * scale), side = Math.Round(9 * scale);
         // A label is cut so that one button always leaves the words their room, on a narrow island too.

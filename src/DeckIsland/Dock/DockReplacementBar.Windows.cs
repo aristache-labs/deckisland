@@ -212,6 +212,7 @@ internal sealed partial class DockReplacementBar
                 Panel.Toggle("recycle", element, B.RecycleSize, RecycleView, focus: _recycleByKeyboard);
                 break;
             case "hotspot": _ = SwitchHotspot(element); break;
+            case "power": TogglePower(element); break;
         }
     }
 

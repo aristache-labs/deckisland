@@ -136,9 +136,14 @@ public static class NotifyCli
         if (plan.Report is { } report && await quick(report) is null) return Print(plan.Quiet);
         if (plan.Notice is { } notice && Prepare(notice) is null) await quick(notice);
         if (plan.Ask is not { } ask || sender.SendWaiting is null) return Print(plan.Quiet);
-        // A long command or file is cut until the message fits a frame.
-        while (Prepare(ask) is not null && ask.Code is { Length: > 256 } code) ask.Code = code[..(code.Length / 2)] + "…";
-        if (Prepare(ask) is not null) return Print(plan.Quiet);
+        if (Prepare(ask) is not null)
+        {
+            // Too large for a frame: its command is cut until it fits, so the notice only tells, and the tool's own prompt asks.
+            ask.Wait = null; ask.Holds = null; ask.Actions = null; ask.Questions = null; ask.Level = "persistent";
+            while (Prepare(ask) is not null && ask.Code is { Length: > 256 } code) ask.Code = code[..(code.Length / 2)] + "…";
+            if (Prepare(ask) is null) await quick(ask);
+            return Print(plan.Quiet);
+        }
         var waiting = sender.SendWaiting(ask);
         if (plan.Watch is { } watch)
         {
@@ -301,6 +306,11 @@ public static class NotifyCli
     private static async Task<int> WaitAsync(NotifySender sender, NoticeMessage message)
     {
         if (sender.SendWaiting is null) { Console.Error.WriteLine(Name + ": this sender cannot wait for an answer."); return Usage; }
+        if (NoticeProtocol.WouldCut(message))
+        {
+            Console.Error.WriteLine(Name + ": the text is too long to show whole, so nobody is asked.");
+            return Usage;
+        }
         if (Prepare(message) is { } tooLarge) return Report(tooLarge, sender.Unreachable, message);
         var (reply, result) = await sender.SendWaiting(message);
         int code = Report(reply, sender.Unreachable, message);

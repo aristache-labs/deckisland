@@ -16,7 +16,7 @@ public sealed partial class LyricsService
         string duration = track.Duration > TimeSpan.Zero ? ((long)track.Duration.TotalMilliseconds).ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
         var search = await Get($"https://krcs.kugou.com/search?ver=1&man=yes&client=mobi&keyword={Uri.EscapeDataString(keyword)}&duration={duration}&hash={hash}", token);
         if (search is not { ValueKind: JsonValueKind.Object } root || !root.TryGetProperty("candidates", out var candidates) || candidates.ValueKind != JsonValueKind.Array) return Lyrics.Empty;
-        foreach (var candidate in candidates.EnumerateArray())
+        foreach (var candidate in candidates.EnumerateArray().OrderBy(c => hash.Length > 0 ? 0 : LengthOff(track, Num(c, "duration") / 1000)))
         {
             double seconds = Num(candidate, "duration") / 1000;
             bool fits = hash.Length > 0 ? track.Duration.TotalSeconds <= 0 || Math.Abs(seconds - track.Duration.TotalSeconds) <= 2

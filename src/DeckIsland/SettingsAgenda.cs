@@ -177,8 +177,8 @@ public sealed partial class SettingsWindow
             result.TextWrapping = TextWrapping.Wrap; result.Margin = new Thickness(0, 2, 0, 0);
         }
         Group(Row(Loc.T("数据文件", "Data file"), open,
-                help: () => Loc.T("日程、待办和便签保存在这台电脑的 agenda.json 中，不包含在配置备份里。",
-                    "Events, to-dos and notes are kept in agenda.json on this PC, and are not part of the settings backup.")),
+                help: () => Loc.T("日程、待办和便签保存在这台电脑的 agenda.json 中，也包含在“常规”中的设置备份里。",
+                    "Events, to-dos and notes are kept in agenda.json on this PC, and are part of the settings backup in General.")),
             Row(Loc.T("导出与导入", "Export and import"), buttons, result,
                 help: () => Loc.T("导入会与现有内容合并，不会删除已有的日程和待办。",
                     "Importing adds to what is here; no event or to-do already here is removed.")));
