@@ -410,7 +410,7 @@ internal sealed partial class DockReplacementBar
     private FrameworkElement RangeBar(double? low, double? high, double? now, double min, double max, double width, PanelLook look)
     {
         var grid = new Grid { Width = width, Height = 8, VerticalAlignment = VerticalAlignment.Center };
-        grid.Children.Add(new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = MediaFill(0.1) });
+        grid.Children.Add(new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = PanelFill(0.1) });
         if ((low ?? high) is not { } lo || (high ?? low) is not { } hi) return grid;
         double span = Math.Max(1, max - min), left = (lo - min) / span * width, right = Math.Max(left + 4, (hi - min) / span * width);
         var cold = (Color)ColorConverter.ConvertFromString(look.Accent);

@@ -58,6 +58,6 @@ internal sealed partial class DockReplacementBar
             head.Children.Add(words);
         }
         head.Children.Add(QuickText(text, 13, FontWeights.SemiBold));
-        return new Border { Height = 40, Margin = new Thickness(0, 6, 0, 0), BorderThickness = new Thickness(0, 1, 0, 0), BorderBrush = MediaFill(0.1), Child = head };
+        return new Border { Height = 40, Margin = new Thickness(0, 6, 0, 0), BorderThickness = new Thickness(0, 1, 0, 0), BorderBrush = PanelFill(0.1), Child = head };
     }
 }

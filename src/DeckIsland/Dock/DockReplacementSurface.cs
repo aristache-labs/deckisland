@@ -229,9 +229,10 @@ internal sealed class DockReplacementSurface(
             }
             _mapKey = key;
         }
-        // The veil grows evenly with the light behind it.
-        float clear = (float)DockReplacementAppearance.SurfaceOpacity(glass, settings.Transparency, transparencyAllowed, 0);
-        float veiled = (float)DockReplacementAppearance.SurfaceOpacity(glass, settings.Transparency, transparencyAllowed, 1) - clear;
+        // The veil grows evenly with the light behind it, or on a light bar with the dark: what its words are hard to read on.
+        int pale = tint.R + tint.G + tint.B > 382 ? 1 : 0;
+        float clear = (float)DockReplacementAppearance.SurfaceOpacity(glass, settings.Transparency, transparencyAllowed, pale);
+        float veiled = (float)DockReplacementAppearance.SurfaceOpacity(glass, settings.Transparency, transparencyAllowed, 1 - pale) - clear;
         byte[] picture = frame.Pixels;
         int row = frame.Width * 4;
         for (int i = 0, at = 0; i < width * height; i++, at += 4)

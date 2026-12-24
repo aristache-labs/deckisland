@@ -41,8 +41,8 @@ internal sealed partial class DockReplacementBar
     private List<QuickSystem.BluetoothItem>? _btDevices;
 
     private static App Host => (App)Application.Current;
-    private Brush QuickInk => _highContrast ? SystemColors.WindowTextBrush : _ink;
-    private Brush QuickTile => _highContrast ? SystemColors.ControlBrush : MediaFill(0.08);
+    private Brush QuickInk => PanelInk;
+    private Brush QuickTile => _highContrast ? SystemColors.ControlBrush : PanelFill(0.08);
     // White where it can be told from the accent (words want more than symbols), else the theme's own ink for it (dark, on a pale one).
     private Brush OnQuickAccent => WhiteOnAccent(3);
     private Brush IconOnAccent => WhiteOnAccent(1.8);
@@ -229,7 +229,7 @@ internal sealed partial class DockReplacementBar
         var open = QuickButton(QuickIcon("\uE76C", 12, QuickInk), kind == RadioKind.WiFi ? Loc.T("显示 WLAN 网络", "Show Wi-Fi networks") : Loc.T("显示蓝牙设备", "Show Bluetooth devices"), () => Go(opens));
         open.Width = 36;
         open.SetValue(StateRadiusProperty, new CornerRadius(0, TileRound, TileRound, 0));
-        var split = new Border { Width = 1, Margin = new Thickness(0, 16, 0, 16), Background = MediaFill(0.14) };
+        var split = new Border { Width = 1, Margin = new Thickness(0, 16, 0, 16), Background = PanelFill(0.14) };
         var tile = new DockPanel();
         DockPanel.SetDock(open, Dock.Right); DockPanel.SetDock(split, Dock.Right);
         tile.Children.Add(open); tile.Children.Add(split); tile.Children.Add(flip);
@@ -246,7 +246,7 @@ internal sealed partial class DockReplacementBar
             () => { AudioMixer.SetMuted(!(sound?.Muted ?? false)); Host.ReadDockStatusNow(); }));
         foreach (var screen in Quick.Screens)
             card.Children.Add(SliderRow("\uE706", 19, Loc.T("亮度", "Brightness"), screen.Level / 100.0, v => SetBrightness(screen, v), caption: Quick.Screens.Count > 1 ? screen.Name : null, wheel: true));
-        card.Children.Add(new Border { Height = 1, Margin = new Thickness(12, 0, 12, 0), Background = MediaFill(0.08) });
+        card.Children.Add(new Border { Height = 1, Margin = new Thickness(12, 0, 12, 0), Background = PanelFill(0.08) });
         card.Children.Add(OutputRow());
         if (_quickOutputs) card.Children.Add(OutputList());
         return new Border { Background = QuickTile, CornerRadius = new CornerRadius(TileRound), Child = card };
@@ -542,10 +542,10 @@ internal sealed partial class DockReplacementBar
     private ContextMenu WifiMenu(QuickSystem.WifiNetwork n)
     {
         var menu = DockReplacementWindow.DockMenus.Create();
-        menu.Resources["DockMenuBack"] = new SolidColorBrush(_tint with { A = 255 });
-        menu.Resources["DockMenuText"] = _ink;
-        menu.Resources["DockMenuRim"] = MediaFill(0.14);
-        menu.Resources["DockMenuHover"] = MediaFill(0.12);
+        menu.Resources["DockMenuBack"] = new SolidColorBrush(PanelTint with { A = 255 });
+        menu.Resources["DockMenuText"] = PanelInk;
+        menu.Resources["DockMenuRim"] = PanelFill(0.14);
+        menu.Resources["DockMenuHover"] = PanelFill(0.12);
         void Add(string text, Action click)
         {
             var item = new MenuItem { Header = text };
@@ -823,7 +823,7 @@ internal sealed partial class DockReplacementBar
         var row = new DockPanel { Height = DockReplacementStatus.PageRow, Margin = new Thickness(6, 0, 10, 0) };
         var badge = new Border
         {
-            Width = 17, Height = 17, CornerRadius = new CornerRadius(8.5), Margin = new Thickness(0, 0, -4, -4), Background = new SolidColorBrush(_tint with { A = 255 }),
+            Width = 17, Height = 17, CornerRadius = new CornerRadius(8.5), Margin = new Thickness(0, 0, -4, -4), Background = new SolidColorBrush(PanelTint with { A = 255 }),
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Child = QuickIcon("\uE74F", 10.5, QuickInk),
         };
         Slider slider = null!;

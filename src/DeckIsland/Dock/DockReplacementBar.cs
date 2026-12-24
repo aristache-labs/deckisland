@@ -44,10 +44,10 @@ internal sealed partial class DockReplacementBar : Border
         _transparencyAllowed = !_highContrast && PanelTheme.GlassAvailable;
         _glass = DockReplacementAppearance.EffectiveGlass(settings.Glass, _transparencyAllowed, RenderCapability.Tier >> 16 >= 2);
         _tint = _highContrast ? SystemColors.WindowColor
-            : _glass == DockBarGlass.LiquidGlassPlus || settings.Background == DockBarBackground.Island ? Colors.Black
+            : settings.Background == DockBarBackground.Island ? Colors.Black
             : PanelTheme.ColorOf("surface");
         _ink = _highContrast ? SystemColors.WindowTextBrush
-            : _glass == DockBarGlass.LiquidGlassPlus || settings.Background == DockBarBackground.Island ? Brushes.White
+            : settings.Background == DockBarBackground.Island ? Brushes.White
             : new SolidColorBrush(PanelTheme.ColorOf("textPrimary"));
         _icon = DockReplacementLayout.FitIcon(settings.Height, settings.IconSize);
         _widgetFactor = DockReplacementLayout.WidgetFactor(settings.Height, settings.IconSize, (int)Math.Round(settings.WidgetScale * TextScale.Factor));

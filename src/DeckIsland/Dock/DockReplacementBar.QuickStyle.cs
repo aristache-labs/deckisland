@@ -14,7 +14,7 @@ namespace DeckIsland;
 internal sealed partial class DockReplacementBar
 {
     private static string Hex(Color c) => $"#{c.A:X2}{c.R:X2}{c.G:X2}{c.B:X2}";
-    private string InkHex(byte alpha) => Hex(((SolidColorBrush)_ink).Color with { A = alpha });
+    private string InkHex(byte alpha) => Hex(((SolidColorBrush)PanelInk).Color with { A = alpha });
     private Color AccentColor => _highContrast ? SystemColors.HighlightColor : PanelTheme.ColorOf("accent");
 
     private ControlTemplate? _pillTemplate, _pillPrimary;
@@ -63,7 +63,7 @@ internal sealed partial class DockReplacementBar
             <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="PasswordBox">
               <Border x:Name="Box" Background="{(_highContrast ? "Transparent" : InkHex(0x14))}" BorderBrush="{(_highContrast ? Hex(SystemColors.WindowTextColor) : InkHex(0x33))}" BorderThickness="1" CornerRadius="8" Padding="10,0">
                 <Grid>
-                  <TextBlock x:Name="Hint" Text="{System.Security.SecurityElement.Escape(hint)}" Foreground="{Hex(_highContrast ? SystemColors.GrayTextColor : ((SolidColorBrush)MediaFill(1)).Color with { A = 0x80 })}" FontSize="12" VerticalAlignment="Center" IsHitTestVisible="False" />
+                  <TextBlock x:Name="Hint" Text="{System.Security.SecurityElement.Escape(hint)}" Foreground="{Hex(_highContrast ? SystemColors.GrayTextColor : ((SolidColorBrush)PanelFill(1)).Color with { A = 0x80 })}" FontSize="12" VerticalAlignment="Center" IsHitTestVisible="False" />
                   <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Focusable="False" />
                 </Grid>
               </Border>
@@ -141,7 +141,7 @@ internal sealed partial class DockReplacementBar
         var box = new Border
         {
             Width = 18, Height = 18, CornerRadius = new CornerRadius(5), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 10, 0),
-            Background = on ? QuickAccent : Brushes.Transparent, BorderThickness = new Thickness(on ? 0 : 1.5), BorderBrush = MediaFill(0.5),
+            Background = on ? QuickAccent : Brushes.Transparent, BorderThickness = new Thickness(on ? 0 : 1.5), BorderBrush = PanelFill(0.5),
             Child = on ? QuickIcon("\uE73E", 11, IconOnAccent) : null,
         };
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 10, 0), Children = { box, QuickText(text, 12.5) } };
@@ -155,7 +155,7 @@ internal sealed partial class DockReplacementBar
     private FrameworkElement QuickToggle(bool on) => new Border
     {
         Width = 38, Height = 22, CornerRadius = new CornerRadius(11), VerticalAlignment = VerticalAlignment.Center,
-        Background = on ? QuickAccent : MediaFill(0.18), BorderThickness = new Thickness(_highContrast ? 1 : 0), BorderBrush = QuickInk,
+        Background = on ? QuickAccent : PanelFill(0.18), BorderThickness = new Thickness(_highContrast ? 1 : 0), BorderBrush = QuickInk,
         Child = new Border
         {
             Width = 16, Height = 16, CornerRadius = new CornerRadius(8), Background = on ? IconOnAccent : QuickInk,

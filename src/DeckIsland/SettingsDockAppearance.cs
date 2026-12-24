@@ -144,7 +144,7 @@ public sealed partial class SettingsWindow
     }
 
     // Glass: its three choices as pictures beside the description, or under it where the card is narrow, with the notes on
-    // Liquid Glass +, recordings and battery.
+    // recordings and battery.
     private DockPanel DockGlassRow(DockReplacementSettings d, string title)
     {
         const double card = 183;
@@ -153,7 +153,6 @@ public sealed partial class SettingsWindow
         {
             Loc.T("实时显示栏后面的内容，每秒最多 30 次。开启时，栏不会出现在截图、录屏和屏幕共享中。",
                 "Shows what is behind the taskbar, live, up to 30 times a second. While it is on, the taskbar is left out of screenshots, recordings and screen sharing."),
-            Loc.T("使用 Liquid Glass + 时，栏的内容始终为白色，背景设置不再适用。", "With Liquid Glass + the taskbar's content is always white, and Background does not apply."),
             Loc.T("DeckIsland 不出现在录屏中时，NVIDIA 即时重放会关闭，直到你在 NVIDIA 应用中重新开启。",
                 "NVIDIA's Instant Replay switches off as soon as DeckIsland keeps out of recordings, and stays off until you switch it on again in the NVIDIA app."),
         })
