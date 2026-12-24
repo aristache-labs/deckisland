@@ -59,7 +59,7 @@ internal sealed partial class DockReplacementBar
             var search = new TextBox
             {
                 Text = state.Query, Width = 230, Height = 28, Padding = new Thickness(10, 0, 10, 0), VerticalContentAlignment = VerticalAlignment.Center, FontSize = 13,
-                Background = UI.Brush("#1AFFFFFF"), Foreground = UI.Brush(look.Primary), CaretBrush = UI.Brush(look.Primary), BorderThickness = new Thickness(0), ToolTip = Loc.T("搜索 Pixabay，回车确认", "Search Pixabay, Enter to go"),
+                Background = PanelFill(0.10), Foreground = UI.Brush(look.Primary), CaretBrush = UI.Brush(look.Primary), BorderThickness = new Thickness(0), ToolTip = Loc.T("搜索 Pixabay，回车确认", "Search Pixabay, Enter to go"),
             };
             search.KeyDown += (_, e) =>
             {
@@ -115,7 +115,7 @@ internal sealed partial class DockReplacementBar
     {
         var box = new TextBox
         {
-            Height = 30, Padding = new Thickness(10, 0, 10, 0), VerticalContentAlignment = VerticalAlignment.Center, FontSize = 13, Background = UI.Brush("#1AFFFFFF"), Foreground = UI.Brush(look.Primary),
+            Height = 30, Padding = new Thickness(10, 0, 10, 0), VerticalContentAlignment = VerticalAlignment.Center, FontSize = 13, Background = PanelFill(0.10), Foreground = UI.Brush(look.Primary),
             CaretBrush = UI.Brush(look.Primary), BorderThickness = new Thickness(0),
         };
         void Save() { if (box.Text.Trim().Length > 0) DockWallpapers.SetKey(box.Text); }
@@ -142,7 +142,7 @@ internal sealed partial class DockReplacementBar
         if (Panel.OpenKey != "wallpapers" && _wallFrom is { } from) ToggleWallpapers(from);
     }
 
-    private static FrameworkElement WallSegments(string[] labels, int on, Action<int> pick, PanelLook look)
+    private FrameworkElement WallSegments(string[] labels, int on, Action<int> pick, PanelLook look)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         for (int i = 0; i < labels.Length; i++)
@@ -151,27 +151,27 @@ internal sealed partial class DockReplacementBar
             var cell = new Border
             {
                 CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 4, 12, 4), Cursor = System.Windows.Input.Cursors.Hand,
-                Background = at == on ? UI.Brush("#33FFFFFF") : Brushes.Transparent, Child = UI.Centered(labels[i], 12.5, at == on ? look.Primary : look.Tertiary, FontWeights.Medium),
+                Background = at == on ? PanelFill(0.20) : Brushes.Transparent, Child = UI.Centered(labels[i], 12.5, at == on ? look.Primary : look.Tertiary, FontWeights.Medium),
             };
             cell.MouseLeftButtonUp += (_, _) => { if (at != on) pick(at); };
             row.Children.Add(cell);
         }
-        return new Border { CornerRadius = new CornerRadius(14), Background = UI.Brush("#1AFFFFFF"), Padding = new Thickness(2), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Child = row };
+        return new Border { CornerRadius = new CornerRadius(14), Background = PanelFill(0.10), Padding = new Thickness(2), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Child = row };
     }
 
-    private static FrameworkElement WallPill(string text, PanelLook look, Action click)
+    private FrameworkElement WallPill(string text, PanelLook look, Action click)
     {
-        var pill = new Border { CornerRadius = new CornerRadius(14), Padding = new Thickness(14, 5, 14, 5), Background = UI.Brush("#26FFFFFF"), Cursor = System.Windows.Input.Cursors.Hand, Child = UI.Centered(text, 12.5, look.Primary, FontWeights.Medium) };
+        var pill = new Border { CornerRadius = new CornerRadius(14), Padding = new Thickness(14, 5, 14, 5), Background = PanelFill(0.15), Cursor = System.Windows.Input.Cursors.Hand, Child = UI.Centered(text, 12.5, look.Primary, FontWeights.Medium) };
         pill.MouseLeftButtonUp += (_, _) => click();
         return pill;
     }
 
     // A picture's tile: the preview (filled in when it arrives), a check on the one in place, a click to set it.
-    private static Border WallTile(bool current, string tip, Action click)
+    private Border WallTile(bool current, string tip, Action click)
     {
         var tile = new Border
         {
-            Width = WallTileWidth, Height = WallTileHeight, Margin = new Thickness(0, 0, 8, 8), CornerRadius = new CornerRadius(9), ClipToBounds = true, Background = UI.Brush("#1AFFFFFF"),
+            Width = WallTileWidth, Height = WallTileHeight, Margin = new Thickness(0, 0, 8, 8), CornerRadius = new CornerRadius(9), ClipToBounds = true, Background = PanelFill(0.10),
             Cursor = System.Windows.Input.Cursors.Hand, ToolTip = tip,
         };
         var mark = new Grid { Width = 22, Height = 22, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 6, 6, 0), Visibility = current ? Visibility.Visible : Visibility.Collapsed };

@@ -107,7 +107,7 @@ internal sealed partial class DockReplacementBar
                 int i = int.Parse(key);
                 var face = SampleAppFaces[i % SampleAppFaces.Length];
                 return Slot(i < SampleAppFaces.Length ? face.Name : $"{face.Name} {i / SampleAppFaces.Length + 1}",
-                    Glyph(face.Glyph, size, new SolidColorBrush(face.Ink)), width: w, open: i % 3 != 0, active: i == 2);
+                    Glyph(face.Glyph, size, new SolidColorBrush(face.Ink)), width: w, open: i % 3 != 0, active: i == 2, plate: w is not null);
             };
         }
         var (shown, hidden) = DockReplacementFit.SplitApps(keys, _fit.Mode == DockFitMode.Overflow ? _fit.Visible : keys.Count, kept);
@@ -116,7 +116,7 @@ internal sealed partial class DockReplacementBar
         foreach (var key in shown) apps.Children.Add(make(key, icon, width));
         if (hidden.Count > 0)
         {
-            var more = Slot(Loc.T($"另外 {hidden.Count} 个应用", $"{hidden.Count} more apps"), Text("…", _icon * 0.67), width: width);
+            var more = Slot(Loc.T($"另外 {hidden.Count} 个应用", $"{hidden.Count} more apps"), Text("…", _icon * 0.67), width: width, plate: true);
             apps.Children.Add(WithPanel(more, "apps", () => hidden.Select(k => make(k, _icon, null)), PanelLayout.Grid));
         }
         if (_tiles)

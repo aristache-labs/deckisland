@@ -145,9 +145,10 @@ internal sealed class DockReplacementSurface(
         if (bounds.Width < 1 || bounds.Height < 1) return;
         double corner = Math.Min(radius, Math.Min(bounds.Width, bounds.Height) / 2);
         var shape = new RectangleGeometry(bounds, corner, corner);
+        int pale = tint.R + tint.G + tint.B > 382 ? 1 : 0;
         if (!scene.Ready || glass == DockBarGlass.Off || desktop.ActualWidth < 1 || desktop.ActualHeight < 1)
         {
-            byte alpha = (byte)Math.Round(255 * DockReplacementAppearance.SurfaceOpacity(glass, settings.Transparency, transparencyAllowed));
+            byte alpha = (byte)Math.Round(255 * DockReplacementAppearance.SurfaceOpacity(glass, settings.Transparency, transparencyAllowed, pale));
             dc.DrawGeometry(new SolidColorBrush(Color.FromArgb(alpha, tint.R, tint.G, tint.B)), null, shape);
             return;
         }
@@ -230,7 +231,6 @@ internal sealed class DockReplacementSurface(
             _mapKey = key;
         }
         // The veil grows evenly with the light behind it, or on a light bar with the dark: what its words are hard to read on.
-        int pale = tint.R + tint.G + tint.B > 382 ? 1 : 0;
         float clear = (float)DockReplacementAppearance.SurfaceOpacity(glass, settings.Transparency, transparencyAllowed, pale);
         float veiled = (float)DockReplacementAppearance.SurfaceOpacity(glass, settings.Transparency, transparencyAllowed, 1 - pale) - clear;
         byte[] picture = frame.Pixels;

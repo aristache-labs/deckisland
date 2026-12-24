@@ -71,7 +71,7 @@ internal sealed partial class DockReplacementBar
             if (first is not null) { first.HorizontalAlignment = HorizontalAlignment.Left; first.TextTrimming = TextTrimming.CharacterEllipsis; first.Margin = new Thickness(0, 2, 0, 0); stack.Children.Add(first); }
             row.Children.Add(stack); row.Children.Add(count);
             var card = new Border { Child = row, Padding = new Thickness(10, 8, 10, 8), CornerRadius = new CornerRadius(8), Cursor = System.Windows.Input.Cursors.Hand, Margin = new Thickness(0, 0, 0, 2),
-                Background = on ? UI.Brush("#26FFFFFF") : Brushes.Transparent };
+                Background = on ? PanelFill(0.15) : Brushes.Transparent };
             card.MouseLeftButtonUp += (_, _) => { _todoAnytime = at == 1; _todoRefocus = false; TodoRebuild(); };
             left.Children.Add(card);
         }
@@ -125,7 +125,7 @@ internal sealed partial class DockReplacementBar
         var count = UI.Centered(Loc.T($"{open} 个未完成", $"{open} open"), 12, look.Tertiary); count.Margin = new Thickness(8, 0, 12, 0);
         Grid.SetColumn(box, 1); Grid.SetColumn(hint, 1); Grid.SetColumn(count, 2);
         field.Children.Add(plus); field.Children.Add(box); field.Children.Add(hint); field.Children.Add(count);
-        return new Border { Child = field, CornerRadius = new CornerRadius(10), Background = UI.Brush("#14FFFFFF"), Padding = new Thickness(6, 0, 0, 0) };
+        return new Border { Child = field, CornerRadius = new CornerRadius(10), Background = PanelFill(0.08), Padding = new Thickness(6, 0, 0, 0) };
     }
 
     private FrameworkElement TodoRow(AgendaTodo todo, PanelLook look)
@@ -157,7 +157,7 @@ internal sealed partial class DockReplacementBar
         {
             var box = new TextBox
             {
-                Text = todo.Text, Background = UI.Brush("#14FFFFFF"), BorderThickness = new Thickness(0), Foreground = UI.Brush(look.Primary), CaretBrush = UI.Brush(look.Primary),
+                Text = todo.Text, Background = PanelFill(0.08), BorderThickness = new Thickness(0), Foreground = UI.Brush(look.Primary), CaretBrush = UI.Brush(look.Primary),
                 FontSize = 14, VerticalContentAlignment = VerticalAlignment.Center, MaxLength = 200, Padding = new Thickness(6, 0, 6, 0), Margin = new Thickness(0, 4, 8, 4),
             };
             Grid.SetColumn(box, 1); Grid.SetColumnSpan(box, 3);

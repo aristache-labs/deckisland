@@ -80,7 +80,7 @@ internal sealed partial class DockReplacementBar
         if (shown.OverlayTip is { Length: > 0 } tip) name += ", " + tip;
         if (shown.Progress is { } p) name += ", " + ProgressText(p);
         var element = Slot(name, content, width: slotWidth, open: app.Open, active: app.Active,
-            progress: DockReplacementDecor.LineIsProgress(shown.Flashing, shown.Progress) ? shown.Progress : null);
+            progress: DockReplacementDecor.LineIsProgress(shown.Flashing, shown.Progress) ? shown.Progress : null, plate: width is not null);
         if (shown.FolderApps is { } apps)
         {
             // A folder: its apps in a panel over the bar; its own menu on the right button; it moves along the bar as one.

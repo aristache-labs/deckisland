@@ -178,7 +178,7 @@ internal sealed partial class DockReplacementBar
                 tools.Children.Add(GithubKey("\uE711", Loc.T("移除", "Remove"), look, () => WorldSettings(c => { c.Remove(name); _worldChosen = 0; })));
                 Grid.SetColumn(tools, 5); row.Children.Add(tools);
             }
-            var card = new Border { Child = row, CornerRadius = new CornerRadius(10), Background = at == _worldChosen ? UI.Brush("#1FFFFFFF") : Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand };
+            var card = new Border { Child = row, CornerRadius = new CornerRadius(10), Background = at == _worldChosen ? PanelFill(0.12) : Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand };
             // The buttons show while the pointer is anywhere on the row: the card is what is hit, the row has gaps.
             if (tools is not null) { card.MouseEnter += (_, _) => tools.Visibility = Visibility.Visible; card.MouseLeave += (_, _) => tools.Visibility = Visibility.Collapsed; }
             card.MouseLeftButtonUp += (_, _) => { _worldChosen = at; WorldRefresh(); };
@@ -216,9 +216,9 @@ internal sealed partial class DockReplacementBar
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
         var track = new Grid { Height = 20, Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand, VerticalAlignment = VerticalAlignment.Center };
-        var rail = new Border { Height = 3, CornerRadius = new CornerRadius(2), Background = UI.Brush("#26FFFFFF"), VerticalAlignment = VerticalAlignment.Center };
+        var rail = new Border { Height = 3, CornerRadius = new CornerRadius(2), Background = PanelFill(0.15), VerticalAlignment = VerticalAlignment.Center };
         var fill = new Border { Height = 3, CornerRadius = new CornerRadius(2), Background = UI.Brush(look.Secondary), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
-        var thumb = new Ellipse { Width = 14, Height = 14, Fill = Brushes.White, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+        var thumb = new Ellipse { Width = 14, Height = 14, Fill = PanelInk, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
         track.Children.Add(rail); track.Children.Add(fill); track.Children.Add(thumb);
         void Place()
         {
@@ -274,7 +274,7 @@ internal sealed partial class DockReplacementBar
         cancel.MouseLeftButtonUp += (_, _) => { _worldAdding = false; WorldRefresh(); };
         Grid.SetColumn(box, 1); Grid.SetColumn(hint, 1); Grid.SetColumn(cancel, 2);
         field.Children.Add(glass); field.Children.Add(box); field.Children.Add(hint); field.Children.Add(cancel);
-        grid.Children.Add(new Border { Child = field, CornerRadius = new CornerRadius(10), Background = UI.Brush("#14FFFFFF") });
+        grid.Children.Add(new Border { Child = field, CornerRadius = new CornerRadius(10), Background = PanelFill(0.08) });
 
         var results = new StackPanel();
         void Fill()
@@ -337,13 +337,13 @@ internal sealed partial class DockReplacementBar
         else stack.Children.Add(Pair(Loc.T("时差", "Time zone"), place.Here ? Offset(place.Zone) : $"{Offset(place.Zone)} · {WorldDiff(place.Zone)}"));
         var phase = SunMoon.Phase(DateTime.UtcNow);
         var moon = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 14, 0, 0) };
-        var disc = MainWindow.Moon(phase, 34, Brushes.White, UI.Brush("#33FFFFFF"));
+        var disc = MainWindow.Moon(phase, 34, UI.Brush(look.Readable("#B4A3FF")), PanelFill(0.20));
         disc.Margin = new Thickness(0, 0, 10, 0);
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         words.Children.Add(UI.Centered(phase.Name, 13, look.Primary, FontWeights.SemiBold).Also(t => t.HorizontalAlignment = HorizontalAlignment.Left));
         words.Children.Add(UI.Centered($"{Math.Round(phase.Lit * 100)} % lit", 11.5, look.Tertiary).Also(t => t.HorizontalAlignment = HorizontalAlignment.Left));
         moon.Children.Add(disc); moon.Children.Add(words);
         stack.Children.Add(moon);
-        return new Border { Child = stack, CornerRadius = new CornerRadius(12), Background = UI.Brush("#14FFFFFF"), Padding = new Thickness(14, 12, 14, 12) };
+        return new Border { Child = stack, CornerRadius = new CornerRadius(12), Background = PanelFill(0.08), Padding = new Thickness(14, 12, 14, 12) };
     }
 }

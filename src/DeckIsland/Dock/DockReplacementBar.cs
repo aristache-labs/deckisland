@@ -135,7 +135,7 @@ internal sealed partial class DockReplacementBar : Border
 
     private FrameworkElement? SampleItem(string id) => id switch
     {
-        "start" => Slot("Windows Start", StartMark()),
+        "start" => Slot("Windows Start", StartMark(), plate: true),
         "apps" => SampleApps(),
         _ when Application.Current is not App && DockReplacementItems.Widgets.Contains(id) =>
             Pill(DockItemInfo.Name(id), SampleFace(id, Variant(id), quotaSettings: _settings) ?? Glyph(DockItemInfo.Glyph(id), _icon * .75)),
@@ -221,12 +221,21 @@ internal sealed partial class DockReplacementBar : Border
         return _tiles ? Surface(button, TileRadius()) : button;
     }
 
-    private FrameworkElement Slot(string name, FrameworkElement content, int? width = null, bool open = false, bool active = false, DockProgress? progress = null)
+    private FrameworkElement Slot(string name, FrameworkElement content, int? width = null, bool open = false, bool active = false, DockProgress? progress = null, bool plate = false)
     {
         // 0: as wide as the content.
         var slot = new Grid { Width = width == 0 ? double.NaN : width ?? _icon + 16, Height = Height };
         content.VerticalAlignment = VerticalAlignment.Center;
         content.HorizontalAlignment = HorizontalAlignment.Center;
+        plate &= _settings.IconBackground;
+        // The tiles shape already gives each item a shape of its own, which the plate fills.
+        var rim = _tiles ? default : new Thickness(2, 4, 2, 4);
+        var round = new CornerRadius(_tiles ? TileRadius() : 10);
+        if (plate) slot.Children.Add(new Border
+        {
+            Margin = rim, CornerRadius = round, IsHitTestVisible = false, BorderThickness = new Thickness(1),
+            Background = _highContrast ? SystemColors.WindowBrush : Frozen(Lifted(0.1) with { A = 0xD9 }), BorderBrush = _highContrast ? _ink : MediaFill(0.14),
+        });
         slot.Children.Add(content);
         if (progress is not null)
             slot.Children.Add(ProgressLine(progress, DockReplacementAppearance.AppMark(_settings.Indicator, active).Height));
@@ -237,10 +246,11 @@ internal sealed partial class DockReplacementBar : Border
             {
                 Height = markHeight, Width = markWidth, Background = _ink, CornerRadius = new CornerRadius(markHeight / 2.0),
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(0, 0, 0, Math.Max(1, Math.Round((Height - _icon - markHeight * 2) / 4))),
+                Margin = new Thickness(0, 0, 0, Math.Max(plate ? rim.Bottom + 2 : 1, Math.Round((Height - _icon - markHeight * 2) / 4))),
             });
         }
         var button = BarButton(name, slot);
+        if (plate && !_tiles) { button.SetValue(StateInsetProperty, rim); button.SetValue(StateRadiusProperty, round); }
         return _tiles ? Surface(button, TileRadius()) : button;
     }
 

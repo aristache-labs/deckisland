@@ -29,7 +29,9 @@ internal sealed partial class DockReplacementBar
     private IReadOnlyList<double?> _cpuTemps = [], _gpuTemps = [];
     private DateTime _tempAt;
 
-    private Brush Level(int level) => _highContrast ? _ink : level switch { 2 => Red, 1 => Yellow, _ => _ink };
+    private Brush Level(int level) => _highContrast ? _ink : level switch { 2 => OnBar((Red, DeepRed)), 1 => OnBar((Yellow, DeepYellow)), _ => _ink };
+    // Yellow words cannot be read on a light bar.
+    private static readonly Brush DeepYellow = Frozen(Color.FromRgb(0x8A, 0x5A, 0x00));
     private double K => _widgetFactor;
     private string Variant(string id) => _sampleVariant ?? DockReplacementWidgetGallery.VariantOf(_settings.WidgetVariants, id) ?? "";
 
@@ -463,18 +465,15 @@ internal sealed partial class DockReplacementBar
         var track = new SolidColorBrush((_ink as SolidColorBrush)?.Color ?? Colors.White) { Opacity = 0.25 };
         track.Freeze();
         var ring = _highContrast ? _ink : heat is null ? track : heat >= 85 ? Red : heat >= 70 ? TempWarm : Green;
-        var accent = _highContrast ? _ink : AccentBrush();
 
-        // The ring uses most of the bar. The CPU and RAM rows stay put; only the gauge grows.
-        double room = Math.Max(22, Height * 0.88);
-        double gauge = room;
-        var face = Row(6 * K);
+        double room = Math.Max(22, Height * 0.88), gauge = Math.Max(20, Height * 0.68);
+        var face = Row(8 * K);
         face.Children.Add(TempGauge(heat, degrees, "CPU", ring, track, muted, gauge));
         var column = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        column.Children.Add(UsageRow("CPU", cpu, accent, muted, track));
-        var ramRow = UsageRow("RAM", ram, accent, muted, track);
-        ramRow.Margin = new Thickness(0, 2, 0, 0);
-        column.Children.Add(ramRow);
+        Grid.SetIsSharedSizeScope(column, true);
+        // The AI usage widget's rows, so the two read alike beside each other; the bars in the theme's accent.
+        foreach (var (name, percent) in new[] { ("CPU", cpu), ("RAM", ram) })
+            column.Children.Add(QuotaBar(name, percent, 0, 28, FontWeights.Bold, _highContrast ? null : AccentBrush()));
         face.Children.Add(column);
 
         var fit = new Viewbox
@@ -494,18 +493,20 @@ internal sealed partial class DockReplacementBar
         var gauge = new Grid { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
         gauge.Children.Add(GaugeArc(size, thickness, 1, trackInk));
         if (share > 0) gauge.Children.Add(GaugeArc(size, thickness, share, ink));
-        // `size` already includes the bar scale, and Small multiplies by K again.
-        double unit = size / Math.Max(K, 0.5);
-        var mid = new StackPanel
-        {
-            VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(thickness + 1, 0, thickness + 1, 0), IsHitTestVisible = false,
-        };
-        mid.Children.Add(Small(label, unit * 0.34, _ink, FontWeights.SemiBold));
-        var cap = Small(caption, unit * 0.24, muted, FontWeights.SemiBold);
-        cap.Margin = new Thickness(0, 0, 0, 0);
-        mid.Children.Add(cap);
-        gauge.Children.Add(mid);
+        // The figure stands in the ring's middle by its drawn shape, whatever room the font keeps above it, and sideways between its digits'
+        // middle and the whole one's: the degree sign is lighter. The caption is in the gap below. `size` already includes the bar scale,
+        // and Small multiplies by K again.
+        double unit = size / K;
+        var figure = Small(label, unit * 0.33, _ink, FontWeights.Bold);
+        figure.HorizontalAlignment = HorizontalAlignment.Left; figure.VerticalAlignment = VerticalAlignment.Top;
+        Rect Drawn(string text) => new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            new Typeface(System.Windows.Documents.TextElement.GetFontFamily(this), figure.FontStyle, figure.FontWeight, figure.FontStretch), figure.FontSize, _ink, 1).BuildGeometry(new Point()).Bounds;
+        Rect digits = Drawn(label.TrimEnd('°')), whole = Drawn(label);
+        if (!digits.IsEmpty) figure.Margin = new Thickness(size / 2 - digits.X - (digits.Width + whole.Width) / 4, size / 2 - digits.Y - digits.Height / 2, -size, -size);
+        gauge.Children.Add(figure);
+        var cap = Small(caption, unit * 0.21, muted, FontWeights.SemiBold);
+        cap.VerticalAlignment = VerticalAlignment.Bottom; cap.Margin = new Thickness(0, 0, 0, -size * 0.04);
+        gauge.Children.Add(cap);
         return gauge;
     }
 
@@ -527,29 +528,6 @@ internal sealed partial class DockReplacementBar
             Data = new PathGeometry([figure]), Stroke = ink, StrokeThickness = thickness,
             StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, Width = size, Height = size,
         };
-    }
-
-    private FrameworkElement UsageRow(string name, double? percent, Brush fill, Brush muted, Brush track)
-    {
-        var row = Row(6 * K);
-        // Same slot widths on every row, so CPU and RAM share one left edge, one bar, and one percent column.
-        var label = Small(name, 9, muted, FontWeights.SemiBold, 26 * K);
-        label.TextWrapping = TextWrapping.NoWrap;
-        label.TextAlignment = TextAlignment.Left;
-        label.HorizontalAlignment = HorizontalAlignment.Left;
-        row.Children.Add(label);
-        double share = percent is { } p ? Math.Clamp(Math.Max(2, p), 0, 100) / 100.0 : 0;
-        double barW = 32 * K;
-        var meter = new Grid { Width = barW, Height = 3 * K, VerticalAlignment = VerticalAlignment.Center };
-        meter.Children.Add(new Border { CornerRadius = new CornerRadius(1.5 * K), Background = track });
-        meter.Children.Add(new Border { CornerRadius = new CornerRadius(1.5 * K), Background = fill, Width = share * barW, HorizontalAlignment = HorizontalAlignment.Left });
-        row.Children.Add(meter);
-        var value = Small(percent is { } v ? $"{Math.Round(v)}%" : "–", 10, _ink, FontWeights.SemiBold, 28 * K);
-        value.TextWrapping = TextWrapping.NoWrap;
-        value.TextAlignment = TextAlignment.Right;
-        value.HorizontalAlignment = HorizontalAlignment.Right;
-        row.Children.Add(value);
-        return row;
     }
 
     // ---- Device batteries ----

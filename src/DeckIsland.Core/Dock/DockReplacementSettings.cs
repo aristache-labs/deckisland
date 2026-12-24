@@ -71,6 +71,7 @@ public sealed class DockReplacementSettings
     public DockIndicator Indicator { get; set; } = DockIndicator.Dot;
     public DockAppCombining Combine { get; set; } = DockAppCombining.Always;
     public bool WindowCount { get; set; }
+    public bool IconBackground { get; set; } = true;
     public bool Flashing { get; set; } = true;
     public DockMiddleClick MiddleClick { get; set; } = DockMiddleClick.NewInstance;
     public bool EndTask { get; set; }
