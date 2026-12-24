@@ -89,6 +89,11 @@ internal sealed partial class NoticeCenter : IDisposable
     public string? PipeError => _pipe?.Error;
     public bool Enabled => _enabled;
     public bool Quiet { get; private set; }
+    // The automatic quiet time now running, and whether calls and the like still pass it (no lock, pause or Windows focus).
+    public QuietReason QuietBy { get; private set; }
+    private bool _softQuiet;
+    // Held back by Windows (lock, focus, presentation) or a pause, not only by a chosen quiet time.
+    public bool SystemQuiet => Quiet && !_softQuiet;
     public bool FocusSupported => _quiet.FocusSupported;
     // Counts the changes after which every view words its notices again, although no notice changed (the time zone changed).
     public int Epoch { get; private set; }
@@ -118,6 +123,7 @@ internal sealed partial class NoticeCenter : IDisposable
         Microsoft.Win32.SystemEvents.TimeChanged += ClockMoved;
         Microsoft.Win32.SystemEvents.PowerModeChanged += PowerChanged;
         Attention.CanShow = CanShow;
+        Attention.PassesSuppression = item => _softQuiet && (item.Urgent || item.Payload is Notice { Awaited: true });
         // A notice gone from the recent list (deleted, cleared, pruned by age or count) no longer waits to be shown.
         Hub.Changed += HubChanged;
         Hub.Persist += QueueSave;
@@ -182,7 +188,7 @@ internal sealed partial class NoticeCenter : IDisposable
             EndResume();
             if (Attention.Suppressed) Apply(Attention.SetSuppressed(false, DateTimeOffset.UtcNow, out _));
             Apply(Attention.Remove(item => item.IsNotice, DateTimeOffset.UtcNow));
-            Quiet = false;
+            Quiet = false; _softQuiet = false; QuietBy = QuietReason.None;
             Changed?.Invoke();
             return;
         }
@@ -319,8 +325,9 @@ internal sealed partial class NoticeCenter : IDisposable
         var now = DateTimeOffset.UtcNow;
         UpdateQuiet();
         if (Level(notice, now) == NoticeLevel.Silent) return;
-        if (Attention.Suppressed) { Attention.Submit(Item("", notice), now); return; }
+        if (Attention.Suppressed && Item("", notice) is var held && Attention.PassesSuppression?.Invoke(held) != true) { Attention.Submit(held, now); return; }
         var lanes = Lanes();
+        if (lanes.Count == 0) Attention.CountSuppressed(Item("", notice));
         foreach (var lane in lanes) Apply(Attention.Submit(Item(lane, notice, refresh), now));
         // A panel on any screen is open and staying open: the notice shows on no island, only on the panel's page, and its sound
         // plays once, a loop too (nothing ends it on the page).
@@ -1056,10 +1063,21 @@ internal sealed partial class NoticeCenter : IDisposable
         if (!_enabled) return;
         if (Settings.NoticesPausedUntil is { } until && until <= DateTimeOffset.UtcNow) { _app.Settings.NoticesPausedUntil = null; _app.QueueSave(); }
         _quiet.Recheck();
-        bool quiet = _quiet.Locked || Paused || Settings.NoticeRespectFocus && (_quiet.FocusActive || NoticeQuiet.PresentationOrQuietTime());
+        bool hard = _quiet.Locked || Paused || Settings.NoticeRespectFocus && (_quiet.FocusActive || NoticeQuiet.PresentationOrQuietTime());
+        var (reason, wasSystem) = (QuietBy, SystemQuiet);
+        QuietBy = QuietTimes.Reason(Settings, DateTime.Now, () => _app.AnyOverFullScreen, _app.ScreenCaptured);
+        bool quiet = hard || QuietBy != QuietReason.None;
+        bool soft = quiet && !hard, hardened = _softQuiet && !soft && quiet;
+        _softQuiet = soft;
         _windows.SetQuiet(_quiet.Locked || Paused);
-        if (quiet) { if (!_quietCheck.IsEnabled) _quietCheck.Start(); } else _quietCheck.Stop();
-        if (quiet == Quiet) return;
+        // A chosen quiet time starts by itself, so it is watched for while none runs.
+        if (quiet || QuietTimes.Chosen(Settings)) { if (!_quietCheck.IsEnabled) _quietCheck.Start(); } else _quietCheck.Stop();
+        if (hardened) Apply(Attention.SetSuppressed(true, DateTimeOffset.UtcNow, out _));
+        if (quiet == Quiet)
+        {
+            if (reason != QuietBy || wasSystem != SystemQuiet) Changed?.Invoke();
+            return;
+        }
         Quiet = quiet;
         if (quiet) { EndResume(); Apply(Attention.SetSuppressed(true, DateTimeOffset.UtcNow, out _)); }
         else if (_windows.State is NoticeSourceState.Polling or NoticeSourceState.EventLog)

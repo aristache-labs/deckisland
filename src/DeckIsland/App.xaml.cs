@@ -170,6 +170,8 @@ public partial class App : Application
         if (!Showcase.On) Step(InitializeScreenTime);
         Step(InitializeCalendar);
         Step(InitializeHud);
+        Step(ReportSettingsProblems);
+        Step(RefreshWallpaperAccent);
         Step(InitializeHotkeys);
         Step(InitializeInputMethods);
         Step(() => _dataKey = DataKey());
@@ -353,6 +355,7 @@ public partial class App : Application
         UpdateMonitorExtras();
         ApplyToDecks(styles);
         ApplyBluetoothWatch();
+        RefreshWallpaperAccent();
         Notices.ApplySettings();
         Mail.ApplySettings();
         Agenda.ApplySettings();
@@ -387,6 +390,7 @@ public partial class App : Application
         Dispatcher.BeginInvoke(() =>
         {
             if (Exiting) return;
+            if (e.Category == Microsoft.Win32.UserPreferenceCategory.Desktop) RefreshWallpaperAccent();
             // High contrast turned on or off, or its scheme changed, shows the system's colors on the panel (PanelLook.HighContrast).
             if (ShownSettings.Append(Settings).Any(settings => PanelThemes.NormalizeId(settings.PanelTheme) is PanelThemes.SystemId or PanelThemes.GlassAuto)
                 || SystemParameters.HighContrast || Decks.Any(deck => deck.Look.HighContrast)

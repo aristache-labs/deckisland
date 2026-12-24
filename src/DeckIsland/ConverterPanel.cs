@@ -382,7 +382,8 @@ public partial class MainWindow
     // €119.93 where the currency has a symbol of its own, otherwise 119.93 XYZ.
     private static string FormatMoney(decimal value, string code)
     {
-        string number = value.ToString(Math.Abs(value) >= 1 ? "#,0.00" : "0.######", CultureInfo.CurrentCulture);
+        // Two decimals, except under a cent, which would read as nothing.
+        string number = value.ToString(value == 0 || Math.Abs(value) >= 0.01m ? "#,0.00" : "0.######", CultureInfo.CurrentCulture);
         return CurrencySymbols.Value.TryGetValue(code, out var symbol) && symbol != code && symbol.Length <= 3 ? symbol + number : $"{number} {code}";
     }
 

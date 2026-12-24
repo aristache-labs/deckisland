@@ -17,6 +17,8 @@ if (args is ["--dock-replacement"])
     DockReplacementFoldersTests.Run(Check);
     DockReplacementPreviewsTests.Run(Check);
     DockReplacementSearchTests.Run(Check);
+    QuietTimesTests.Run(Check);
+    WallpaperAccentTests.Run(Check);
     DockReplacementMotionTests.Run(Check);
     DockReplacementPanelsTests.Run(Check);
     DockReplacementTrayTests.Run(Check);
@@ -145,6 +147,8 @@ try
     DockReplacementFoldersTests.Run(Check);
     DockReplacementPreviewsTests.Run(Check);
     DockReplacementSearchTests.Run(Check);
+    QuietTimesTests.Run(Check);
+    WallpaperAccentTests.Run(Check);
     DockReplacementMotionTests.Run(Check);
     DockReplacementPanelsTests.Run(Check);
     DockReplacementTrayTests.Run(Check);

@@ -97,7 +97,7 @@ internal sealed partial class DockReplacementBar
         var disc = new Border
         {
             Width = 36, Height = 36, CornerRadius = new CornerRadius(18), HorizontalAlignment = HorizontalAlignment.Center,
-            Background = off ? new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0x45, 0x3A)) : MediaFill(0.08),
+            Background = off ? new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0x45, 0x3A)) : PanelFill(0.08),
             Child = QuickIcon(glyph, 16, off ? new SolidColorBrush(Color.FromRgb(0xFF, 0x6B, 0x61)) : QuickInk)
         };
         var label = QuickText(name, 12, FontWeights.SemiBold, trim: true);

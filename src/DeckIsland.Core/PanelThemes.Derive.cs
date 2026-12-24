@@ -27,6 +27,26 @@ public static partial class PanelThemes
     ];
     private static readonly ThemeColor DarkForeground = ThemeColor.Parse("#F5F5F7"), LightForeground = ThemeColor.Parse("#1D1D1F");
 
+    // The accent a picture gives a theme: the first of its colours that is a colour and not a grey, moved toward white on a dark
+    // surface (black on a light one) until it can be seen there. Null when the picture has none.
+    public static ThemeColor? AccentFrom(IEnumerable<ThemeColor> picture, ThemeColor surface)
+    {
+        var under = surface.Over(ThemeColor.Black);
+        var toward = IsDarkSurface(under) ? ThemeColor.White : ThemeColor.Black;
+        foreach (var color in picture)
+        {
+            int high = Math.Max(color.R, Math.Max(color.G, color.B)), low = Math.Min(color.R, Math.Min(color.G, color.B));
+            if (high < 40 || high - low < high / 4) continue;
+            for (double share = 0; share <= 1; share += 0.05)
+            {
+                byte Mix(byte from, byte to) => (byte)Math.Round(from + (to - from) * share);
+                var shifted = new ThemeColor(255, Mix(color.R, toward.R), Mix(color.G, toward.G), Mix(color.B, toward.B));
+                if (ThemeColor.Contrast(shifted, under) >= GraphicContrast) return shifted;
+            }
+        }
+        return null;
+    }
+
     public static bool IsDarkSurface(ThemeColor surface) => surface.Over(ThemeColor.Black).Luminance < .18;
 
     // The colors to set when one of the three changes to value, the changed one included. A new background or foreground brings

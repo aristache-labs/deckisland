@@ -29,6 +29,8 @@ internal static class PanelTheme
     public static PanelLook Main { get; } = new(null);
     // A module's temporary accent (App.HostControl.cs), drawn by the main look in place of the theme's until released.
     internal static string? AccentOverride { get; set; }
+    // The desktop picture's colours, strongest first, for a settings' AccentFromWallpaper (App.WallpaperAccent).
+    internal static ThemeColor[] WallpaperColors { get; set; } = [];
     // Local mounts and previews (ModuleViewHost) share the semantic palette without changing the application's theme.
     internal static ResourceDictionary CreateResources(PanelPalette palette)
     {
@@ -223,6 +225,9 @@ internal sealed class PanelLook
         // The hour reaching the other look, or new hours for it, counts as a change too.
         bool high = SystemParameters.HighContrast;
         string? accent = IsMain && !high ? PanelTheme.AccentOverride : null;
+        // A module's accent stands above the wallpaper's; the key only tells one choice from another.
+        var wallpaper = accent is null && !high && settings.AccentFromWallpaper ? PanelTheme.WallpaperColors : [];
+        if (wallpaper.Length > 0) accent = "wallpaper:" + string.Join(",", wallpaper);
         if (!reload && !systemChanged && PanelTheme.Loaded && _signature.Length > 0 && chosen == _chosen && (glassVariant is null || ShownTheme.Id == glassVariant) && LookOf(ShownTheme.File, settings) == Look && high == HighContrast && accent == _appliedAccent) return false;
         if (reload || !PanelTheme.Loaded) PanelTheme.Reload();
         _chosen = chosen;
@@ -241,6 +246,8 @@ internal sealed class PanelLook
         ShownTheme = theme; Look = look; HighContrast = high;
         var palette = high ? SystemPalette() : PanelThemes.Resolve(theme, look);
         if (accent is not null && ThemeColor.TryParse(accent, out var temporary)) palette = palette.WithColor("accent", temporary);
+        if (wallpaper.Length > 0 && PanelThemes.AccentFrom(wallpaper, palette.WrittenColors[PanelThemes.BackgroundKey]) is { } picked)
+            foreach (var (key, color) in PanelThemes.Derive(palette, PanelThemes.AccentKey, picked)) palette = palette.WithColor(key, color);
         _appliedAccent = accent;
         var signature = Signature(theme, palette);
         if (signature == _signature) return false;

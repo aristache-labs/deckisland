@@ -199,7 +199,7 @@ DeckIsland 平时位于屏幕顶部中央，提供刘海（默认）、胶囊和
 
 <img src="docs/zh-CN/images/liquid-glass-collapsed.png" width="100%" alt="玻璃清透度 45% 的液态玻璃：收起形态透出背后的画面">
 
-- 内置 20 个主题（另有“跟随系统”，随 Windows 在深色与浅色之间切换）：深色、浅色、液态玻璃、One Dark Pro、GitHub Dark、GitHub Light、Dracula Official、Night Owl、Catppuccin Mocha、Catppuccin Latte、Nord、Rosé Pine、Rosé Pine Dawn、Gruvbox Dark、Solarized Light、Everforest、海岛假日、海岛假日 2、像素方块和赛博朋克：边缘行者。海岛假日主题按本地时间在白天和夜间外观之间切换。
+- 内置 21 个主题（另有“跟随系统”，随 Windows 在深色与浅色之间切换）：深色、浅色、液态玻璃、One Dark Pro、GitHub Dark、GitHub Light、Dracula Official、Night Owl、Catppuccin Mocha、Catppuccin Latte、Nord、Rosé Pine、Rosé Pine Dawn、Gruvbox Dark、Tokyo Night、Solarized Light、Everforest、海岛假日、海岛假日 2、像素方块和赛博朋克：边缘行者。海岛假日主题按本地时间在白天和夜间外观之间切换。
 - **液态玻璃**让收起形态和面板像磨砂玻璃一样透出背后的画面，随 Windows 切换深浅；**玻璃清透度**决定透出多少（上图为 45%）。
 - 可以在设置的“面板主题”页修改背景、前景、强调色等颜色，并保存为自定义主题；也可以按[主题制作指南](docs/zh-CN/themes.md)编写主题文件。
 - 界面字体可以换用系统中已安装的字体，面板的背景透明度也可以调整（设置 › 常规 › 外观与语言）。

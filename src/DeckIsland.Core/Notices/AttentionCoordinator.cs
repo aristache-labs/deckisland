@@ -120,6 +120,9 @@ public sealed class AttentionCoordinator
     public Func<AttentionItem, bool>? CanShow { get; set; }
     // Notices that arrived while suppressed, for the summary shown afterwards.
     public int SuppressedCount { get; private set; }
+    // What still shows while suppressed (a call during quiet hours); null holds everything back.
+    public Func<AttentionItem, bool>? PassesSuppression { get; set; }
+    private bool Held(AttentionItem item) => PassesSuppression?.Invoke(item) != true;
 
     public AttentionItem? Current(string lane) => _lanes.TryGetValue(lane, out var state) ? state.Current : null;
     public IReadOnlyList<AttentionItem> Queued(string lane) => _lanes.TryGetValue(lane, out var state) ? state.Queue : [];
@@ -138,7 +141,7 @@ public sealed class AttentionCoordinator
     public IReadOnlyList<AttentionChange> Submit(AttentionItem item, DateTimeOffset now)
     {
         var changes = new List<AttentionChange>();
-        if (Suppressed) { if (item.Kind == AttentionKind.Notice && _suppressedKeys.Add(item.Key)) SuppressedCount++; return changes; }
+        if (Suppressed && Held(item)) { if (item.Kind == AttentionKind.Notice && _suppressedKeys.Add(item.Key)) SuppressedCount++; return changes; }
         var lane = Get(item.Lane);
         // A notice that starts ringing (a timer that came due while its own "started" notice still shows or waits) is shown
         // anew, urgent and for its whole duration, instead of only changing what the island says for the time left.
@@ -362,24 +365,33 @@ public sealed class AttentionCoordinator
         return changes;
     }
 
+    // Counts a notice for the summary without showing it, even one that would pass suppression.
+    public void CountSuppressed(AttentionItem item)
+    {
+        if (Suppressed && item.Kind == AttentionKind.Notice && _suppressedKeys.Add(item.Key)) SuppressedCount++;
+    }
+
     // Suppressed: everything showing ends and nothing waits. Ending suppression returns the number of notices that arrived
     // meanwhile, for the caller to show one summary; the count starts again from zero.
     public IReadOnlyList<AttentionChange> SetSuppressed(bool suppressed, DateTimeOffset now, out int arrived)
     {
         arrived = 0;
         var changes = new List<AttentionChange>();
-        if (Suppressed == suppressed) return changes;
+        // Suppressed again: what passed until now is held back too once nothing passes (the PC locked during quiet hours).
+        if (!suppressed && !Suppressed) return changes;
+        bool already = Suppressed;
         Suppressed = suppressed;
         if (suppressed)
         {
-            SuppressedCount = 0; _suppressedKeys.Clear();
+            if (!already) { SuppressedCount = 0; _suppressedKeys.Clear(); }
             foreach (var lane in _lanes.Values)
             {
-                lane.Held = false;
-                if (lane.Current is not null) End(lane, now, changes);
+                // A card that still shows keeps the pointer's hold on it.
+                if (lane.Current is not { } shown) lane.Held = false;
+                else if (Held(shown)) { lane.Held = false; End(lane, now, changes); }
                 // Notices that were waiting count toward the summary; nothing else is kept.
-                foreach (var item in lane.Queue.Where(item => item.Kind == AttentionKind.Notice && _suppressedKeys.Add(item.Key))) SuppressedCount += item.Count;
-                lane.Queue.Clear();
+                foreach (var item in lane.Queue.Where(item => Held(item) && item.Kind == AttentionKind.Notice && _suppressedKeys.Add(item.Key))) SuppressedCount += item.Count;
+                lane.Queue.RemoveAll(Held);
             }
         }
         else { arrived = SuppressedCount; SuppressedCount = 0; _suppressedKeys.Clear(); }

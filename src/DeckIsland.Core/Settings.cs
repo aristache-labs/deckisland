@@ -391,6 +391,8 @@ public sealed class DeckSettings
     // When a theme with a night look shows its day look: "HH:mm-HH:mm" local time, "system" to follow Windows' dark and light
     // mode, "sun" for sunrise to sunset at the weather's place, or empty for the theme's own choice (PanelThemes.DaylightModeOf).
     public string ThemeDaylight { get; set; } = "";
+    // The accent follows the desktop's picture instead of the theme's own.
+    public bool AccentFromWallpaper { get; set; }
     // A first start replaces the default with the Windows display language (SettingsStore.Load); files saved before
     // English existed are Chinese (SettingsMigrations).
     public string Language { get; set; } = Loc.English;
@@ -998,6 +1000,13 @@ public sealed class DeckSettings
     [JsonIgnore] public bool CodesHidden => NoticeCodeCopy && NoticeCodes;
     // Holds notices back during a Windows focus session or presentation mode.
     public bool NoticeRespectFocus { get; set; } = true;
+    // Automatic quiet times, all off until chosen (QuietTimes): hours in minutes from midnight, full-screen apps, and a screen
+    // that is recorded or shared. Calls, ringing timers and awaited notices still show.
+    public bool NoticeQuietHours { get; set; }
+    public int NoticeQuietFrom { get; set; } = 22 * 60;
+    public int NoticeQuietTo { get; set; } = 7 * 60;
+    public bool NoticeQuietFullScreen { get; set; }
+    public bool NoticeQuietCapture { get; set; }
     // Turns Windows' banner off for every application while DeckIsland receives notices (NoticeBanners.Reconcile).
     public bool NoticeHideBanners { get; set; }
     // Notices are held back until this time (DeckIsland's own pause); null when not paused.
@@ -1444,6 +1453,8 @@ public sealed class DeckSettings
     }
     public void Normalize()
     {
+        NoticeQuietFrom = Math.Clamp(NoticeQuietFrom, 0, OffPeakPeriod.Day - 1);
+        NoticeQuietTo = Math.Clamp(NoticeQuietTo, 0, OffPeakPeriod.Day - 1);
         SpeedSubscriptions = (SpeedSubscriptions ?? []).Where(id => AgentSpeed.SpeedSources.Catalog.Any(source => source.Id == id)).Distinct().ToList();
         SpeedRedline = (int)AgentSpeed.SpeedHeat.ClampRedline(SpeedRedline);
         SpeedOrbs = (SpeedOrbs ?? []).Where(orb => orb is not null).GroupBy(orb => orb.Id).Select(g => g.First()).Take(SpeedOrbMax).ToList();

@@ -7,8 +7,49 @@ using Seen = DeckIsland.Core.ScreenPolicy.Seen;
 // Bounce, themes by the sun, one window rule for all monitors, and break reminders.
 internal static class SecondBatchTests
 {
+    // A 60 x 4 BGR32 picture, black on the left half and white on the right.
+    private static void Frost(Action<string, bool> check)
+    {
+        const int w = 60, h = 4;
+        byte[] Fill(Func<int, (byte B, byte G, byte R)> colour)
+        {
+            var p = new byte[w * h * 4];
+            for (int i = 0; i < w * h; i++) (p[i * 4], p[i * 4 + 1], p[i * 4 + 2]) = colour(i % w);
+            return p;
+        }
+        byte[] Blur(byte[] source, double radius) { var to = new byte[source.Length]; new DockGlassBlur().Run(source, to, w, h, radius); return to; }
+        byte[] edge = Fill(x => x < w / 2 ? ((byte)0, (byte)0, (byte)0) : ((byte)255, (byte)255, (byte)255)), soft = Blur(edge, 4.5);
+        var ramp = Enumerable.Range(0, w).Select(x => (int)soft[(w + x) * 4]).ToArray();
+        check("The frost turns a hard edge into an even ramp", ramp[0] == 0 && ramp[w - 1] == 255
+            && ramp.Zip(ramp.Skip(1)).All(p => p.Second >= p.First && p.Second - p.First < 60) && ramp.Count(v => v is > 5 and < 250) >= 8);
+        byte[] grey = Fill(_ => (90, 90, 90)), teal = Fill(_ => (150, 140, 60));
+        check("The frost leaves a flat grey alone, no Frost blurs nothing, and colours get richer",
+            Blur(grey, 6.3).SequenceEqual(grey) && Blur(edge, 0).SequenceEqual(edge) && Blur(teal, 3)[2] < 60 && Blur(teal, 3)[0] > 150);
+
+        string folder = Directory.CreateTempSubdirectory("deckisland-frost").FullName;
+        try
+        {
+            var store = new DockReplacementSettingsStore(folder);
+            int Load(string json) { File.WriteAllText(store.FilePath, json); return store.Load().GlassFrost; }
+            check("A Frost of 0 saved before it blurred becomes the default, a chosen value stays",
+                Load("""{"SchemaVersion":1,"GlassFrost":0}""") == DockReplacementSettings.DefaultGlassFrost && Load("""{"SchemaVersion":1,"GlassFrost":75}""") == 75);
+            File.Delete(store.FilePath);
+            store.Save(new DockReplacementSettings { GlassFrost = 0 });
+            check("A Frost of 0 chosen now stays 0", store.Load().GlassFrost == 0);
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
     internal static void Run(Action<string, bool> check)
     {
+        Frost(check);
+        var lit = DockGlassEdge.At(1, -.707, -.707, 56, 25, 1, 1);
+        var back = DockGlassEdge.At(5, .707, .707, 56, 25, 1, 1);
+        var middle = DockGlassEdge.At(28, 0, -1, 56, 25, 1, 1);
+        check("Liquid Glass +'s edge bends and splits at the rim, is lit from the top left and leaves the middle alone",
+            lit.Travel > back.Travel && back.Travel > 0 && lit.Split > 0 && lit.Light > .3 && back.Light < 0
+            && middle.Travel == 0 && middle.Split == 0 && Math.Abs(middle.Light) < .001
+            && DockGlassEdge.At(1, -.707, -.707, 56, 25, 0, 0) == (0, 0, 0));
         Bounce(check); Sun(check); SharedRule(check); Breaks(check); Checklists(check); Currencies(check); Folders(check); Hidden(check); Search(check); Backup(check); Lyric(check).GetAwaiter().GetResult(); Phone(check).GetAwaiter().GetResult(); Ai(check).GetAwaiter().GetResult(); Settings(check);
     }
 

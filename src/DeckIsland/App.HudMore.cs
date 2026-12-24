@@ -173,8 +173,11 @@ public partial class App
     }
 
     // Not over a full-screen app, in a call or a recording (the microphone or the screen in use), or while Do not disturb is on.
-    private bool BreakWaits() => Recording is not null || DoNotDisturbOn() || Decks.Any(deck => deck.OverFullScreen)
-        || ReadSensorApps("microphone").Length > 0 || ReadSensorApps("graphicsCaptureProgrammatic").Any(name => !Native.CallAudio.IsDeckIsland(name));
+    private bool BreakWaits() => DoNotDisturbOn() || AnyOverFullScreen || ScreenCaptured() || ReadSensorApps("microphone").Length > 0;
+
+    internal bool AnyOverFullScreen => Decks.Any(deck => deck.OverFullScreen);
+    // Recorded by DeckIsland, or read by another app (a shared screen); Windows does not report every way of sharing.
+    internal bool ScreenCaptured() => Recording is not null || ReadSensorApps("graphicsCaptureProgrammatic").Any(name => !Native.CallAudio.IsDeckIsland(name));
 
     // ----- A quota that had been used reaching its reset -----
     // Each quota's last reset time and use, by app and quota; a reset that passes with some of it used is announced once.

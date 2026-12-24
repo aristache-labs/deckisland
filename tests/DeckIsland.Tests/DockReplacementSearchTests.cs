@@ -10,6 +10,17 @@ internal static class DockReplacementSearchTests
         void Is(string name, bool ok) => check("Dock search: " + name, ok);
         DockSearchHit H(string key, DockHitKind kind, bool weak = false) => new(key, kind, key, new(DockSearchDo.Copy), Weak: weak);
 
+        var windows = new (long, string, string, string)[]
+        {
+            (1, "Ünterlagen - Notepad", "Notepad", "n.exe"), (2, "Inbox - Mail", "Mail", "m.exe"), (3, "", "Mail", "m.exe"),
+            (4, "Draft 1", "Mail", "m.exe"), (5, "Draft 2", "Mail", "m.exe"), (6, "Draft 3", "Mail", "m.exe"), (7, "Draft 4", "Mail", "m.exe"),
+        };
+        var found = DockReplacementSearch.WindowHits(windows, "unter");
+        Is("windows: a title without accents", found.Count == 1 && found[0].Action is { Do: DockSearchDo.Window, Text: "1" });
+        var mail = DockReplacementSearch.WindowHits(windows, "mail");
+        Is("windows: the app's name, at most 4, none untitled", mail.Count == 4 && mail[0].Key == "window:2" && mail.All(h => h.Key != "window:3"));
+        Is("windows: nothing typed", DockReplacementSearch.WindowHits(windows, "  ").Count == 0);
+        Is("windows: after apps", DockReplacementSearch.Arrange([.. found, H("a", DockHitKind.App)])[0].Kind == DockHitKind.App);
         var many = Enumerable.Range(0, 8).Select(i => H("a" + i, DockHitKind.App)).Append(H("w", DockHitKind.Web)).Prepend(H("s", DockHitKind.Setting)).Append(H("n", DockHitKind.Answer));
         var arranged = DockReplacementSearch.Arrange(many);
         Is("groups in order, cut", string.Join(",", arranged.Select(h => h.Key)) == "n,a0,a1,a2,a3,a4,s,w");

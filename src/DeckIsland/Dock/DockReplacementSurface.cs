@@ -9,12 +9,17 @@ namespace DeckIsland;
 // Normalized scene coordinates are shared by the preview and the monitor-local live capture.
 internal sealed class DockPreviewScene
 {
-    private const int Width = 480, Height = 144;
+    public const int Width = 480, Height = 144;
     private readonly byte[] _image = new byte[Width * Height * 4];
-    private readonly byte[] _blurred = new byte[Width * Height * 4];
+    private readonly DockGlassBlur _blur = new();
+    private double _radius = -1;
     public ImageSource Image { get; } = null!;
-    private byte[]? _frame;
+    // The frosted picture the glass reads. A live one is made off the UI thread (Prepare) and taken over by Show.
+    private byte[]? _frame, _nextFrame;
     private int _width, _height;
+    private byte[]? _raw, _nextRaw;
+    private int _rawWidth, _rawHeight;
+    private int _again = 1;
     public bool Live { get; }
     // Where the bar's surface last sat in the window, so a bar drawn again starts its glass from there.
     public Point Origin { get; set; }
@@ -23,30 +28,52 @@ internal sealed class DockPreviewScene
 
     public DockPreviewScene() => Live = true;
 
-    /// <summary>Takes the next picture of the desktop behind the bar; false when it is the same as the last, so nothing redraws.</summary>
-    public bool SetFrame(BitmapSource? source)
+    /// <summary>Frosts the next picture of the desktop behind the bar, one call at a time, on any thread: false when neither it
+    /// nor the blur changed, null without a picture. Its answer goes to Show.</summary>
+    public bool? Prepare(BitmapSource? source, double radius)
     {
-        if (source is null)
+        if (source is null) return null;
+        if (source.Format != PixelFormats.Bgr32)
+            source = new FormatConvertedBitmap(source, PixelFormats.Bgr32, null, 0);
+        int width = source.PixelWidth, height = source.PixelHeight, length = width * height * 4;
+        if (_nextRaw?.Length != length) _nextRaw = new byte[length];
+        source.CopyPixels(_nextRaw, width * 4, 0);
+        bool again = Interlocked.Exchange(ref _again, 0) == 1;
+        if (!again && radius == _radius && width == _rawWidth && height == _rawHeight && _raw.AsSpan().SequenceEqual(_nextRaw)) return false;
+        (_raw, _nextRaw) = (_nextRaw, _raw);
+        (_rawWidth, _rawHeight, _radius) = (width, height, radius);
+        if (_nextFrame?.Length != length) _nextFrame = new byte[length];
+        _blur.Run(_raw, _nextFrame, width, height, radius);
+        return true;
+    }
+
+    /// <summary>Shows what Prepare made, on the UI thread; false when the glass need not be drawn again.</summary>
+    public bool Show(bool? prepared)
+    {
+        if (prepared == false) return false;
+        if (prepared is null)
         {
+            Interlocked.Exchange(ref _again, 1);
             if (_frame is null) return false;
             _frame = null;
         }
         else
         {
-            if (source.Format != PixelFormats.Bgr32)
-                source = new FormatConvertedBitmap(source, PixelFormats.Bgr32, null, 0);
-            _width = source.PixelWidth;
-            _height = source.PixelHeight;
-            int length = _width * _height * 4;
-            if (_spare?.Length != length) _spare = new byte[length];
-            source.CopyPixels(_spare, _width * 4, 0);
-            if (_frame is not null && _frame.AsSpan().SequenceEqual(_spare)) return false;
-            (_frame, _spare) = (_spare, _frame);
+            (_frame, _nextFrame) = (_nextFrame, _frame);
+            (_width, _height) = (_rawWidth, _rawHeight);
         }
         Changed?.Invoke();
         return true;
     }
-    private byte[]? _spare;
+
+    // The preview's own picture, frosted again only when the slider moved.
+    public void Frost(double radius)
+    {
+        if (Live || radius == _radius) return;
+        _radius = radius;
+        _blur.Run(_image, _frame ??= new byte[_image.Length], Width, Height, radius);
+        (_width, _height) = (Width, Height);
+    }
 
     public DockPreviewScene(bool light)
     {
@@ -60,48 +87,13 @@ internal sealed class DockPreviewScene
                 : (12 + 30 * glow, 22 + 60 * band, 43 + 94 * glow));
         }
 
-        for (int y = 0; y < Height; y++)
-        for (int x = 0; x < Width; x++)
-        {
-            var a = Read(_image, x - 6, y - 6);
-            var b = Read(_image, x - 6, y + 6);
-            var c = Read(_image, x + 6, y - 6);
-            var d = Read(_image, x + 6, y + 6);
-            Put(_blurred, (y * Width + x) * 4,
-                ((a.R + b.R + c.R + d.R) / 4, (a.G + b.G + c.G + d.G) / 4, (a.B + b.B + c.B + d.B) / 4));
-        }
-
         var bitmap = BitmapSource.Create(Width, Height, 96, 96, PixelFormats.Bgr32, null, _image, Width * 4);
         bitmap.Freeze();
         Image = bitmap;
     }
 
-    public (double R, double G, double B) Sample(double x, double y, double frost)
-    {
-        if (_frame is { } frame)
-        {
-            int cx = (int)(x * _width), cy = (int)(y * _height);
-            var pixel = Read(frame, cx, cy, _width, _height);
-            if (frost <= 0) return pixel;
-            var a = Read(frame, cx - 3, cy - 3, _width, _height);
-            var b = Read(frame, cx + 3, cy - 3, _width, _height);
-            var c = Read(frame, cx - 3, cy + 3, _width, _height);
-            var d = Read(frame, cx + 3, cy + 3, _width, _height);
-            return (Mix(pixel.R, (a.R+b.R+c.R+d.R)/4, frost), Mix(pixel.G, (a.G+b.G+c.G+d.G)/4, frost),
-                Mix(pixel.B, (a.B+b.B+c.B+d.B)/4, frost));
-        }
-        int col = (int)(x * Width), row = (int)(y * Height);
-        var sharp = Read(_image, col, row);
-        if (frost <= 0) return sharp;
-        var soft = Read(_blurred, col, row);
-        return (Mix(sharp.R, soft.R, frost), Mix(sharp.G, soft.G, frost), Mix(sharp.B, soft.B, frost));
-    }
-
-    private static (double R, double G, double B) Read(byte[] pixels, int x, int y, int width = Width, int height = Height)
-    {
-        int at = (Math.Clamp(y, 0, height - 1) * width + Math.Clamp(x, 0, width - 1)) * 4;
-        return (pixels[at + 2], pixels[at + 1], pixels[at]);
-    }
+    /// <summary>The frosted picture (BGR32) and its size, or null where there is none to bend.</summary>
+    public (byte[] Pixels, int Width, int Height)? Frame => _frame is { } frame && _width > 1 && _height > 1 ? (frame, _width, _height) : null;
 
     public static void Put(byte[] pixels, int at, (double R, double G, double B) rgb)
     {
@@ -109,16 +101,19 @@ internal sealed class DockPreviewScene
         pixels[at + 1] = (byte)Math.Clamp(Math.Round(rgb.G), 0, 255);
         pixels[at + 2] = (byte)Math.Clamp(Math.Round(rgb.R), 0, 255);
     }
-
-    public static double Mix(double from, double to, double by) => from + (to - from) * by;
 }
 
 internal sealed class DockReplacementSurface(
     DockReplacementSettings settings, Grid desktop, DockPreviewScene scene,
     DockBarGlass glass, bool transparencyAllowed, Color tint, double radius) : FrameworkElement
 {
-    private (int, int, double, double, double, DockBarGlass, DockBarShape, DockEdge, int, int) _mapKey;
-    private double[]? _readX, _readY, _rim;
+    private const int MaxPixels = 1440;
+    private byte[]? _pixels;
+    private (int, int, double, double, double, double, double, double, int, int, DockBarGlass, DockBarShape, DockEdge, int, int) _mapKey;
+    // Where a colour of a pixel is read: the first of four neighbours in the picture and the share, of 256, of the next ones.
+    private readonly record struct Spot(int At, short Right, short Down);
+    private Spot[] _red = [], _green = [], _blue = [];
+    private float[] _light = [];
     // Where the surface sits in the desktop, read after layout: inside OnRender, during the first arrange, the parents' offsets
     // are not set yet and TranslatePoint answers (0, 0), so the glass read the strip above the bar.
     // Starts where the last bar's surface was: a bar drawn again sits in the same place, so its first frame is right too.
@@ -150,32 +145,39 @@ internal sealed class DockReplacementSurface(
         if (bounds.Width < 1 || bounds.Height < 1) return;
         double corner = Math.Min(radius, Math.Min(bounds.Width, bounds.Height) / 2);
         var shape = new RectangleGeometry(bounds, corner, corner);
+        int pale = tint.R + tint.G + tint.B > 382 ? 1 : 0;
         if (!scene.Ready || glass == DockBarGlass.Off || desktop.ActualWidth < 1 || desktop.ActualHeight < 1)
         {
-            byte alpha = (byte)Math.Round(255 * DockReplacementAppearance.SurfaceOpacity(glass, settings.Transparency, transparencyAllowed));
+            byte alpha = (byte)Math.Round(255 * DockReplacementAppearance.SurfaceOpacity(glass, settings.Transparency, transparencyAllowed, pale));
             dc.DrawGeometry(new SolidColorBrush(Color.FromArgb(alpha, tint.R, tint.G, tint.B)), null, shape);
             return;
         }
 
+        scene.Frost(DockGlassBlur.Radius(settings.GlassFrost) * DockPreviewScene.Width / desktop.ActualWidth);
+        if (scene.Frame is not { } frame) return;
+        double wide = desktop.ActualWidth, tall = desktop.ActualHeight;
         bool refractive = glass == DockBarGlass.LiquidGlassPlus;
         var origin = _origin;
-        int width = Math.Min(720, (int)Math.Ceiling(bounds.Width));
-        int height = (int)Math.Ceiling(bounds.Height);
-        var pixels = new byte[width * height * 4];
-        // Both looks read the three sliders, as Crest's; plain Glass bends less (Crest: 6 against Liquid Glass +'s lens).
-        double frost = Math.Clamp(settings.GlassFrost / 160.0, 0, 1);
+        // The monitor's own pixels, up to a width that keeps a frame cheap; a longer bar is stretched sideways.
+        var dpi = VisualTreeHelper.GetDpi(this);
+        int width = Math.Min(MaxPixels, (int)Math.Ceiling(bounds.Width * dpi.DpiScaleX));
+        int height = (int)Math.Ceiling(bounds.Height * dpi.DpiScaleY);
+        if (_pixels?.Length != width * height * 4) _pixels = new byte[width * height * 4];
+        var pixels = _pixels;
+        // Both looks read the three sliders; plain Glass keeps its narrow bend and flat rim.
         // Where each pixel reads the desktop and how bright its rim is depend only on the bar's size and look, so they are worked
         // out once, not on every captured frame.
-        var key = (width, height, bounds.Width, origin.X, origin.Y, glass, settings.Shape, settings.Edge, settings.GlassRefraction, settings.GlassRim);
+        var key = (width, height, bounds.Width, bounds.Height, origin.X, origin.Y, wide, tall, frame.Width, frame.Height, glass, settings.Shape, settings.Edge, settings.GlassRefraction, settings.GlassRim);
         if (_mapKey != key)
         {
-            double lens = (refractive ? 14 : 6) * Math.Clamp(settings.GlassRefraction / 100.0, 0, 2);
+            double lens = 6 * Math.Clamp(settings.GlassRefraction / 100.0, 0, 2);
             double rim = 0.22 * Math.Clamp(settings.GlassRim / 100.0, 0, 2);
-            _readX = new double[width * height]; _readY = new double[width * height]; _rim = new double[width * height];
+            int count = width * height;
+            if (_light.Length != count) (_red, _green, _blue, _light) = (new Spot[count], new Spot[count], new Spot[count], new float[count]);
             for (int y = 0; y < height; y++)
             for (int x = 0; x < width; x++)
             {
-                double px = (x + .5) * bounds.Width / width, py = y + .5;
+                double px = (x + .5) * bounds.Width / width, py = (y + .5) * bounds.Height / height;
                 double dx = px - bounds.Width / 2, dy = py - bounds.Height / 2;
                 // Bend the scene near the closest rounded edge, with the center remaining clear.
                 double normalX = dx - Math.Clamp(dx, -bounds.Width / 2 + corner, bounds.Width / 2 - corner);
@@ -197,26 +199,58 @@ internal sealed class DockReplacementSurface(
                     normalY = horizontalEdge >= verticalEdge ? Math.Sign(dy) : 0;
                     normal = 1;
                 }
-                double travel = lens * Math.Pow(Math.Clamp(1 - edge / 13, 0, 1), 2);
-                if (normal > .01) { px -= travel * normalX / normal; py -= travel * normalY / normal; }
+                // On the rounded corners the edge is the curve, not the rectangle around it.
+                if (refractive && settings.Shape != DockBarShape.Docked && normal > .01) edge = corner - normal;
+                double nx = normal > .01 ? normalX / normal : 0, ny = normal > .01 ? normalY / normal : 0;
                 int at = y * width + x;
-                _readX[at] = origin.X + px; _readY[at] = origin.Y + py;
-                _rim[at] = rim * Math.Clamp(1 - edge / 2, 0, 1) * (dy < 0 ? 1 : .55);
+                double travel, split = 0;
+                if (refractive)
+                {
+                    var bent = DockGlassEdge.At(edge, nx, ny, bounds.Height, corner,
+                        Math.Clamp(settings.GlassRefraction / 100.0, 0, 2), Math.Clamp(settings.GlassRim / 100.0, 0, 2));
+                    travel = bent.Travel;
+                    split = bent.Split;
+                    _light[at] = (float)bent.Light;
+                }
+                else
+                {
+                    travel = lens * Math.Pow(Math.Clamp(1 - edge / 13, 0, 1), 2);
+                    _light[at] = (float)(rim * Math.Clamp(1 - edge / 2, 0, 1) * (dy < 0 ? 1 : .55));
+                }
+                _green[at] = Read(travel);
+                (_red[at], _blue[at]) = split > 0 ? (Read(travel + split), Read(travel - split)) : (_green[at], _green[at]);
+
+                Spot Read(double inward)
+                {
+                    double readX = Math.Clamp((origin.X + px - inward * nx) / wide * frame.Width - .5, 0, frame.Width - 1);
+                    double readY = Math.Clamp((origin.Y + py - inward * ny) / tall * frame.Height - .5, 0, frame.Height - 1);
+                    int left = Math.Min((int)readX, frame.Width - 2), top = Math.Min((int)readY, frame.Height - 2);
+                    return new((top * frame.Width + left) * 4, (short)((readX - left) * 256), (short)((readY - top) * 256));
+                }
             }
             _mapKey = key;
         }
-        double wide = desktop.ActualWidth, tall = desktop.ActualHeight;
-        for (int i = 0; i < width * height; i++)
+        // The veil grows evenly with the light behind it, or on a light bar with the dark: what its words are hard to read on.
+        float clear = (float)DockReplacementAppearance.SurfaceOpacity(glass, settings.Transparency, transparencyAllowed, pale);
+        float veiled = (float)DockReplacementAppearance.SurfaceOpacity(glass, settings.Transparency, transparencyAllowed, 1 - pale) - clear;
+        byte[] picture = frame.Pixels;
+        int row = frame.Width * 4;
+        for (int i = 0, at = 0; i < width * height; i++, at += 4)
         {
-            var sample = scene.Sample(_readX![i] / wide, _readY![i] / tall, frost);
-            double light = (sample.R * .2126 + sample.G * .7152 + sample.B * .0722) / 255;
-            double veil = DockReplacementAppearance.SurfaceOpacity(glass, settings.Transparency, transparencyAllowed, light);
-            double highlight = _rim![i];
-            DockPreviewScene.Put(pixels, i * 4, (
-                Shade(sample.R, tint.R), Shade(sample.G, tint.G), Shade(sample.B, tint.B)));
+            int b = Colour(_blue[i], 0), g = Colour(_green[i], 1), r = Colour(_red[i], 2);
+            float veil = clear + veiled * (r * .2126f + g * .7152f + b * .0722f) / 255, light = _light[i];
+            float keep = (1 - veil) * (1 - Math.Abs(light)), add = light > 0 ? 255 * light : 0;
+            veil *= 1 - Math.Abs(light);
+            pixels[at] = (byte)(b * keep + tint.B * veil + add + .5f);
+            pixels[at + 1] = (byte)(g * keep + tint.G * veil + add + .5f);
+            pixels[at + 2] = (byte)(r * keep + tint.R * veil + add + .5f);
+        }
 
-            double Shade(double channel, byte color) =>
-                DockPreviewScene.Mix(DockPreviewScene.Mix(channel, color, veil), 255, highlight);
+        int Colour(Spot spot, int channel)
+        {
+            int a = spot.At + channel, right = spot.Right, down = spot.Down;
+            return ((picture[a] * (256 - right) + picture[a + 4] * right) * (256 - down)
+                + (picture[a + row] * (256 - right) + picture[a + row + 4] * right) * down) >> 16;
         }
 
         var bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgr32, null, pixels, width * 4);

@@ -58,14 +58,14 @@ internal sealed partial class DockReplacementBar
             set(B.EjectName(drives, Loc.T));
         }),
         "hotspot" => HotspotButton(),
-        _ => Slot(DockItemInfo.Name("sys:" + sys), Glyph(DockItemInfo.Glyph("sys:" + sys), _icon * 0.75)),
+        _ => Slot(DockItemInfo.Name("sys:" + sys), Glyph(DockItemInfo.Glyph("sys:" + sys), _icon * 0.75), plate: true),
     };
 
     // A button whose look follows Windows: `read` sets the face and the name, as the button comes, as the pointer comes over it
     // (at most every HoverGap), on `every` while it shows, and after a click (RereadWindows).
     private FrameworkElement Stateful(string sys, TextBlock face, Action<TextBlock, Action<string>> read, TimeSpan? every = null)
     {
-        var item = Slot(DockItemInfo.Name("sys:" + sys), face);
+        var item = Slot(DockItemInfo.Name("sys:" + sys), face, plate: true);
         var button = ButtonOf(item);
         var at = DateTime.MinValue;
         void Read()
@@ -104,7 +104,7 @@ internal sealed partial class DockReplacementBar
         var bottom = Text("", 10.5);
         foreach (var line in new[] { top, bottom }) { line.FontWeight = FontWeights.Medium; line.LineHeight = 13; }
         var lines = new StackPanel { Children = { top, bottom } };
-        var item = Slot(DockItemInfo.Name("sys:input"), lines, width: (int)_icon + 16);
+        var item = Slot(DockItemInfo.Name("sys:input"), lines, width: (int)_icon + 16, plate: true);
         var button = ButtonOf(item);
         void Read()
         {
@@ -126,7 +126,7 @@ internal sealed partial class DockReplacementBar
     private FrameworkElement PrivacyButton()
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal };
-        var item = Slot(DockItemInfo.Name("sys:privacy"), row);
+        var item = Slot(DockItemInfo.Name("sys:privacy"), row, plate: true);
         var button = ButtonOf(item);
         void Read()
         {

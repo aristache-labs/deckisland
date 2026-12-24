@@ -137,23 +137,23 @@ internal sealed partial class DockReplacementBar
         !settings.UsageWidgetWarningColors || used < settings.UsageWidgetWarnAt ? 0
             : used >= Math.Max(90, settings.UsageWidgetWarnAt + 5) ? 2 : 1;
 
-    private FrameworkElement QuotaBar(string label, double shown, int level)
+    private FrameworkElement QuotaBar(string label, double? shown, int level, double labelWidth = 92, FontWeight? weight = null, Brush? fill = null)
     {
         double width = 60 * K, height = 5 * K;
         var ink = Level(level);
         var bar = new Grid { Width = width, Height = height, VerticalAlignment = VerticalAlignment.Center };
         bar.Children.Add(new Border { Background = _ink, Opacity = 0.2, CornerRadius = new CornerRadius(height / 2) });
-        bar.Children.Add(new Border { Background = ink, Width = width * shown / 100, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(height / 2) });
-        var text = Small(label, 11, _ink);
+        bar.Children.Add(new Border { Background = fill ?? ink, Width = width * Math.Clamp(shown ?? 0, 0, 100) / 100, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(height / 2) });
+        var text = Small(label, 11, _ink, weight);
         text.TextWrapping = TextWrapping.NoWrap;
         text.HorizontalAlignment = HorizontalAlignment.Left;
         text.Margin = new Thickness(0, 0, 6 * K, 0);
         var values = Row(6 * K);
         values.Children.Add(bar);
-        values.Children.Add(Small($"{shown:0}%", 11, ink, FontWeights.Medium, 32 * K));
+        values.Children.Add(Small(shown is null ? "–" : $"{shown:0}%", 11, ink, FontWeights.Medium, 32 * K));
         // The label stays on one line; the rows of a widget share its width, so their bars line up.
         var row = new Grid();
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = 92 * K, SharedSizeGroup = "QuotaLabel" });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = labelWidth * K, SharedSizeGroup = "QuotaLabel" });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         Grid.SetColumn(values, 1);
         row.Children.Add(text);

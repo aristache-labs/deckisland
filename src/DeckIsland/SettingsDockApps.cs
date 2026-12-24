@@ -29,6 +29,8 @@ public sealed partial class SettingsWindow
             DockSwitch(Loc.T("应用菜单中显示结束任务", "End task in the app menu"), d.EndTask, v => d.EndTask = v,
                 Loc.T("立即结束应用，不保存。", "Ends the app at once, without saving.")),
             DockSwitch(Loc.T("显示窗口数量", "Show the number of windows"), d.WindowCount, v => d.WindowCount = v),
+            DockSwitch(Loc.T("图标背景", "Background behind icons"), d.IconBackground, v => d.IconBackground = v,
+                Loc.T("在开始、应用和 Windows 按钮后面显示主题颜色的背景。", "A tile in the theme's colour behind Start, apps and Windows buttons.")),
         ]);
         var rows = new List<FrameworkElement>();
         rows.Add(DockSwitch(Loc.T("指针下的图标放大", "Magnify icons under the pointer"), d.Magnification, v => d.Magnification = v,

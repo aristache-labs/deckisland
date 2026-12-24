@@ -107,7 +107,7 @@ internal sealed partial class DockReplacementBar
                 int i = int.Parse(key);
                 var face = SampleAppFaces[i % SampleAppFaces.Length];
                 return Slot(i < SampleAppFaces.Length ? face.Name : $"{face.Name} {i / SampleAppFaces.Length + 1}",
-                    Glyph(face.Glyph, size, new SolidColorBrush(face.Ink)), width: w, open: i % 3 != 0, active: i == 2);
+                    Glyph(face.Glyph, size, new SolidColorBrush(face.Ink)), width: w, open: i % 3 != 0, active: i == 2, plate: w is not null);
             };
         }
         var (shown, hidden) = DockReplacementFit.SplitApps(keys, _fit.Mode == DockFitMode.Overflow ? _fit.Visible : keys.Count, kept);
@@ -116,7 +116,7 @@ internal sealed partial class DockReplacementBar
         foreach (var key in shown) apps.Children.Add(make(key, icon, width));
         if (hidden.Count > 0)
         {
-            var more = Slot(Loc.T($"另外 {hidden.Count} 个应用", $"{hidden.Count} more apps"), Text("…", _icon * 0.67), width: width);
+            var more = Slot(Loc.T($"另外 {hidden.Count} 个应用", $"{hidden.Count} more apps"), Text("…", _icon * 0.67), width: width, plate: true);
             apps.Children.Add(WithPanel(more, "apps", () => hidden.Select(k => make(k, _icon, null)), PanelLayout.Grid));
         }
         if (_tiles)
@@ -129,6 +129,17 @@ internal sealed partial class DockReplacementBar
 
     private enum PanelLayout { Grid, Rows }
 
+    // A panel's page is the theme's, whatever the bar is: with Liquid Glass + or the Island background the bar itself is black.
+    private Color PanelTint => _highContrast ? SystemColors.WindowColor : PanelTheme.ColorOf("surface");
+    private Brush PanelInk => _highContrast ? SystemColors.WindowTextBrush : Frozen(PanelTheme.ColorOf("textPrimary"));
+    private Brush PanelFill(double opacity) { var b = PanelInk.CloneCurrentValue(); b.Opacity = opacity; b.Freeze(); return b; }
+    private double PanelOpacity => DockReplacementAppearance.WidgetOpacity(_settings, _glass, _transparencyAllowed);
+
+    // Behind the bar's own items in a panel (folders, hidden widgets, tray icons), which are drawn for the bar: its colour, solid
+    // (the panel multiplies an underlay's opacity by its own), or nothing where the panel has it already.
+    private Border? BarBehind() => _tint == PanelTint ? null
+        : new() { Background = Frozen(_tint), Opacity = 1 / Math.Max(0.01, _highContrast ? 1 : PanelOpacity) };
+
     private DockBarPanel? _panel;
     /// <summary>The bar's one floating panel (Step 18); Esc in it gives the keyboard back as Esc on the bar does.</summary>
     internal DockBarPanel Panel
@@ -136,7 +147,7 @@ internal sealed partial class DockReplacementBar
         get
         {
             if (_panel is not null) return _panel;
-            _panel = new DockBarPanel(this, _settings.Edge == DockEdge.Top, _highContrast, _tint, DockReplacementAppearance.WidgetOpacity(_settings, _glass, _transparencyAllowed), () => KeysDone?.Invoke(), () => _settings.PanelGlide)
+            _panel = new DockBarPanel(this, _settings.Edge == DockEdge.Top, _highContrast, PanelTint, PanelOpacity, () => KeysDone?.Invoke(), () => _settings.PanelGlide)
             {
                 SavedSize = key => _settings.PanelSizes.GetValueOrDefault(key), KeepSize = (key, size) => Host.DockReplacement.KeepPanelSize(key, size),
             };
@@ -156,7 +167,7 @@ internal sealed partial class DockReplacementBar
             var made = items().ToList();
             foreach (var item in made) (item.Parent as Panel)?.Children.Remove(item);
             var (content, size) = layout == PanelLayout.Grid ? AppGrid(made, title) : ItemRows(made);
-            Panel.Toggle(key, button, size, () => content, focus: button.IsKeyboardFocused);
+            Panel.Toggle(key, button, size, () => content, focus: button.IsKeyboardFocused, underlay: BarBehind());
         };
         return face;
     }

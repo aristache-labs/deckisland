@@ -24,6 +24,7 @@ public sealed class DockReplacementSettingsStore(string directory)
         // A newer or unreadable file stays available for recovery.
         if (File.Exists(FilePath)) Read();
         Directory.CreateDirectory(directory);
+        settings.GlassFrostBlurs = true;
         string temporary = FilePath + ".tmp";
         File.WriteAllText(temporary, JsonSerializer.Serialize(settings, Options));
         FileSwap.Replace(temporary, FilePath);
@@ -47,7 +48,8 @@ public sealed class DockReplacementSettingsStore(string directory)
         saved.WidgetOpacity = Math.Clamp(saved.WidgetOpacity, 0, 100);
         saved.Transparency = Math.Clamp(saved.Transparency, 0, 100);
         saved.GlassRefraction = Math.Clamp(saved.GlassRefraction, 0, 200);
-        saved.GlassFrost = Math.Clamp(saved.GlassFrost, 0, 200);
+        saved.GlassFrost = saved.GlassFrost == 0 && !saved.GlassFrostBlurs ? DockReplacementSettings.DefaultGlassFrost : Math.Clamp(saved.GlassFrost, 0, 200);
+        saved.GlassFrostBlurs = true;
         saved.GlassRim = Math.Clamp(saved.GlassRim, 0, 200);
         saved.GlassFps = Math.Clamp(saved.GlassFps, 10, 30);
         if (saved.Zones?.Left is null || saved.Zones.Center is null || saved.Zones.Right is null ||

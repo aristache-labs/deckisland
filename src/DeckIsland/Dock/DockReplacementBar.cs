@@ -44,10 +44,10 @@ internal sealed partial class DockReplacementBar : Border
         _transparencyAllowed = !_highContrast && PanelTheme.GlassAvailable;
         _glass = DockReplacementAppearance.EffectiveGlass(settings.Glass, _transparencyAllowed, RenderCapability.Tier >> 16 >= 2);
         _tint = _highContrast ? SystemColors.WindowColor
-            : _glass == DockBarGlass.LiquidGlassPlus || settings.Background == DockBarBackground.Island ? Colors.Black
+            : settings.Background == DockBarBackground.Island ? Colors.Black
             : PanelTheme.ColorOf("surface");
         _ink = _highContrast ? SystemColors.WindowTextBrush
-            : _glass == DockBarGlass.LiquidGlassPlus || settings.Background == DockBarBackground.Island ? Brushes.White
+            : settings.Background == DockBarBackground.Island ? Brushes.White
             : new SolidColorBrush(PanelTheme.ColorOf("textPrimary"));
         _icon = DockReplacementLayout.FitIcon(settings.Height, settings.IconSize);
         _widgetFactor = DockReplacementLayout.WidgetFactor(settings.Height, settings.IconSize, (int)Math.Round(settings.WidgetScale * TextScale.Factor));
@@ -135,7 +135,7 @@ internal sealed partial class DockReplacementBar : Border
 
     private FrameworkElement? SampleItem(string id) => id switch
     {
-        "start" => Slot("Windows Start", StartMark()),
+        "start" => Slot("Windows Start", StartMark(), plate: true),
         "apps" => SampleApps(),
         _ when Application.Current is not App && DockReplacementItems.Widgets.Contains(id) =>
             Pill(DockItemInfo.Name(id), SampleFace(id, Variant(id), quotaSettings: _settings) ?? Glyph(DockItemInfo.Glyph(id), _icon * .75)),
@@ -221,12 +221,23 @@ internal sealed partial class DockReplacementBar : Border
         return _tiles ? Surface(button, TileRadius()) : button;
     }
 
-    private FrameworkElement Slot(string name, FrameworkElement content, int? width = null, bool open = false, bool active = false, DockProgress? progress = null)
+    private FrameworkElement Slot(string name, FrameworkElement content, int? width = null, bool open = false, bool active = false, DockProgress? progress = null, bool plate = false)
     {
         // 0: as wide as the content.
         var slot = new Grid { Width = width == 0 ? double.NaN : width ?? _icon + 16, Height = Height };
         content.VerticalAlignment = VerticalAlignment.Center;
         content.HorizontalAlignment = HorizontalAlignment.Center;
+        plate &= _settings.IconBackground;
+        // The tiles shape already gives each item a shape of its own, which the plate fills.
+        // Elsewhere it is 5 px wider than the icon on each side, less where the slot is narrower.
+        double beside = double.IsNaN(slot.Width) ? 3 : Math.Clamp((slot.Width - _icon - 10) / 2, 1, 3), over = Math.Max(3, Math.Floor((Height - _icon - 10) / 2));
+        var rim = _tiles ? default : new Thickness(beside, over, beside, over);
+        var round = new CornerRadius(_tiles ? TileRadius() : 9);
+        if (plate) slot.Children.Add(new Border
+        {
+            Margin = rim, CornerRadius = round, IsHitTestVisible = false, BorderThickness = new Thickness(1),
+            Background = _highContrast ? SystemColors.WindowBrush : Frozen(Lifted(_glass == DockBarGlass.Off ? 0.1 : 0.16) with { A = (byte)(_glass == DockBarGlass.Off ? 0xD9 : 0x73) }), BorderBrush = _highContrast ? _ink : MediaFill(0.14),
+        });
         slot.Children.Add(content);
         if (progress is not null)
             slot.Children.Add(ProgressLine(progress, DockReplacementAppearance.AppMark(_settings.Indicator, active).Height));
@@ -237,10 +248,13 @@ internal sealed partial class DockReplacementBar : Border
             {
                 Height = markHeight, Width = markWidth, Background = _ink, CornerRadius = new CornerRadius(markHeight / 2.0),
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(0, 0, 0, Math.Max(1, Math.Round((Height - _icon - markHeight * 2) / 4))),
+                Margin = new Thickness(0, 0, 0, !plate || _tiles ? Math.Max(1, Math.Round((Height - _icon - markHeight * 2) / 4))
+                    // Under the plate where there is room, else just inside it.
+                    : rim.Bottom >= markHeight + 2 ? Math.Floor((rim.Bottom - markHeight) / 2) : rim.Bottom + 1),
             });
         }
         var button = BarButton(name, slot);
+        if (plate && !_tiles) { button.SetValue(StateInsetProperty, rim); button.SetValue(StateRadiusProperty, round); }
         return _tiles ? Surface(button, TileRadius()) : button;
     }
 

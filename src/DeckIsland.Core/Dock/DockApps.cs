@@ -5,13 +5,15 @@ public sealed record DockPin(string Path, string Name);
 
 // A window the Windows taskbar would show a button for. Key groups the windows of one app (the lower-cased exe path); Z is its
 // place in the desktop's z-order, 0 on top.
-public sealed record DockWindowInfo(long Handle, string Key, string Exe, string Title, bool Minimized, int Z, string? AppId = null);
+public sealed record DockWindowInfo(long Handle, string Key, string Exe, string Title, bool Minimized, int Z, string? AppId = null, bool Hung = false);
 
 // One tile on the dock: a pinned app, with or without windows, or a running app that is not pinned.
 // WindowTile marks a window's own tile (Ungroup), which is never pinned.
 public sealed record DockApp(string Key, string Name, bool Pinned, string Launch, IReadOnlyList<DockWindowInfo> Windows, bool Active, bool WindowTile = false)
 {
     public bool Open => Windows.Count > 0;
+    /// <summary>One of its windows has stopped responding.</summary>
+    public bool Hung => Windows.Any(w => w.Hung);
 }
 
 public enum DockClickKind { Launch, Minimize, Focus }

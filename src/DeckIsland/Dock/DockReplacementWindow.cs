@@ -51,27 +51,31 @@ internal sealed partial class DockReplacementWindow : Window
         if (!SamplesDesktop || _reveal <= 0 || _fullscreen || !IsVisible || _desktop.ActualWidth <= 0 || _desktop.ActualHeight <= 0 ||
             !ScreenShots.IsExcluded(_handle))
         {
-            _scene.SetFrame(null);
+            _scene.Show(null);
             return;
         }
         var from = _desktop.PointToScreen(new Point());
         var to = _desktop.PointToScreen(new Point(_desktop.ActualWidth, _desktop.ActualHeight));
         int width = (int)Math.Round(to.X - from.X), height = (int)Math.Round(to.Y - from.Y);
-        if (width <= 0 || height <= 0) { _scene.SetFrame(null); return; }
+        if (width <= 0 || height <= 0) { _scene.Show(null); return; }
         // Reading the screen takes about 16 ms: done off the UI thread, one at a time, so the bar never waits for it.
         if (Interlocked.Exchange(ref _grabbing, 1) == 1) return;
         int x = (int)Math.Round(from.X), y = (int)Math.Round(from.Y);
         double shrink = Math.Max(1, width / 960.0);
+        double radius = DockGlassBlur.Radius(Settings.GlassFrost) * width / _desktop.ActualWidth / shrink;
         Task.Run(() =>
         {
-            var frame = GlassCapture.Grab(x, y, width, height, shrink);
+            bool? frame = null;
+            // Whatever fails, the bar shows its plain fill and the next tick tries again.
+            try { frame = _scene.Prepare(GlassCapture.Grab(x, y, width, height, shrink), radius); }
+            catch (Exception error) { System.Diagnostics.Debug.WriteLine(error); }
             Dispatcher.BeginInvoke(() =>
             {
                 Volatile.Write(ref _grabbing, 0);
-                if (!SamplesDesktop) return;
+                if (!SamplesDesktop) { _scene.Show(null); return; }
                 // Still desktop: after a moment, look only a few times a second and draw nothing; movement brings the fast rate back.
-                _stillFrames = _scene.SetFrame(frame) ? 0 : _stillFrames + 1;
-                var wait = TimeSpan.FromSeconds(1.0 / (_stillFrames >= StillAfter ? StillFps : Math.Clamp(Settings.GlassFps, MinGlassFps, 30)));
+                _stillFrames = _scene.Show(frame) ? 0 : _stillFrames + 1;
+                var wait = TimeSpan.FromSeconds(1.0 / (_stillFrames >= StillAfter ? StillFps : GlassFps));
                 if (_glassTimer.Interval != wait) _glassTimer.Interval = wait;
             }, DispatcherPriority.Render);
         });
@@ -79,15 +83,15 @@ internal sealed partial class DockReplacementWindow : Window
 
     private int _grabbing, _stillFrames;
     private const int StillAfter = 15, StillFps = 4;
-    // Crest's range is 10-30; below 30 the glass steps visibly behind a moving window, so the bar never samples slower than that.
-    private const int MinGlassFps = 30;
+    // Below 30 the glass steps visibly behind a moving window.
+    private const int GlassFps = 30;
 
     private void ConfigureGlass()
     {
         _app.ApplyCaptureExclusion();
-        _glassTimer.Interval = TimeSpan.FromSeconds(1.0 / Math.Clamp(Settings.GlassFps, MinGlassFps, 30));
+        _glassTimer.Interval = TimeSpan.FromSeconds(1.0 / GlassFps);
         _glassTimer.IsEnabled = Settings.Glass != DockBarGlass.Off;
-        if (!_glassTimer.IsEnabled) _scene.SetFrame(null);
+        if (!_glassTimer.IsEnabled) _scene.Show(null);
     }
     private IntPtr _handle;
     private uint _callbackMessage, _taskbarCreated;
@@ -266,6 +270,8 @@ internal sealed partial class DockReplacementWindow : Window
         if (was is not null) bar.SlideFrom(was);
     }
 
+    internal static bool KeepsOpen(int message, IntPtr wParam) => message == 0x112 && (wParam.ToInt64() & 0xFFF0) == 0xF060; // WM_SYSCOMMAND, SC_CLOSE
+
     private IntPtr Hook(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (ShellMessage(message, wParam, lParam)) return IntPtr.Zero;
@@ -292,6 +298,8 @@ internal sealed partial class DockReplacementWindow : Window
             _registered = _reserved = false; Place();
         }
         else if (message == WmEndSession && wParam != IntPtr.Zero) DockTaskbar.Restore();
+        // Alt+F4 while the bar has the keyboard (Win+T, Win+B) would leave neither taskbar.
+        else if (KeepsOpen(message, wParam)) handled = true;
         else if (message == WmHotkey && (int)wParam == PanicHotkey) { _app.TurnOffDock(); handled = true; }
         else if (message == WmDisplayChange) Dispatcher.BeginInvoke(_app.SyncLiveDocks, DispatcherPriority.Background);
         else if (message == WmDpiChanged) Dispatcher.BeginInvoke(Place, DispatcherPriority.Background);

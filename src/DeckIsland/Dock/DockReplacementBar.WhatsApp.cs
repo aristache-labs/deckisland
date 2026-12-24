@@ -138,7 +138,7 @@ internal sealed partial class DockReplacementBar
         return part;
 
         void Put(UIElement child, Dock side) { DockPanel.SetDock(child, side); part.Children.Add(child); }
-        Border Rule() => new() { Height = 1, Background = MediaFill(0.12) };
+        Border Rule() => new() { Height = 1, Background = PanelFill(0.12) };
     }
 
     private FrameworkElement WhatsAppEmpty(bool found, bool enabled)

@@ -78,6 +78,7 @@ public partial class App
     internal void OpenHudFile(HudMessage message)
     {
         ClearHud(message.Key);
+        if (message.Page is { } page) { OpenSettingsPage(page); return; }
         try { Process.Start(new ProcessStartInfo(message.OpenPath!) { UseShellExecute = true })?.Dispose(); }
         catch (Exception error) when (error is System.ComponentModel.Win32Exception or FileNotFoundException) { } // deleted meanwhile, or no app opens it
     }

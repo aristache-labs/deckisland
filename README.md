@@ -271,7 +271,7 @@ For how to use it and its settings, see [Clipboard and file transfer](docs/en-US
 
 <img src="docs/en-US/images/liquid-glass-collapsed.png" width="100%" alt="Liquid Glass at 45% glass clarity: the collapsed island with the backdrop showing through">
 
-- 20 built-in themes, plus System, which follows Windows between Dark and Light: Dark, Light, Liquid Glass, One Dark Pro, GitHub Dark, GitHub Light, Dracula Official, Night Owl, Catppuccin Mocha, Catppuccin Latte, Nord, Rosé Pine, Rosé Pine Dawn, Gruvbox Dark, Solarized Light, Everforest, Island Holiday, Island Holiday 2, Pixel Blocks and Cyberpunk: Edgerunners. The Island Holiday themes change between a day and a night look by the local time.
+- 21 built-in themes, plus System, which follows Windows between Dark and Light: Dark, Light, Liquid Glass, One Dark Pro, GitHub Dark, GitHub Light, Dracula Official, Night Owl, Catppuccin Mocha, Catppuccin Latte, Nord, Rosé Pine, Rosé Pine Dawn, Gruvbox Dark, Tokyo Night, Solarized Light, Everforest, Island Holiday, Island Holiday 2, Pixel Blocks and Cyberpunk: Edgerunners. The Island Holiday themes change between a day and a night look by the local time.
 - **Liquid Glass** shows what is behind the island and the panel through frosted glass, light or dark with Windows. **Glass clarity** sets how much shows through (45% above).
 - On the Panel theme page in settings, you can change the background, foreground, accent and other colors and save them as a custom theme, or write a theme file by following the [theme guide](docs/en-US/themes.md).
 - The interface font can be any font installed on the PC, and the panel's background transparency can be adjusted (Settings › General › Appearance and language). Time can follow Windows or be forced to 12 or 24 hours.

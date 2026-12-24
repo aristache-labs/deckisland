@@ -47,6 +47,17 @@ public partial class App
         _hud.Present(message, PanelTheme.Main, Settings.NotificationScrollSeconds);
     }
 
+    // A settings file that could not be read is said once at the start: otherwise only the Settings window mentions it, and
+    // the Dock runs on defaults without keeping changes.
+    private void ReportSettingsProblems()
+    {
+        string? main = Store.LoadWarning, dock = Settings.DockEnabled ? DockReplacement.Error : null;
+        if (main is null && dock is null) return;
+        ShowHud(new("settings-problem", HudIcon.Notice, Loc.T("设置文件提示", "Settings file notice"),
+            Body: string.Join(" ", new[] { main, dock }.OfType<string>()), Hold: TimeSpan.FromSeconds(12), Lit: true,
+            Page: main is null ? SettingsWindow.DockSettingsPage : 0));
+    }
+
     private bool ShowsQuickReadouts => Settings.HudEverywhere || Decks.Any(deck => deck.IsVisible && !deck.IsSuppressed && !deck.OverFullScreen);
 
     private void ClearHud(string key)

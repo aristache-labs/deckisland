@@ -81,7 +81,7 @@ internal sealed partial class DockReplacementBar
             var holder = new Grid { AllowDrop = true, Background = Brushes.Transparent, Children = { none } };
             DropTo(holder, id => HideTray(id, 0));
             return holder;
-        }, focus: _trayCaret.IsKeyboardFocused);
+        }, focus: _trayCaret.IsKeyboardFocused, underlay: BarBehind());
     }
 
     // Kept on the bar at the tray's slot (before its icon there; the end past the last).
