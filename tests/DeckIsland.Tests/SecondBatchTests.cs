@@ -9,6 +9,13 @@ internal static class SecondBatchTests
 {
     internal static void Run(Action<string, bool> check)
     {
+        var lit = DockGlassEdge.At(1, -.707, -.707, 56, 25, 1, 1);
+        var back = DockGlassEdge.At(5, .707, .707, 56, 25, 1, 1);
+        var middle = DockGlassEdge.At(28, 0, -1, 56, 25, 1, 1);
+        check("Liquid Glass +'s edge bends and splits at the rim, is lit from the top left and leaves the middle alone",
+            lit.Travel > back.Travel && back.Travel > 0 && lit.Split > 0 && lit.Light > .3 && back.Light < 0
+            && middle.Travel == 0 && middle.Split == 0 && Math.Abs(middle.Light) < .001
+            && DockGlassEdge.At(1, -.707, -.707, 56, 25, 0, 0) == (0, 0, 0));
         Bounce(check); Sun(check); SharedRule(check); Breaks(check); Checklists(check); Currencies(check); Folders(check); Hidden(check); Search(check); Backup(check); Lyric(check).GetAwaiter().GetResult(); Phone(check).GetAwaiter().GetResult(); Ai(check).GetAwaiter().GetResult(); Settings(check);
     }
 

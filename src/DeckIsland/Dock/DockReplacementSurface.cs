@@ -118,7 +118,7 @@ internal sealed class DockReplacementSurface(
     DockBarGlass glass, bool transparencyAllowed, Color tint, double radius) : FrameworkElement
 {
     private (int, int, double, double, double, DockBarGlass, DockBarShape, DockEdge, int, int) _mapKey;
-    private double[]? _readX, _readY, _rim;
+    private double[]? _readX, _readY, _rim, _splitX, _splitY;
     // Where the surface sits in the desktop, read after layout: inside OnRender, during the first arrange, the parents' offsets
     // are not set yet and TranslatePoint answers (0, 0), so the glass read the strip above the bar.
     // Starts where the last bar's surface was: a bar drawn again sits in the same place, so its first frame is right too.
@@ -162,16 +162,17 @@ internal sealed class DockReplacementSurface(
         int width = Math.Min(720, (int)Math.Ceiling(bounds.Width));
         int height = (int)Math.Ceiling(bounds.Height);
         var pixels = new byte[width * height * 4];
-        // Both looks read the three sliders, as Crest's; plain Glass bends less (Crest: 6 against Liquid Glass +'s lens).
+        // Both looks read the three sliders; plain Glass keeps its narrow bend and flat rim.
         double frost = Math.Clamp(settings.GlassFrost / 160.0, 0, 1);
         // Where each pixel reads the desktop and how bright its rim is depend only on the bar's size and look, so they are worked
         // out once, not on every captured frame.
         var key = (width, height, bounds.Width, origin.X, origin.Y, glass, settings.Shape, settings.Edge, settings.GlassRefraction, settings.GlassRim);
         if (_mapKey != key)
         {
-            double lens = (refractive ? 14 : 6) * Math.Clamp(settings.GlassRefraction / 100.0, 0, 2);
+            double lens = 6 * Math.Clamp(settings.GlassRefraction / 100.0, 0, 2);
             double rim = 0.22 * Math.Clamp(settings.GlassRim / 100.0, 0, 2);
             _readX = new double[width * height]; _readY = new double[width * height]; _rim = new double[width * height];
+            _splitX = refractive ? new double[width * height] : null; _splitY = refractive ? new double[width * height] : null;
             for (int y = 0; y < height; y++)
             for (int x = 0; x < width; x++)
             {
@@ -197,11 +198,23 @@ internal sealed class DockReplacementSurface(
                     normalY = horizontalEdge >= verticalEdge ? Math.Sign(dy) : 0;
                     normal = 1;
                 }
-                double travel = lens * Math.Pow(Math.Clamp(1 - edge / 13, 0, 1), 2);
-                if (normal > .01) { px -= travel * normalX / normal; py -= travel * normalY / normal; }
+                double nx = normal > .01 ? normalX / normal : 0, ny = normal > .01 ? normalY / normal : 0;
                 int at = y * width + x;
-                _readX[at] = origin.X + px; _readY[at] = origin.Y + py;
-                _rim[at] = rim * Math.Clamp(1 - edge / 2, 0, 1) * (dy < 0 ? 1 : .55);
+                double travel;
+                if (refractive)
+                {
+                    var bent = DockGlassEdge.At(edge, nx, ny, bounds.Height, corner,
+                        Math.Clamp(settings.GlassRefraction / 100.0, 0, 2), Math.Clamp(settings.GlassRim / 100.0, 0, 2));
+                    travel = bent.Travel;
+                    _splitX![at] = bent.Split * nx; _splitY![at] = bent.Split * ny;
+                    _rim[at] = bent.Light;
+                }
+                else
+                {
+                    travel = lens * Math.Pow(Math.Clamp(1 - edge / 13, 0, 1), 2);
+                    _rim[at] = rim * Math.Clamp(1 - edge / 2, 0, 1) * (dy < 0 ? 1 : .55);
+                }
+                _readX[at] = origin.X + px - travel * nx; _readY[at] = origin.Y + py - travel * ny;
             }
             _mapKey = key;
         }
@@ -209,6 +222,12 @@ internal sealed class DockReplacementSurface(
         for (int i = 0; i < width * height; i++)
         {
             var sample = scene.Sample(_readX![i] / wide, _readY![i] / tall, frost);
+            // The colour fringe: two more reads, only on the bevel.
+            if (_splitX is not null && (_splitX[i] != 0 || _splitY![i] != 0))
+            {
+                sample.R = scene.Sample((_readX[i] - _splitX[i]) / wide, (_readY[i] - _splitY![i]) / tall, frost).R;
+                sample.B = scene.Sample((_readX[i] + _splitX[i]) / wide, (_readY[i] + _splitY[i]) / tall, frost).B;
+            }
             double light = (sample.R * .2126 + sample.G * .7152 + sample.B * .0722) / 255;
             double veil = DockReplacementAppearance.SurfaceOpacity(glass, settings.Transparency, transparencyAllowed, light);
             double highlight = _rim![i];
@@ -216,7 +235,7 @@ internal sealed class DockReplacementSurface(
                 Shade(sample.R, tint.R), Shade(sample.G, tint.G), Shade(sample.B, tint.B)));
 
             double Shade(double channel, byte color) =>
-                DockPreviewScene.Mix(DockPreviewScene.Mix(channel, color, veil), 255, highlight);
+                DockPreviewScene.Mix(DockPreviewScene.Mix(channel, color, veil), highlight < 0 ? 0 : 255, Math.Abs(highlight));
         }
 
         var bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgr32, null, pixels, width * 4);
