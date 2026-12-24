@@ -39,6 +39,8 @@ public sealed partial class SettingsWindow
                 Loc.T("勿扰开关时。", "When Do not disturb turns on or off.")),
             Describe(Toggle(Loc.T("复制", "Copy"), S.HudCopy, value => Change(s => s.HudCopy = value)),
                 Loc.T("复制文本、链接、图片或文件时。", "When you copy text, a link, an image or files.")),
+            Describe(Toggle(Loc.T("截图", "Screenshots"), S.HudScreenshots, value => Change(s => s.HudScreenshots = value)),
+                Loc.T("Windows 保存截图时，单击即可打开。Win+Shift+S 需要在“截图工具”中打开自动保存。", "When Windows saves one; click it to open. Win+Shift+S needs automatic saving on in Snipping Tool.")),
             Describe(Toggle(Loc.T("隐藏 Windows 指示器", "Hide the Windows indicator"), S.HudHideWindows, value => Change(s => s.HudHideWindows = value)),
                 Loc.T("运行时隐藏 Windows 的音量和亮度指示器；需要打开音量和亮度。", "Hides Windows' volume and brightness indicator while DeckIsland runs; needs Volume and Brightness on.")),
             Describe(Toggle(Loc.T("全局显示", "Show everywhere"), S.HudEverywhere, value => Change(s => s.HudEverywhere = value)),

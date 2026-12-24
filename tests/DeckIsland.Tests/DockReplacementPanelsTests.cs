@@ -40,6 +40,16 @@ internal static class DockReplacementPanelsTests
             && DockReplacementPanels.TraySize(24, 10) == (226, 106) && DockReplacementPanels.TraySize(24, 11) == (266, 106) && DockReplacementPanels.TraySize(16, 40) == (218, 250));
         Is("folder size", DockReplacementPanels.FolderSize(24, 1) == (200, 100) && DockReplacementPanels.FolderSize(24, 3) == (200, 100) && DockReplacementPanels.FolderSize(24, 5) == (224, 100)
             && DockReplacementPanels.FolderSize(24, 12) == (224, 180) && DockReplacementPanels.FolderSize(24, 30) == (224, 220));
+        // Over the middle of a 1000 wide screen both sides move; past 8 from a side only the other one does.
+        Is("resize width", DockReplacementPanels.WidthAt(700, true, 500, 1000) == 400 && DockReplacementPanels.WidthAt(300, false, 500, 1000) == 400
+            && DockReplacementPanels.WidthAt(400, true, 108, 1000) == 392 && DockReplacementPanels.WidthAt(600, false, 892, 1000) == 392);
+        Is("resize agrees with placement", new[] { 108.0, 500, 892 }.All(centre => new[] { 150.0, 300, 600, 900 }.All(w =>
+        {
+            double left = DockReplacementPanels.Left(centre, 0, w, 1000);
+            return (left <= 8 || DockReplacementPanels.WidthAt(left, false, centre, 1000) == w) && (left + w >= 992 || DockReplacementPanels.WidthAt(left + w, true, centre, 1000) == w);
+        })));
+        Is("resize limits", DockReplacementPanels.Sized((100, 5000), (260, 150), (1900, 900)) == (260, 900) && DockReplacementPanels.Sized((500.6, 300), (260, 150), (1900, 900)) == (500, 300)
+            && DockReplacementPanels.Sized((500, 300), (640, 300), (600, 200)) == (640, 300));
         Is("folder cols", new[] { 1, 3, 4, 5, 30 }.Select(DockReplacementPanels.FolderCols).SequenceEqual([3, 3, 4, 5, 5]));
         Is("widgets one row", DockReplacementPanels.WidgetsSize([64, 40], 44, 6) == (134, 68));
         Is("widgets wrap", DockReplacementPanels.WidgetsSize([176, 176, 176], 44, 6) == (382, 118) && DockReplacementPanels.Rows([176, 176, 176], 6).SequenceEqual([0, 0, 1]));

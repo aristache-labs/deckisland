@@ -108,11 +108,11 @@ public partial class MainWindow : Window
     private bool Animates => Soft.For(Settings);
     private bool TextScrolls => Soft.Scrolls(Settings);
     public bool IsExpanded => _expanded;
-    public bool IsSuppressed => !_preview && (Settings.Behavior(_context, _host.App.Name, _host.App.Path, _host.BackgroundKind, _host.TabsUnder) == WindowBehavior.Hide || HiddenByUser);
+    public bool IsSuppressed => !_preview && (CurrentRule == WindowBehavior.Hide || HiddenByUser);
     // The panel is a topmost overlay: kept above other windows, or an ordinary panel a window rule turns into the indicator,
     // which shows above the window that fills the screen.
     private bool KeepsAbove => Settings.AlwaysOnTop
-        || !_preview && Settings.Behavior(_context, _host.App.Name, _host.App.Path, _host.BackgroundKind, _host.TabsUnder) == WindowBehavior.Line;
+        || !_preview && CurrentRule == WindowBehavior.Line;
     public IReadOnlyList<ProviderSnapshot> Snapshots { get; private set; } = [];
     // Set when the first read has ended, with data or without (RefreshAsync); until then the usage page shows its skeleton.
     private bool _firstReadEnded;
@@ -132,8 +132,8 @@ public partial class MainWindow : Window
             _hover!.Stop();
             if (IsSuppressed || !_pointerInside) return;
             // While recording, only the island's ends (outside the badge) open it; the pointer is checked again until it leaves.
-            // The event notice's ✕ does not open the island either, so it can be pressed.
-            if (OverRecordingBadge() || OverCalendarNoticeClose()) { _hover.Interval = TimeSpan.FromMilliseconds(100); _hover.Start(); return; }
+            // The event notice's ✕ does not open the island either, so it can be pressed; nor does a readout that opens a file.
+            if (OverRecordingBadge() || OverCalendarNoticeClose() || _hudMessage?.OpenPath is not null) { _hover.Interval = TimeSpan.FromMilliseconds(100); _hover.Start(); return; }
             OpenAtPointer();
         });
         _leave = new(Dispatcher, () => CheckPointerExit(WindowsHost.Cursor()));
@@ -205,8 +205,8 @@ public partial class MainWindow : Window
         {
             var context = _host.Current;
             if (context == ScreenContext.Desktop) return;
-            var before = Settings.Behavior(context, previous.Name, previous.Path, previous.Kind);
-            var after = Settings.Behavior(context, _host.App.Name, _host.App.Path, _host.BackgroundKind, _host.TabsUnder);
+            var before = Settings.Behavior(context, previous.Name, previous.Path, previous.Kind, roomKept: _keepsRoom);
+            var after = RuleFor(context, _host.App.Name, _host.App.Path, _host.BackgroundKind);
             if (before == after) return;
             _context = context;
             ApplySettings(!_expanded);
@@ -233,7 +233,7 @@ public partial class MainWindow : Window
             if (_lead is null) { _app.AssignDisplays(); RestoreLastSeen(); await RefreshAutomaticallyAsync(); }
         };
         Closing += (_, e) => { if (!_app.Exiting && !_retiring) { e.Cancel = true; SetExpanded(false); } };
-        Closed += (_, _) => { CancelMove(); _escapeDismissal?.Dispose(); _virtualDesktops?.Dispose(); _host.Dispose(); _taskbarMirror.Dispose(); _hover.Stop(); _leave.Stop(); _pointerTrack.Stop(); _pageSwitchHold.Stop(); _clock.Stop(); _seconds.Stop(); _refresh.Stop(); _alertTimer.Stop(); _clipSettle?.Stop(); };
+        Closed += (_, _) => { CancelMove(); _strip.Dispose(); _escapeDismissal?.Dispose(); _virtualDesktops?.Dispose(); _host.Dispose(); _taskbarMirror.Dispose(); _hover.Stop(); _leave.Stop(); _pointerTrack.Stop(); _pageSwitchHold.Stop(); _clock.Stop(); _seconds.Stop(); _refresh.Stop(); _alertTimer.Stop(); _clipSettle?.Stop(); };
         StateChanged += (_, _) => { if (WindowState == WindowState.Minimized) { WindowState = WindowState.Normal; SetExpanded(false); } };
         // The collapsed island opens on hover, so a right click there does nothing, except leave move mode.
         MouseWheel += PanelWheel;
@@ -255,10 +255,11 @@ public partial class MainWindow : Window
         // WM_DISPLAYCHANGE reaches the window after Windows has moved it into the new layout; SystemEvents reports the change
         // before that, when the window still has its old position. A taskbar change (auto-hide, size) alters the work area
         // without a display change.
-        SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook((IntPtr _, int message, IntPtr wParam, IntPtr _, ref bool handled) =>
+        SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook((IntPtr _, int message, IntPtr wParam, IntPtr lParam, ref bool handled) =>
         {
             const int DisplayChange = 0x007E, SettingChange = 0x001A, SetWorkArea = 0x002F, Wheel = 0x020A, SideWheel = 0x020E;
             if (message == DisplayChange || message == SettingChange && wParam == SetWorkArea) _app.DisplaysChanged();
+            else if (message == SettingChange && lParam != IntPtr.Zero && System.Runtime.InteropServices.Marshal.PtrToStringUni(lParam) == "Environment") Native.EnvironmentRefresh.Changed();
             else if (message == 0x0047) QueueGlass(); // WM_WINDOWPOSCHANGED also carries z-order changes.
             // WPF has no event for the horizontal wheel; the vertical one is only noted, and WPF still handles it.
             else if (message == Wheel) { _swipe.Vertical(DateTimeOffset.UtcNow); if (!Native.PasteInput.KeyDown(0x10)) _shelfSwipe.Vertical(DateTimeOffset.UtcNow); }
@@ -285,7 +286,7 @@ public partial class MainWindow : Window
     private Rect? _ownArea;
     private Rect? OccupiedArea() => Settings.Occupied == WindowBehavior.Normal ? null : OwnArea();
     // The same place for LineOverTabs: a tab of the window under it turns the panel into the indicator. Null while no rule asks.
-    private Rect? TabArea() => !_preview && Settings.RawBehavior(_context, _host.App.Name, _host.App.Path, _host.BackgroundKind)
+    private Rect? TabArea() => !_preview && Settings.RawBehavior(_context, _host.App.Name, _host.App.Path, _host.BackgroundKind, _keepsRoom)
         == WindowBehavior.LineOverTabs ? OwnArea() : null;
     private Rect? OwnArea()
     {
@@ -426,11 +427,12 @@ public partial class MainWindow : Window
         ApplyMusicSettings();
         ApplySecondClock();
         ApplyScale();
-        var (bounds, work, scale) = WindowsHost.MonitorScreen(MonitorHandle) ?? WindowsHost.PrimaryScreen();
+        var (bounds, work, scale) = OwnScreen();
         UpdateCollapsedGeometry(bounds, work, scale);
         // A new edge lays the panel out there at once (MainWindow.Edge.cs); the row is built again for it.
         bool newEdge = ApplyFrame();
         if (newEdge) Collapsed = ShapeFor(EffectiveStyle);
+        KeepRoom(bounds, work);
         NoteCollapsedWidth(shapeBefore, dipBefore);
         // Page widths are unscaled; drawn at the panel's scale they fit the work area less 12 DIP each side.
         double Fit(double width) => Math.Max(240, Math.Min(width, (work.Width / scale - 24) / _scale));
@@ -543,7 +545,7 @@ public partial class MainWindow : Window
     // and work-area changes call (see the window hook in the constructor and App.DisplaysChanged).
     private void UpdateCollapsedGeometry()
     {
-        var (bounds, work, scale) = WindowsHost.MonitorScreen(MonitorHandle) ?? WindowsHost.PrimaryScreen();
+        var (bounds, work, scale) = OwnScreen();
         UpdateCollapsedGeometry(bounds, work, scale);
     }
     private void UpdateCollapsedGeometry(Rect bounds, Rect work, double scale)
@@ -553,6 +555,7 @@ public partial class MainWindow : Window
         // Both in the frame of the edge the panel hangs from (MainWindow.Edge.cs); for the top edge, the monitor's own.
         var screenWork = new DipRect((work.Left - bounds.Left) / scale, (work.Top - bounds.Top) / scale, work.Width / scale, work.Height / scale);
         _screenMonitor = new DipRect(0, 0, bounds.Width / scale, bounds.Height / scale); _screenWork = screenWork;
+        ReadRoom();
         // The style shown decides the edge: a window rule that turns the notch or the capsule into the line shows it where the line's
         // own settings put it.
         var (edge, overTaskbar) = Dock(EffectiveStyle);
@@ -873,7 +876,7 @@ public partial class MainWindow : Window
         if (!_expanded && !IsSuppressed) SetExpanded(false);
     }
 
-    private CompactStyle EffectiveStyle => !_preview && Settings.Behavior(_context, _host.App.Name, _host.App.Path, _host.BackgroundKind, _host.TabsUnder) == WindowBehavior.Line ? CompactStyle.Line : Settings.Style;
+    private CompactStyle EffectiveStyle => !_preview && CurrentRule == WindowBehavior.Line ? CompactStyle.Line : Settings.Style;
     // One animated track: where it starts and ends, as fractions of the configured duration.
     private readonly record struct Track(double Start, double End);
     // The collapsed island at rest clips its content to a rectangle (IslandBorder.SettledClip): the content keeps clear of its
@@ -1209,7 +1212,9 @@ public partial class MainWindow : Window
     private void Island_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         bool pressed = _islandPressed; _islandPressed = false;
-        if (!pressed || _expanded || _preview || _moveArmed || IsSuppressed || !Opening.ClickOnly) return;
+        if (!pressed || _expanded || _preview || _moveArmed || IsSuppressed) return;
+        if (_hudMessage is { OpenPath: not null } hud) { e.Handled = true; _app.OpenHudFile(hud); return; }
+        if (!Opening.ClickOnly) return;
         e.Handled = true;
         _hover.Stop(); _leave.Stop();
         OpenAtPointer();

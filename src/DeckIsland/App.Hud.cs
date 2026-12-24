@@ -43,7 +43,7 @@ public partial class App
         // The running call timer never floats over an open panel (it would cover the page switch); it comes back in the island on collapse.
         if (inline || message.Key == "call" && Decks.Any(deck => deck.IsVisible && deck.IsExpanded))
         { _hud?.Clear(message.Key); return; }
-        _hud ??= new HudWindow();
+        _hud ??= new HudWindow(OpenHudFile);
         _hud.Present(message, PanelTheme.Main, Settings.NotificationScrollSeconds);
     }
 
@@ -61,6 +61,7 @@ public partial class App
         StartBattery();
         StartBluetooth();
         StartDownloads();
+        StartScreenshots();
         StartCalls();
         StartSensors();
         StartMoreHuds();

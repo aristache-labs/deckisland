@@ -702,6 +702,8 @@ public sealed class DeckSettings
     // A window that overlaps the place of the collapsed panel in its own style, such as one dragged under it. Maximized and
     // full-screen windows follow the rules above; the app rules do not choose for this one.
     public WindowBehavior Occupied { get; set; } = WindowBehavior.Normal;
+    // Maximized windows start below an island on the top edge, which then keeps its style over them (IslandRoom).
+    public bool KeepIslandRoom { get; set; }
     // Whether a window behind the foreground one counts too: maximized or borderless across the panel's monitor, it calls for
     // the same rule as if it were in front. Off, only the foreground window is read, as before the background was looked at.
     public bool BackgroundWindows { get; set; } = true;
@@ -998,6 +1000,7 @@ public sealed class DeckSettings
     public bool HudBluetooth { get; set; } = true;
     public bool HudLocks { get; set; } = true;
     public bool HudDownloads { get; set; } = true;
+    public bool HudScreenshots { get; set; } = true;
     // The status alerts after Crest's: the power mode and Energy saver, the internet, airplane mode, the output device, monitors, the
     // Insert key, Do not disturb and copying; hiding Windows' own indicator, showing the quick ones everywhere, and gaming mode.
     public bool HudPowerMode { get; set; } = true;
@@ -1327,14 +1330,15 @@ public sealed class DeckSettings
     // window were in front. Without a kind nothing fills the screen, and the panel stays as it is.
     // tabsUnder answers LineOverTabs: the indicator while a tab of that window sits under the island, the panel's style otherwise.
     public WindowBehavior Behavior(ScreenContext context, string? processName = null, string? imagePath = null,
-        ScreenContext? backgroundKind = null, bool tabsUnder = false)
+        ScreenContext? backgroundKind = null, bool tabsUnder = false, bool roomKept = false)
     {
-        var raw = RawBehavior(context, processName, imagePath, backgroundKind);
+        var raw = RawBehavior(context, processName, imagePath, backgroundKind, roomKept);
         return raw is WindowBehavior.LineOverTabs ? tabsUnder ? WindowBehavior.Line : WindowBehavior.Normal : raw;
     }
     // The chosen behavior before LineOverTabs is answered.
+    // roomKept: maximized windows stop below the island (KeepIslandRoom), so it keeps its style over them.
     public WindowBehavior RawBehavior(ScreenContext context, string? processName = null, string? imagePath = null,
-        ScreenContext? backgroundKind = null)
+        ScreenContext? backgroundKind = null, bool roomKept = false)
     {
         var kind = context == ScreenContext.BackgroundFullscreen ? backgroundKind ?? ScreenContext.Desktop : context;
         if (processName is not null || imagePath is not null)
@@ -1351,7 +1355,7 @@ public sealed class DeckSettings
                 }
         return kind switch
         {
-            ScreenContext.Maximized => Maximized, ScreenContext.Borderless => Borderless,
+            ScreenContext.Maximized => roomKept ? WindowBehavior.Normal : Maximized, ScreenContext.Borderless => Borderless,
             ScreenContext.Exclusive => Exclusive, ScreenContext.Occupied => Occupied, _ => WindowBehavior.Normal
         };
     }

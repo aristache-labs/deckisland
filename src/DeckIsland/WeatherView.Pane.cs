@@ -24,6 +24,12 @@ internal sealed partial class WeatherView
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(HeadHeight) });
         grid.RowDefinitions.Add(new RowDefinition());
         var now = Now(s);
+        if (_rainMap is not null)
+        {
+            var map = _rainMap.Freed();
+            SetRowSpan(map, 2); grid.Children.Add(map);
+            return grid;
+        }
         var warnings = WeatherText.Active(s.Warnings, now);
         if (_warning is int index && warnings.Length > 0)
         {
@@ -80,7 +86,15 @@ internal sealed partial class WeatherView
         words.Children.Add(noted);
         if (tools is not null) words.Children.Add(tools);
         head.Children.Add(words);
-        var switches = Switches();
+        var switches = new StackPanel { Orientation = Orientation.Horizontal };
+        if (MapPlace is { } place)
+        {
+            var icon = AgendaDraw.Icon(RainMapView.Icon, 15, Look.Secondary, 1.8);
+            var open = AgendaDraw.Face(Look, new Grid { Width = 26, Children = { icon } }, Loc.T("降雨地图", "Rain map"), () => { _warning = null; _rainMap = MakeRainMap(place); Show(force: true); }, 22, 6, new Thickness(0));
+            open.ToolTip = Loc.T("降雨地图", "Rain map"); open.Margin = new Thickness(0, 0, 6, 0);
+            switches.Children.Add(open);
+        }
+        switches.Children.Add(Switches());
         Grid.SetColumn(switches, 1); head.Children.Add(switches);
         // A narrow column gives up, one after another until the rest fits beside the switch, the note, "现在", then the arrows; the
         // title is cut at its own column's edge, never run under the switch.
@@ -111,6 +125,9 @@ internal sealed partial class WeatherView
         if (hours) _hoursHead = (titled.Text, () => { if (head.IsLoaded) Refit(head.ActualWidth); });
         return head;
     }
+
+    private WeatherPoint? MapPlace => (ChosenCity ?? state.LocatedCity) is { } city ? new(city.Name, city.Latitude, city.Longitude) : null;
+    private RainMapView MakeRainMap(WeatherPoint place) => new(Look, place, Prefs.MapTiles, () => { _rainMap = null; Show(force: true); });
 
     // Shows a hovered day's note beside the title, or the title's own again.
     private void SetNote(string? text) { if (_note is not null) _note.Text = text ?? _restNote; }

@@ -107,6 +107,7 @@ public partial class App : Application
         // Without a package id the process names itself for the taskbar; a package (if one is registered) would impose its own logo instead.
         if (!HasPackageIdentity()) SetCurrentProcessExplicitAppUserModelID("DeckIsland.Desktop");
         RecordCrashes();
+        Native.EnvironmentRefresh.Start();
         var folder = Core.Showcase.DataFolder;
         Store = new SettingsStore(folder); Settings = Store.Load();
         if (Showcase.On) SeedShowcase();
@@ -118,6 +119,7 @@ public partial class App : Application
         DeviceReadSwitches.Use(Settings.DeviceChoices);
         UseLanguage(); UseFont();
         PanelTheme.Use(Settings);
+        if (!Showcase.On) TextScale.Follow(Dispatcher, TextScaleChanged);
         ScheduleDaylight();
         // "跟随系统" follows the Windows app theme while DeckIsland runs.
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += SystemThemeChanged;
@@ -366,6 +368,15 @@ public partial class App : Application
     internal void CollapsedChanged() => _settingsWindow?.CollapsedChanged();
     // A new reading may bring quotas an application row's ring choices did not have yet (SettingsWindow.QuotasChanged).
     internal void SnapshotsChanged() => _settingsWindow?.QuotasChanged();
+    // Windows' text size changed: everything on screen is drawn again at it; a notice takes it when it next shows.
+    internal void TextScaleChanged()
+    {
+        if (Exiting) return;
+        foreach (var deck in Decks.ToList()) deck?.ApplySettings();
+        foreach (var dock in _liveDocks) dock.Redraw();
+        _settingsWindow?.TextScaleChanged();
+    }
+
     private void SystemThemeChanged(object sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
     {
         if (Dispatcher.HasShutdownStarted) return;

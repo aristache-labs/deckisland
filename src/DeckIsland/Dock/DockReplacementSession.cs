@@ -45,10 +45,22 @@ internal sealed class DockReplacementSession
         Apply();
     }
 
+    /// <summary>Keeps the size a panel was dragged to (null: its own again). The bars are not drawn again, which would close it.</summary>
+    public void KeepPanelSize(string panel, DockPanelSize? size)
+    {
+        if (size is null) Settings.PanelSizes.Remove(panel); else Settings.PanelSizes[panel] = size;
+        SaveSoon();
+    }
+
     private void Apply()
     {
-        if (CanSave) { _save.Stop(); _save.Start(); }
+        SaveSoon();
         Changed?.Invoke();
+    }
+
+    private void SaveSoon()
+    {
+        if (CanSave) { _save.Stop(); _save.Start(); }
     }
 
     public void Flush()

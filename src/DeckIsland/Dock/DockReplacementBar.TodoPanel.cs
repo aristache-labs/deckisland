@@ -16,15 +16,12 @@ internal sealed partial class DockReplacementBar
     private const double TodoWidth = 640, TodoHeight = 300, TodoListWidth = 190;
     private bool _todoAnytime, _todoRefocus;
 
-    public void ToggleTodos(FrameworkElement from)
-    {
-        double chrome = 2 * DockReplacementPanels.Pad + 2;
-        Panel.Toggle("todo", from, (TodoWidth + chrome, TodoHeight + chrome), TodoView, focus: from.IsKeyboardFocused);
-    }
+    public void ToggleTodos(FrameworkElement from) =>
+        Panel.ToggleSized("todo", from, DockPanelResize.Inside((TodoWidth, TodoHeight), (460, 200), TodoView, stretches: true), focus: from.IsKeyboardFocused);
 
-    private FrameworkElement TodoView()
+    private FrameworkElement TodoView((double W, double H) size)
     {
-        var host = new ContentControl { Width = TodoWidth, Height = TodoHeight, IsTabStop = false };
+        var host = new ContentControl { Width = size.W, Height = size.H, IsTabStop = false };
         void Build() => host.Content = TodoBody(PanelTheme.Main);
         void Changed() => host.Dispatcher.BeginInvoke(Build, DispatcherPriority.Background);
         host.Loaded += (_, _) => { Host.Agenda.Changed += Changed; _todoRebuild = Build; };

@@ -11,7 +11,6 @@ internal sealed partial class DockReplacementBar
     public void ToggleShelf(FrameworkElement from)
     {
         if (Host.Deck is not { } deck) return;
-        double chrome = 2 * DockReplacementPanels.Pad + 2;
-        Panel.Toggle("shelf", from, (ShelfPanelWidth + chrome, ShelfPanelHeight + chrome), () => deck.DockShelfPage(ShelfPanelWidth, ShelfPanelHeight), focus: from.IsKeyboardFocused);
+        Panel.ToggleSized("shelf", from, DockPanelResize.Inside((ShelfPanelWidth, ShelfPanelHeight), (440, 170), size => deck.DockShelfPage(size.W, size.H)), focus: from.IsKeyboardFocused);
     }
 }

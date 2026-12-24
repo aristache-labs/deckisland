@@ -43,6 +43,7 @@ public sealed class DockReplacementSettingsStore(string directory)
         saved.WidgetScale = Math.Clamp(saved.WidgetScale, DockReplacementLayout.MinWidgetScale, DockReplacementLayout.MaxWidgetScale);
         saved.WidgetSpacing = Math.Clamp(saved.WidgetSpacing, DockReplacementLayout.MinWidgetSpacing, DockReplacementLayout.MaxWidgetSpacing);
         saved.ClockCity ??= "";
+        saved.PanelSizes = (saved.PanelSizes ?? []).Where(panel => panel.Value is { W: > 0 and < 10000, H: > 0 and < 10000 }).ToDictionary();
         saved.WidgetOpacity = Math.Clamp(saved.WidgetOpacity, 0, 100);
         saved.Transparency = Math.Clamp(saved.Transparency, 0, 100);
         saved.GlassRefraction = Math.Clamp(saved.GlassRefraction, 0, 200);

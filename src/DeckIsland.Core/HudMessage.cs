@@ -24,10 +24,11 @@ public static class HudDevices
 
 // One readout the island shows under the collapsed row: an icon, a line of text, and on the right a level bar, an on/off dot or a
 // short figure. Reserve is the longest text the same readout can say, whose room is kept so the surface does not change size between them. IconLevel is the charge a battery icon holds, FigureColor the color (a hex) of the figure. Body and Picture make it a card (a notification: its app's picture, the title in Text and the message under it). Label names a readout without text (volume) for the tooltip and screen readers. Lit colors the icon: something that has just been switched on, never its switching off. A message with the same Key as the one shown updates it in place (a volume key held down moves the bar).
+// OpenPath is a file that a click on the readout opens.
 public sealed record HudMessage(string Key, HudIcon Icon, string Text, double? Level = null, bool? On = null, string? Figure = null,
     TimeSpan? Hold = null, bool Lit = false, string? Reserve = null, string? Label = null,
     string? Body = null, byte[]? Picture = null, double? IconLevel = null, string? FigureColor = null,
-    bool? Camera = null);
+    bool? Camera = null, string? OpenPath = null);
 
 // A notification's line too long for its card scrolls left once, at one speed, after a short wait, as Crest's do; the card stays until
 // it has scrolled and been read (Tail), never past the limit chosen for long texts. A line that would take longer stops where it got.

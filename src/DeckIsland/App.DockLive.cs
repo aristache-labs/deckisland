@@ -25,6 +25,7 @@ public partial class App
         }
         if (_liveDocks.Count > 0) return;
         GuardDockCrash();
+        _dockWasOnTop = DockOnTop;
         DockTaskbar.Apply(DockTaskbarMode.Hide);
         _liveDocksReserved = DockReplacementWindow.Reserves(DockReplacement.Settings);
         SyncLiveDocks();
@@ -43,10 +44,16 @@ public partial class App
 
     // A change of the Dock's settings redraws the bars where they are.
     private bool? _liveDocksReserved;
+    private bool _dockWasOnTop;
     private void LiveDockSettingsChanged()
     {
         if (Exiting) return;
         if (_liveDocks.Count == 0) return;
+        // The island's room depends on the bar's edge: given back before the bar moves there, kept again once it has left.
+        bool top = DockOnTop, moved = _dockWasOnTop != top;
+        _dockWasOnTop = top;
+        if (top) foreach (var deck in Decks) deck.GiveBackRoom();
+        else if (moved) Dispatcher.BeginInvoke(() => { foreach (var deck in Decks) deck.ApplySettings(); });
         bool reserves = DockReplacementWindow.Reserves(DockReplacement.Settings);
         bool restoring = reserves && _liveDocksReserved == false;
         if (restoring) { foreach (var dock in _liveDocks) dock.Close(); _liveDocks.Clear(); }

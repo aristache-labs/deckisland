@@ -25,6 +25,18 @@ public static class DockReplacementPanels
     public static double Left(double anchorX, double anchorW, double w, double viewW, double edge = Edge) =>
         Math.Max(edge, Math.Min(anchorX + anchorW / 2 - w / 2, viewW - edge - w));
 
+    /// <summary>How wide a panel over <paramref name="centre"/> is with its left or right side at <paramref name="x"/>: it grows to both
+    /// sides, or away from the screen's side it already rests at.</summary>
+    public static double WidthAt(double x, bool right, double centre, double viewW, double edge = Edge)
+    {
+        double half = right ? x - centre : centre - x, room = right ? centre - edge : viewW - edge - centre;
+        return half <= room ? 2 * half : half + room;
+    }
+
+    /// <summary>A panel's saved size made usable: no smaller than it needs, no larger than the room, unless the room is smaller still.</summary>
+    public static (double W, double H) Sized((double W, double H) saved, (double W, double H) least, (double W, double H) room) =>
+        (Math.Max(least.W, Math.Min(Math.Floor(saved.W), Math.Floor(room.W))), Math.Max(least.H, Math.Min(Math.Floor(saved.H), Math.Floor(room.H))));
+
     /// <summary>The panel's top: <paramref name="off"/> (the bar's band plus the gap) from the bar's screen edge.</summary>
     public static double Top(bool barOnTop, double off, double h, double viewH) => barOnTop ? off : viewH - off - h;
 

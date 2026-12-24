@@ -17,6 +17,8 @@ internal sealed partial class DockReplacementBar
     private Action? _weatherFace;
     // The warning whose whole text the panel shows; null shows the forecast.
     private int? _weatherWarning;
+    // The rain map while it is open, and the place it is of.
+    private (RainMapView View, WeatherPoint Place)? _weatherMap;
     private const double SkyWidth = 272;
 
     private FrameworkElement WeatherItem()
@@ -35,7 +37,7 @@ internal sealed partial class DockReplacementBar
             temp.Text = r is null ? "–" : DockReplacementWeather.Temp(r.Temperature, Host.Settings.Weather.Temperature);
             string words = r is null ? Loc.T("天气", "Weather") : $"{Loc.T("天气", "Weather")}, {temp.Text}, {MainWindow.WeatherCondition(r.Code, r.Daylight).Condition}";
             if (_weatherButton is not null) System.Windows.Automation.AutomationProperties.SetName(_weatherButton, words);
-            if (Panel.OpenKey == "weather") Panel.Swap(DockReplacementWeather.Size, WeatherView(), quiet: true);
+            if (Panel.OpenKey == "weather") Panel.Refresh();
         }
         _weatherFace = Show;
         var face = new Border
@@ -58,13 +60,12 @@ internal sealed partial class DockReplacementBar
     {
         // The Time and weather clock has no weather widget of its own: its weather half opens the panel over the clock.
         if ((_weatherButton ?? _clockButton) is not { } from) return;
-        _weatherWarning = null;
-        Panel.Toggle("weather", from, DockReplacementWeather.Size, WeatherView, focus: from.IsKeyboardFocused);
+        _weatherWarning = null; _weatherMap = null;
+        Panel.ToggleSized("weather", from, new(DockReplacementWeather.Size, (700, 320), size => WeatherView(size.H)), focus: from.IsKeyboardFocused);
     }
 
-    private FrameworkElement WeatherView()
+    private FrameworkElement WeatherView(double inner)
     {
-        double inner = DockReplacementWeather.Size.H - 2 * DockReplacementPanels.Pad - 2;
         var s = Host.Settings;
         var r = Host.CurrentWeather;
         if (!s.WeatherEnabled || Host.WeatherNeedsLocation) return WeatherEmpty(inner, Loc.T("要显示哪里的天气？", "Which place should the weather be for?"), true);
@@ -75,6 +76,14 @@ internal sealed partial class DockReplacementBar
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.Children.Add(WeatherNow(r));
+        if (_weatherMap is { } map && map.Place == r.Place)
+        {
+            var page = map.View.Freed();
+            Grid.SetColumn(page, 2);
+            grid.Children.Add(page);
+            return grid;
+        }
+        _weatherMap = null;
         var right = new DockPanel();
         var warnings = WeatherText.Active(Host.CurrentWarnings, DateTimeOffset.Now);
         if (_weatherWarning is { } index && warnings.Length > 0)
@@ -104,8 +113,8 @@ internal sealed partial class DockReplacementBar
 
     private void ShowWeatherWarning(int? index)
     {
-        _weatherWarning = index;
-        Panel.Swap(DockReplacementWeather.Size, WeatherView(), quiet: true);
+        _weatherWarning = index; _weatherMap = null;
+        Panel.Refresh();
     }
 
     private static FrameworkElement WeatherStroke(string data, double size, Brush ink) => new System.Windows.Shapes.Path
@@ -356,7 +365,16 @@ internal sealed partial class DockReplacementBar
         var list = new StackPanel();
         var title = QuickText(Loc.T($"未来 {days.Count} 天", $"Next {days.Count} days"), 15, FontWeights.SemiBold);
         title.Margin = new Thickness(8, 0, 0, 4);
-        list.Children.Add(title);
+        var openWords = QuickText(Loc.T("降雨地图", "Rain map"), 12, opacity: .85);
+        openWords.Margin = new Thickness(5, 0, 0, 0);
+        var open = QuickButton(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 3, 8, 3), Children = { AgendaDraw.Icon(RainMapView.Icon, 14, look.Secondary, 1.8), openWords } }, Loc.T("降雨地图", "Rain map"), () =>
+        {
+            _weatherWarning = null;
+            _weatherMap = (new RainMapView(look, r.Place, Host.Settings.Weather.MapTiles, () => { _weatherMap = null; Panel.Refresh(); }), r.Place);
+            Panel.Refresh();
+        });
+        open.HorizontalAlignment = HorizontalAlignment.Right; open.VerticalAlignment = VerticalAlignment.Top; open.Margin = new Thickness(0, -2, 0, 0);
+        list.Children.Add(new Grid { Children = { title, open } });
         foreach (var d in days)
         {
             bool isToday = d.Date == today;

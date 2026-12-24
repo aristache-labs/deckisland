@@ -35,9 +35,13 @@ public partial class App
     private void ApplyDock()
     {
         if (!Settings.DockEnabled) { StopDock(); return; }
+        if (DockOnTop) foreach (var deck in Decks) deck.GiveBackRoom();
         DockWallpapers.Configure();
         StartLiveDock();
     }
+
+    // The Dock's bar on the top edge: Windows would put it below a strip already kept there for the island, so none is kept.
+    internal bool DockOnTop => Settings.DockEnabled && DockReplacement.Settings.Edge == DockEdge.Top;
 
     private void GuardDockCrash()
     {
