@@ -57,9 +57,13 @@ public sealed class DockReplacementSettings
     public DockBarBackground Background { get; set; } = DockBarBackground.Island;
     public int Transparency { get; set; }
     public DockBarGlass Glass { get; set; } = DockBarGlass.Off;
+    /// <summary>Not used (nor is GlassFps); kept so an older version still finds it.</summary>
     public bool GlassOnIslandToolbar { get; set; }
     public int GlassRefraction { get; set; } = 80;
-    public int GlassFrost { get; set; }
+    public const int DefaultGlassFrost = 40;
+    public int GlassFrost { get; set; } = DefaultGlassFrost;
+    /// <summary>False in files saved while Frost was no real blur and 0 by default; the store then moves a 0 to the default, once.</summary>
+    public bool GlassFrostBlurs { get; set; }
     public int GlassRim { get; set; } = 100;
     public int GlassFps { get; set; } = 10;
     public bool KeepRoom { get; set; }

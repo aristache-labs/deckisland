@@ -189,7 +189,6 @@ internal sealed class DockReplacementEditor : StackPanel
         Size(Loc.T("折射", "Refraction"), S.GlassRefraction, 0, 200, v => S.GlassRefraction = v, "%");
         Size(Loc.T("磨砂", "Frost"), S.GlassFrost, 0, 200, v => S.GlassFrost = v, "%");
         Size(Loc.T("边缘高光", "Rim light"), S.GlassRim, 0, 200, v => S.GlassRim = v, "%");
-        Check(Loc.T("应用到灵动岛工具栏", "Apply to island toolbar"), S.GlassOnIslandToolbar, v => S.GlassOnIslandToolbar = v);
     }
 
     private void Preview()

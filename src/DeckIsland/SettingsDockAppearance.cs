@@ -128,18 +128,11 @@ public sealed partial class SettingsWindow
             DockSliderRow(Loc.T("透明度", "Transparency"), null, d.Transparency, 0, 100, 1, " %", v => d.Transparency = v),
             FooterRule(), DockGlassRow(d, glasses),
         ];
-        if (d.Glass == DockBarGlass.LiquidGlassPlus)
-            rows.Add(DockSwitch(Loc.T("岛的工具栏也使用", "The island's tool bar too"), d.GlassOnIslandToolbar, v => d.GlassOnIslandToolbar = v,
-                Loc.T("岛的 Glass 开启时，展开的岛的工具栏也使用 Liquid Glass +，没有弹跳效果；此时岛展开时不会出现在截图、录屏和屏幕共享中。",
-                    "The open island's tool bar takes Liquid Glass + too, without the bouncy drop, when the island's Glass is on; while the island is then open, it is left out of screenshots, recordings and screen sharing.")));
         if (d.Glass != DockBarGlass.Off)
         {
-            rows.Add(CardNote(Loc.T("折射、磨砂和边缘高光也适用于岛", "Refraction, Frost and Rim light also apply to the island")));
             rows.Add(DockSliderRow(Loc.T("折射", "Refraction"), Loc.T("边缘弯折后面内容的强度", "How strongly the edge bends what is behind"), d.GlassRefraction, 0, 200, 1, " %", v => d.GlassRefraction = v));
-            rows.Add(DockSliderRow(Loc.T("磨砂", "Frost"), Loc.T("中间背景的模糊程度", "How much the background blurs in the middle"), d.GlassFrost, 0, 200, 1, " %", v => d.GlassFrost = v));
+            rows.Add(DockSliderRow(Loc.T("磨砂", "Frost"), Loc.T("玻璃后面内容的模糊程度", "How much what is behind the glass blurs"), d.GlassFrost, 0, 200, 1, " %", v => d.GlassFrost = v));
             rows.Add(DockSliderRow(Loc.T("边缘高光", "Rim light"), Loc.T("玻璃边缘的亮度", "How brightly the glass's edge shines"), d.GlassRim, 0, 200, 1, " %", v => d.GlassRim = v));
-            rows.Add(DockSliderRow(Loc.T("每秒帧数", "Frames per second"), Loc.T("也适用于岛", "Applies to the island too"), d.GlassFps, 10, 30, 5, "", v => d.GlassFps = v,
-                Loc.T("数值越高越耗电", "A higher value uses more battery")));
         }
         DockGeneralSection(Loc.T("背景与玻璃", "Background and glass"), Loc.T("栏的填充、透明度和实时玻璃效果。", "The bar's fill, see-through level and live glass effect."), rows);
     }

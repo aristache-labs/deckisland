@@ -431,8 +431,8 @@ Read from both codes: Crest's `look.ts`, `itemLook.ts`, `BarGlass.tsx` and `them
   - The open-app marks match Crest's three sizes: Dot 3 x 3 (16 x 3 in front), Large dot 6 x 6 (18 x 4), Line 8 x 3 (16 x 3).
   - The six Start icons, with DeckIsland's mark in Crest's place.
 - **Different:**
-  - **Fixed at the user's request:** plain Glass now reads Refraction, Frost and Rim light, as Crest's does: its edge bends (6 px at 100 %, where Liquid Glass + bends 14), Frost sets its blur and Rim light its edge. The sliders show with either glass. At the defaults (Frost 0) plain Glass is now clear in the middle, as Crest's; raise Frost for the old full blur.
-  - **Frames per second does nothing:** the live bar runs at 30 fps whatever it says (the user's choice in Step 33), and about 4 a second while the picture is still.
+  - **Fixed at the user's request:** plain Glass now reads Refraction, Frost and Rim light, as Crest's does: its edge bends (6 px at 100 %, where Liquid Glass + bends 14), Frost sets its blur and Rim light its edge. The sliders show with either glass. Frost is a real blur in both looks since 1.18 and starts at 40 %; at 0 the middle is clear, as Crest's.
+  - **No Frames per second setting:** the live bar always runs at 30 fps (the user's choice in Step 33), and about 4 a second while the picture is still.
   - **Glass veil:** DeckIsland's plain Glass goes from 0.80 to 0.52 opaque with the transparency; Crest's goes from the theme's veil (0.78 on dark themes) to a clearest veil the theme works out to keep its text readable.
   - Where Liquid Glass + cannot run, DeckIsland draws plain Glass; Crest hides the Glass row there.
 
