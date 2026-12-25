@@ -12,9 +12,9 @@ namespace DeckIsland;
 public sealed partial class SettingsWindow
 {
     // DockSettingsPage is the General page (it holds the switch); the other sections follow the last fixed page.
-    internal const int DockSettingsPage = 29, DockItemsPage = 44, DockWidgetsPage = 45, DockAppsPage = 46, DockAppearancePage = 47, DockOtherItemsPage = 49;
+    internal const int DockSettingsPage = 29, DockItemsPage = 44, DockWidgetsPage = 45, DockAppsPage = 46, DockAppearancePage = 47;
 
-    private static bool IsDockPage(int page) => page is DockSettingsPage or DockItemsPage or DockOtherItemsPage or DockWidgetsPage or DockAppsPage or DockAppearancePage;
+    private static bool IsDockPage(int page) => page is DockSettingsPage or DockItemsPage or DockWidgetsPage or DockAppsPage or DockAppearancePage;
 
     private void DockSettings(DockSection section)
     {
@@ -22,7 +22,7 @@ public sealed partial class SettingsWindow
     }
 
     // An item dragged on the live bar: Items shows where it went at once, as Crest's.
-    private void DockEditedOnBar() { if (_page is DockItemsPage or DockOtherItemsPage) ShowPage(_page); }
+    private void DockEditedOnBar() { if (_page == DockItemsPage) ShowPage(_page); }
 
     private void DockEdit(Action<DockReplacementSettings> change, bool rebuild = false)
     {
@@ -77,7 +77,6 @@ public sealed partial class SettingsWindow
         {
             case DockSection.General: DockGeneral(d); break;
             case DockSection.Items: DockItems(d); break;
-            case DockSection.OtherItems: DockOtherItems(d); break;
             case DockSection.Widgets: DockWidgetsPageRows(d); break;
             case DockSection.Apps: DockApps(d); break;
             case DockSection.Appearance: DockAppearance(d); break;
@@ -155,7 +154,7 @@ public sealed partial class SettingsWindow
                 displays.Add(DockSwitch(Loc.T("所有栏上显示时钟", "Clock on every taskbar"), d.ClockOnAllBars, v => d.ClockOnAllBars = v,
                     Loc.T("关闭后只有主显示器的栏显示时钟。", "Off, only the main display's bar shows the clock.")));
             if (d.OtherWidgets == DockOtherWidgets.Different)
-                displays.Add(DockCaption(Loc.T("在“其他屏幕的项目”页面中设置每个屏幕的栏。", "Arrange each screen's bar on the “Items on other screens” page.")));
+                displays.Add(DockCaption(Loc.T("在“项目”页面中设置每个屏幕的栏。", "Arrange each screen's bar on the Items page.")));
         }
         rows.Add(DockSwitch(Loc.T("应用闪烁提示", "Show flashing on apps"), d.Flashing, v => d.Flashing = v,
             Loc.T("应用需要你注意时，它的按钮会闪烁。", "An app's button flashes when it needs your attention.")));

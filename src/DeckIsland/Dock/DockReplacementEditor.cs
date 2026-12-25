@@ -6,7 +6,7 @@ using DeckIsland.Core;
 
 namespace DeckIsland;
 
-internal enum DockSection { General, Items, Widgets, Apps, Appearance, OtherItems }
+internal enum DockSection { General, Items, Widgets, Apps, Appearance }
 
 internal sealed class DockReplacementEditor : StackPanel
 {

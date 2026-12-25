@@ -22,11 +22,8 @@ public sealed partial class SettingsWindow
     private string MiniAppsNavigationKey => $"{S.Modules.Enabled}/" + string.Join('|', ModuleWidgetEntries().Select(w => w.Id + ":" + WidgetEnabled(w) + ":" + WidgetOrder(w)));
     private IEnumerable<int> VisibleSettingsPages()
     {
-        var dock = _app.DockReplacement.Settings;
         foreach (int page in PageOrder)
         {
-            // Only while the other screens' bars have items of their own.
-            if (page == DockOtherItemsPage && !(dock.Displays == DockDisplays.All && dock.OtherWidgets == DockOtherWidgets.Different)) continue;
             yield return page;
             if (page == ModulesPage)
                 foreach (int extra in ExternalSettingsPages()) yield return extra;

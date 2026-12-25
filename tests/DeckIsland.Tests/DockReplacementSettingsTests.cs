@@ -29,6 +29,18 @@ internal static class DockReplacementSettingsTests
         check("Bar items: each monitor keeps its own layout and the main one stays",
             own.ForBar(false, "two").Zones.Left.SequenceEqual(["cpuram"]) && own.ForBar(false, "three").Zones.Left.Count == 0
             && !own.Zones.Left.Contains("cpuram") && own.OnAnyBar("cpuram") && !defaults.OnAnyBar("cpuram"));
+        var two = new DockReplacementSettings { OtherWidgets = DockOtherWidgets.Same };
+        two.ArrangeSeparately(["two"]);
+        check("Bar items: arranging separately starts from what the other screen shows",
+            two.OtherWidgets == DockOtherWidgets.Different && two.ShownOn("two").Right.Contains("weather"));
+        two.MoveItem(null, "two", "weather", DockZone.Left, null);
+        check("Bar items: an item dragged to another screen moves there",
+            two.ShownOn("two").Left.SequenceEqual(["weather"]) && !two.Zones.Right.Contains("weather") && !two.ShownOn("two").Right.Contains("weather"));
+        two.MoveItem("two", null, "weather", DockZone.Right, "clock");
+        check("Bar items: and back, before the item it is dropped on",
+            two.Zones.Right.IndexOf("weather") == two.Zones.Right.IndexOf("clock") - 1 && !two.ShownOn("two").Left.Contains("weather"));
+        two.MoveItem(null, "two", "start", DockZone.Left, null);
+        check("Bar items: Start stays on its screen", two.Zones.Center.Contains("start") && !two.ShownOn("two").Left.Contains("start"));
         check("Replacement Dock uses the Crest default geometry",
             defaults.Edge == DockEdge.Bottom && defaults.Shape == DockBarShape.Floating &&
             defaults.Height == 44 && defaults.IconSize == 24 && defaults.WidgetScale == 100 &&

@@ -258,7 +258,7 @@ internal sealed partial class DockReplacementWindow : Window
         var was = _desktop.Children.OfType<DockReplacementBar>().FirstOrDefault()?.AppPositions();
         _desktop.Children.Clear();
         var bar = new DockReplacementBar(Settings, _desktop, _scene, false,
-            zones => _app.DockReplacement.Edit(s => s.SetZones(Primary, Device, zones), fromBar: true), _fit, primary: Primary, realApps: _apps, perWindow: _perWindow, tray: Tray(), status: _app.DockStatus);
+            zones => _app.DockReplacement.Edit(s => s.SetZones(Primary, Device, zones), fromBar: true), _fit, primary: Primary, realApps: _apps, perWindow: _perWindow, tray: Tray(), status: _app.DockStatus, monitor: Device);
         _fit = bar.Fit;
         WireActions(bar);
         WireApps(bar);

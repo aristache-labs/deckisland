@@ -99,6 +99,35 @@ public sealed class DockReplacementSettings
         return new(Kept(Zones.Left), Kept(Zones.Center), Kept(Zones.Right));
     }
 
+    /// <summary>What a screen's bar holds now: the main bar's layout for null, else by "Widgets on other taskbars".</summary>
+    public DockZones ShownOn(string? monitor)
+    {
+        if (monitor is null) return Zones;
+        if (OtherWidgets == DockOtherWidgets.Different) return ZonesFor(monitor);
+        List<string> Kept(List<string> ids) => [.. ids.Where(id => DockReplacementItems.ShowsOn(id, false, ClockOnAllBars, OtherWidgets == DockOtherWidgets.Same))];
+        return new(Kept(Zones.Left), Kept(Zones.Center), Kept(Zones.Right));
+    }
+
+    /// <summary>Switches the other screens to layouts of their own, each starting from what its bar holds now.</summary>
+    public void ArrangeSeparately(IEnumerable<string> monitors)
+    {
+        var saved = new Dictionary<string, DockZones>(OtherZones);
+        foreach (var monitor in monitors) saved.TryAdd(monitor, ShownOn(monitor));
+        OtherZones = saved;
+        OtherWidgets = DockOtherWidgets.Different;
+    }
+
+    /// <summary>Puts an item before `before` (the zone's end for null) on a screen's bar; from another screen's bar it moves.
+    /// Start and the apps stay, and Windows' main-only buttons never leave the main screen.</summary>
+    public void MoveItem(string? from, string? to, string id, DockZone zone, string? before)
+    {
+        if (from == to) { SetZones(to is null, to ?? "", DockReplacementItems.MoveBefore(ShownOn(to), id, zone, before)); return; }
+        if (!DockReplacementItems.IsRemovable(id) || to is not null && !DockReplacementItems.ShowsOn(id, false, false, true)) return;
+        var target = DockReplacementItems.Add(ShownOn(to), id, zone);
+        SetZones(to is null, to ?? "", DockReplacementItems.MoveBefore(target, id, zone, before));
+        SetZones(from is null, from ?? "", DockReplacementItems.Remove(ShownOn(from), id));
+    }
+
     /// <summary>Saves a layout arranged for a bar: that monitor's own with "Different", else the shared one.</summary>
     public void SetZones(bool primary, string monitor, DockZones zones)
     {
