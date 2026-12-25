@@ -26,11 +26,18 @@ internal sealed partial class DockReplacementWindow
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
     private bool BrieflyHeld => DateTime.UtcNow < _heldUntil;
 
+    // Off the UI thread: asking Explorer through automation can take a moment.
+    private async void OpenStartHere()
+    {
+        var bar = _handle;
+        if (!await Task.Run(() => DockTaskbar.OpenStartOn(bar))) DockShell.OpenStart();
+    }
+
     private void WireActions(DockReplacementBar bar)
     {
         bar.ItemClicked += (id, element) =>
         {
-            if (id == "start") { HoldBriefly(); TakeKeys(); DockShell.OpenStart(); }
+            if (id == "start") { HoldBriefly(); TakeKeys(); if (Primary) DockShell.OpenStart(); else OpenStartHere(); }
             else if (id == "deckisland") OpenMenu(element);
             else if (id == "tray") bar.ToggleTray();
             else if (id == "status") bar.ToggleQuick();

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Windows.Automation;
 using DeckIsland.Core;
 
 namespace DeckIsland.Native;
@@ -41,6 +42,8 @@ internal static class DockTaskbar
     [DllImport("user32.dll")] private static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr module, WinEventProc callback, uint process, uint thread, uint flags);
     [DllImport("user32.dll")] private static extern bool UnhookWinEvent(IntPtr hook);
     [DllImport("user32.dll")] private static extern IntPtr GetShellWindow();
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string? title);
 
     private static string StatePath => Path.Combine(Core.Showcase.DataFolder, DockTaskbarState.FileName);
     private static readonly object Gate = new();
@@ -176,6 +179,26 @@ internal static class DockTaskbar
             if (active && objectId == 0 && IsTaskbar(window)) ShowWindow(window, SwHide);
         };
         _showHook = SetWinEventHook(EventObjectShow, EventObjectShow, IntPtr.Zero, _showCallback, 0, 0, WinEventOutOfContext);
+    }
+
+    // The Windows key opens Start on the main screen wherever it is pressed; another screen's Start opens there from that screen's
+    // own taskbar button, which automation can press while the taskbar is hidden. Asked through the taskbar's XAML bridge: the
+    // taskbar window itself often lists nothing. False where there is no such button: the caller uses the Windows key.
+    internal static bool OpenStartOn(IntPtr bar)
+    {
+        var screen = MonitorFromWindow(bar, 2);
+        var tray = Taskbars().FirstOrDefault(window => ClassIs(window, "Shell_SecondaryTrayWnd") && MonitorFromWindow(window, 2) == screen);
+        var bridge = tray == IntPtr.Zero ? IntPtr.Zero : FindWindowEx(tray, IntPtr.Zero, "Windows.UI.Composition.DesktopWindowContentBridge", null);
+        if (bridge == IntPtr.Zero) return false;
+        try
+        {
+            var wanted = new PropertyCondition(AutomationElement.AutomationIdProperty, "StartButton");
+            if (AutomationElement.FromHandle(bridge).FindFirst(TreeScope.Descendants, wanted) is not { } button
+                || !button.TryGetCurrentPattern(TogglePattern.Pattern, out var pattern)) return false;
+            ((TogglePattern)pattern).Toggle();
+            return true;
+        }
+        catch (Exception ex) when (ex is ElementNotAvailableException or InvalidOperationException or ArgumentException or COMException or TimeoutException) { return false; }
     }
 
     // Ends the shell's Explorer and waits (at most 10 s) until a new one has its taskbars again, starting it if Windows does not.
