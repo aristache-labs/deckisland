@@ -26,11 +26,22 @@ internal sealed partial class DockReplacementWindow
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
     private bool BrieflyHeld => DateTime.UtcNow < _heldUntil;
 
+    // Start and its menu are Explorer's: the bar, just clicked and so allowed to, takes the front and passes that right on, or
+    // they only take the focus on a second click. Off the UI thread: asking through automation can take a moment.
+    private async void OpenStartHere(Func<IntPtr, bool> open, Action otherwise)
+    {
+        var bar = _handle;
+        SetForegroundWindow(bar);
+        AllowSetForegroundWindow(-1);
+        if (!await Task.Run(() => open(bar))) otherwise();
+    }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int process);
+
     private void WireActions(DockReplacementBar bar)
     {
         bar.ItemClicked += (id, element) =>
         {
-            if (id == "start") { HoldBriefly(); TakeKeys(); DockShell.OpenStart(); }
+            if (id == "start") { HoldBriefly(); TakeKeys(); if (Primary) DockShell.OpenStart(); else OpenStartHere(DockTaskbar.OpenStartOn, DockShell.OpenStart); }
             else if (id == "deckisland") OpenMenu(element);
             else if (id == "tray") bar.ToggleTray();
             else if (id == "status") bar.ToggleQuick();
@@ -68,7 +79,7 @@ internal sealed partial class DockReplacementWindow
         };
         bar.ItemMenu += (id, element) =>
         {
-            if (id == "start") { HoldBriefly(); TakeKeys(); DockShell.OpenPowerMenu(); }
+            if (id == "start") { HoldBriefly(); TakeKeys(); if (Primary) DockShell.OpenPowerMenu(); else OpenStartHere(DockTaskbar.ShowStartMenuOn, DockShell.OpenPowerMenu); }
             // Widget and Windows-button rows over DeckIsland's, as Crest's WidgetMenu / RecycleMenu / HotspotMenu.
             else if (id == "title") OpenMenu(null, (Loc.T("打开正在播放", "Open Now Playing"), () => _app.Deck.TogglePageFromDock(DeckPage.Music)));
             else if (id == "todo") OpenMenu(null, bar.TodoRows());

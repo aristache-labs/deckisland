@@ -53,10 +53,13 @@ public sealed partial class SettingsWindow
         }
         SectionTitle(Loc.T("颜色", "Colors"), undoAll, () => Loc.T("修改只在保存后生效：保存前，面板和主题卡片都保持原样，“自定义”中会出现保存按钮。修改背景、前景或强调色时，与它相关的颜色会按它重新生成，可在“高级设置”中逐项调整。",
             "Changes take effect only once saved: until then the panel and the theme cards stay as they are, and a save button appears under Custom. Changing the background, foreground or accent makes the colors that follow from it again; adjust them one by one under Advanced."), description: Loc.T("其他颜色都由这三个颜色生成。", "The three colors everything else follows from."));
+        // With "Accent from wallpaper" on, the accent in use is the wallpaper's, not the theme file's (PanelLook.Use).
+        ThemeColor? wallpaper = S.AccentFromWallpaper && !SystemParameters.HighContrast
+            ? PanelThemes.AccentFrom(PanelTheme.WallpaperColors, palette.WrittenColors[PanelThemes.BackgroundKey]) : null;
         Group(
             ColorRow(theme, palette, draft, PanelThemes.BackgroundKey, Loc.T("背景", "Background"), Loc.T("刘海、胶囊与展开面板的底色", "The surface of the notch, capsule and panel"), seed: true),
             ColorRow(theme, palette, draft, PanelThemes.ForegroundKey, Loc.T("前景", "Foreground"), Loc.T("主要文字；次要文字、分隔线与控件底色由它生成", "Primary text; secondary text, dividers and fills follow from it"), seed: true),
-            ColorRow(theme, palette, draft, PanelThemes.AccentKey, Loc.T("强调色", "Accent"), Loc.T("键盘焦点与选中的日期", "Keyboard focus and chosen dates"), seed: true));
+            ColorRow(theme, palette, draft, PanelThemes.AccentKey, Loc.T("强调色", "Accent"), Loc.T("键盘焦点与选中的日期", "Keyboard focus and chosen dates"), seed: true, wallpaper: wallpaper));
 
         var toggle = ActionButton((_themeAdvancedOpen ? Loc.T("收起高级设置", "Hide advanced") : Loc.T("高级设置", "Advanced")) + (_themeAdvancedOpen ? " ▴" : " ▾"),
             () => { _themeAdvancedOpen = !_themeAdvancedOpen; RebuildThemePage(); });
@@ -94,11 +97,12 @@ public sealed partial class SettingsWindow
 
     // One color: its name and note at the left; at the right whether it has an unsaved change (with a button that takes the change
     // back), and the color as written, which opens the color picker. A color that would be shown otherwise, to stay readable, says so.
-    private Grid ColorRow(PanelThemeInfo theme, PanelPalette palette, PanelThemeDraft? draft, string key, string title, string note, bool seed = false, bool app = false)
+    private Grid ColorRow(PanelThemeInfo theme, PanelPalette palette, PanelThemeDraft? draft, string key, string title, string note, bool seed = false, bool app = false, ThemeColor? wallpaper = null)
     {
-        var written = app ? palette.WrittenApps[key] : palette.WrittenColors[key];
+        var written = wallpaper ?? (app ? palette.WrittenApps[key] : palette.WrittenColors[key]);
+        if (wallpaper is not null) note = Loc.T("来自壁纸；要自己选择，请关闭“强调色跟随壁纸”", "From your wallpaper; turn off “Accent from wallpaper” to choose your own");
         bool changed = draft is not null && (app ? draft.Apps.ContainsKey(key) : draft.Colors.ContainsKey(key));
-        if (!app && palette.Adjustments.FirstOrDefault(adjustment => adjustment.Key == key) is { } adjusted)
+        if (!app && wallpaper is null && palette.Adjustments.FirstOrDefault(adjustment => adjustment.Key == key) is { } adjusted)
             note += Loc.T($"；为保证可读，将显示为 {adjusted.After}", $"; shown as {adjusted.After} to stay readable");
         var subtitle = TextLine(note, 11, TextTertiary); subtitle.TextWrapping = TextWrapping.Wrap;
 
@@ -116,13 +120,15 @@ public sealed partial class SettingsWindow
                 controls.Children.Add(undo);
             }
         }
-        controls.Children.Add(ColorChip(title, written, palette.Surface, changed && !seed, value =>
+        var chip = ColorChip(title, written, palette.Surface, changed && !seed, value =>
         {
             if (seed) { if (value is { } picked) EditTheme(theme, (d, file) => { foreach (var (token, color) in PanelThemes.Derive(PanelTheme.PaletteOf(PanelTheme.ShownTheme), key, picked)) d.SetColor(file, token, color); }); }
             // A translucent color keeps its opacity: the picker chooses the hue, the file keeps the rest.
             else EditTheme(theme, (d, file) => { if (value is not { } color) { if (app) d.SetApp(file, key, null); else d.SetColor(file, key, null); }
                 else if (app) d.SetApp(file, key, color.WithAlpha(255)); else d.SetColor(file, key, color.WithAlpha(written.A)); });
-        }));
+        });
+        chip.IsEnabled = wallpaper is null;
+        controls.Children.Add(chip);
         return Row(title, controls, subtitle);
     }
 

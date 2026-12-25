@@ -23,6 +23,8 @@ internal static partial class Program
     }
     private static void SettingsNavigationChecks()
     {
+        Check("settings search finds every word, in any order and without accents", SettingsWindow.SettingsMatch("bar clock", "Clock on every taskbar")
+            && SettingsWindow.SettingsMatch("hohe", "Höhe") && !SettingsWindow.SettingsMatch("clock zzz", "Clock on every taskbar"));
         using var host = Host(); bool firstEnabled = true, secondEnabled = true;
         host.ReconcileAsync([Def("navigation", c =>
         {

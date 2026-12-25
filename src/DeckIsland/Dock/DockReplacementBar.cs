@@ -27,7 +27,7 @@ internal sealed partial class DockReplacementBar : Border
     // `edit`, when given, lets the items be dragged along the bar and onto the trash; it receives the new zones (DockReplacementBar.Drag).
     public DockReplacementBar(DockReplacementSettings settings, Grid desktop, DockPreviewScene scene, bool highContrast, Action<DockZones>? edit = null,
         DockFit? was = null, int apps = 3, bool primary = true, IReadOnlyList<DockBarApp>? realApps = null, IReadOnlyList<DockBarApp>? perWindow = null, DockBarTray? tray = null,
-        DockStatusState? status = null)
+        DockStatusState? status = null, string monitor = "")
     {
         _tray = tray;
         _status = status;
@@ -37,7 +37,8 @@ internal sealed partial class DockReplacementBar : Border
         _primary = primary;
         WatchEmptySpace();
         _edit = edit;
-        _settings = settings;
+        // Another screen's bar with widgets of its own draws its own layout.
+        _settings = settings = settings.ForBar(primary, monitor);
         _desktop = desktop;
         _scene = scene;
         _highContrast = highContrast || SystemParameters.HighContrast;
@@ -217,7 +218,7 @@ internal sealed partial class DockReplacementBar : Border
                 : MediaFill(0.15),
             Child = row,
         };
-        FrameworkElement button = PreviewButton(name, pill);
+        FrameworkElement button = BarButton(name, pill);
         return _tiles ? Surface(button, TileRadius()) : button;
     }
 

@@ -49,10 +49,10 @@ public sealed partial class SettingsWindow
         return Row(title, box, description is null ? null : DockCaption(description));
     }
 
-    private FrameworkElement DockChoice<T>(string title, T value, Action<T> set, string? description, Func<T, string> name) where T : struct, Enum
+    private FrameworkElement DockChoice<T>(string title, T value, Action<T> set, string? description, Func<T, string> name, bool rebuild = false) where T : struct, Enum
     {
         var options = Enum.GetValues<T>();
-        var combo = ProfileCombo(title, options.Select(name).ToList(), Array.IndexOf(options, value), i => DockEdit(_ => set(options[i])));
+        var combo = ProfileCombo(title, options.Select(name).ToList(), Array.IndexOf(options, value), i => DockEdit(_ => set(options[i]), rebuild));
         return Row(title, combo, description is null ? null : DockCaption(description));
     }
 
@@ -143,8 +143,18 @@ public sealed partial class SettingsWindow
                     DockAppsOn.MainAndOwnMonitor => Loc.T("主屏幕和窗口所在屏幕", "Main and own monitor"),
                     _ => Loc.T("所有屏幕", "All monitors"),
                 }));
-            displays.Add(DockSwitch(Loc.T("所有栏上显示时钟", "Clock on every taskbar"), d.ClockOnAllBars, v => d.ClockOnAllBars = v,
-                Loc.T("关闭后只有主显示器的栏显示时钟。", "Off, only the main display's bar shows the clock.")));
+            displays.Add(DockChoice(Loc.T("其他屏幕的小组件", "Widgets on other taskbars"), d.OtherWidgets, v => d.OtherWidgets = v,
+                Loc.T("主显示器以外的栏显示哪些小组件。", "Which widgets the bars on your other screens show."), w => w switch
+                {
+                    DockOtherWidgets.None => Loc.T("无", "None"),
+                    DockOtherWidgets.Same => Loc.T("与主屏幕相同", "Same as main"),
+                    _ => Loc.T("单独选择", "Different"),
+                }, rebuild: true));
+            if (d.OtherWidgets == DockOtherWidgets.None)
+                displays.Add(DockSwitch(Loc.T("所有栏上显示时钟", "Clock on every taskbar"), d.ClockOnAllBars, v => d.ClockOnAllBars = v,
+                    Loc.T("关闭后只有主显示器的栏显示时钟。", "Off, only the main display's bar shows the clock.")));
+            if (d.OtherWidgets == DockOtherWidgets.Different)
+                displays.Add(DockCaption(Loc.T("在“项目”页面中设置每个屏幕的栏。", "Arrange each screen's bar on the Items page.")));
         }
         rows.Add(DockSwitch(Loc.T("应用闪烁提示", "Show flashing on apps"), d.Flashing, v => d.Flashing = v,
             Loc.T("应用需要你注意时，它的按钮会闪烁。", "An app's button flashes when it needs your attention.")));

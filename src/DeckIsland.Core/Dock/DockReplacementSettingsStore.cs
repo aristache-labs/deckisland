@@ -55,6 +55,7 @@ public sealed class DockReplacementSettingsStore(string directory)
         if (saved.Zones?.Left is null || saved.Zones.Center is null || saved.Zones.Right is null ||
             saved.WidgetVariants is null || saved.StatusIcons is null)
             throw new JsonException("The saved Dock configuration is incomplete.");
+        saved.OtherZones = (saved.OtherZones ?? []).Where(pair => pair.Value is { Left: not null, Center: not null, Right: not null }).ToDictionary();
         CardWidgetToStyle(saved, "screencard", "screentime");
         CardWidgetToStyle(saved, "daycard", "timeline");
         return saved;

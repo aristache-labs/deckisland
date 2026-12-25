@@ -382,16 +382,36 @@ public partial class SettingsWindow
     private FrameworkElement DockWidgetRow(DockReplacementSettings d, string id, string? hint)
     {
         string name = DockItemInfo.Name(id);
-        bool onBar = DockReplacementItems.OnBar(d.Zones, id);
-        string actionLabel = onBar ? Loc.T("移除", "Remove") : Loc.T("添加", "Add");
-        var action = onBar
-            ? ActionButton(actionLabel, () => DockEdit(s => s.Zones = DockReplacementItems.Remove(s.Zones, id), rebuild: true))
-            : DockMenuButton(actionLabel, Enum.GetValues<DockZone>().Select(z => (DockZoneName(z),
-                (Action)(() => DockEdit(s => s.Zones = DockReplacementItems.Add(s.Zones, id, z), rebuild: true)))).ToList());
+        // The screens with a bar: the main one, then the others while the Dock shows on every display.
+        var screens = new List<(string? Device, string Name)> { (null, Loc.T("主屏幕", "Main screen")) };
+        if (d.Displays == DockDisplays.All)
+            screens.AddRange(Native.Displays.Current().Where(display => !display.Primary).Select(display => ((string?)display.Device, display.Name)));
+        var devices = screens.Skip(1).Select(screen => screen.Device!).ToList();
+        bool onBar = screens.Any(screen => DockReplacementItems.OnBar(d.ShownOn(screen.Device), id));
+        string actionLabel = screens.Count > 1 ? onBar ? Loc.T("管理", "Manage") : Loc.T("添加", "Add") : onBar ? Loc.T("移除", "Remove") : Loc.T("添加", "Add");
+        void Change(string? screen, Func<DockZones, DockZones> change) => DockEdit(s =>
+        {
+            // Choosing for another screen gives the screens layouts of their own.
+            if (screen is not null) s.ArrangeSeparately(devices);
+            s.SetZones(screen is null, screen ?? "", change(s.ShownOn(screen)));
+        }, rebuild: true);
+        var choices = new List<(string, Action)>();
+        foreach (var (screen, screenName) in screens)
+        {
+            string where = screens.Count > 1 ? screenName + " · " : "";
+            if (DockReplacementItems.OnBar(d.ShownOn(screen), id))
+                choices.Add((where + Loc.T("移除", "Remove"), () => Change(screen, z => DockReplacementItems.Remove(z, id))));
+            else
+                foreach (var zone in Enum.GetValues<DockZone>())
+                    choices.Add((where + DockZoneName(zone), () => Change(screen, z => DockReplacementItems.Add(z, id, zone))));
+        }
+        var action = screens.Count == 1 && onBar ? ActionButton(actionLabel, choices[0].Item2) : DockMenuButton(actionLabel, choices);
         action.Style = (Style)FindResource(onBar ? "SettingsOutlineButton" : "SettingsPrimaryButton");
         action.Height = 36;
         action.Padding = new Thickness(14, 0, 14, 0);
         if (!onBar && action.Content is StackPanel { Children: [_, TextBlock addText] }) addText.Text = Loc.T("添加到栏", "Add to bar");
+        // The menu's plus does not fit "Manage".
+        if (onBar && action.Content is StackPanel { Children: [TextBlock plus, _] }) plus.Visibility = Visibility.Collapsed;
         AutomationProperties.SetAutomationId(action, "dock-widget-action:" + id);
         AutomationProperties.SetName(action, Loc.T($"{actionLabel}{name}", $"{actionLabel} {name}"));
         var row = new Grid { MinHeight = 44 };

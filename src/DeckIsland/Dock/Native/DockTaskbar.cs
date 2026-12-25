@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Windows.Automation;
 using DeckIsland.Core;
 
 namespace DeckIsland.Native;
@@ -41,6 +42,8 @@ internal static class DockTaskbar
     [DllImport("user32.dll")] private static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr module, WinEventProc callback, uint process, uint thread, uint flags);
     [DllImport("user32.dll")] private static extern bool UnhookWinEvent(IntPtr hook);
     [DllImport("user32.dll")] private static extern IntPtr GetShellWindow();
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string? title);
 
     private static string StatePath => Path.Combine(Core.Showcase.DataFolder, DockTaskbarState.FileName);
     private static readonly object Gate = new();
@@ -176,6 +179,66 @@ internal static class DockTaskbar
             if (active && objectId == 0 && IsTaskbar(window)) ShowWindow(window, SwHide);
         };
         _showHook = SetWinEventHook(EventObjectShow, EventObjectShow, IntPtr.Zero, _showCallback, 0, 0, WinEventOutOfContext);
+    }
+
+    // The Windows key and Win+X open Start and its menu on the main screen wherever they are pressed; another screen's open there
+    // from that screen's own Start button, which automation reaches while the taskbar is hidden. Asked through the taskbar's XAML
+    // bridge: the taskbar window itself often lists nothing. False where there is no such button: the caller uses the keys.
+    internal static bool OpenStartOn(IntPtr bar)
+    {
+        var bridge = StartBridge(bar);
+        if (bridge == IntPtr.Zero) return false;
+        try
+        {
+            var wanted = new PropertyCondition(AutomationElement.AutomationIdProperty, "StartButton");
+            if (AutomationElement.FromHandle(bridge).FindFirst(TreeScope.Descendants, wanted) is not { } button
+                || !button.TryGetCurrentPattern(TogglePattern.Pattern, out var pattern)) return false;
+            ((TogglePattern)pattern).Toggle();
+            return true;
+        }
+        catch (Exception ex) when (ex is ElementNotAvailableException or InvalidOperationException or ArgumentException or COMException or TimeoutException) { return false; }
+    }
+
+    // .NET's automation cannot ask an element for its menu (IUIAutomationElement3.ShowContextMenu), so COM is called by its place
+    // in each interface's table.
+    private delegate int FromHandle(IntPtr self, IntPtr window, out IntPtr element);
+    private delegate int Condition(IntPtr self, int property, [MarshalAs(UnmanagedType.Struct)] object value, out IntPtr condition);
+    private delegate int Find(IntPtr self, int scope, IntPtr condition, out IntPtr found);
+    private delegate int Show(IntPtr self);
+
+    private static T Slot<T>(IntPtr instance, int slot) => Marshal.GetDelegateForFunctionPointer<T>(Marshal.ReadIntPtr(Marshal.ReadIntPtr(instance), slot * IntPtr.Size));
+
+    internal static bool ShowStartMenuOn(IntPtr bar)
+    {
+        var bridge = StartBridge(bar);
+        if (bridge == IntPtr.Zero || Type.GetTypeFromCLSID(new Guid("e22ad333-b25f-460c-83d0-0581107395c9")) is not { } type) return false;
+        IntPtr automation = IntPtr.Zero, root = IntPtr.Zero, condition = IntPtr.Zero, button = IntPtr.Zero, third = IntPtr.Zero;
+        try
+        {
+            var unknown = Marshal.GetIUnknownForObject(Activator.CreateInstance(type)!);
+            var iid = new Guid("30cbe57d-d9d0-452a-ab13-7ac5ac4825ee");
+            int asked = Marshal.QueryInterface(unknown, in iid, out automation);
+            Marshal.Release(unknown);
+            if (asked != 0 || Slot<FromHandle>(automation, 6)(automation, bridge, out root) != 0 || root == IntPtr.Zero) return false;
+            // 30011 is AutomationId; 4 is the whole subtree below.
+            if (Slot<Condition>(automation, 23)(automation, 30011, "StartButton", out condition) != 0) return false;
+            if (Slot<Find>(root, 5)(root, 4, condition, out button) != 0 || button == IntPtr.Zero) return false;
+            var element3 = new Guid("8471df34-aee0-4a01-a7de-7db9af12c296");
+            return Marshal.QueryInterface(button, in element3, out third) == 0 && Slot<Show>(third, 91)(third) == 0;
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException or UnauthorizedAccessException) { return false; }
+        finally
+        {
+            foreach (var held in new[] { third, button, condition, root, automation }) if (held != IntPtr.Zero) Marshal.Release(held);
+        }
+    }
+
+    // The XAML bridge of the taskbar on the bar's screen; zero on the main screen.
+    private static IntPtr StartBridge(IntPtr bar)
+    {
+        var screen = MonitorFromWindow(bar, 2);
+        var tray = Taskbars().FirstOrDefault(window => ClassIs(window, "Shell_SecondaryTrayWnd") && MonitorFromWindow(window, 2) == screen);
+        return tray == IntPtr.Zero ? IntPtr.Zero : FindWindowEx(tray, IntPtr.Zero, "Windows.UI.Composition.DesktopWindowContentBridge", null);
     }
 
     // Ends the shell's Explorer and waits (at most 10 s) until a new one has its taskbars again, starting it if Windows does not.

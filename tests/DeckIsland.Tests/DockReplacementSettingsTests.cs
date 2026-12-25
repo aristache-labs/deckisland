@@ -17,6 +17,30 @@ internal static class DockReplacementSettingsTests
             && DockReplacementItems.ShowsOn("sys:search", false, false) && DockReplacementItems.ShowsOn("sys:taskview", false, false));
         check("Replacement Dock's other bars keep Start, apps, tray, status and DeckIsland",
             new[] { "start", "apps", "tray", "status", "deckisland" }.All(id => DockReplacementItems.ShowsOn(id, false, false)));
+        check("Bar items: with widgets on every taskbar the other bars draw widgets, tools and the clock, but not the main-only Windows buttons",
+            new[] { "weather", "clock", "tool:calc" }.All(id => DockReplacementItems.ShowsOn(id, false, false, true)) && !DockReplacementItems.ShowsOn("sys:widgets", false, false, true));
+        var own = new DockReplacementSettings { OtherWidgets = DockOtherWidgets.Different };
+        var start = own.ForBar(false, "two");
+        check("Bar items: the main bar, and others with no or the same widgets, keep the one layout",
+            ReferenceEquals(own.ForBar(true, "one"), own) && ReferenceEquals(defaults.ForBar(false, "two"), defaults));
+        check("Bar items: another bar with its own layout starts as the main one without its widgets",
+            start.Zones.Right.SequenceEqual(["tray", "status", "deckisland"]) && start.Zones.Center.SequenceEqual(["start", "apps"]) && own.Zones.Right.Contains("clock"));
+        own.SetZones(false, "two", DockReplacementItems.Add(start.Zones, "cpuram", DockZone.Left));
+        check("Bar items: each monitor keeps its own layout and the main one stays",
+            own.ForBar(false, "two").Zones.Left.SequenceEqual(["cpuram"]) && own.ForBar(false, "three").Zones.Left.Count == 0
+            && !own.Zones.Left.Contains("cpuram") && own.OnAnyBar("cpuram") && !defaults.OnAnyBar("cpuram"));
+        var two = new DockReplacementSettings { OtherWidgets = DockOtherWidgets.Same };
+        two.ArrangeSeparately(["two"]);
+        check("Bar items: arranging separately starts from what the other screen shows",
+            two.OtherWidgets == DockOtherWidgets.Different && two.ShownOn("two").Right.Contains("weather"));
+        two.MoveItem(null, "two", "weather", DockZone.Left, null);
+        check("Bar items: an item dragged to another screen moves there",
+            two.ShownOn("two").Left.SequenceEqual(["weather"]) && !two.Zones.Right.Contains("weather") && !two.ShownOn("two").Right.Contains("weather"));
+        two.MoveItem("two", null, "weather", DockZone.Right, "clock");
+        check("Bar items: and back, before the item it is dropped on",
+            two.Zones.Right.IndexOf("weather") == two.Zones.Right.IndexOf("clock") - 1 && !two.ShownOn("two").Left.Contains("weather"));
+        two.MoveItem(null, "two", "start", DockZone.Left, null);
+        check("Bar items: Start stays on its screen", two.Zones.Center.Contains("start") && !two.ShownOn("two").Left.Contains("start"));
         check("Replacement Dock uses the Crest default geometry",
             defaults.Edge == DockEdge.Bottom && defaults.Shape == DockBarShape.Floating &&
             defaults.Height == 44 && defaults.IconSize == 24 && defaults.WidgetScale == 100 &&
