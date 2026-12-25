@@ -218,7 +218,7 @@ internal sealed partial class DockReplacementBar : Border
                 : MediaFill(0.15),
             Child = row,
         };
-        FrameworkElement button = PreviewButton(name, pill);
+        FrameworkElement button = BarButton(name, pill);
         return _tiles ? Surface(button, TileRadius()) : button;
     }
 

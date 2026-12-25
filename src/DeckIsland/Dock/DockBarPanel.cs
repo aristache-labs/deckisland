@@ -102,6 +102,8 @@ internal sealed partial class DockBarPanel
             // on another item finds it still open, so the panel switches.
             // In a holder: WPF places a popup by its child without the child's margin, and an edge drag moves the panel inside the window.
             Child = _room, AllowsTransparency = true, StaysOpen = true, Placement = PlacementMode.Absolute, PopupAnimation = PopupAnimation.None,
+            // Without it WPF reads the offsets at the main screen's scale: a panel on a screen scaled differently lands elsewhere.
+            PlacementTarget = bar,
         };
         _outside.Tick += WatchOutside;
         // Not before the press is over and its click handled (the timer runs after input), nor in the middle of a glide.
