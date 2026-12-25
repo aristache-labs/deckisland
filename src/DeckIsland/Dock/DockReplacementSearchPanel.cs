@@ -36,7 +36,8 @@ internal sealed class DockReplacementSearchPanel : Window
     private Border _previewFrame = null!;
     private CancellationTokenSource? _previewLoad;
     private string? _previewed;
-    private Rect? _work;
+    private (Rect Bounds, Rect Work, double Scale)? _screen;
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
     private int _selected = -1;
     private bool _picked;
 
@@ -79,6 +80,8 @@ internal sealed class DockReplacementSearchPanel : Window
         Closed += (_, _) => { _fileSearch?.Cancel(); _previewLoad?.Cancel(); StopAsking(); };
         Loaded += (_, _) => { Place(anchor); _box.Focus(); Activate(); };
         SizeChanged += (_, _) => Place(anchor);
+        // Arriving on a screen scaled differently changes its size in pixels: placed again once WPF has resized it.
+        DpiChanged += (_, _) => Dispatcher.BeginInvoke(() => Place(anchor));
         Fill();
         _ = LoadApps();
     }
@@ -95,13 +98,14 @@ internal sealed class DockReplacementSearchPanel : Window
 
     private void Place(Rect anchor)
     {
-        // The anchor is in screen pixels; this window's DIPs follow its own screen's scale.
-        double scale = PresentationSource.FromVisual(this)?.CompositionTarget.TransformToDevice.M11 ?? 1;
-        // The screen it opened on: the pointer may have left it since.
-        var work = _work ??= WindowsHost.CursorScreen().Work;
-        double left = (anchor.Left + anchor.Width / 2) / scale - ActualWidth / 2;
-        Left = Math.Clamp(left, work.Left / scale, Math.Max(work.Left / scale, work.Right / scale - ActualWidth));
-        Top = _top ? anchor.Bottom / scale - 4 : anchor.Top / scale - ActualHeight + 4;
+        // The screen of what it opens over, wherever the pointer is by now.
+        var (_, work, scale) = _screen ??= WindowsHost.ScreenAt(new Point(anchor.Left + anchor.Width / 2, anchor.Top + anchor.Height / 2));
+        // Placed in screen pixels: WPF's Left and Top are read at the scale of the screen the window is on now, not the one it goes to.
+        double width = ActualWidth * scale, height = ActualHeight * scale;
+        double left = Math.Clamp(anchor.Left + anchor.Width / 2 - width / 2, work.Left, Math.Max(work.Left, work.Right - width));
+        double top = _top ? anchor.Bottom - 4 * scale : anchor.Top - height + 4 * scale;
+        // No resize, no new place in the z-order, no activation.
+        SetWindowPos(new WindowInteropHelper(this).Handle, IntPtr.Zero, (int)Math.Round(left), (int)Math.Round(top), 0, 0, 0x1 | 0x4 | 0x10);
     }
 
     private async Task LoadApps()
