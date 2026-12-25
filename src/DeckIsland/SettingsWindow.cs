@@ -126,8 +126,10 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         DismissPreviewOnCaptionPress();
         PreviewKeyDown += (_, e) =>
         {
-            if (e.Key != Key.K || Keyboard.Modifiers != ModifierKeys.Control || _pageSearch is null) return;
-            _pageSearch.Focus(); _pageSearch.SelectAll(); e.Handled = true;
+            if (Keyboard.Modifiers != ModifierKeys.Control || e.Key is not (Key.K or Key.F)) return;
+            // Ctrl K is the page's own search where it has one; else, and with Ctrl F, the search above the page list.
+            if ((e.Key == Key.K ? _pageSearch ?? _navSearch : _navSearch) is not { } box) return;
+            box.Focus(); box.SelectAll(); e.Handled = true;
         };
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && _appDrag is not null) { EndAppDrag(false); e.Handled = true; } };
         ReleaseFocusOnEmptyClick(this, () => RootVisual);
@@ -199,7 +201,9 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         var outer = new Grid { Background = UI.Brush(Surface) };
         outer.ColumnDefinitions.Add(_settingsSidebar = new ColumnDefinition { Width = new GridLength(190) }); outer.ColumnDefinitions.Add(new ColumnDefinition());
         var sidebar = new Grid { Background = UI.Brush(Sidebar) };
-        sidebar.RowDefinitions.Add(new RowDefinition { Height = new GridLength(100) }); sidebar.RowDefinitions.Add(new RowDefinition());
+        sidebar.RowDefinitions.Add(new RowDefinition { Height = new GridLength(84) }); sidebar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        sidebar.RowDefinitions.Add(new RowDefinition());
+        var navigationSearch = NavigationSearch(); Grid.SetRow(navigationSearch, 1); sidebar.Children.Add(navigationSearch);
         sidebar.Children.Add(Brand(24, new Thickness(24, 0, 22, 0)));
         // The list of pages scrolls once it is taller than the window, so the last pages (About) stay reachable in a short window.
         // Like the page, it always keeps the scroll bar's 16 DIP column, here in place of its right margin, so the buttons and the
@@ -209,7 +213,7 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         _navigation.Margin = new Thickness(8, 4, 4, 12);
         var navigationScroll = new ScrollViewer { Style = (Style)FindResource("SettingsPageScrollViewer"), Content = _navigation, Focusable = false,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Margin = new Thickness(4, -4, 0, 0) };
-        Grid.SetRow(navigationScroll, 1); sidebar.Children.Add(navigationScroll);
+        Grid.SetRow(navigationScroll, 2); sidebar.Children.Add(navigationScroll);
         outer.Children.Add(sidebar); outer.Children.Add(new Border { Width = 1, Background = UI.Brush(Divider), HorizontalAlignment = HorizontalAlignment.Right });
         // The scroll area clips at its edges, so the content keeps a 4 DIP inset inside it for keyboard focus outlines
         // that extend past a control; the outer margins give those 4 DIP back and the page stays where it was.
@@ -540,7 +544,9 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
         _navigation.Children.Clear();
         foreach (int i in VisibleSettingsPages())
         {
-            if (i is 0 or 3 or 5 or 7 or MonitorSettingsPage or InputMethodsPage or MiniAppsPage or ModulesPage or ShelfLayoutSettingsPage or DevicesSettingsPage or NoticesSettingsPage or WeatherSettingsPage or DockSettingsPage)
+            if (_navQuery.Length > 0 && !PageMatches(i)) continue;
+            // Results stand together, without the groups' headings.
+            if (_navQuery.Length == 0 && i is 0 or 3 or 5 or 7 or MonitorSettingsPage or InputMethodsPage or MiniAppsPage or ModulesPage or ShelfLayoutSettingsPage or DevicesSettingsPage or NoticesSettingsPage or WeatherSettingsPage or DockSettingsPage)
             {
                 var group = TextLine(i switch { 0 => Loc.T("基础设置", "Basics"), 3 => Loc.T("AI 用量", "AI usage"), MonitorSettingsPage => Loc.T("系统监控", "System monitor"), InputMethodsPage => Loc.T("输入", "Input"), MiniAppsPage => Loc.T("工具", "Tools"), ModulesPage => Loc.T("模组", "Modules"), ShelfLayoutSettingsPage => Loc.T("中转站", "Shelf"), DevicesSettingsPage => Loc.T("设备电量", "Device batteries"), NoticesSettingsPage => Loc.T("通知", "Notices"), DockSettingsPage => "Dock", WeatherSettingsPage => Loc.T("天气与日程", "Weather & Plan"), 5 => Loc.T("音乐", "Music"), _ => Loc.T("关于", "About") },10.5,TextTertiary);
                 group.Margin = new Thickness(12, i == 0 ? 0 : 24, 0, 8); _navigation.Children.Add(group);
@@ -553,9 +559,14 @@ public sealed partial class SettingsWindow : Window, IKeepsAppFonts
             if (i == 7) { _updateBadge = UpdateBadge(); row.Children.Add(_updateBadge); }
             if (i is InputMethodsPage or ModulesPage) { var beta = TextLine("Beta", 10, TextTertiary); beta.Margin = new Thickness(6, 0, 0, 0); beta.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(beta); }
             var button=new Button { Style=(Style)FindResource("SettingsNav"),Content=row,Margin=new Thickness(0,0,0,4),Tag=selected ? "Selected" : null };
-            button.Click+=(_,_)=>ShowPage(target); AutomationProperties.SetName(button,SettingsPageTitle(i)); AutomationProperties.SetAutomationId(button,"settings-page-"+i); _navigation.Children.Add(button);
+            button.Click+=(_,_)=>{ ShowPage(target); ShowSearchedSetting(); }; AutomationProperties.SetName(button,SettingsPageTitle(i)); AutomationProperties.SetAutomationId(button,"settings-page-"+i); _navigation.Children.Add(button);
             // The rebuilt list keeps its scroll position; a page opened from elsewhere (the tray, a link) is brought into view.
-            if (selected) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => { if (button.IsLoaded) button.BringIntoView(); });
+            if (selected && _navQuery.Length == 0) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => { if (button.IsLoaded) button.BringIntoView(); });
+        }
+        if (_navQuery.Length > 0 && _navigation.Children.Count == 0)
+        {
+            var none = TextLine(Loc.T("没有找到设置", "No settings found"), 12.5, TextSecondary); none.Margin = new Thickness(12, 0, 0, 0);
+            _navigation.Children.Add(none);
         }
         _miniAppsNavigationKey = MiniAppsNavigationKey;
     }
