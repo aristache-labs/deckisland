@@ -203,7 +203,7 @@ public partial class SettingsWindow
     private TilePanel TileRow(StackPanel body)
     {
         if (body.Children.Count > 0 && body.Children[^1] is TilePanel open) return open;
-        var tiles = new TilePanel { Margin = new Thickness(0, 0, -TileGap, 0), KeepsHalf = _page == DockItemsPage };
+        var tiles = new TilePanel { Margin = new Thickness(0, 0, -TileGap, 0), KeepsHalf = _page is DockItemsPage or DockOtherItemsPage };
         body.Children.Add(tiles);
         return tiles;
     }

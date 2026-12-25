@@ -392,7 +392,7 @@ public partial class MainWindow
     // The Dock's Song title singing (its text version with Lyrics on). shortcut: read when the song changes, so turning it on starts
     // with the next song; follow the Dock's settings if that matters.
     private bool DockTitleLyrics => Settings.DockEnabled && Application.Current is App { DockReplacement.Settings: { TitleLyrics: true } d }
-        && (DockReplacementItems.OnBar(d.Zones, "title") || d.OtherWidgets == DockOtherWidgets.Different && d.OtherBarWidgets.Contains("title")) && DockReplacementWidgetGallery.VariantOf(d.WidgetVariants, "title") == "text";
+        && d.OnAnyBar("title") && DockReplacementWidgetGallery.VariantOf(d.WidgetVariants, "title") == "text";
     /// <summary>The lyric line sung now, for the Dock's Song title; empty without one.</summary>
     internal string DockLyric(MediaTrack track) => CurrentLyrics(track).Current;
     // While the song is paused the collapsed title or lyric, the cover, or both give way (DeckSettings.MusicPausedHide); the state

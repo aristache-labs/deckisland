@@ -22,7 +22,7 @@ public partial class App
 
     private void ApplyDockStatus()
     {
-        if (_liveDocks.Count == 0 || !DockReplacementItems.OnBar(DockReplacement.Settings.Zones, "status"))
+        if (_liveDocks.Count == 0 || !DockReplacement.Settings.OnAnyBar("status"))
         {
             _dockStatusTimer?.Stop();
             NetworkInformation.NetworkStatusChanged -= DockNetworkChanged;

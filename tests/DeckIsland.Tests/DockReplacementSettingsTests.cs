@@ -19,13 +19,16 @@ internal static class DockReplacementSettingsTests
             new[] { "start", "apps", "tray", "status", "deckisland" }.All(id => DockReplacementItems.ShowsOn(id, false, false)));
         check("Bar items: with widgets on every taskbar the other bars draw widgets, tools and the clock, but not the main-only Windows buttons",
             new[] { "weather", "clock", "tool:calc" }.All(id => DockReplacementItems.ShowsOn(id, false, false, true)) && !DockReplacementItems.ShowsOn("sys:widgets", false, false, true));
-        var own = new DockReplacementSettings { OtherWidgets = DockOtherWidgets.Different, OtherBarWidgets = ["cpuram", "weather", "tray"] };
-        var other = own.ForBar(false);
+        var own = new DockReplacementSettings { OtherWidgets = DockOtherWidgets.Different };
+        var start = own.ForBar(false, "two");
         check("Bar items: the main bar, and others with no or the same widgets, keep the one layout",
-            ReferenceEquals(own.ForBar(true), own) && ReferenceEquals(defaults.ForBar(false), defaults));
-        check("Bar items: another bar with its own widgets drops the main ones and takes the chosen, in their main zone or at the right",
-            other.Zones.Right.SequenceEqual(["weather", "tray", "status", "cpuram", "deckisland"]) && !other.Zones.Right.Contains("clock")
-            && other.Zones.Center.SequenceEqual(["start", "apps"]) && own.Zones.Right.Contains("clock"));
+            ReferenceEquals(own.ForBar(true, "one"), own) && ReferenceEquals(defaults.ForBar(false, "two"), defaults));
+        check("Bar items: another bar with its own layout starts as the main one without its widgets",
+            start.Zones.Right.SequenceEqual(["tray", "status", "deckisland"]) && start.Zones.Center.SequenceEqual(["start", "apps"]) && own.Zones.Right.Contains("clock"));
+        own.SetZones(false, "two", DockReplacementItems.Add(start.Zones, "cpuram", DockZone.Left));
+        check("Bar items: each monitor keeps its own layout and the main one stays",
+            own.ForBar(false, "two").Zones.Left.SequenceEqual(["cpuram"]) && own.ForBar(false, "three").Zones.Left.Count == 0
+            && !own.Zones.Left.Contains("cpuram") && own.OnAnyBar("cpuram") && !defaults.OnAnyBar("cpuram"));
         check("Replacement Dock uses the Crest default geometry",
             defaults.Edge == DockEdge.Bottom && defaults.Shape == DockBarShape.Floating &&
             defaults.Height == 44 && defaults.IconSize == 24 && defaults.WidgetScale == 100 &&

@@ -23,14 +23,47 @@ public sealed partial class SettingsWindow
         _ => Loc.T("右侧", "Right"),
     };
 
+    // The monitor whose layout "Items on other screens" shows.
+    private string _dockMonitor = "";
+
+    // Both Items pages share their rows: the main bar's layout, or on the other-screens page the chosen monitor's.
+    private DockZones PageZones(DockReplacementSettings s) => _page == DockOtherItemsPage ? s.ZonesFor(_dockMonitor) : s.Zones;
+
+    private void DockZonesEdit(Func<DockZones, DockZones> change) =>
+        DockEdit(s => s.SetZones(_page != DockOtherItemsPage, _dockMonitor, change(PageZones(s))), rebuild: true);
+
+    private void DockOtherItems(DockReplacementSettings d)
+    {
+        var others = Native.Displays.Current().Where(display => !display.Primary).ToList();
+        if (others.Count == 0)
+        {
+            Outer.Children.Add(StatusBox(BoxTone.Neutral, Loc.T("没有其他屏幕", "No other screen"),
+                Loc.T("连接第二个显示器后，可在此设置它的栏。", "Connect a second monitor to arrange its bar here.")));
+            return;
+        }
+        if (others.All(display => display.Device != _dockMonitor)) _dockMonitor = others[0].Device;
+        var picker = new UniformGrid { Rows = 1 };
+        foreach (var display in others)
+        {
+            string name = $"{display.Name} ({display.Bounds.Width:0} × {display.Bounds.Height:0})";
+            var choice = new RadioButton { Style = (Style)FindResource("SettingsSegment"), Content = name, GroupName = "DockMonitor", IsChecked = display.Device == _dockMonitor, Padding = new Thickness(14, 6, 14, 6) };
+            AutomationProperties.SetName(choice, name);
+            choice.Checked += (_, _) => { _dockMonitor = display.Device; ShowPage(_page); };
+            picker.Children.Add(choice);
+        }
+        var segments = SegmentBorder(picker); segments.HorizontalAlignment = HorizontalAlignment.Left; segments.Margin = new Thickness(0, 0, 0, 14);
+        Outer.Children.Add(segments);
+        DockItems(d);
+    }
+
     private void DockItems(DockReplacementSettings d)
     {
         foreach (var zone in Enum.GetValues<DockZone>())
         {
-            var ids = DockReplacementItems.Of(d.Zones, zone);
+            var ids = DockReplacementItems.Of(PageZones(d), zone);
             string count = Loc.T($"{ids.Count} 项", Loc.Count(ids.Count, "item", "items"));
-            var body = CardFrame(DockZoneName(zone), Loc.T("拖动以排序", "Drag to reorder"), DockZoneActions(d.Zones, zone), null, body: true, badge: CountPill(count));
-            HeadingDrop(body, DockItemFormat, dragged => DockEdit(s => s.Zones = DockReplacementItems.MoveBefore(s.Zones, dragged, zone, ids.Count > 0 ? ids[0] : null), rebuild: true));
+            var body = CardFrame(DockZoneName(zone), Loc.T("拖动以排序", "Drag to reorder"), DockZoneActions(PageZones(d), zone), null, body: true, badge: CountPill(count));
+            HeadingDrop(body, DockItemFormat, dragged => DockZonesEdit(z => DockReplacementItems.MoveBefore(z, dragged, zone, ids.Count > 0 ? ids[0] : null)));
             var rows = new List<FrameworkElement>();
             for (int i = 0; i < ids.Count; i++) rows.Add(DockItemRow(zone, ids[i], i == 0, i == ids.Count - 1));
             CardRows(body, rows);
@@ -45,14 +78,15 @@ public sealed partial class SettingsWindow
         var adds = new WrapPanel();
         AddMenu(Loc.T("添加小组件", "Add widget"), DockReplacementItems.AddableWidgets(zones));
         AddMenu(Loc.T("添加工具", "Add tool"), DockReplacementItems.AddableTools(zones, id => DockReplacementTools.Shown(id, _app.Settings)));
-        AddMenu(Loc.T("添加 Windows 按钮", "Add Windows button"), DockReplacementItems.AddableWindowsButtons(zones));
+        AddMenu(Loc.T("添加 Windows 按钮", "Add Windows button"), DockReplacementItems.AddableWindowsButtons(zones)
+            .Where(id => _page != DockOtherItemsPage || DockReplacementItems.ShowsOn(id, false, false)).ToList());
         return adds;
 
         void AddMenu(string title, IReadOnlyList<string> offered)
         {
             if (offered.Count == 0) return;
             var button = DockMenuButton(title, offered.Select(id => (DockItemInfo.Name(id), (Action)(() =>
-                DockEdit(s => s.Zones = DockReplacementItems.Add(s.Zones, id, zone), rebuild: true)))).ToList());
+                DockZonesEdit(z => DockReplacementItems.Add(z, id, zone))))).ToList());
             button.Margin = new Thickness(8, 3, 0, 3);
             adds.Children.Add(button);
         }
@@ -93,9 +127,8 @@ public sealed partial class SettingsWindow
     private FrameworkElement DockItemRow(DockZone zone, string id, bool first, bool last)
     {
         var row = new Grid { Background = Brushes.Transparent, AllowDrop = true, Cursor = Cursors.SizeAll, Tag = HalfTile };
-        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        foreach (var width in new[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, new GridLength(32), new GridLength(32), new GridLength(32) })
+        for (int i = 0; i < 3; i++) row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        foreach (var width in new[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), new GridLength(32), new GridLength(32), new GridLength(32) })
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         AutomationProperties.SetName(row, DockItemInfo.Name(id));
 
@@ -103,7 +136,7 @@ public sealed partial class SettingsWindow
         var mark = Mark(new TextBlock { Text = DockItemInfo.Glyph(id), FontFamily = DockSymbols, FontSize = 16, Foreground = UI.Brush(TextPrimary), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
         mark.Margin = new Thickness(0, 0, 12, 0); Add(0, 1, mark);
         var labels = new StackPanel { Margin = new Thickness(0, 2, 12, 2) };
-        // What the item adds under its name stands on a second line, clear of the position and the buttons.
+        // The position stands under the name, so a half-width row keeps room for it; what the item adds stands below both.
         var more = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
         var name = TextLine(DockItemInfo.Name(id), 13, TextPrimary, FontWeights.SemiBold); name.TextTrimming = TextTrimming.CharacterEllipsis;
         labels.Children.Add(name);
@@ -130,36 +163,36 @@ public sealed partial class SettingsWindow
             ? Loc.T("岛中已关闭", "Off in the island") : WidgetNeeds(d, id);
         if (note is not null) more.Children.Add(DockCaption(note));
         Add(0, 2, labels);
-        if (more.Children.Count > 0) { Add(1, 2, more); Grid.SetColumnSpan(more, 5); }
-        Add(0, 4, DockGlyphButton("", Loc.T("上移", "Move up"), !first, () => DockEdit(s => s.Zones = DockReplacementItems.Step(s.Zones, id, -1), rebuild: true)));
-        Add(0, 5, DockGlyphButton("", Loc.T("下移", "Move down"), !last, () => DockEdit(s => s.Zones = DockReplacementItems.Step(s.Zones, id, 1), rebuild: true)));
+        if (more.Children.Count > 0) { Add(2, 2, more); Grid.SetColumnSpan(more, 4); }
+        Add(0, 3, DockGlyphButton("", Loc.T("上移", "Move up"), !first, () => DockZonesEdit(z => DockReplacementItems.Step(z, id, -1))));
+        Add(0, 4, DockGlyphButton("", Loc.T("下移", "Move down"), !last, () => DockZonesEdit(z => DockReplacementItems.Step(z, id, 1))));
         if (DockReplacementItems.IsRemovable(id))
         {
-            var remove = DockGlyphButton("", Loc.T("移除", "Remove"), true, () => DockEdit(s => s.Zones = DockReplacementItems.Remove(s.Zones, id), rebuild: true));
+            var remove = DockGlyphButton("", Loc.T("移除", "Remove"), true, () => DockZonesEdit(z => DockReplacementItems.Remove(z, id)));
             if (remove.Content is TextBlock glyph) glyph.Foreground = UI.Brush(_palette.Negative);
-            Add(0, 6, remove);
+            Add(0, 5, remove);
         }
         var segs = new UniformGrid { Columns = 3, Width = Loc.IsEnglish ? 174 : 210 };
         foreach (var target in Enum.GetValues<DockZone>())
         {
             var choice = new RadioButton { Style = (Style)FindResource("SettingsSegment"), Content = DockZoneName(target), GroupName = "DockItemZone" + id, IsChecked = target == zone };
             AutomationProperties.SetName(choice, DockItemInfo.Name(id) + " " + DockZoneName(target));
-            choice.Checked += (_, _) => { if (target != zone) DockEdit(s => s.Zones = DockReplacementItems.MoveTo(s.Zones, id, target), rebuild: true); };
+            choice.Checked += (_, _) => { if (target != zone) DockZonesEdit(z => DockReplacementItems.MoveTo(z, id, target)); };
             segs.Children.Add(choice);
         }
-        var position = SegmentBorder(segs); position.Margin = new Thickness(0, 0, 8, 0);
+        var position = SegmentBorder(segs); position.Margin = new Thickness(0, 6, 0, 0); position.HorizontalAlignment = HorizontalAlignment.Left;
         AutomationProperties.SetName(position, Loc.T("位置", "Position"));
-        Add(0, 3, position);
+        Add(1, 2, position); Grid.SetColumnSpan(position, 4);
 
         AttachDrag(row, DockItemFormat, id);
         AttachDrop(row, DockItemFormat, top: null, (dragged, upper) =>
         {
-            var ids = DockReplacementItems.Of(_app.DockReplacement.Settings.Zones, zone);
+            var ids = DockReplacementItems.Of(PageZones(_app.DockReplacement.Settings), zone);
             int at = ids.IndexOf(id);
             string? before = upper ? id : at + 1 < ids.Count ? ids[at + 1] : null;
             // Dropped just below its own row, or just above the next one, it stays.
             if (before == dragged) return;
-            DockEdit(s => s.Zones = DockReplacementItems.MoveBefore(s.Zones, dragged, zone, before), rebuild: true);
+            DockZonesEdit(z => DockReplacementItems.MoveBefore(z, dragged, zone, before));
         });
         return row;
 

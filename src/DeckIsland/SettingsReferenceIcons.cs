@@ -282,11 +282,11 @@ public sealed partial class SettingsWindow
                 ("M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13zM15.5 15.5L21 21M10.5 8v5M8 10.5h5", "#1F2DD4BF", "#4C2DD4BF", "#4FE0C9"),
             DockAppsPage when title == Loc.T("固定的应用", "Pinned apps") =>
                 ("M9 3h6l-1 6 4 3v2H6v-2l4-3zM12 14v7", "#20f58cc4", "#50f58cc4", "#f58cc4"),
-            DockItemsPage when title == Loc.T("左侧", "Left") =>
+            DockItemsPage or DockOtherItemsPage when title == Loc.T("左侧", "Left") =>
                 ("M4 5h16v14H4zM9 5v14", "#1F4C8DFF", "#474C8DFF", "#7fb0ff"),
-            DockItemsPage when title == Loc.T("居中", "Center") =>
+            DockItemsPage or DockOtherItemsPage when title == Loc.T("居中", "Center") =>
                 ("M4 5h7v14H4zM13 5h7v14h-7z", "#1F2DD4BF", "#4C2DD4BF", "#4fe0c9"),
-            DockItemsPage when title == Loc.T("右侧", "Right") =>
+            DockItemsPage or DockOtherItemsPage when title == Loc.T("右侧", "Right") =>
                 ("M4 5h16v14H4zM15 5v14", "#1FA78BFA", "#4CA78BFA", "#b9a4ff"),
             _ => ("", "", "", "")
         };

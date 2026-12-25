@@ -86,20 +86,36 @@ public sealed class DockReplacementSettings
     public string ClockCity { get; set; } = "";
     public bool ClockOnAllBars { get; set; }
     public DockOtherWidgets OtherWidgets { get; set; }
-    public List<string> OtherBarWidgets { get; set; } = [];
+    // Different: each other monitor's own layout, by its display device. shortcut: Windows can renumber devices when monitors
+    // are replugged, so key by the display's target path if layouts are seen to swap.
+    public Dictionary<string, DockZones> OtherZones { get; set; } = [];
 
-    /// <summary>The settings a bar draws with: these, or for another screen's bar with widgets of its own, a copy whose layout is
-    /// the main one without its widgets and tools, plus the chosen ones (each in its zone on the main bar, else at the right).</summary>
-    public DockReplacementSettings ForBar(bool primary)
+    /// <summary>The layout of the bar on another monitor with widgets of its own: the saved one, else the main one without its
+    /// widgets and tool buttons.</summary>
+    public DockZones ZonesFor(string monitor)
+    {
+        if (OtherZones.TryGetValue(monitor, out var own)) return own;
+        List<string> Kept(List<string> ids) => [.. ids.Where(id => DockReplacementItems.ShowsOn(id, false, false))];
+        return new(Kept(Zones.Left), Kept(Zones.Center), Kept(Zones.Right));
+    }
+
+    /// <summary>Saves a layout arranged for a bar: that monitor's own with "Different", else the shared one.</summary>
+    public void SetZones(bool primary, string monitor, DockZones zones)
+    {
+        if (primary || OtherWidgets != DockOtherWidgets.Different) Zones = zones;
+        else OtherZones = new(OtherZones) { [monitor] = zones };
+    }
+
+    /// <summary>Whether any bar, by these settings, has the item.</summary>
+    public bool OnAnyBar(string id) => DockReplacementItems.OnBar(Zones, id)
+        || OtherWidgets == DockOtherWidgets.Different && OtherZones.Values.Any(zones => DockReplacementItems.OnBar(zones, id));
+
+    /// <summary>The settings a bar draws with: these, or for another screen's bar with widgets of its own, a copy with its layout.</summary>
+    public DockReplacementSettings ForBar(bool primary, string monitor)
     {
         if (primary || OtherWidgets != DockOtherWidgets.Different) return this;
-        var chosen = (OtherBarWidgets ?? []).Where(DockReplacementItems.IsWidget).ToList();
-        List<string> Kept(List<string> ids) => [.. ids.Where(id => chosen.Contains(id) || DockReplacementItems.ShowsOn(id, false, false))];
-        var zones = new DockZones(Kept(Zones.Left), Kept(Zones.Center), Kept(Zones.Right));
-        // The ones the main bar does not have (Add leaves the others where they are).
-        foreach (var id in chosen) zones = DockReplacementItems.Add(zones, id, DockZone.Right);
         var copy = (DockReplacementSettings)MemberwiseClone();
-        copy.Zones = zones;
+        copy.Zones = ZonesFor(monitor);
         return copy;
     }
     public DockDisplays Displays { get; set; } = DockDisplays.All;

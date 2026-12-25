@@ -6,7 +6,7 @@ using DeckIsland.Core;
 
 namespace DeckIsland;
 
-internal enum DockSection { General, Items, Widgets, Apps, Appearance }
+internal enum DockSection { General, Items, Widgets, Apps, Appearance, OtherItems }
 
 internal sealed class DockReplacementEditor : StackPanel
 {
@@ -121,10 +121,6 @@ internal sealed class DockReplacementEditor : StackPanel
         {
             Choice(Loc.T("应用显示位置", "Show apps on"), S.AppsOn, v => S.AppsOn = v);
             Choice(Loc.T("其他屏幕的小组件", "Widgets on other bars"), S.OtherWidgets, v => S.OtherWidgets = v, refresh: true);
-            if (S.OtherWidgets == DockOtherWidgets.Different)
-                foreach (var id in DockReplacementItems.Widgets)
-                    Check(DockItemInfo.Name(id), S.OtherBarWidgets.Contains(id),
-                        v => S.OtherBarWidgets = v ? [.. S.OtherBarWidgets, id] : [.. S.OtherBarWidgets.Where(other => other != id)]);
             if (S.OtherWidgets == DockOtherWidgets.None) Check(Loc.T("所有屏幕显示时钟", "Clock on all bars"), S.ClockOnAllBars, v => S.ClockOnAllBars = v);
         }
         Check(Loc.T("显示闪烁提示", "Show flashing on apps"), S.Flashing, v => S.Flashing = v);

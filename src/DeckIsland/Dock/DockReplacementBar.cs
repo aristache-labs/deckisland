@@ -36,10 +36,8 @@ internal sealed partial class DockReplacementBar : Border
         if (realApps is not null) apps = realApps.Count;
         _primary = primary;
         WatchEmptySpace();
-        // A bar with widgets of its own is not rearranged by dragging: its layout is put together from two lists (Settings, Dock).
-        var forBar = settings.ForBar(primary);
-        _edit = ReferenceEquals(forBar, settings) ? edit : null;
-        _settings = settings = forBar;
+        _edit = edit;
+        _settings = settings;
         _desktop = desktop;
         _scene = scene;
         _highContrast = highContrast || SystemParameters.HighContrast;

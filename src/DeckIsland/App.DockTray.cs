@@ -16,7 +16,7 @@ public partial class App
     internal NotificationArea? DockTray => _dockTray is { IsFailed: false } tray ? tray : null;
 
     // A bar with the notification area in a zone (Step 19).
-    private bool DockWantsTray => (_liveDocks.Count > 0 && DockReplacement.Settings.Zones is var z && z.Left.Concat(z.Center).Concat(z.Right).Contains("tray"));
+    private bool DockWantsTray => _liveDocks.Count > 0 && DockReplacement.Settings.OnAnyBar("tray");
 
     /// <summary>The tray's icons came, went or changed (a picture, a tip): the new Dock's bars draw their tray again.</summary>
     internal event Action? DockTrayChanged;
