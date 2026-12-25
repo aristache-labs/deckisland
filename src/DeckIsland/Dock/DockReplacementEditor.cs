@@ -120,7 +120,8 @@ internal sealed class DockReplacementEditor : StackPanel
         if (S.Displays == DockDisplays.All)
         {
             Choice(Loc.T("应用显示位置", "Show apps on"), S.AppsOn, v => S.AppsOn = v);
-            Check(Loc.T("所有屏幕显示时钟", "Clock on all bars"), S.ClockOnAllBars, v => S.ClockOnAllBars = v);
+            Check(Loc.T("所有屏幕显示小组件", "Widgets on all bars"), S.WidgetsOnAllBars, v => S.WidgetsOnAllBars = v, refresh: true);
+            if (!S.WidgetsOnAllBars) Check(Loc.T("所有屏幕显示时钟", "Clock on all bars"), S.ClockOnAllBars, v => S.ClockOnAllBars = v);
         }
         Check(Loc.T("显示闪烁提示", "Show flashing on apps"), S.Flashing, v => S.Flashing = v);
         Choice(Loc.T("双击空白区域", "Double-click empty space"), S.EmptySpaceDoubleClick, v => S.EmptySpaceDoubleClick = v);

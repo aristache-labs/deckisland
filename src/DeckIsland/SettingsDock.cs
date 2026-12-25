@@ -143,8 +143,11 @@ public sealed partial class SettingsWindow
                     DockAppsOn.MainAndOwnMonitor => Loc.T("主屏幕和窗口所在屏幕", "Main and own monitor"),
                     _ => Loc.T("所有屏幕", "All monitors"),
                 }));
-            displays.Add(DockSwitch(Loc.T("所有栏上显示时钟", "Clock on every taskbar"), d.ClockOnAllBars, v => d.ClockOnAllBars = v,
-                Loc.T("关闭后只有主显示器的栏显示时钟。", "Off, only the main display's bar shows the clock.")));
+            displays.Add(DockSwitch(Loc.T("所有栏上显示小组件", "Widgets on every taskbar"), d.WidgetsOnAllBars, v => d.WidgetsOnAllBars = v,
+                Loc.T("关闭后只有主显示器的栏显示小组件和工具按钮。", "Off, only the main display's bar shows widgets and tool buttons."), rebuild: true));
+            if (!d.WidgetsOnAllBars)
+                displays.Add(DockSwitch(Loc.T("所有栏上显示时钟", "Clock on every taskbar"), d.ClockOnAllBars, v => d.ClockOnAllBars = v,
+                    Loc.T("关闭后只有主显示器的栏显示时钟。", "Off, only the main display's bar shows the clock.")));
         }
         rows.Add(DockSwitch(Loc.T("应用闪烁提示", "Show flashing on apps"), d.Flashing, v => d.Flashing = v,
             Loc.T("应用需要你注意时，它的按钮会闪烁。", "An app's button flashes when it needs your attention.")));

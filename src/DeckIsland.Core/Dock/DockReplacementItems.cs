@@ -43,13 +43,13 @@ public static class DockReplacementItems
     // The Windows buttons Windows keeps on the main taskbar only; every other one is on every bar (Crest's PRIMARY_SYS).
     public static readonly IReadOnlyList<string> PrimaryOnlyWindowsButtons = ["widgets", "input", "privacy", "recycle", "eject", "hotspot"];
 
-    /// <summary>Whether a bar draws the item: the main bar draws everything; the others draw neither widgets (the clock with
-    /// "Clock on every taskbar") nor tool buttons, nor the main-only Windows buttons.</summary>
-    public static bool ShowsOn(string id, bool primary, bool clockOnAllBars)
+    /// <summary>Whether a bar draws the item: the main bar draws everything; the others draw widgets and tool buttons
+    /// only with "Widgets on every taskbar" (the clock also with "Clock on every taskbar"), and never the main-only Windows buttons.</summary>
+    public static bool ShowsOn(string id, bool primary, bool clockOnAllBars, bool widgetsOnAllBars = false)
     {
         if (primary) return true;
-        if (id == "clock") return clockOnAllBars;
-        if (IsWidget(id) || id.StartsWith("tool:", StringComparison.Ordinal)) return false;
+        if (id == "clock") return clockOnAllBars || widgetsOnAllBars;
+        if (!widgetsOnAllBars && (IsWidget(id) || id.StartsWith("tool:", StringComparison.Ordinal))) return false;
         return !(id.StartsWith("sys:", StringComparison.Ordinal) && PrimaryOnlyWindowsButtons.Contains(id[4..]));
     }
 

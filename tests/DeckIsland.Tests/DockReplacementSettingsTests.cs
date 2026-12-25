@@ -17,6 +17,8 @@ internal static class DockReplacementSettingsTests
             && DockReplacementItems.ShowsOn("sys:search", false, false) && DockReplacementItems.ShowsOn("sys:taskview", false, false));
         check("Replacement Dock's other bars keep Start, apps, tray, status and DeckIsland",
             new[] { "start", "apps", "tray", "status", "deckisland" }.All(id => DockReplacementItems.ShowsOn(id, false, false)));
+        check("Bar items: with widgets on every taskbar the other bars draw widgets, tools and the clock, but not the main-only Windows buttons",
+            new[] { "weather", "clock", "tool:calc" }.All(id => DockReplacementItems.ShowsOn(id, false, false, true)) && !DockReplacementItems.ShowsOn("sys:widgets", false, false, true));
         check("Replacement Dock uses the Crest default geometry",
             defaults.Edge == DockEdge.Bottom && defaults.Shape == DockBarShape.Floating &&
             defaults.Height == 44 && defaults.IconSize == 24 && defaults.WidgetScale == 100 &&

@@ -83,6 +83,8 @@ public sealed class DockReplacementSettings
     /// <summary>The Two time zones clock's second city (a WorldClocks name); empty follows the world clocks.</summary>
     public string ClockCity { get; set; } = "";
     public bool ClockOnAllBars { get; set; }
+    // The other screens' bars draw the widgets, tool buttons and clock too.
+    public bool WidgetsOnAllBars { get; set; }
     public DockDisplays Displays { get; set; } = DockDisplays.All;
     public DockAppsOn AppsOn { get; set; } = DockAppsOn.OwnMonitor;
     public bool AllVirtualDesktops { get; set; }
