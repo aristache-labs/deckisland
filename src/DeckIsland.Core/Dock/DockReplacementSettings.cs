@@ -8,6 +8,8 @@ public enum DockBarBackground { Island, Theme }
 public enum DockBarGlass { Off, Glass, LiquidGlassPlus }
 public enum DockAppCombining { Always, WhenFull, Never }
 public enum DockMiddleClick { NewInstance, Close, None }
+// The widgets of the other screens' bars: none, the main bar's, or a list of their own.
+public enum DockOtherWidgets { None, Same, Different }
 public enum DockAppsOn { OwnMonitor, MainAndOwnMonitor, AllMonitors }
 public enum DockStatusStyle { Apple, Windows, Icons, Cells }
 public enum DockStartIcon { Windows, DeckIsland, Dots, Rocket, Sparkle, Star }
@@ -83,8 +85,23 @@ public sealed class DockReplacementSettings
     /// <summary>The Two time zones clock's second city (a WorldClocks name); empty follows the world clocks.</summary>
     public string ClockCity { get; set; } = "";
     public bool ClockOnAllBars { get; set; }
-    // The other screens' bars draw the widgets, tool buttons and clock too.
-    public bool WidgetsOnAllBars { get; set; }
+    public DockOtherWidgets OtherWidgets { get; set; }
+    public List<string> OtherBarWidgets { get; set; } = [];
+
+    /// <summary>The settings a bar draws with: these, or for another screen's bar with widgets of its own, a copy whose layout is
+    /// the main one without its widgets and tools, plus the chosen ones (each in its zone on the main bar, else at the right).</summary>
+    public DockReplacementSettings ForBar(bool primary)
+    {
+        if (primary || OtherWidgets != DockOtherWidgets.Different) return this;
+        var chosen = (OtherBarWidgets ?? []).Where(DockReplacementItems.IsWidget).ToList();
+        List<string> Kept(List<string> ids) => [.. ids.Where(id => chosen.Contains(id) || DockReplacementItems.ShowsOn(id, false, false))];
+        var zones = new DockZones(Kept(Zones.Left), Kept(Zones.Center), Kept(Zones.Right));
+        // The ones the main bar does not have (Add leaves the others where they are).
+        foreach (var id in chosen) zones = DockReplacementItems.Add(zones, id, DockZone.Right);
+        var copy = (DockReplacementSettings)MemberwiseClone();
+        copy.Zones = zones;
+        return copy;
+    }
     public DockDisplays Displays { get; set; } = DockDisplays.All;
     public DockAppsOn AppsOn { get; set; } = DockAppsOn.OwnMonitor;
     public bool AllVirtualDesktops { get; set; }

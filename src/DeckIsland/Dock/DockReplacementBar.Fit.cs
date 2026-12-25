@@ -45,7 +45,7 @@ internal sealed partial class DockReplacementBar
         DockZone? apps = zones.Left.Contains("apps") ? DockZone.Left : zones.Center.Contains("apps") ? DockZone.Center : zones.Right.Contains("apps") ? DockZone.Right : null;
         // Not laid out yet: everything at full size, until the desktop's first size arrives and draws the bar again.
         if (width <= 0) return new DockFit(DockFitMode.Full, apps is null ? 0 : _appCount, false, [], false, 0);
-        List<DockFitEntry> Entries(IEnumerable<string> ids) => ids.Where(id => id != "apps" && DockReplacementItems.ShowsOn(id, _primary, s.ClockOnAllBars, s.WidgetsOnAllBars) && ToolShown(id)).Select(id =>
+        List<DockFitEntry> Entries(IEnumerable<string> ids) => ids.Where(id => id != "apps" && DockReplacementItems.ShowsOn(id, _primary, s.ClockOnAllBars, s.OtherWidgets != DockOtherWidgets.None) && ToolShown(id)).Select(id =>
         {
             var item = Made(id);
             item.Measure(new Size(double.PositiveInfinity, Height));
@@ -68,7 +68,7 @@ internal sealed partial class DockReplacementBar
 
     // The zone as drawn: hidden widgets gone, the button that shows them in the first one's place.
     private IEnumerable<string> Shown(IEnumerable<string> ids) => ids
-        .Where(id => DockReplacementItems.ShowsOn(id, _primary, _settings.ClockOnAllBars, _settings.WidgetsOnAllBars) && ToolShown(id))
+        .Where(id => DockReplacementItems.ShowsOn(id, _primary, _settings.ClockOnAllBars, _settings.OtherWidgets != DockOtherWidgets.None) && ToolShown(id))
         .Select(id => _fit.Hide.Count > 0 && id == _fit.Hide[0] ? "more" : id)
         .Where(id => !_fit.Hide.Contains(id));
 

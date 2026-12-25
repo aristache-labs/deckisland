@@ -120,8 +120,12 @@ internal sealed class DockReplacementEditor : StackPanel
         if (S.Displays == DockDisplays.All)
         {
             Choice(Loc.T("应用显示位置", "Show apps on"), S.AppsOn, v => S.AppsOn = v);
-            Check(Loc.T("所有屏幕显示小组件", "Widgets on all bars"), S.WidgetsOnAllBars, v => S.WidgetsOnAllBars = v, refresh: true);
-            if (!S.WidgetsOnAllBars) Check(Loc.T("所有屏幕显示时钟", "Clock on all bars"), S.ClockOnAllBars, v => S.ClockOnAllBars = v);
+            Choice(Loc.T("其他屏幕的小组件", "Widgets on other bars"), S.OtherWidgets, v => S.OtherWidgets = v, refresh: true);
+            if (S.OtherWidgets == DockOtherWidgets.Different)
+                foreach (var id in DockReplacementItems.Widgets)
+                    Check(DockItemInfo.Name(id), S.OtherBarWidgets.Contains(id),
+                        v => S.OtherBarWidgets = v ? [.. S.OtherBarWidgets, id] : [.. S.OtherBarWidgets.Where(other => other != id)]);
+            if (S.OtherWidgets == DockOtherWidgets.None) Check(Loc.T("所有屏幕显示时钟", "Clock on all bars"), S.ClockOnAllBars, v => S.ClockOnAllBars = v);
         }
         Check(Loc.T("显示闪烁提示", "Show flashing on apps"), S.Flashing, v => S.Flashing = v);
         Choice(Loc.T("双击空白区域", "Double-click empty space"), S.EmptySpaceDoubleClick, v => S.EmptySpaceDoubleClick = v);
@@ -256,6 +260,9 @@ internal sealed class DockReplacementEditor : StackPanel
     {
         DockBarGlass.LiquidGlassPlus => "Liquid Glass +",
         DockIndicator.LargeDot => Loc.T("大圆点", "Large dot"),
+        DockOtherWidgets.None => Loc.T("无", "None"),
+        DockOtherWidgets.Same => Loc.T("与主屏幕相同", "Same as main"),
+        DockOtherWidgets.Different => Loc.T("单独选择", "Different"),
         DockAppsOn.OwnMonitor => Loc.T("窗口所在屏幕", "Own monitor"),
         DockAppsOn.MainAndOwnMonitor => Loc.T("主屏幕和窗口所在屏幕", "Main and own monitor"),
         DockAppsOn.AllMonitors => Loc.T("所有屏幕", "All monitors"),

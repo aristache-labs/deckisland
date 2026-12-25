@@ -19,6 +19,13 @@ internal static class DockReplacementSettingsTests
             new[] { "start", "apps", "tray", "status", "deckisland" }.All(id => DockReplacementItems.ShowsOn(id, false, false)));
         check("Bar items: with widgets on every taskbar the other bars draw widgets, tools and the clock, but not the main-only Windows buttons",
             new[] { "weather", "clock", "tool:calc" }.All(id => DockReplacementItems.ShowsOn(id, false, false, true)) && !DockReplacementItems.ShowsOn("sys:widgets", false, false, true));
+        var own = new DockReplacementSettings { OtherWidgets = DockOtherWidgets.Different, OtherBarWidgets = ["cpuram", "weather", "tray"] };
+        var other = own.ForBar(false);
+        check("Bar items: the main bar, and others with no or the same widgets, keep the one layout",
+            ReferenceEquals(own.ForBar(true), own) && ReferenceEquals(defaults.ForBar(false), defaults));
+        check("Bar items: another bar with its own widgets drops the main ones and takes the chosen, in their main zone or at the right",
+            other.Zones.Right.SequenceEqual(["weather", "tray", "status", "cpuram", "deckisland"]) && !other.Zones.Right.Contains("clock")
+            && other.Zones.Center.SequenceEqual(["start", "apps"]) && own.Zones.Right.Contains("clock"));
         check("Replacement Dock uses the Crest default geometry",
             defaults.Edge == DockEdge.Bottom && defaults.Shape == DockBarShape.Floating &&
             defaults.Height == 44 && defaults.IconSize == 24 && defaults.WidgetScale == 100 &&
